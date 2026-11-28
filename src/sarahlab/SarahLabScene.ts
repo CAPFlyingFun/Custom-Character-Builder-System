@@ -476,6 +476,8 @@ import { briefClothTriangles } from './briefClothProxy';
 import { ClothBrief } from './clothBrief';
 import { PaintedEdge, outlineRuns } from './paintedEdge';
 import { UNITS_PER_METRE as GEOMETRY_PER_METRE } from './softBody';
+import { cameraYaw, directionsOf, matte, packSprite, planSheet, sheetFile, spriteFileName, type SpriteOptions } from './spriteExport';
+import { spriteExportPanel, type SpriteExportPanel } from './spriteExportPanel';
 /**
  * The shape fields that are her POSE's -- laid on her only in a birth pose, by how she is posed: the room made between
  * her thighs, her hips' and knees' turns and smoothing, her seat. What a designed garment rides as it rides her bones
@@ -1673,6 +1675,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   // ...and in his fabrics, put on as her outfit is dressed the first time
   let pendingClothes: Omit<SavedClothes, 'outfit'> | null = opening ? (({ outfit: _name, ...rest }) => rest)(opening.clothes) : null;
   let characters: CharacterPanel | null = null;
+  let spritePanel: SpriteExportPanel | null = null;
   // the outfit editor's SAVE workspace, and where the clothes going on now came from (a character, a shared outfit, a
   // new one); null is the built-in outfit itself
   let outfits: OutfitPanel | null = null;
@@ -4424,6 +4427,21 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // the section's own title says CHARACTERS: the drawer's is not needed there
     characters.element.querySelector('summary')?.style.setProperty('display', 'none');
     right.appendChild(characters.element);
+    // SPRITES FOR POCKETFORGE (spriteExportPanel.ts): under the characters, in the Library tab
+    spritePanel = spriteExportPanel({
+      defaultName: () => characters?.name().trim() || modelName(SARAH_LAB_MODELS[modelIndex].id),
+      poses: () => allPoses().map((p) => ({ id: p.id, name: p.name })),
+      clips: () => ownPoses.clips().map((c) => ({ id: c.id, name: c.name, seconds: clipLength(c) })),
+      run: (opts, progress) => exportSprites(opts, progress),
+      download: (name, type, data) => {
+        const url = URL.createObjectURL(new Blob([data as BlobPart], { type }));
+        const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      },
+    });
+    spritePanel.element.dataset.tab = 'library';
+    spritePanel.element.dataset.slWhole = '';
+    right.appendChild(spritePanel.element);
     // (what of the room is kept on this device is SETTINGS' to say since 2026-11-16: `settingsPanel.ts`, below)
     if (hooks.device) hooks.device.watch(() => { if (!disposed) refreshDevice(); });
     // BREAST & NAVEL DETAIL through her clothes: the outfit editor's own setting, shown here too (filled in once the
@@ -4965,6 +4983,115 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         },
       });
     } finally { clock.paused = false; }
+  }
+  /**
+   * SPRITES FOR POCKETFORGE (`spriteExport.ts`; Joshua, 2026-11-28: "do option 1"): her as the room draws her, photographed
+   * from each direction in each animation asked for, into one sprite sheet. The room's clock is held and stepped by
+   * hand; each frame is shot twice, over black and over white, and her see-through edge worked out from the two
+   * (`matte`). The camera is ORTHOGRAPHIC (her size the same in every direction and frame, as a sprite wants), framed
+   * on a square her standing height and a tenth more, its foot just under the floor, following her hips across the
+   * floor (her walk carries her along the strip). The lights turn with the camera, so every direction is lit as her
+   * front is. The floor, its ring, the walking strip and the birth mat are not in the pictures. What she was doing is
+   * put back after.
+   */
+  async function exportSprites(opts: SpriteOptions, progress: (line: string) => void): Promise<{ name: string; bytes: Uint8Array } | string> {
+    const sk = herSkinned();
+    if (!model?.visible || !sk || !measure || !rig) return 'She is not in the room yet.';
+    if (birthClock !== null) return 'Not during a birth: RESET the birth first.';
+    const plan = planSheet(opts);
+    if (plan.tooBig) return plan.tooBig;
+    const gl = ctx.renderer.gl, F = opts.frameSize;
+    const sheet = document.createElement('canvas'); sheet.width = plan.width; sheet.height = plan.height;
+    const out = sheet.getContext('2d');
+    if (!out) return 'This browser would not make the sheet.';
+    // her height as built, in the room's units, and the square framed on it
+    const heightW = (measure.height / rig.bindScale) * M, S = heightW * 1.1;
+    const lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01 * M, 30 * M);
+    const lights = [key, rim, under].map((l) => ({ l, at: l.position.clone() }));
+    const hide = [floor, ring, strip.object, ...(birthMatMesh ? [birthMatMesh] : [])];
+    const black = new THREE.Color(0x000000), white = new THREE.Color(0xffffff);
+    const was = { pose, libraryId, librarySheet, libraryPlaced, clipNow, sitAmount, sitMoving, paused: clock.paused, step: clock.step };
+    const hips = new THREE.Vector3(), b = new THREE.Vector3();
+    const step = async (dt: number, n = 1) => { for (let k = 0; k < n; k++) { clock.step = dt; await frames(1); } };
+    const into = (p: SarahLabPose) => { sitMoving = false; sitAmount = p === 'sit' ? 1 : 0; pose = p; clothRestart = true; applyLook(); };
+    const shootAll = (row: number, col: number) => {
+      model!.updateMatrixWorld(true);
+      // her hips' middle, across the floor
+      hips.set(0, 0, 0);
+      for (const j of [measure!.joints.hipL, measure!.joints.hipR]) hips.add(sk.skeleton.bones[j].getWorldPosition(b));
+      hips.multiplyScalar(0.5);
+      const el = gl.domElement as HTMLCanvasElement, aspect = el.width / Math.max(1, el.height);
+      // the centred square of the canvas is what is kept (`shoot` crops to it): it spans S
+      const hx = aspect >= 1 ? (S / 2) * aspect : S / 2, hy = aspect >= 1 ? S / 2 : S / 2 / aspect;
+      Object.assign(lens, { left: -hx, right: hx, top: hy, bottom: -hy });
+      lens.updateProjectionMatrix();
+      const target = new THREE.Vector3(hips.x, S / 2 - 0.04 * S, hips.z), e = (opts.elevation * Math.PI) / 180, D = 10 * M;
+      directionsOf(opts.directions).forEach((dir, d) => {
+        const yaw = cameraYaw(dir), c = Math.cos(e);
+        lens.position.set(target.x + D * c * Math.sin(yaw), target.y + D * Math.sin(e), target.z + D * c * Math.cos(yaw));
+        // straight down, up the screen is away from where the camera's front would be
+        if (opts.elevation >= 89) lens.up.set(-Math.sin(yaw), 0, -Math.cos(yaw)); else lens.up.set(0, 1, 0);
+        lens.lookAt(target); lens.updateMatrixWorld();
+        // the lights turned with the camera: each direction lit as her front is
+        for (const { l, at } of lights) l.position.copy(at).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+        const onBlack = shoot(gl, three, lens, { width: F, height: F, hide, background: black });
+        const onWhite = shoot(gl, three, lens, { width: F, height: F, hide, background: white });
+        if (!onBlack || !onWhite) throw new Error('a picture could not be read');
+        const a = onBlack.getContext('2d')!.getImageData(0, 0, F, F), w = onWhite.getContext('2d')!.getImageData(0, 0, F, F);
+        matte(a.data, w.data, a.data);
+        out.putImageData(a, col * F, (row + d) * F);
+      });
+      for (const { l, at } of lights) l.position.copy(at);
+    };
+    clock.paused = true; clock.step = 0;
+    try {
+      for (const [ti, take] of plan.takes.entries()) {
+        const row = plan.anims[ti].row;
+        progress(`Photographing ${take.name} (${ti + 1} of ${plan.takes.length})…`);
+        if (take.kind === 'still') {
+          // as she was when EXPORT was pressed
+          sitMoving = false; sitAmount = was.pose === 'sit' ? 1 : 0; pose = was.pose; libraryId = was.libraryId; librarySheet = was.librarySheet; libraryPlaced = was.libraryPlaced; clipNow = was.clipNow ? { ...was.clipNow, playing: false } : null;
+          applyLook(); await step(0, 3);
+          shootAll(row, 0);
+        } else if (take.kind === 'walk') {
+          into('walk');
+          // one stride of hers is the cycle (her walk's phase, `walkPhase`): seconds for it at her walking speed
+          const cycle = (humanStride(measure, 'walk', bump / 100) / rig.bindScale) / WALK_SPEED;
+          await step(1 / 30, 45); // her feet and her cloth settle into the walk
+          for (let f = 0; f < take.frames; f++) { await step(cycle / take.frames); shootAll(row, f); }
+        } else if (take.kind === 'pose') {
+          const spec = take.id ? findPose(take.id) : undefined;
+          if (!spec) continue;
+          libraryId = spec.id; librarySheet = spec.sheet; libraryPlaced = null; clipNow = null;
+          into('library');
+          await step(1 / 30, 30); // her cloth lays on the pose
+          shootAll(row, 0);
+        } else {
+          const clip = ownPoses.clips().find((c) => c.id === take.id);
+          if (!clip) continue;
+          const length = clipLength(clip);
+          libraryId = CLIP_ID; libraryPlaced = null; clipNow = { clip, t: 0, playing: false };
+          into('library');
+          await step(1 / 30, 20);
+          for (let f = 0; f < take.frames; f++) {
+            clipNow.t = clip.loop ? (length * f) / take.frames : (length * f) / Math.max(1, take.frames - 1);
+            applyLook(); await step(0, 2);
+            shootAll(row, f);
+          }
+        }
+      }
+      progress('Packing the sheet…');
+      const png = await new Promise<Blob | null>((done) => sheet.toBlob(done, 'image/png'));
+      if (!png) return 'This browser would not write the sheet as a picture.';
+      const file = sheetFile(opts, plan, SARAH_LAB_MODELS[modelIndex].id);
+      return { name: spriteFileName(opts.name), bytes: packSprite(file, new Uint8Array(await png.arrayBuffer())) };
+    } finally {
+      for (const { l, at } of lights) l.position.copy(at);
+      sitMoving = was.sitMoving; sitAmount = was.sitAmount; pose = was.pose; libraryId = was.libraryId; librarySheet = was.librarySheet; libraryPlaced = was.libraryPlaced; clipNow = was.clipNow;
+      clock.paused = was.paused; clock.step = 0;
+      clothRestart = true; applyLook(); refresh();
+      ctx.renderer.render(three, camera);
+    }
   }
   /**
    * A CARD'S PICTURE (Joshua, 2026-10-23: "we could have little screenshots for the outfit"): her, head to foot, from

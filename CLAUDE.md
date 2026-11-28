@@ -147,6 +147,27 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   .zip (the .json and the picture); imported into a fresh browser and loaded in it. No error on the page.
 - After anything changes it: `tests/characterExport.test.ts`, `tests/characterSaves.test.ts`, `tests/sarahLabFabric.test.ts`.
 
+## Sprites for PocketForge
+
+- **THE ROOM PHOTOGRAPHS HER INTO ONE SPRITE SHEET FOR HIS PHONE GAME MAKER** (Joshua, 2026-11-28: PocketForge,
+  `CAPFlyingFun/PocketForge`, turns 3D models into 2D sprites; a plain GLB of her loses what the room draws -- her painted
+  clothes, her skin's colour, her face -- and of photographing her in the room instead: "do option 1"). Library tab, SPRITES
+  FOR POCKETFORGE (`spriteExportPanel.ts`): NAME, DIRECTIONS 1 / 4 / 8, CAMERA SIDE / ¾ / HIGH / TOP (0, 30, 55, 90
+  degrees), SIZE 64 to 256 px a frame, SPEED (fps), and what: THIS POSE, WALK (its frames over one stride of hers), any of
+  the library's poses (a frame each), his clips (8 frames). EXPORT SPRITES hands over `<name>-sprites.pfsprite.zip`:
+  `sprite.json` (PocketForge's `SpriteSheet`: rows animation x direction, a column a frame, direction 0 facing screen-RIGHT,
+  counter-clockwise) and `sheet.png`. PocketForge: File › Import sprite sheet. Pure part and format: `spriteExport.ts`.
+- HOW (`SarahLabScene.ts` `exportSprites`): the clock held and stepped by hand (`clock.step`, a frame waited each step);
+  an ORTHOGRAPHIC camera on a square of her height as built and a tenth more, its foot 4% under the floor, following her
+  hips across the floor; the lights turned with the camera (each direction lit as her front is); the floor, its ring, the
+  walking strip and the birth mat hidden; each frame shot over black and over white and her see-through edge worked out
+  from the two (`matte`: exact for any blend at her outline). What she was doing is put back after. Not during a birth.
+- MEASURED in the room 2026-11-28 (build machine, software renderer, 900 x 900 at 1x, the room as it opens): 8
+  directions, 128 px, THIS POSE, WALK at 8 frames, HANDS ON HIPS and the LUNGE -- a 1024 x 4096 sheet, 0.8 MB, in 383 s
+  (a phone's own GPU NOT MEASURED); direction 0 facing right, 90 her back, 180 left, 270 her front, her outline clean.
+  Imported into PocketForge and walked by its joystick: the walk's frames and her direction by her angle.
+- `tests/spriteExport.test.ts`.
+
 ## Six paint layers, and their order
 
 - **SIX LAYERS** (Joshua, 2026-11-19: "we have a 3 layers, and can we actually raise that amount up to 6 layers? Will be
