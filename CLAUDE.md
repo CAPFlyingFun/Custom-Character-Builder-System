@@ -140,12 +140,59 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   holds the id alone.
 - **EXPORT… chooses one, several or all characters** (Joshua: "you can select 1, multiple, or all"; "modify the output to
   a zip with JSON + image if a custom image was used"): `characterExport.ts`. The shared outfits a chosen character's
-  clothes are based on go with her, or every shared outfit; with no picture of his own it is the .json it always was,
-  with one a .zip of `characters.json` and `pictures/<id>.<ext>`. IMPORT takes either.
+  clothes are based on go with her, or every shared outfit; with FOR GAMES off and no picture of his own it is the .json
+  it always was, with one a .zip of `characters.json` and `pictures/<id>.<ext>` (FOR GAMES on, the default since
+  2026-11-28: "A character for a game", below). IMPORT takes either.
 - MEASURED in the room 2026-11-19 (light skin, a phone 430 x 932 at 2x, touch): a picture put on the cloth tee and on the
   painted leggings by UPLOAD IMAGE; the character saved, the page loaded again and she loaded back in it; exported as a
   .zip (the .json and the picture); imported into a fresh browser and loaded in it. No error on the page.
 - After anything changes it: `tests/characterExport.test.ts`, `tests/characterSaves.test.ts`, `tests/sarahLabFabric.test.ts`.
+
+## A character for a game: the export, and what the room says it put on
+
+- **ONE FILE A CHARACTER THAT A GAME READS WITHOUT THE BUILDER'S CODE** (Joshua, 2026-11-28, of his Kimberly in PocketForge in
+  the bikini where she was saved in her own outfit: "figure out in the CCBS side, how to export more for game including
+  TRADDOMIUM, BE, GDM, and all future games the ability for easy export looks and stats"; of the three parts offered --
+  the file, a dressed .glb, a load report -- the file and the report first: "Yes, go ahead and start on it…").
+  `gameExport.ts` `gameCharacter`: format `ccbs-character` v1, written up for a game's own code in `docs/GAME_EXPORT.md`.
+  A save is a RECIPE only this room reads (an outfit named in its table, clothes "a shared outfit and her changes", a
+  body text of the sliders moved); this is her WRITTEN OUT: which builder (version, commit, site), every body control
+  with its value, unit, approved value and range, her head, her clothes RESOLVED (the outfit, what is taken off, each
+  painted piece top first with its template, its sliders by name, its fabric as a colour's name and hex and her own
+  picture's file, its edging; the cloth tee's and the skirt's numbers), her lungs and heart and what they come to at rest
+  and at her hardest (age 28), her pregnancy as typed and as it stands by the rule (one baby), and `recipe`: the book of
+  her alone, which `importBook` takes as a book.
+- **EXPORT… › + FOR GAMES** (on by default): a .zip of `characters.json` (the book, as IMPORT, Galaxy Defender and
+  PocketForge read it before), `game/<name>.json` and her card `game/<name>.jpg` for each, `README.txt`, `pictures/`
+  (`packGameExport`). Off, the export is as it was.
+- **THE LOAD REPORT** (`characterReport.ts`; the room's `beginLoadReport`, `stepLoadReport`). Until now a save the room
+  could not dress as saved was dressed in what it could show, and said so -- if at all -- in the Library's status line,
+  which a game running the room hidden never reads. Now, as a character's card is pressed, what of her save this builder
+  has not got is told at once (her body, her outfit or its being offered on her body, a shared outfit she is based on, a
+  piece's template, her hairstyle: `loadProblems`); once the room has her dressed (shown, no outfit or clothes pending,
+  nothing in `dressedWaits`) what she wears is set against what was asked (her body, her outfit, each paint layer's
+  template by its slot, her hair: `dressedProblems`): 'done'. Not dressed `LOAD_REPORT_WAIT_MS` (90 s, GAME TUNING) on, it
+  is sent as 'late', saying what the room still waits for, and 'done' follows once she is. It is on the status line
+  (`[data-field="sarahlab-character-status"]`: its words, `data-report` the JSON, `data-report-state` `loading` / `late` /
+  `done`), sent from it as the bubbling event `ccbs:character-loaded` (`CHARACTER_LOADED_EVENT`), to the
+  room's hook `onCharacterLoaded`, and the probe's `characterReport()`. `report.ok` false is ANY difference.
+- **A PIECE CUT BY A TEMPLATE THIS BUILDER HAS NOT GOT IS LEFT OFF, AND THE REST OF HER GOES ON** (a fault found by the
+  report, fixed; `fabricPanel.putOnClothes`). Such a piece's sliders threw as the editor drew them ("Cannot read
+  properties of undefined (reading 'toFixed')", twice), out of the putting on: what of her save came after it was never
+  put on, and her clothes stayed pending -- MEASURED, the report still waiting 92 s on.
+- MEASURED in the room 2026-11-28 (the build machine's software renderer, 900 x 900 at 1x, no error on the page after the
+  fix): a character saved in the painted V-neck tee and leggings, the room's red raglan put on, and she loaded back --
+  'done', ok, in 9.8 s; a female character loaded from the male body -- 'done', ok, 96.6 s (her body file and her first
+  compile); one loaded before her body was in (the page loaded again and her card pressed at once, as PocketForge does)
+  -- 'done', ok, 82.7 s, pictured in her V-neck and leggings; a file naming an outfit, a template and a hairstyle this
+  builder has not got -- 'done' in 0.8 s, her known piece on, and six problems said (each of the three, what she wears in
+  their place). EXPORT with FOR GAMES: `characters.zip` of the book, `README.txt`, `game/kim.json` (23 KB: 43 body
+  controls, two pieces with their hexes and sliders, her lungs, heart and pregnancy) and `game/kim.jpg`.
+- NOT DONE: part 2, a dressed .glb (her painted clothes, face and hair baked on); the head's colours left null (the body's
+  own) are not resolved to a hex; a save's paint layers past six are left off (the room has six: the report says so).
+- After anything changes them: `tests/gameExport.test.ts`, `tests/characterReport.test.ts`, `tests/characterExport.test.ts`,
+  `tests/characterSaves.test.ts`; then the room: a character saved and loaded back (`ok`), loaded across bodies, a file
+  naming what this builder has not got, and EXPORT with FOR GAMES unzipped.
 
 ## Sprites for PocketForge
 

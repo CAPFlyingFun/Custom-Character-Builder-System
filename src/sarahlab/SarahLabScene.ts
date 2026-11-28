@@ -5,8 +5,9 @@ import { attachRecoveredMeshes, applyRecoveredBaseline, fitWeights, LEGGINGS_FIT
 import { fabricPanel, type FabricPanel } from './fabricPanel';
 import { strapBuilder, type StrapBuilder } from './strapBuilder';
 import { mapBody } from './bodyRegions';
-import { DEFAULT_SHIRT_LENGTH, PAINTED_SHIRT_LONGEST } from './paintTemplates';
-import { AUTO_DETAIL, EMPTY_BOOK, headOf, heartOf, lungsOf, savedHead, type CharacterBook, type SavedBody, type SavedClothes } from './characterSaves';
+import { COVERAGE_TEMPLATES, DEFAULT_SHIRT_LENGTH, PAINTED_SHIRT_LONGEST } from './paintTemplates';
+import { CHARACTER_LOADED_EVENT, askedOf, dressedProblems, loadProblems, piecesOf, reportLine, type BuilderKnows, type CharacterLoadReport, type LoadWorn } from './characterReport';
+import { AUTO_DETAIL, EMPTY_BOOK, headOf, heartOf, lungsOf, savedHead, type CharacterBook, type CharacterSave, type SavedBody, type SavedClothes } from './characterSaves';
 import { characterPanel, type CharacterPanel } from './characterPanel';
 import { outfitPanel, type OutfitPanel, type OutfitSource } from './outfitPanel';
 import { NO_RULES, isLocked, randomize, ruleFor, withGroupLock, withRule, type RandomRules, type RandomSpec } from '../actor/bodyRandom';
@@ -576,6 +577,11 @@ const DRAWN_UNSET: GraphicsInForce = Object.freeze({ lightSkin: false, sharpness
 export const OPENING_COVER_ROLE = 'sarahlab-opening-cover';
 /** GAME TUNING: the longest she is kept behind the cover after her body and her outfit's files are ready. */
 const OPENING_HOLD_MS = 12000;
+/**
+ * How long a character loaded from the Library is waited for before her report is done all the same, saying what the
+ * room was still waiting for (GAME TUNING: the build machine's software renderer takes up to 45 s for her first compile).
+ */
+const LOAD_REPORT_WAIT_MS = 90_000;
 function localStore(): Storage | null { try { return globalThis.localStorage ?? null; } catch { return null; } }
 /** Where the room remembers which skin she wears (SKIN; an uploaded picture is not kept). */
 const SKIN_KEY = 'traddomium.sarahlab.skin';
@@ -634,6 +640,12 @@ export interface SarahLabHooks {
   readonly beforeLoad?: Promise<void>;
   /** She is in and drawn, the loading card gone: the page may fetch the rest of the room ahead of need. */
   readonly onReady?: () => void;
+  /**
+   * A character loaded from the Library is dressed ('done'), or is still not dressed `LOAD_REPORT_WAIT_MS` on ('late', then
+   * 'done' if she is after all: `characterReport.ts`): what was asked, what she wears and what could not be put on. Also on the Library's status line (`data-report`, `data-report-state`)
+   * and as the event `CHARACTER_LOADED_EVENT` from it, for a game that runs the room hidden.
+   */
+  readonly onCharacterLoaded?: (report: CharacterLoadReport) => void;
 }
 
 export type SarahLabWire = (ctx: SceneContext) => SarahLabHooks;
@@ -1677,6 +1689,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   // ...and in his fabrics, put on as her outfit is dressed the first time
   let pendingClothes: Omit<SavedClothes, 'outfit'> | null = opening ? (({ outfit: _name, ...rest }) => rest)(opening.clothes) : null;
   let characters: CharacterPanel | null = null;
+  /** The last character loaded from the Library: what she asked for and, once she is dressed, what she wears (`characterReport.ts`). */
+  let loadReport: CharacterLoadReport | null = null, loadReportAt = 0, loadEarly: readonly string[] = [];
   let spritePanel: SpriteExportPanel | null = null;
   // the outfit editor's SAVE workspace, and where the clothes going on now came from (a character, a shared outfit, a
   // new one); null is the built-in outfit itself
@@ -3474,6 +3488,51 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     }
     refresh();
   }
+  /**
+   * A CHARACTER'S LOAD REPORT (Joshua, 2026-11-28, of his Kimberly loaded by PocketForge in the room's bikini: "it's like
+   * it's not reading the stats in the ZIP correctly"). What this builder has of her save is told before she is put on
+   * (`loadProblems`); once the room has her dressed (`stepLoadReport`) what she wears is set against what she asked for.
+   */
+  const builderKnows: BuilderKnows = {
+    model: (id) => SARAH_LAB_MODELS.some((m) => m.id === id),
+    outfit: (name, model) => {
+      const i = outfitNamed(name);
+      if (i < 0) return 'unknown';
+      const his = isMaleModel(model ?? SARAH_LAB_MODELS[modelIndex].id);
+      return OUTFITS[i].name === 'none' || offeredOutfits([...GARMENTS, ...RECOVERED_SHIRTS], his).includes(i) ? 'yes' : 'not-on-model';
+    },
+    template: (id) => COVERAGE_TEMPLATES.some((t) => t.id === id),
+    hair: (id, model) => !!hairStyle(id, isMaleModel(model ?? SARAH_LAB_MODELS[modelIndex].id)),
+  };
+  function beginLoadReport(save: CharacterSave, from: CharacterBook): readonly string[] {
+    const problems = loadEarly = loadProblems(from, save, builderKnows);
+    loadReport = { name: save.name, state: 'loading', ok: false, asked: askedOf(from, save), worn: null, problems, seconds: 0 };
+    loadReportAt = performance.now();
+    sayReport();
+    return problems;
+  }
+  function sayReport(): void {
+    if (loadReport && characters) characters.say(reportLine(loadReport), { report: JSON.stringify(loadReport), reportState: loadReport.state });
+  }
+  /**
+   * Each frame while a character is being put on: once the room has her dressed her report is done. Not dressed
+   * `LOAD_REPORT_WAIT_MS` on, it is sent as 'late', saying what the room still waits for, and done once she is.
+   */
+  function stepLoadReport(): void {
+    const r = loadReport;
+    if (!r || r.state === 'done') return;
+    const waited = performance.now() - loadReportAt;
+    const dressed = loaded && !failed && model?.visible === true && !holdOpen && wantedOutfit === null && pendingClothes === null && dressedWaits() === '';
+    if (!dressed && (r.state === 'late' || waited < LOAD_REPORT_WAIT_MS)) return;
+    const worn: LoadWorn = { model: SARAH_LAB_MODELS[modelIndex].id, outfit: OUTFITS[outfit]?.name ?? String(outfit), pieces: piecesOf(fabric ? fabric.clothes() : null), hair: hairWorn };
+    const late = dressed ? [] : [`the room was still waiting for ${failed ? 'a file that did not load' : pendingClothes ? 'her clothes to go on' : dressedWaits() || 'her clothes'} after ${Math.round(waited / 1000)} s`];
+    const now = (n: string) => { const i = outfitNamed(n); return i >= 0 ? OUTFITS[i].name : n; };
+    const problems = [...loadEarly, ...late, ...dressedProblems(r.asked, worn, now)];
+    loadReport = { ...r, state: dressed ? 'done' : 'late', ok: dressed && problems.length === 0, worn, problems, seconds: Math.round(waited) / 1000 };
+    sayReport();
+    hooks.onCharacterLoaded?.(loadReport);
+    characters?.status.dispatchEvent(new CustomEvent(CHARACTER_LOADED_EVENT, { detail: loadReport, bubbles: true }));
+  }
   /** Put saved clothes on her: their outfit first if it is another, then every piece as saved. */
   function putOnSaved(saved: SavedClothes, from: string | null, source: OutfitSource): void {
     wornFrom = from;
@@ -4416,6 +4475,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       },
       putOnClothes: (saved, from, character) => putOnSaved(saved, from, { kind: 'personal', name: character }),
       thumbnail: () => thumbnail(),
+      loading: (save, from) => beginLoadReport(save, from),
       pictures: async (ids) => (await Promise.all(ids.map((id) => readPicture(id)))).filter((p): p is NonNullable<typeof p> => !!p).map((p) => ({ id: p.id, type: p.type, bytes: p.bytes })),
       keepPictures: async (pics) => { for (const p of pics) await keepPicture('imported', p.type, p.bytes); },
       download: (name, type, data) => {
@@ -11981,6 +12041,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // numbers themselves as base64 Float32 -- to read what a pixel of her is told (a limb's flag, her slip) offline
         // (a probe's) her skeleton as laid in her, and her bare feet's field over it, as base64 Float32s: to tell that a
         // change to how it is laid leaves it as it was, and how long the laying took
+        // (a probe's) the last character loaded from the Library: what she asked for, what she wears, what was not put on
+        characterReport: () => loadReport,
         skeletonLaid: () => {
           if (!skeletonV2) return null;
           const b64 = (a: ArrayLike<number>) => { const out = Float32Array.from(a), bytes = new Uint8Array(out.buffer); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
@@ -12616,6 +12678,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         else { holdOpen = false; if (cover) cover.style.display = 'none'; meter.ready(); hooks.onReady?.(); settings?.refresh(); }
       }
       for (let k = frameWaiters.length - 1; k >= 0; k--) if (--frameWaiters[k].left <= 0) frameWaiters.splice(k, 1)[0].done();
+      stepLoadReport();
       if (card) {
         const covered = `${Math.round(studio?.stage.bottom.getBoundingClientRect().height ?? 0) + 10}px`;
         if (card.element.style.getPropertyValue(LOADING_COVERED_VAR) !== covered) card.element.style.setProperty(LOADING_COVERED_VAR, covered);
