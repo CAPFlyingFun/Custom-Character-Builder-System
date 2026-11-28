@@ -1714,9 +1714,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   (Taubin, 10 rounds, over what moved), and her surface's own facing is given where it moved. A side is let slide while
   2% of the points near its armpit are past twice (`gate`). All GAME TUNING but the armpits' tops, MEASURED on the body
   files (hers 11 cm under her shoulder joints and 2 to 3 cm in, his 15).
-  - Laid at once for another pose of the library; anything else -- the builder's pose, a clip stopped on a moment, her
-    belly or her shape dragged -- once it rests 0.4 s (`ARMPIT_SETTLE_MS`), keeping what was laid till then (a working
-    out is half a second and more); not while a clip plays; taken off out of the library. The probe's `armpits(on, tune)` (`ArmpitTune`: `normals`, `even`) says what it found.
+  - Laid at once for another pose of the library; anything else -- the builder's pose, her belly or her shape dragged --
+    once it rests 0.4 s (`ARMPIT_SETTLE_MS`), keeping what was laid till then (a working out is half a second and
+    more); never on a clip's moment, played or scrubbed (a field worked out for one moment is wrong for the next: a
+    sprite sheet photographs a clip a moment a frame, and its poses with it); taken off out of the library. The probe's `armpits(on, tune)` (`ArmpitTune`: `normals`, `even`) says what it found.
   - HER BIND'S INVERSE IS NOT HER BIND INVERTED (MEASURED 2026-11-28: her mesh's `bindMatrixInverse` is a scale of 0.01
     and an offset where her `bindMatrix` is the identity): a joint at rest is read through `bindMatrix` inverted, as
     the room reads every joint -- through `bindMatrixInverse` her shoulders lay 3 mm apart at her waist's height.

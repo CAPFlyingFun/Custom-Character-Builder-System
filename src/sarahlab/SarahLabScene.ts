@@ -7687,8 +7687,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * HER ARMPITS' SKIN LET SLIDE ALONG HER IN A HELD POSE OF THE LIBRARY (armpitRelax.ts; Joshua, 2026-11-28, of HAND BEHIND
    * HEAD: "the underside of her arm looks distorted"): made for the body she has (hers, or his), worked out again when her
    * pose, her size or her shape changes -- at once for another pose of the library, once anything else (the builder's
-   * pose, a clip stopped on a moment, her belly or her shape dragged) has rested `ARMPIT_SETTLE_MS`; not while a clip
-   * plays (it moves her a little at a time). The probe's `armpits(false)` takes it off.
+   * pose, her belly or her shape dragged) has rested `ARMPIT_SETTLE_MS`; not on a clip's moment, played or scrubbed (it
+   * moves her a little at a time). The probe's `armpits(false)` takes it off.
    */
   let armpits: { mesh: THREE.SkinnedMesh; relax: ArmpitRelax } | null = null, armpitFor = '', armpitWant = '', armpitSince = 0, armpitLast: ArmpitRelaxResult | null = null, armpitsOn = true, armpitTune: ArmpitTune = {}, armpitPose = '';
   const ARMPIT_SETTLE_MS = 400;
@@ -7767,16 +7767,18 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   function keepArmpits(): void {
     if (!armpits || !model) return;
     const sb = shaped.find((x) => x.mesh === armpits!.mesh); if (!sb) return;
-    const spec = libraryNow(), playing = libraryId === CLIP_ID && !!clipNow?.playing;
-    const want = armpitsOn && !!spec && !playing;
+    // (not a clip's moment, played or scrubbed: it moves her a little at a time, and a sprite sheet photographs it a
+    // moment a frame -- a field worked out for one moment is wrong for the next)
+    const spec = libraryNow();
+    const want = armpitsOn && !!spec && libraryId !== CLIP_ID;
     const mine = (k: string) => k.startsWith(ARMPIT_RELAX_FIELD);
     const shapeKey = sb.fields.last.split('|').filter((k) => !mine(k)).join('|');
-    // (the builder's pose and a clip's moment by their numbers, a tenth of a degree; a pose of the library by its name)
-    const what = !spec ? '' : libraryId === DRAFT_ID || libraryId === CLIP_ID ? JSON.stringify({ a: spec.angles, b: spec.body }, (_k, x) => (typeof x === 'number' ? Math.round(x * 10) / 10 : x)) : libraryId;
+    // (the builder's pose by its numbers, a tenth of a degree; a pose of the library by its name)
+    const what = !spec ? '' : libraryId === DRAFT_ID ? JSON.stringify({ a: spec.angles, b: spec.body }, (_k, x) => (typeof x === 'number' ? Math.round(x * 10) / 10 : x)) : libraryId;
     const sig = want ? `${libraryId}|${what}|${Math.round(bump)}|${shapeKey}` : '';
     if (sig === armpitFor) { armpitWant = sig; return; }
-    // (a change that is not another pose chosen -- the builder's sliders, a clip scrubbed, her belly or her shape dragged
-    // -- waits until it rests, keeping what was laid: a working out is half a second and more)
+    // (a change that is not another pose chosen -- the builder's sliders, her belly or her shape dragged -- waits until it
+    // rests, keeping what was laid: a working out is half a second and more)
     if (want && libraryId === armpitPose && sb.fields.fields.has(ARMPIT_RELAX_FIELD)) {
       const now = performance.now();
       if (sig !== armpitWant) { armpitWant = sig; armpitSince = now; return; }
