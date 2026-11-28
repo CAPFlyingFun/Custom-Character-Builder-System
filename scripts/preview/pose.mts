@@ -34,7 +34,7 @@ import { POSES } from '../../src/data/poses';
 
 const option = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const flag = (name: string) => process.argv.includes(`--${name}`);
-const FILES = { female: 'public/models/sarah-v2-body-slim.glb', male: 'public/models/male-base.glb' } as const;
+const FILES = { female: process.env.POSE_FEMALE_FILE ?? 'public/models/sarah-v2-body-slim.glb', male: process.env.POSE_MALE_FILE ?? 'public/models/male-base.glb' } as const;
 
 type V = [number, number, number];
 type Body = Awaited<ReturnType<typeof loadPosable>>;

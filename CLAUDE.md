@@ -1695,6 +1695,44 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `tests/poseBuilderPanel.test.ts`; the preview `--sheet core --check-only`; then the room: the poses changed, and the
   builder by real touches on a phone-sized page.
 
+## Her armpits in a held pose
+
+- **IN A HELD POSE OF THE LIBRARY HER ARMPITS' SKIN SLIDES ALONG HER** (Joshua, 2026-11-28, of HAND BEHIND HEAD: "the
+  underside of her arm looks distorted, but apparently is the texture… it could also be the arm itself, so check arm and
+  texture before continuing with more"). IT IS HER ARM: MEASURED on her body file posed by the library
+  (`scripts/preview/pose.mts`), her raised arm stretches edges of her skin within 10 cm of its armpit up to 28 times
+  their length (half the points there past twice) and folds it over itself (699 folds within 25 cm of her shoulder, 66
+  standing) -- her side lock (`scripts/sarahV2SideLock.mjs`) holds her trunk still under her armpit, so the stretch is
+  all in a few rows; her skin's picture is laid on her triangles and draws stretched where they are. Not that pose
+  alone: by the same reading CHILD'S POSE 53%, ALL FOURS 25%, PHONE AT EAR's raised side 26%, HANDS ON HIPS 22%, the
+  seated poses 7 to 10%; NEUTRAL, TEXTING and WALKING under 1.5%.
+- So (`sarahlab/armpitRelax.ts` on the pure `actor/skinRelax.ts`; the room's `keepArmpits`, field `shape:armpitRelax`,
+  one of `POSE_SHAPE_FIELDS`): round each armpit (all of it within 10 cm of its top, none past 18 at rest) the folds
+  the pose made are ironed out -- her own creases, standing, are left (`FOLD_OWN`: else the crease under her breasts
+  was ironed flat in the seated poses) --, her skin slides ALONG ITSELF toward edges no longer than 1.3 of their own
+  lengths and no shorter than 0.7 (`slack`: a mild squeeze of her bent back is not chased), is ironed again and evened
+  (Taubin, 10 rounds, over what moved), and her surface's own facing is given where it moved. A side is let slide while
+  2% of the points near its armpit are past twice (`gate`). All GAME TUNING but the armpits' tops, MEASURED on the body
+  files (hers 11 cm under her shoulder joints and 2 to 3 cm in, his 15).
+  - Laid at once for another pose of the library; anything else -- the builder's pose, a clip stopped on a moment, her
+    belly or her shape dragged -- once it rests 0.4 s (`ARMPIT_SETTLE_MS`), keeping what was laid till then (a working
+    out is half a second and more); not while a clip plays; taken off out of the library. The probe's `armpits(on, tune)` (`ArmpitTune`: `normals`, `even`) says what it found.
+  - HER BIND'S INVERSE IS NOT HER BIND INVERTED (MEASURED 2026-11-28: her mesh's `bindMatrixInverse` is a scale of 0.01
+    and an offset where her `bindMatrix` is the identity): a joint at rest is read through `bindMatrix` inverted, as
+    the room reads every joint -- through `bindMatrixInverse` her shoulders lay 3 mm apart at her waist's height.
+- MEASURED in the room 2026-11-28 (light skin, 1x, her belly at 0%): HAND BEHIND HEAD her raised side on (51%), its
+  pose's folds 962 to 29, a point moved 10.6 cm at the most, 0.45 to 0.6 s on the build machine; at her 100% the same;
+  CHILD'S POSE both sides (55% and 54%), 2,488 to 92, 0.8 to 1.1 s; ALL FOURS 26% a side; HANDS ON HIPS 22%; PHONE AT
+  EAR its raised side; NEUTRAL and TEXTING nothing laid. HIM, HAND BEHIND HEAD: 34%, 1,320 to 34, 13.8 cm, 1.1 s.
+  PICTURED in her bikini: HAND BEHIND HEAD from her front three-quarter and from under her arm, the streaks under her arm
+  gone and her top's strap under her arm running round her side (it went into her skin); CHILD'S POSE from her side, the fold out of her
+  armpit gone.
+- NOT RIGHT YET, AND NAMED: in CHILD'S POSE (her arms over her head, 153 degrees) the skin drawn into her armpit meets in
+  a pucker where her arm joins her side, a small grey nub at its middle; a few folds stay (29 to 92); NOT MEASURED on a
+  phone (a pose chosen there waits about a second, as a birth position's fields do).
+- After anything changes it: `tests/skinRelax.test.ts`; then the room: HAND BEHIND HEAD and CHILD'S POSE in her bikini,
+  from under her arm, `armpits()` on and off, and him.
+
 ## Her skeleton and her bare feet, laid a slice at a time
 
 - **SNEAKERS · OFF LAYS HER SKELETON AND FITS HER BARE FEET OVER IT, AND THE ROOM GOES ON DRAWING** (a fault Joshua found,
