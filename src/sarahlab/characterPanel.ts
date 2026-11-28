@@ -234,7 +234,7 @@ export function characterPanel(hooks: CharacterPanelHooks): CharacterPanel {
     list,
     empty,
     heading('SHARED OUTFITS are saved and worn in OUTFIT'),
-    heading('FILE · characters and shared outfits (.json, or .zip with your pictures)'),
+    heading('FILE · characters and shared outfits (.zip, with each written out FOR GAMES; or .json)'),
     row(button('EXPORT…', CHARACTER_ACTION.export, openChooser),
       button('IMPORT', CHARACTER_ACTION.import, () => file.click())),
     chooser,
