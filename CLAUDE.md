@@ -2812,6 +2812,15 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     86 to 87 cm from the floor, over his shorts' waistband; no error on the page.
   - NOT DONE: his tee in his poses (squat, seated, walking) looked at; its sleeves stand a little off his arms (the
     draft's ease is hers); a cuff's edge at the long sleeve's wrist.
+- **HIS NIPPLES AND NAVEL ARE FOUND WHERE THEY ARE** (a fault found 2026-11-29, fixed in v0.9.83): BREAST and NAVEL DETAIL
+  soften a nipple and the navel under paint where `bodyDetail.ts` finds them, and on him it found a point of each pec 4 to 5
+  cm in from his nipple and 2 cm under it (his nipples are lower on his trunk than `NIPPLE_WINDOW` looks, 0.55 of it), and
+  his navel 14 cm over it, between his upper abs (the deepest dip down his belly's middle) -- his nipples showed whole
+  through a painted shirt. Now his nipples are each side's strongest bump over the plane of the skin round it, on skin
+  facing his front (`nippleWay` 'ring', `NIPPLE_RING`; by the ring alone it found the fold in front of each armpit), and
+  his navel is the floor of its hollow as `MALE_BELLY` has it (the room's `navelHint`). MEASURED in the room: his nipples
+  at (0.1205, 1.2379, 0.1035) and (-0.1054, 1.2366, 0.1032) m, his navel at (0.0087, 1.0437, 0.1132); his painted tee
+  pictured, his nipples softened. Hers are found as before. `tests/nippleRing.test.ts`.
 - NOT DONE: his own pelvis bone; true briefs; loose shorts and trousers;
   RECLINE floats (her bed is not drawn either); his NAVEL setting kept in a save.
 - After anything changes him: `tests/maleBase.test.ts`, `tests/maleBelly.test.ts`, `tests/sarahBase.test.ts`; then the room:
