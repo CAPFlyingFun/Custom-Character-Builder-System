@@ -233,6 +233,8 @@ export interface FabricHooks {
   regions(): BodyMap | null;
   /** The vertex her navel morph moves most, if she has one: where her navel is. */
   navelHint(): number | undefined;
+  /** How her nipples are found (`bodyDetail.ts` `nippleWay`): absent, 'apex' (hers). */
+  nippleWay?(): 'apex' | 'ring';
   /** A vertex at the middle of her vulva, if the room knows it: what AUTO's VULVA DETAIL reads the paint at. */
   vulvaHint?(): number | undefined;
   /** Her shape needs applying again (the navel's softening under paint changed). */
@@ -1900,7 +1902,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       // the softening needs her detail stored and her map; it acts only where paint is, so an unpainted body is untouched
       if (p && [0, 1, 2].some((i) => p.has(i))) {
         const map = regionMap();
-        if (map) { ensureRest(body.geometry as THREE.BufferGeometry, hooks.rest(body)); p.prepareDetail(map, hooks.navelHint()); }
+        if (map) { ensureRest(body.geometry as THREE.BufferGeometry, hooks.rest(body)); p.prepareDetail(map, hooks.navelHint(), hooks.nippleWay?.()); }
         setDetailKeep(body, material, details.map((_, i) => keepOf(i)), { layers: PAINT_LAYER_COUNT, rest: hooks.rest(body) });
       }
       // the navel's own flattening morph follows the paint over it (the scene re-shapes her when it changes)

@@ -5020,7 +5020,23 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       skinTriangles: (mesh) => skinTrianglesOf(mesh),
       // the middle of her vulva: a vertex of her own skin at its split's middle (her rebuilt area reads its paint there)
       vulvaHint: () => { if (!vulva) return undefined; const b2 = vulva.bake; let best = -1, bd = Infinity; for (let p2 = 0; p2 < b2.count; p2++) if (b2.ring[p2] === 0) { const d2 = Math.abs(b2.flat[p2 * 2 + 1] - b2.split.mid); if (d2 < bd) { bd = d2; best = p2; } } return best >= 0 ? b2.src[best * 3] : undefined; },
+      // (his nipples by the skin round each: hers by her breasts' apexes, as they always were -- bodyDetail.ts `nippleWay`)
+      nippleWay: () => (isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'ring' : 'apex'),
       navelHint: () => {
+        // HIS navel: the floor of its hollow, MEASURED on his file (maleBelly.ts) -- he has none of her navel's morphs, and
+        // the deepest dip down his belly's middle is a groove between his abs (a fault found 2026-11-29: it was read 14 cm
+        // over his navel, between his upper abs)
+        if (isMaleModel(SARAH_LAB_MODELS[modelIndex].id)) {
+          const body = skinned.find(m => !!m.geometry.getAttribute('_cloth_cover')), fields = body ? shaped.find((x) => x.mesh === body)?.fields : undefined;
+          const P = fields?.basePos;
+          if (!P) return undefined;
+          let best = -1, deepest = Infinity;
+          for (let i = 0; i < P.length / 3; i++) {
+            if (Math.abs(P[i * 3] - MALE_BELLY.midX) > MALE_BELLY.navelRadius * 0.5 || Math.abs(P[i * 3 + 1] - MALE_BELLY.navelY) > MALE_BELLY.navelRadius * 0.5 || P[i * 3 + 2] < MALE_BELLY.middleZ) continue;
+            if (P[i * 3 + 2] < deepest) { deepest = P[i * 3 + 2]; best = i; }
+          }
+          return best >= 0 ? best : undefined;
+        }
         // her navel: the vertex her own navel morphs move most
         const body = skinned.find(m => !!m.geometry.getAttribute('_cloth_cover'));
         const dict = body?.morphTargetDictionary, targets = body?.geometry.morphAttributes.position;
