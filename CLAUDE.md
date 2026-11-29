@@ -275,8 +275,12 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     laid and baked (her 0%): there it is its own facing to the bit (its pictures are baked to that facing), and wherever she
     is shaped another way -- her belly, her pose's smoothings, her build -- it turns as she turns. MEASURED, the turns: under
     her breasts and over her bump p50 1.4 degrees, p95 12.9 on the 20k (2.6 and 14.3 on the 8k); the large ones at a finger's
-    closed side and her ears (179 at the most), where nothing of hers turns. Its FILE's facing is the same (hers at her file's
-    100% turned by it; its shapes' turns of facing hers carried); a link before 'GSL3' is followed over its own triangles.
+    closed side and her ears (179 at the most), where nothing of hers turns -- and WHERE THE TURN IS GREAT ITS OWN FACING IS
+    KEPT (`TURN_OWN`: from 35 degrees, all of it by 60; 127 places of the 8k, 167 of the 20k). HER FACING IS READ WITHOUT
+    HER FOLDS' REPAIR (bodyCrease.ts `laidNormals`: the repair turns a few of her triangles, and carried to its coarser
+    triangles it drew specks along the underside of each breast at her 0% belly -- pictured, with the repair on and off).
+    Its FILE's facing is the same (hers at her file's 100% turned by it; its shapes' turns of facing hers carried); a link
+    before 'GSL3' is followed over its own triangles. The probe's `gameSkinTurns(on)` switches it.
   - AND IT IS SIZED BY HER CURVATURE AT HER 100%, 150% AND 200% AS WELL (`BELLY_SIZED`): where her belly's shapes move her 2 mm
     and more (her navel left out: the room lays it afresh), the tightest of her four shapes' curvature sizes it -- finer along
     the crease her bump makes (3,228 places tighter by 40% and more; its base edge 29.4 mm to 29.6 for the 8k).
@@ -321,8 +325,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   on her full skin; her lower belly, her opening and her seat standing on both; a hand on both; RECLINE at her 73% and a
   birth there (78 s, crowning) on both and on her full skin; SQUAT on the 8k. No error on the page.
 - NOT RIGHT YET, AND NAMED: under her breasts the game skins' shadow is a little crisper at its edge than her own skin's
-  (their triangles, not their pictures); at her 100% belly a soft line where her bump meets her breasts on both (laid at
-  0%, they span that crease coarsely); the 8k's fingers are coarse; the region round her opening shows as a change of tone
+  (their triangles, not their pictures); along that crease at her 100% and 200% the 8k's outline is a little uneven (its
+  triangles); the 8k's fingers are coarse; the region round her opening shows as a change of tone
   where her own skin and the game skin meet -- faintly at the top of her cleft standing, in patches on her inner thighs in
   RECLINE, more on the 8k (its picture half her picture's sharpness); painted clothes are not drawn on a game skin
   (Phase C).
