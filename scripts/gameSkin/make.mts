@@ -359,7 +359,11 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   };
   // (her pictures read off her own triangles alone: a finger's closing triangles run across her picture's pieces --
   // fingerFills.ts -- and a pixel over one is coloured from the skin of the finger beside it)
-  const baked = bake({ surface: drawn.bakeSurface, index: drawn.bakeIndex, pos: herRest, normal: herNormal, uv: body.uv, keep: drawn.keep }, { pos: R.pos, normal: R.normal, tangent, uv, index }, pics, side);
+  // (her body alone gives up her shape's detail where the game skin spans a fold: her face's, her hands' and her feet's
+  // hollows are kept -- the game skin is finest there)
+  const span = new Float32Array(body.rest.length / 3);
+  for (let v = 0; v < span.length; v++) span[v] = part[w.placeOf[v]] === PART.body ? 1 : 0;
+  const baked = bake({ surface: drawn.bakeSurface, index: drawn.bakeIndex, pos: herRest, normal: herNormal, uv: body.uv, keep: drawn.keep, span }, { pos: R.pos, normal: R.normal, tangent, uv, index }, pics, side);
   console.log(`  baked at ${side}: her skin under each pixel p50 ${baked.offMm[0]} mm, p95 ${baked.offMm[1]}, most ${baked.offMm[2]}`);
   const png = (d: Uint8Array) => sharp(Buffer.from(d), { raw: { width: side, height: side, channels: 4 } }).removeAlpha().png({ compressionLevel: 9 }).toBuffer();
   const webp = (d: Uint8Array) => sharp(Buffer.from(d), { raw: { width: side, height: side, channels: 4 } }).removeAlpha().webp({ quality: 92 }).toBuffer();

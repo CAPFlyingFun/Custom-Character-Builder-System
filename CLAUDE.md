@@ -239,7 +239,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - ITS PICTURE'S LAYOUT by xatlas, its pictures BAKED from hers (`bake.ts`: her EVEN colour, her roughness, her own
     height, her normal map with her shape's detail written in its own tangent frame -- 1024 px for 8k, 2048 for 20k), but
     where her belly's and her navel's shapes move her more than 3 mm her SHAPE's detail is given up and only her normal
-    map's kept (`FullSkin.keep`): her file's 100% navel and the crease under its bump were drawn on it at her 0% belly.
+    map's kept (`FullSkin.keep`): her file's 100% navel and the crease under its bump were drawn on it at her 0% belly; and
+    on her body where the game skin stands more than 1.5 mm OUT of her skin, spanning a fold of hers (`FullSkin.span`,
+    `BAKE`): the crease under her breasts in her file's 100% shape drew a dashed dark line along each breast's underside.
   - ITS FILE: her file with her body's numbers carried over (her bones' weights, her cover, her 43 shapes and `shape:nipples`
     -- nippleShape.ts), quantised and meshopt-packed: 1.8 MB and 4.2 MB.
   - ITS LINK (`link.ts` `encodeLink`, 'GSL2'): each point drawn, its place; each place, three points of her FILE, its
@@ -258,6 +260,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   close on her face, a hand and her navel, at 100 and 200%, squatting and reclining; her nipples at 0, 100 and 200%; her
   navel at NAVEL -100, 0 and +100 at 0% and at 200% -- an innie, her dimple, an outie and her outie at 200% on all three
   (round her navel, none of the game skin's triangles folded; its places within 4.3 mm of a point of hers).
+- NOT RIGHT YET, AND NAMED: a thin darker line still along each breast's underside on both game skins at her 0% belly (her
+  file's crease there, which they span: its colour; wanted, the game skin laid and baked on her shape at 0%); the 8k's
+  fingers are coarse, a lighter patch on a finger's side where the room closes it; in SQUAT and RECLINE her opening is the
+  room's own rebuilt patch on her full skin, and the game skins are closed there (Phase B).
 - NOT DONE: a GAME BODY switch in the room, and births on both (Phase B); the dressed .glb (Phase C); the male's.
 - After anything changes it: `tests/gameSkin.test.ts`; then the generator, and the room: the three skins side by side.
 

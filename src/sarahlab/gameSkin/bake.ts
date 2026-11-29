@@ -62,6 +62,9 @@ export function tangents(pos: ArrayLike<number>, normal: ArrayLike<number>, uv: 
   return out;
 }
 
+/** Where the game skin spans a fold of hers, her shape's detail given up (metres out of her skin; GAME TUNING). */
+export const BAKE = Object.freeze({ spanFrom: 0.0015, spanTo: 0.004 });
+
 export interface FullSkin {
   /** Her surface, welded (`weld.ts`), to stand on; and her file's own points' numbers by her file's triangles. */
   readonly surface: SurfaceGrid;
@@ -77,6 +80,8 @@ export interface FullSkin {
    * dimple and none), and only her normal map's own detail is laid there, on the game skin's facing.
    */
   readonly keep?: ArrayLike<number>;
+  /** Where (1) the game skin spanning a fold of hers gives up her shape's detail (`BAKE.span*`); none where not said. */
+  readonly span?: ArrayLike<number>;
 }
 
 export interface GameMesh {
@@ -166,7 +171,13 @@ export function bake(full: FullSkin, game: GameMesh, pictures: { colour: Picture
       let ol = Math.hypot(ox, oy, oz) || 1; ox /= ol; oy /= ol; oz /= ol;
       // (her shape's own part of it given up where she is reshaped: her facing turned from her surface's onto the game
       // skin's, her normal map's detail kept)
-      const keep = F.keep ? hit.u * F.keep[i] + hit.v * F.keep[j] + hit.w * F.keep[k] : 1;
+      let keep = F.keep ? hit.u * F.keep[i] + hit.v * F.keep[j] + hit.w * F.keep[k] : 1;
+      // (and where the game skin stands OUT of her skin -- spanning a fold of hers, the crease under her breasts in her
+      // file's 100% shape: her fold's walls under it face every way, and the fold opens as she changes -- MEASURED
+      // 2026-11-28, a dashed dark line along the underside of each breast on both game skins at her 0% belly)
+      const out = (pt[0] - hit.x) * hn[0] + (pt[1] - hit.y) * hn[1] + (pt[2] - hit.z) * hn[2];
+      const spans = F.span ? hit.u * F.span[i] + hit.v * F.span[j] + hit.w * F.span[k] : 0;
+      if (spans > 0 && out > BAKE.spanFrom) { const t = Math.min(1, (out - BAKE.spanFrom) / (BAKE.spanTo - BAKE.spanFrom)); keep *= 1 - spans * t * t * (3 - 2 * t); }
       if (keep < 1) {
         const vx = hn[1] * nn[2] - hn[2] * nn[1], vy = hn[2] * nn[0] - hn[0] * nn[2], vz = hn[0] * nn[1] - hn[1] * nn[0], c = hn[0] * nn[0] + hn[1] * nn[1] + hn[2] * nn[2];
         if (c > -0.9) {
