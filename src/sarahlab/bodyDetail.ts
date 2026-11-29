@@ -60,18 +60,21 @@ export interface DetailInput {
 /**
  * 'ring' (the male base model's nipples, MEASURED 2026-11-29 on his body file: each a bump 9.2 mm over the plane fitted
  * to the skin 1.5 to 3 cm round it, at (0.122, 1.241, 0.104) and (-0.109, 1.236, 0.101) metres): where it is looked for --
- * out from his midline and up his trunk (as `NIPPLE_WINDOW`) -- and the ring the plane is fitted to (of his trunk).
+ * out from his midline and up his trunk (as `NIPPLE_WINDOW`), facing his front by `facing` at least (a first build looked
+ * on his sides as well, and found the fold in front of each armpit: MEASURED in the room, 6 and 8 cm out from his nipples)
+ * -- and the ring the plane is fitted to (of his trunk).
  */
-export const NIPPLE_RING = Object.freeze({ across: [0.3, 0.95] as const, trunk: [0.42, 0.85] as const, ring: [0.027, 0.054] as const, least: 0.004 });
+export const NIPPLE_RING = Object.freeze({ across: [0.3, 0.85] as const, trunk: [0.42, 0.85] as const, ring: [0.027, 0.054] as const, least: 0.004, facing: 0.7 });
 
 /** 'ring': each side's strongest bump over the plane of the skin round it (-1 where none stands `least` of the trunk). */
-export function nipplesByRing(map: BodyMap, P: ArrayLike<number>, trunkLength: number): [number, number] {
+export function nipplesByRing(map: BodyMap, P: ArrayLike<number>, N: ArrayLike<number>, trunkLength: number): [number, number] {
   const n = map.region.length, id = (v: number) => BODY_REGIONS[map.region[v] - 1]?.id ?? '';
   const inside: number[] = [];
   for (let v = 0; v < n; v++) {
     const r = id(v);
     if ((r !== 'chest' && r !== 'belly') || map.front[v] <= 0) continue;
     if (map.across[v] < NIPPLE_RING.across[0] || map.across[v] > NIPPLE_RING.across[1] || map.trunk[v] < NIPPLE_RING.trunk[0] || map.trunk[v] > NIPPLE_RING.trunk[1]) continue;
+    if (N[v * 3 + 2] * map.facing < NIPPLE_RING.facing) continue;
     inside.push(v);
   }
   const r0 = NIPPLE_RING.ring[0] * trunkLength, r1 = NIPPLE_RING.ring[1] * trunkLength, grid = new PointGrid(P, r1, inside);
@@ -155,7 +158,7 @@ export function bodyDetail(input: DetailInput): Detail {
   const nipples: [number, number] = [-1, -1], best = [-Infinity, -Infinity];
   let navel = input.navelHint ?? -1, deepest = Infinity;
   // (the male base model's: by the ring, `nipplesByRing`)
-  const byRing = input.nippleWay === 'ring' ? nipplesByRing(map, P, trunkLength) : null;
+  const byRing = input.nippleWay === 'ring' ? nipplesByRing(map, P, N, trunkLength) : null;
   // each breast's most forward point in the window: the nipple is the strongest bump close to it
   const inWindow = (v: number) => id(v) === 'chest' && map.front[v] > 0 && map.across[v] >= NIPPLE_WINDOW.across[0] && map.across[v] <= NIPPLE_WINDOW.across[1] && map.trunk[v] >= NIPPLE_WINDOW.trunk[0] && map.trunk[v] <= NIPPLE_WINDOW.trunk[1];
   const apex = [-Infinity, -Infinity];
