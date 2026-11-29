@@ -1949,8 +1949,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
      * her morphs' turns of her facing (its facing is hers turned by its own, when its link has its turns: link.ts) */
     placeMorphs: Float32Array[]; added: Float32Array; weighed: string;
     placeMorphNormals: (Float32Array | null)[]; addedNormal: Float32Array;
-    /** her facing's version as last carried to it */
-    normalSeen: number;
+    /** her facing's version as last carried to it, and her facing with her folds' repair taken off (bodyCrease.ts) */
+    normalSeen: number; herNormal: Float32Array | null;
     /** the region round her opening where her own skin and her opening's area are drawn in its place (openingHole.ts), and
      * the area it was worked out for */
     hole: OpeningHole | null; holeFor: VulvaPatch | null;
@@ -2132,7 +2132,19 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     }
     // (its facing hers turned by its own, when its link has its turns -- her facing as the room has shaped it, her pose's
     // smoothings among it: link.ts `turnedFacing`; else worked out over its own triangles)
-    g.follow.follow(her, g.pos, g.nrm, g.added, turned ? { normal: hn!.array as Float32Array, add: g.addedNormal } : null);
+    // (her facing as her shapes alone give it: where her folds' repair is laid (bodyCrease.ts), her normals before it -- a
+    // repair turns a few of her triangles, and carried to its coarser triangles that read as specks along the underside of
+    // each breast at her 0% belly: pictured 2026-11-29)
+    let herN = turned ? (hn!.array as Float32Array) : null;
+    const laidN = turned ? crease.laidNormals(g.her) : null;
+    if (herN && laidN) {
+      if (!g.herNormal || g.herNormal.length !== herN.length) g.herNormal = new Float32Array(herN.length);
+      g.herNormal.set(herN);
+      const V = laidN.vertices, O = laidN.normal, H = g.herNormal;
+      for (let k = 0; k < V.length; k++) { const v = V[k] * 3; H[v] = O[k * 3]; H[v + 1] = O[k * 3 + 1]; H[v + 2] = O[k * 3 + 2]; }
+      herN = H;
+    }
+    g.follow.follow(her, g.pos, g.nrm, g.added, herN ? { normal: herN, add: g.addedNormal } : null);
     // HER POSE'S SMOOTHINGS OF HER FACING (her groin's and her knees' in SQUAT, RECLINE and seated: birthNormals.ts): they turn
     // her facing more than they move her, and its facing worked out on its own triangles did not turn with them -- in RECLINE
     // the 20k shone on the insides of her thighs where her own skin does not (MEASURED 2026-11-29). So what they turn hers by
@@ -2206,7 +2218,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     mesh.castShadow = her.castShadow; mesh.receiveShadow = her.receiveShadow;
     mesh.name = `gameSkin${size}`;
     mesh.visible = true;
-    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '', placeMorphNormals: [], addedNormal: new Float32Array(link.corners.length), normalSeen: -1, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '' };
+    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '', placeMorphNormals: [], addedNormal: new Float32Array(link.corners.length), normalSeen: -1, herNormal: null, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '' };
     stepGameSkin();
     return {
       size, points: n, places: link.corners.length / 3, triangles: gg.index!.count / 3, morphs: gg.morphAttributes.position?.length ?? 0,
