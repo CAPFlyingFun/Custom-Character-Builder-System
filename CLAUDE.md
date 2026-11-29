@@ -407,10 +407,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   leggings) 12,637 points, 6.8 mm, 1.2 s. PICTURED: his painted tee off, AUTO and 0% from his three-quarter -- his abs and
   the lines of his pecs and ribs gone at 0%, his navel and nipples their own; her back under a painted tee, off and AUTO.
   Under his cloth tee it is laid (19,189 points) and the tee lies a little smoother: the cloth bridges most of it already.
-- TWO FAULTS FOUND ON THE WAY, fixed: his nipples and navel were found in the wrong places (`bodyDetail.ts` `nippleWay`
-  'ring', `NIPPLE_RING`; the room's `navelHint` for him from `MALE_BELLY`) -- BREAST DETAIL softened a point of each pec 4 to
-  5 cm from his nipple, and his navel was read 14 cm over it, between his upper abs. MEASURED after: his nipples at
-  (0.1205, 1.2379, 0.1035) and (-0.1054, 1.2366, 0.1032), his navel at (0.0087, 1.0437, 0.1132) m.
+- TWO FAULTS FOUND ON THE WAY, fixed and pushed alone in v0.9.83: VULVA DETAIL read back from a save; his nipples and navel
+  found where they are ("The male base model": HIS NIPPLES AND NAVEL ARE FOUND WHERE THEY ARE) -- the field keeps out of
+  the areas those two say are his.
 - NOT DONE: her back's and his back's own look under a top not tuned; the copy is of the body at rest (her belly and his
   shapes laid on it as they are).
 - The probe's `bodySmooth(on, tune)`, `keep('body', value)`. After anything changes it: `tests/bodySmoothing.test.ts`,
