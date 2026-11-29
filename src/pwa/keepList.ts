@@ -55,6 +55,8 @@ export const NOT_AHEAD: readonly RegExp[] = Object.freeze([
   // full file. And the file her first hairstyle was baked from, which only the story's bake reads now (`hairStyles.ts`:
   // the room wears the toolkit's)
   /^models\/hair\/(male\/)?[a-z0-9-]+-light\.glb$/, /^models\/sarah-v2-hair\.glb$/,
+  // the game skins (gameSkin/, Joshua, 2026-11-28), their links and heights: a game's, and a probe's in the room
+  /^models\/game\//,
   // the Home Screen's own (the browser asks for them when it wants them, without a revision)
   /^icons\//, /^manifest\.webmanifest$/,
 ]);

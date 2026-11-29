@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
+import { remesh } from '../src/sarahlab/gameSkin/remesh';
+import { weld } from '../src/sarahlab/gameSkin/weld';
+import { decodeLink, encodeLink, GameFollow, gameLinkOf, linkValues, linkWeights, vertexNormals, type LinkPoint } from '../src/sarahlab/gameSkin/link';
+import { sample, tangents } from '../src/sarahlab/gameSkin/bake';
+
+/** A unit sphere of `rings` x `segs` (a closed surface, outward winding, its poles single points). */
+function sphere(rings: number, segs: number, r = 1): { pos: number[]; index: number[] } {
+  const pos: number[] = [0, r, 0], index: number[] = [];
+  for (let i = 1; i < rings; i++) for (let j = 0; j < segs; j++) {
+    const th = (Math.PI * i) / rings, ph = (2 * Math.PI * j) / segs;
+    pos.push(r * Math.sin(th) * Math.cos(ph), r * Math.cos(th), r * Math.sin(th) * Math.sin(ph));
+  }
+  pos.push(0, -r, 0);
+  const at = (i: number, j: number) => 1 + (i - 1) * segs + (j % segs), bottom = pos.length / 3 - 1;
+  for (let j = 0; j < segs; j++) index.push(0, at(1, j + 1), at(1, j));
+  for (let i = 1; i < rings - 1; i++) for (let j = 0; j < segs; j++) index.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
+  for (let j = 0; j < segs; j++) index.push(at(rings - 1, j), at(rings - 1, j + 1), bottom);
+  return { pos, index };
+}
+
+describe('the game skin: its surface, its remesh, its link', () => {
+  const S = sphere(24, 48);
+
+  it('finds the closest point of her skin, and keeps to skin that faces its way', () => {
+    const g = new SurfaceGrid(S.pos, S.index);
+    // outward winding: every triangle faces away from the middle
+    for (let t = 0; t < S.index.length / 3; t += 37) {
+      const a = S.index[t * 3] * 3;
+      expect(g.faceNormal[t * 3] * S.pos[a] + g.faceNormal[t * 3 + 1] * S.pos[a + 1] + g.faceNormal[t * 3 + 2] * S.pos[a + 2]).toBeGreaterThan(0);
+    }
+    const hit = g.closest(0, 0, 1.5)!;
+    expect(Math.hypot(hit.x, hit.y, hit.z)).toBeGreaterThan(0.99);
+    expect(hit.z).toBeGreaterThan(0.99);
+    expect(hit.u + hit.v + hit.w).toBeCloseTo(1, 9);
+    // from inside near its front, skin facing (within 18 degrees) toward -z is the far side's only: the nearest of it is
+    // the rim of that cap, never the near side
+    const back = g.closest(0, 0, 0.9, Infinity, [0, 0, -1], 0.95)!;
+    expect(back.z).toBeLessThan(-0.9);
+    expect(g.faceNormal[back.tri * 3 + 2]).toBeLessThan(-0.95);
+    // nothing within a reach that holds none of it
+    expect(g.closest(0, 0, 3, 0.5)).toBeNull();
+  });
+
+  it('remeshes a surface to about the size asked, every point on it', () => {
+    const g = new SurfaceGrid(S.pos, S.index);
+    const out = remesh(S.pos, S.index, { surface: g, sizeAt: () => 0.25, rounds: 6 });
+    const n = out.pos.length / 3;
+    // a sphere's area over an equilateral triangle's of side 0.25, two triangles a point: some 230 points
+    expect(n).toBeGreaterThan(120);
+    expect(n).toBeLessThan(400);
+    for (let p = 0; p < n; p++) expect(Math.hypot(out.pos[p * 3], out.pos[p * 3 + 1], out.pos[p * 3 + 2])).toBeGreaterThan(0.985);
+    // closed: every edge between two triangles
+    const edges = new Map<string, number>();
+    for (let t = 0; t < out.index.length; t += 3) for (let k = 0; k < 3; k++) {
+      const a = out.index[t + k], b = out.index[t + ((k + 1) % 3)], key = a < b ? `${a},${b}` : `${b},${a}`;
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+    expect([...edges.values()].every((c) => c === 2)).toBe(true);
+    expect(out.hits.length).toBe(n);
+  });
+
+  it('welds her copies into one place each, her triangles kept in order', () => {
+    // a square of two triangles drawn with its diagonal's two points doubled
+    const rest = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0], index = [0, 1, 2, 3, 4, 5], normal = Array(18).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0));
+    const w = weld(rest, index, normal);
+    expect(w.pos.length / 3).toBe(4);
+    expect(Array.from(w.index)).toEqual([0, 1, 2, 0, 2, 3]);
+    expect(Array.from(w.placeOf)).toEqual([0, 1, 2, 0, 2, 3]);
+  });
+
+  it('carries her numbers and her bones to each place, its bytes summing to 255', () => {
+    const index = [0, 1, 2];
+    const link: LinkPoint[] = [{ tri: 0, u: 0.5, v: 0.25, w: 0.25 }, { tri: 0, u: 0, v: 0, w: 1 }];
+    expect(Array.from(linkValues(link, index, [0, 0, 0, 4, 0, 0, 0, 8, 0], 3))).toEqual([1, 2, 0, 0, 8, 0]);
+    const joints = [0, 1, 0, 0, 2, 3, 0, 0, 4, 5, 6, 7], weights = [0.5, 0.5, 0, 0, 0.9, 0.1, 0, 0, 0.4, 0.3, 0.2, 0.1];
+    const b = linkWeights(link, index, joints, weights);
+    for (let p = 0; p < 2; p++) expect(b.bytes[p * 4] + b.bytes[p * 4 + 1] + b.bytes[p * 4 + 2] + b.bytes[p * 4 + 3]).toBe(255);
+    // the first place: bones 0 (0.25), 1 (0.25), 2 (0.225) and 4 (0.1) are its four heaviest, 0 and 1 first
+    expect(Array.from(b.joints.slice(0, 4)).sort()).toEqual([0, 1, 2, 4]);
+    expect(Array.from(b.joints.slice(4, 8))).toEqual([4, 5, 6, 7]);
+  });
+
+  it('writes its link as a file and reads it back; follows her points; keeps a doubled edge one facing', () => {
+    // her: two triangles of a square in z = 0; the game skin: the same square, its diagonal's places drawn twice
+    const her = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], herIndex = [0, 1, 2, 0, 2, 3];
+    const hits: LinkPoint[] = [{ tri: 0, u: 1, v: 0, w: 0 }, { tri: 0, u: 0, v: 1, w: 0 }, { tri: 0, u: 0, v: 0, w: 1 }, { tri: 1, u: 0, v: 0, w: 1 }];
+    const placeOf = [0, 1, 2, 0, 2, 3], drawnIndex = [0, 1, 2, 3, 4, 5];
+    const link = gameLinkOf(hits, herIndex, placeOf);
+    const back = decodeLink(encodeLink(link));
+    expect(Array.from(back.placeOf)).toEqual(placeOf);
+    expect(Array.from(back.corners)).toEqual(Array.from(link.corners));
+    expect(Array.from(back.weights)).toEqual(Array.from(link.weights));
+    expect(() => decodeLink(new ArrayBuffer(16))).toThrow();
+    const follow = new GameFollow(back, drawnIndex), pos = new Float32Array(18), nrm = new Float32Array(18);
+    // her square bent along its diagonal: its corner 3 lifted
+    const bent = her.slice(); bent[11] = 1;
+    follow.follow(bent, pos, nrm);
+    expect(Array.from(pos.slice(15, 18))).toEqual([0, 1, 1]);
+    // the diagonal's two copies (drawn 0 and 3, 2 and 4) stand at one place with one facing
+    for (const [a, b] of [[0, 3], [2, 4]]) for (let k = 0; k < 3; k++) { expect(pos[a * 3 + k]).toBe(pos[b * 3 + k]); expect(nrm[a * 3 + k]).toBeCloseTo(nrm[b * 3 + k], 6); }
+    expect(Math.hypot(nrm[0], nrm[1], nrm[2])).toBeCloseTo(1, 6);
+    // the nearest corner's own number, never a blend
+    const out = new Float32Array(6);
+    follow.nearest([10, 11, 12, 13], 1, out);
+    expect(Array.from(out)).toEqual([10, 11, 12, 10, 12, 13]);
+  });
+
+  it('lays a picture and its tangents as glTF has them', () => {
+    const pic = { width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) }, s = new Float64Array(4);
+    sample(pic, 0.5, 0.5, s);
+    expect(s[0]).toBeGreaterThan(0.3); expect(s[0]).toBeLessThan(0.7);
+    // a square in z = 0, u along x and v along y: its tangent +x, its bitangent (N x T) w along +v
+    const t = tangents([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
+    expect(t[0]).toBeCloseTo(1, 5); expect(t[3]).toBe(1);
+    expect(Array.from(vertexNormals([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 1, 2]))).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  });
+});
