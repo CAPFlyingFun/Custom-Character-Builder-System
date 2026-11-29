@@ -2024,6 +2024,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * shape) and `GAME_DRESS.every` ms have passed since the last drawing (GAME TUNING): her colour, and what her paint covers
    * and its roughness, read back and grown past each piece's edges.
    */
+  // (`dilate` rings a 1024 px picture, as many more as its side is larger: the band left along a piece's edge, where her
+  // triangles that run across two pieces are not drawn, is her triangles' width -- MEASURED 2026-11-29, the 20k's at 6 rings
+  // left slivers of its bare picture down the side of her thigh, the 8k's none)
   const GAME_DRESS = Object.freeze({ every: 700, dilate: 6 });
   function stepGameDress(g: NonNullable<typeof gameSkin>): void {
     const d = g.dress;
@@ -2040,8 +2043,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     try {
       if (hg.getAttribute(GAME_DRESS_UV) !== d.uv) hg.setAttribute(GAME_DRESS_UV, d.uv);
       const gl = ctx.renderer.gl;
-      const colour = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: GAME_DRESS.dilate });
-      const cover = bakeUV(gl, g.her, d.size, camera, { channel: 'cover', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: GAME_DRESS.dilate });
+      const colour = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: Math.round((GAME_DRESS.dilate * d.size) / 1024) });
+      const cover = bakeUV(gl, g.her, d.size, camera, { channel: 'cover', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: Math.round((GAME_DRESS.dilate * d.size) / 1024) });
       for (const t of d.textures) t.dispose();
       d.textures = [dressTexture(colour.rgba, d.size, true), dressTexture(cover.rgba, d.size, false)];
       d.uniforms.gameDressMap.value = d.textures[0]; d.uniforms.gameDressCover.value = d.textures[1]; d.uniforms.gameDressOn.value = 1;
