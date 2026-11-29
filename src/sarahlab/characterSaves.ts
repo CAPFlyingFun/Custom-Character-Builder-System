@@ -437,7 +437,10 @@ function readChoice(v: unknown): FabricChoice | null {
 function readDetail(v: unknown): DetailOverride {
   if (!isRecord(v)) return AUTO_DETAIL;
   const one = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : null);
-  return { nipple: one(v.nipple), navel: one(v.navel) };
+  // (VULVA DETAIL was written and never read back: a save loaded in AUTO -- a fault found 2026-11-29, fixed. Kept only
+  // where it is a number, so a save without one reads as it did)
+  const vulva = one(v.vulva);
+  return { nipple: one(v.nipple), navel: one(v.navel), ...(vulva !== null ? { vulva } : {}) };
 }
 function readLayer(v: unknown): SavedLayer | null {
   if (!isRecord(v)) return null;

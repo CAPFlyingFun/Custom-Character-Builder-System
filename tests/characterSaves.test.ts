@@ -128,6 +128,10 @@ describe('character saves', () => {
     expect(back.outfits[0].clothes.detail).toBeUndefined();
     const odd = importBook(JSON.stringify({ version: 1, outfits: [{ name: 'x', clothes: { ...tee(0), detail: { nipple: 7, navel: 'no' } } }] }))!;
     expect(odd.outfits[0].clothes.detail).toEqual({ nipple: 1, navel: null });
+    // VULVA DETAIL comes back too (a fault found 2026-11-29: it was written and dropped as it was read), and none is none
+    const lips = importBook(exportBook(saveInto(EMPTY_BOOK, 'Mia', 'all', body(0), { ...tee(0), detail: { nipple: null, navel: null, vulva: 0.3 } }, 't1')))!;
+    expect((lips.characters[0].clothes as SavedClothes).detail).toEqual({ nipple: null, navel: null, vulva: 0.3 });
+    expect(importBook(JSON.stringify({ version: 1, outfits: [{ name: 'y', clothes: { ...tee(0), detail: { nipple: null, navel: null, vulva: 'x' } } }] }))!.outfits[0].clothes.detail).toEqual({ nipple: null, navel: null });
     // a character's detail on a shared outfit is one of her overrides, and resolves back
     book = saveOutfit(EMPTY_BOOK, 'Casual', tee(0), 't1');
     const ref = clothesFor(book, { ...tee(0), detail: { nipple: null, navel: 0.5 } }, 'Casual');
