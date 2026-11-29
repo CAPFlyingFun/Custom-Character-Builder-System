@@ -2106,12 +2106,14 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     let gj = gg.getAttribute('skinIndex') as THREE.BufferAttribute, gw = gg.getAttribute('skinWeight') as THREE.BufferAttribute;
     if (!(gw.array instanceof Float32Array) || gw.normalized) { gw = new THREE.BufferAttribute(new Float32Array(n * 4), 4); gg.setAttribute('skinWeight', gw); }
     if (!(gj.array instanceof Uint16Array)) { gj = new THREE.BufferAttribute(new Uint16Array(n * 4), 4); gg.setAttribute('skinIndex', gj); }
-    const J = hj.array, Wt = hw.array, PJ = new Uint16Array(m * 4), PW = new Float32Array(m * 4), sum = new Map<number, number>();
+    // (a bone index past her skeleton's -- MEASURED on the male base model in the room, 2026-11-29: indices to 255 in his
+    // skin's weights -- is left out: three looks each bone up when it works out the skin's bounds, and threw)
+    const J = hj.array, Wt = hw.array, PJ = new Uint16Array(m * 4), PW = new Float32Array(m * 4), sum = new Map<number, number>(), bones = g.her.skeleton.bones.length;
     for (let p = 0; p < m; p++) {
       sum.clear();
       for (let k = 0; k < 3; k++) {
         const c = C[p * 3 + k], w = W[p * 3 + k]; if (!(w > 0)) continue;
-        for (let b = 0; b < 4; b++) { const x = Wt[c * 4 + b]; if (x > 0) sum.set(J[c * 4 + b], (sum.get(J[c * 4 + b]) ?? 0) + w * x); }
+        for (let b = 0; b < 4; b++) { const x = Wt[c * 4 + b], j = J[c * 4 + b]; if (x > 0 && j < bones) sum.set(j, (sum.get(j) ?? 0) + w * x); }
       }
       const top = [...sum].sort((a, b) => b[1] - a[1]).slice(0, 4), total = top.reduce((a, e) => a + e[1], 0) || 1;
       for (let b = 0; b < 4; b++) { PJ[p * 4 + b] = top[b]?.[0] ?? 0; PW[p * 4 + b] = (top[b]?.[1] ?? 0) / total; }
@@ -2302,6 +2304,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     mesh.castShadow = her.castShadow; mesh.receiveShadow = her.receiveShadow;
     mesh.name = `gameSkin${size}`;
     mesh.visible = true;
+    // (its bounds hers: three would otherwise work them out over its bones before its weights are hers)
+    { if (!her.geometry.boundingSphere) her.geometry.computeBoundingSphere(); const bs = (her.boundingSphere ?? her.geometry.boundingSphere)!.clone(); bs.radius *= 2; mesh.boundingSphere = bs; }
     gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '', placeMorphNormals: [], addedNormal: new Float32Array(link.corners.length), normalSeen: -1, herNormal: null, bellyMask: null, share: null, shareFor: -1, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '', dress };
     stepGameSkin();
     return {

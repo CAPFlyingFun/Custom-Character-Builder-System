@@ -345,6 +345,8 @@ function skinnedStandIn(geometry: THREE.BufferGeometry, material: THREE.Material
   s.matrix.copy(mesh.matrixWorld);
   s.matrixWorld.copy(mesh.matrixWorld);
   s.frustumCulled = false;
+  // (its bounds the mesh's own, not worked out afresh over its bones for the draw's sort)
+  s.boundingSphere = mesh.boundingSphere?.clone() ?? new THREE.Sphere(new THREE.Vector3(), 1e6);
   if (mesh.morphTargetInfluences) s.morphTargetInfluences = mesh.morphTargetInfluences.slice();
   if (mesh.morphTargetDictionary) s.morphTargetDictionary = { ...mesh.morphTargetDictionary };
   return s;
