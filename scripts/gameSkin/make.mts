@@ -427,6 +427,7 @@ function fillSkin(pics: { colour: Picture; height: Picture }): FillSkin {
 // ================================================================ stage 2: its picture's layout, her numbers, her look, the file
 async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32Array, hits: LinkPoint[]) {
   const t2 = Date.now(), side = PICTURE_SIDE(points);
+  let herUv: Uint16Array | null = null;
   const prim = mesh.listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!;
   // each place linked to three points of HER FILE (a place on the closing round a finger's side to the three of hers its
   // own points come from most, and a carry: `drawn.expand`)
@@ -493,7 +494,9 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   const pick = (src: ArrayLike<number>, size: number) => { const o = new Float32Array(n * size); for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) o[i * size + c] = src[old[i] * size + c]; return o; };
   const R = { pos: pick(restPos, 3), normal: pick(restNormal, 3) };
   const tangent = tangents(R.pos, R.normal, uv, index);
-  let charts = 0; { const parent = Int32Array.from({ length: n }, (_, i) => i); const find = (a: number): number => { while (parent[a] !== a) a = parent[a] = parent[parent[a]]; return a; }; for (let t = 0; t < index.length; t += 3) { parent[find(index[t + 1])] = find(index[t]); parent[find(index[t + 2])] = find(index[t]); } const roots = new Set<number>(); for (let i = 0; i < n; i++) roots.add(find(i)); charts = roots.size; }
+  // (its picture's pieces: each drawn point's piece, numbered)
+  const chartOf = new Uint16Array(n);
+  let charts = 0; { const parent = Int32Array.from({ length: n }, (_, i) => i); const find = (a: number): number => { while (parent[a] !== a) a = parent[a] = parent[parent[a]]; return a; }; for (let t = 0; t < index.length; t += 3) { parent[find(index[t + 1])] = find(index[t]); parent[find(index[t + 2])] = find(index[t]); } const roots = new Map<number, number>(); for (let i = 0; i < n; i++) { const r = find(i); if (!roots.has(r)) roots.set(r, roots.size); chartOf[i] = roots.get(r)!; } charts = roots.size; }
   console.log(`  its picture: ${atlas.width} x ${atlas.height}, ${charts} pieces; ${n} points drawn (${points} places, its pieces' edges doubled)`);
   // her pictures, read
   const read = async (bytes: Buffer | Uint8Array): Promise<Picture> => { const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { width: info.width, height: info.height, data: new Uint8Array(data) }; };
@@ -518,6 +521,23 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
     for (let v = 0; v < foldMask.length; v++) { const x = Math.abs(herRest[v * 3]), y = herRest[v * 3 + 1], z = herRest[v * 3 + 2];
       foldMask[v] = sm(B.y[0] - B.ease, B.y[0], y) * (1 - sm(B.y[1], B.y[1] + B.ease, y)) * sm(B.x[0] - B.ease, B.x[0], x) * (1 - sm(B.x[1], B.x[1] + B.ease, x)) * sm(B.z - B.ease, B.z, z); } }
   const baked = bake({ surface: drawn.bakeSurface, index: drawn.bakeIndex, pos: herRest, normal: herNormal, uv: body.uv, keep: drawn.keep, span, fill: fillSkin(pics), foldMask }, { pos: R.pos, normal: R.normal, tangent, uv, index }, pics, side);
+  // HER POINTS IN ITS PICTURE (Phase C, what she wears baked onto it: the room draws HER skin, her own program and all, laid out
+  // in its picture's layout): each of her file's points, where it lies on the game skin as it was laid -- the nearest of it
+  // facing her way -- as its picture's place (u, v) and the piece of its picture that is in, three Uint16 a point (u and v
+  // over 65535; 65535 where none is within 3 cm). A triangle of hers whose corners lie in two pieces is not drawn there.
+  { const nh = body.rest.length / 3, out = new Uint16Array(nh * 3).fill(65535), grid = new SurfaceGrid(R.pos, index);
+    let none = 0, most = 0;
+    for (let v = 0; v < nh; v++) {
+      const h = grid.closest(herRest[v * 3], herRest[v * 3 + 1], herRest[v * 3 + 2], 0.03, [herNormal[v * 3], herNormal[v * 3 + 1], herNormal[v * 3 + 2]], 0.1) ?? grid.closest(herRest[v * 3], herRest[v * 3 + 1], herRest[v * 3 + 2], 0.03);
+      if (!h) { none++; continue; }
+      most = Math.max(most, Math.sqrt(h.d2));
+      const a = index[h.tri * 3], b = index[h.tri * 3 + 1], c = index[h.tri * 3 + 2];
+      const u = h.u * uv[a * 2] + h.v * uv[b * 2] + h.w * uv[c * 2], vv = h.u * uv[a * 2 + 1] + h.v * uv[b * 2 + 1] + h.w * uv[c * 2 + 1];
+      out[v * 3] = Math.min(65534, Math.max(0, Math.round(u * 65535))); out[v * 3 + 1] = Math.min(65534, Math.max(0, Math.round(vv * 65535)));
+      out[v * 3 + 2] = chartOf[h.u >= h.v && h.u >= h.w ? a : h.v >= h.w ? b : c];
+    }
+    herUv = out;
+    console.log(`  her points in its picture: ${nh - none} of ${nh}, the farthest ${(most * 1000).toFixed(1)} mm off it`); }
   console.log(`  baked at ${side}: her skin under each pixel p50 ${baked.offMm[0]} mm, p95 ${baked.offMm[1]}, most ${baked.offMm[2]}; her normal map left off by ${baked.folded} of its ${n} points (bridging a hollow of hers)`);
   if (process.env.FOLD_REPORT) {
     // (where its triangles bridge her hollows, and how deep: under her breasts, at her groin, elsewhere)
@@ -566,6 +586,7 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   const bytes = await (await gltfIo()).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).writeBinary(game);
   writeFileSync(`${SITE_OUT}/${name}.glb`, bytes);
   writeFileSync(`${SITE_OUT}/${name}-height.png`, heightPng);
+  writeFileSync(`${SITE_OUT}/${name}-her-uv.bin`, Buffer.from(herUv!.buffer));
   // and its link to her, for the room (and a game) to carry her shape files and her shaped points over: each drawn point's
   // place, and each place's three points of her file and its weights on them (link.ts `encodeLink`)
   writeFileSync(`${SITE_OUT}/${name}-link.bin`, Buffer.from(encodeLink({ ...gameLinkOf(link, herIndex, Uint32Array.from(finalOrder, (j) => old[j]), offsets), turns })));
