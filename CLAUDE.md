@@ -248,11 +248,14 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     on her body where the game skin stands more than 1.5 mm OUT of her skin, spanning a fold of hers (`FullSkin.span`,
     `BAKE`), her shape's and her normal map's detail are both given up, and what it reads off her there is the nearest of
     her FACING ITS WAY (`spanFacing`: the nearest of her under a span across the corner under her breast is the breast's
-    underside, which faces down -- MEASURED, her colour there 176 to 183 of 255 against 195 round it). And WHERE A TRIANGLE
-    OF IT BRIDGES A HOLLOW OF HERS deeper than a twentieth of its longest edge (`foldFrom`, all by a tenth), her normal map is
-    left off it and the triangles round it: the game skin's own facing is drawn (the 8k's 1,230 points of 10,367, the 20k's
-    1,947 of 24,276). The line along each breast's underside at her 0% belly was her normal map's alone: MEASURED 2026-11-29,
-    the 20k with its pictures one at a time -- colour alone and no pictures at all smooth, its normal map alone the line.
+    underside, which faces down -- MEASURED, her colour there 176 to 183 of 255 against 195 round it). And UNDER HER
+    BREASTS, WHERE A TRIANGLE OF IT BRIDGES A HOLLOW OF HERS deeper than a twentieth of its longest edge (`foldFrom`, all by a
+    tenth), her normal map is left off it and the triangles round it: the game skin's own facing is drawn (the 8k's 326
+    points of 10,367, the 20k's 401 of 24,276; `FOLD_UNDER_BREASTS`, `FullSkin.foldMask`). The line along each breast's
+    underside at her 0% belly was her normal map's alone: MEASURED 2026-11-29, the 20k with its pictures one at a time --
+    colour alone and no pictures at all smooth, its normal map alone the line. Everywhere, the rule left her normal map off
+    her groin's creases as well (the hollows bridged there as deep as under her breasts: MEASURED, `FOLD_REPORT=1`), and in
+    RECLINE, where they open, they showed as flat patches edged by its triangles.
     THE CLOSING ROUND A FINGER'S SIDE has its own look (`FullSkin.fill`, `fillSkin`): where the game skin lies nearer the
     closing than her own skin, its pixel is the closing's as the room colours it (fingerFills.ts: her finger's colour, her
     own at her skin's edge; its roughness; its facing), not her picture read off the next finger -- the 8k's lighter patch
@@ -280,8 +283,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   middle her cleft runs round, out from it), the area's extent and 1.5 cm more (`OPENING_HOLE.margin`) -- her opening's
   meshes and her own skin (her skin's program on her: `ensureSkinFabric`), and the game skin outside it, each pixel told
   by its place on her REST skin (hers `vFabricPos`; the game skin's `gameRest`, carried from hers through the link). Her own
-  skin is drawn 1 cm further, under the game skin (`overlap`): told by one line, the two left a crack along it, dark dashes
-  across her lower belly and her seat (MEASURED 2026-11-29, standing). So a birth, SQUAT, RECLINE and LEGS APART play on
+  skin is drawn 1 cm further, under the game skin (`overlap`), and seen there (the game skin held a little behind it, a
+  polygon offset): told by one line, the two left a crack along it, dark dashes across her lower belly and her seat
+  (MEASURED 2026-11-29, standing); overlapping with the depth test alone, the band was a mottle of both (a birth at 2x). So a birth, SQUAT, RECLINE and LEGS APART play on
   her own opening as on her full skin. In a GAME the opening's area is not in the file (it is the room's): NOT DONE.
 - **HER BONES' WEIGHTS AND HER POSE'S FACING, AS THE ROOM HAS THEM NOW** (a fault found 2026-11-29, fixed: `followGameWeights`,
   `followGameFacing`). In SQUAT, RECLINE and seated the room hands her skin to other bones (birthWeights.ts) and lays her
@@ -295,13 +299,16 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   close on her face, a hand and her navel, at 100 and 200%, squatting and reclining; her nipples at 0, 100 and 200%; her
   navel at NAVEL -100, 0 and +100 at 0% and at 200% -- an innie, her dimple, an outie and her outie at 200% on all three
   (round her navel, none of the game skin's triangles folded; its places within 4.3 mm of a point of hers).
-- MEASURED in the room 2026-11-29 (full skin, 1x): GAME BODY pressed to 20K and to 8K; under her breast at 0% and 100% on
-  both and on her full skin; her lower belly, her opening and her seat on both; a hand on both; a birth in RECLINE at her
-  73% on both and on her full skin.
-- NOT RIGHT YET, AND NAMED: at her 100% belly a soft line where her bump meets her breasts on both game skins (her full
-  skin's crease there is smooth: they are laid at 0% and span it coarsely); the 8k's fingers are coarse; the region round
-  her opening shows faintly at the top of her cleft from behind (her own skin and the game skin's pictures meet there);
-  painted clothes are not drawn on a game skin (Phase C).
+- MEASURED in the room 2026-11-29 (full skin; 1x, and 2x for the pictures): GAME BODY pressed to 20K and to 8K (its line:
+  "The 20K game skin: 19,660 points, 39,320 triangles, its picture 2048 px…"); under her breast at 0% and 100% on both and
+  on her full skin; her lower belly, her opening and her seat standing on both; a hand on both; RECLINE at her 73% and a
+  birth there (78 s, crowning) on both and on her full skin; SQUAT on the 8k. No error on the page.
+- NOT RIGHT YET, AND NAMED: under her breasts the game skins' shadow is a little crisper at its edge than her own skin's
+  (their triangles, not their pictures); at her 100% belly a soft line where her bump meets her breasts on both (laid at
+  0%, they span that crease coarsely); the 8k's fingers are coarse; the region round her opening shows as a change of tone
+  where her own skin and the game skin meet -- faintly at the top of her cleft standing, in patches on her inner thighs in
+  RECLINE, more on the 8k (its picture half her picture's sharpness); painted clothes are not drawn on a game skin
+  (Phase C).
 - NOT DONE: her opening in a game's file; the dressed .glb (Phase C); the male's.
 - After anything changes it: `tests/gameSkin.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`; then the
   generator, and the room: the three skins side by side, under her breast at 0 and 100%, her opening's region from in front

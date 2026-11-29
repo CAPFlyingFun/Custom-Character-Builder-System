@@ -18,7 +18,8 @@ import { BIRTH_AREA } from '../birthArea';
  * How far past her opening's area the region reaches, each way; and how much further her own skin is drawn past it, under
  * the game skin (metres; GAME TUNING). Told by one line alone, the two skins left a crack along it wherever the game skin
  * lies a fraction of a millimetre inside hers -- dark dashes across her lower belly and her seat (MEASURED 2026-11-29, the
- * 20k standing): over `overlap` both are drawn, and the nearer is seen.
+ * 20k standing): over `overlap` both are drawn, and her own skin is seen (the room holds the game skin a little behind it
+ * there: left to the depth test the band was a mottle of both).
  */
 export const OPENING_HOLE = Object.freeze({ margin: 0.015, overlap: 0.01 });
 

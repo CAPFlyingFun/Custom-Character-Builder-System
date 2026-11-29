@@ -2081,6 +2081,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     }
     gameSkinOwn(g.her, holeOn);
     gameHoleU.gameHoleOn.value = holeOn ? 1 : 0;
+    // (where the two overlap her own skin is seen: the game skin held a little behind it there -- left to the depth test
+    // alone, the band between them was drawn in a mottle of both, MEASURED 2026-11-29 in a birth on the 8k at 2x)
+    if (g.material.polygonOffset !== holeOn) { g.material.polygonOffset = holeOn; g.material.polygonOffsetFactor = 1; g.material.polygonOffsetUnits = 4; }
     followGameWeights(g);
     followGameFacing(g);
     const hg = g.her.geometry, hp = hg.getAttribute('position') as THREE.BufferAttribute;

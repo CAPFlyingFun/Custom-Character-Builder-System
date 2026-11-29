@@ -31,6 +31,13 @@ import { encodeLink, gameLinkOf, linkValues, linkWeights, vertexNormals, type Li
 import { bake, sample, tangents, type FillSkin, type Picture } from '../../src/sarahlab/gameSkin/bake';
 import { FILL_LOOK } from '../../src/sarahlab/fingerFills';
 
+/**
+ * Under her breasts (her rest metres at her 0% belly; MEASURED off her file, the underside of her breast 10 cm from her
+ * middle at 1.21 to 1.22 m, her nipples at 1.28 m 9 to 10 cm from it; the crease runs on round her breast's outer side to
+ * her side): where the bake leaves her normal map off a triangle bridging a hollow of hers, all within the box, none `ease`
+ * past it (GAME TUNING; held to 2 to 18 cm from her middle, the line stayed along each breast's outer underside).
+ */
+const FOLD_UNDER_BREASTS = Object.freeze({ y: [1.1, 1.3] as const, x: [0.0, 0.25] as const, z: -0.06, ease: 0.02 });
 /** The game skin's picture, a side, by its points (GAME TUNING): a crowd's 1024, a main character's 2048. */
 const PICTURE_SIDE = (points: number) => (points <= 10000 ? 1024 : 2048);
 const SITE_OUT = arg2('site', 'public/models/game');
@@ -439,8 +446,22 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   // hollows are kept -- the game skin is finest there)
   const span = new Float32Array(body.rest.length / 3);
   for (let v = 0; v < span.length; v++) span[v] = part[w.placeOf[v]] === PART.body ? 1 : 0;
-  const baked = bake({ surface: drawn.bakeSurface, index: drawn.bakeIndex, pos: herRest, normal: herNormal, uv: body.uv, keep: drawn.keep, span, fill: fillSkin(pics) }, { pos: R.pos, normal: R.normal, tangent, uv, index }, pics, side);
+  // (the rule of a triangle bridging a hollow of hers, under her breasts alone -- `FOLD_UNDER_BREASTS`: everywhere, it left
+  // her normal map off over her groin's creases as well, and in RECLINE, where those open, they showed as flat patches
+  // edged by its triangles; MEASURED 2026-11-29, the hollows it bridges as deep at her groin as under her breasts)
+  const foldMask = new Float32Array(body.rest.length / 3);
+  { const B = FOLD_UNDER_BREASTS, sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let v = 0; v < foldMask.length; v++) { const x = Math.abs(herRest[v * 3]), y = herRest[v * 3 + 1], z = herRest[v * 3 + 2];
+      foldMask[v] = sm(B.y[0] - B.ease, B.y[0], y) * (1 - sm(B.y[1], B.y[1] + B.ease, y)) * sm(B.x[0] - B.ease, B.x[0], x) * (1 - sm(B.x[1], B.x[1] + B.ease, x)) * sm(B.z - B.ease, B.z, z); } }
+  const baked = bake({ surface: drawn.bakeSurface, index: drawn.bakeIndex, pos: herRest, normal: herNormal, uv: body.uv, keep: drawn.keep, span, fill: fillSkin(pics), foldMask }, { pos: R.pos, normal: R.normal, tangent, uv, index }, pics, side);
   console.log(`  baked at ${side}: her skin under each pixel p50 ${baked.offMm[0]} mm, p95 ${baked.offMm[1]}, most ${baked.offMm[2]}; her normal map left off by ${baked.folded} of its ${n} points (bridging a hollow of hers)`);
+  if (process.env.FOLD_REPORT) {
+    // (where its triangles bridge her hollows, and how deep: under her breasts, at her groin, elsewhere)
+    const where = (i: number) => { const x = R.pos[i * 3], y = R.pos[i * 3 + 1], z = R.pos[i * 3 + 2]; return y > 1.1 && y < 1.3 && Math.abs(x) < 0.25 && z > -0.06 ? 'under breasts' : y > 0.72 && y < 0.95 && Math.abs(x) < 0.2 ? 'groin and hips' : 'elsewhere'; };
+    const by = new Map<string, number[]>();
+    for (let i = 0; i < n; i++) { const k = where(i); (by.get(k) ?? by.set(k, []).get(k)!).push(baked.foldAt[i]); }
+    for (const [k, a] of by) { a.sort((x, y) => x - y); const q = (f: number) => a[Math.floor(f * (a.length - 1))].toFixed(3); console.log(`  fold ${k}: ${a.length} points, p50 ${q(0.5)} p90 ${q(0.9)} p99 ${q(0.99)} most ${q(1)}; over 0.05 ${a.filter((x) => x > 0.05).length}, over 0.1 ${a.filter((x) => x > 0.1).length}, over 0.15 ${a.filter((x) => x > 0.15).length}`); }
+  }
   const png = (d: Uint8Array) => sharp(Buffer.from(d), { raw: { width: side, height: side, channels: 4 } }).removeAlpha().png({ compressionLevel: 9 }).toBuffer();
   const webp = (d: Uint8Array) => sharp(Buffer.from(d), { raw: { width: side, height: side, channels: 4 } }).removeAlpha().webp({ quality: 92 }).toBuffer();
   const [colourPng, normalPng, roughWebp, heightPng] = await Promise.all([webp(baked.colour), png(baked.normal), webp(baked.rough), png(baked.height)]);

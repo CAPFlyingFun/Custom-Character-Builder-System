@@ -101,6 +101,8 @@ export interface FullSkin {
    * edge of a piece of her picture (MEASURED 2026-11-28, the 8k: a lighter patch and specks down a finger's side).
    */
   readonly fill?: FillSkin;
+  /** Where (1) the rule of a triangle bridging a hollow of hers holds (`BAKE.fold*`); everywhere `span` holds, where not said. */
+  readonly foldMask?: ArrayLike<number>;
 }
 
 export interface FillSkin {
@@ -133,6 +135,8 @@ export interface BakeOut {
   readonly offMm: readonly [number, number, number];
   /** How many of its points stand by a triangle bridging a hollow of hers (`BAKE.foldFrom` and more): her normal map left off there. */
   readonly folded: number;
+  /** each of its points: how deep a hollow of hers the triangles round it bridge, over their longest edge */
+  readonly foldAt: Float32Array;
 }
 
 /**
@@ -177,8 +181,9 @@ export function bake(full: FullSkin, game: GameMesh, pictures: { colour: Picture
         const i = F.index[h.tri * 3], j = F.index[h.tri * 3 + 1], k = F.index[h.tri * 3 + 2];
         if (h.u * F.span[i] + h.v * F.span[j] + h.w * F.span[k] < 0.5) continue;
         const fx = h.u * F.normal[i * 3] + h.v * F.normal[j * 3] + h.w * F.normal[k * 3], fy = h.u * F.normal[i * 3 + 1] + h.v * F.normal[j * 3 + 1] + h.w * F.normal[k * 3 + 1], fz = h.u * F.normal[i * 3 + 2] + h.v * F.normal[j * 3 + 2] + h.w * F.normal[k * 3 + 2];
+        const mask = F.foldMask ? h.u * F.foldMask[i] + h.v * F.foldMask[j] + h.w * F.foldMask[k] : 1;
         const out = ((p[0] - h.x) * fx + (p[1] - h.y) * fy + (p[2] - h.z) * fz) / (Math.hypot(fx, fy, fz) || 1);
-        deepest = Math.max(deepest, out);
+        deepest = Math.max(deepest, out * mask);
       }
       const r = deepest / L;
       for (const v of [I[t], I[t + 1], I[t + 2]]) most[key[v]] = Math.max(most[key[v]], r);
@@ -314,5 +319,5 @@ export function bake(full: FullSkin, game: GameMesh, pictures: { colour: Picture
   off.sort((a, b) => a - b);
   const q = (f: number) => +(off[Math.floor(f * (off.length - 1))] ?? 0).toFixed(2);
   let folded = 0; for (const f of foldAt) if (f > BAKE.foldFrom) folded++;
-  return { colour, normal, rough, height, covered, offMm: [q(0.5), q(0.95), q(1)], folded };
+  return { colour, normal, rough, height, covered, offMm: [q(0.5), q(0.95), q(1)], folded, foldAt };
 }
