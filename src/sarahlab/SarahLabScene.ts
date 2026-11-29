@@ -1952,6 +1952,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     placeMorphNormals: (Float32Array | null)[]; addedNormal: Float32Array;
     /** her facing's version as last carried to it, and her facing with her folds' repair taken off (bodyCrease.ts) */
     normalSeen: number; herNormal: Float32Array | null;
+    /** her points read out of an interleaved attribute (packedOf), kept to fill again */
+    herPos: Float32Array | null;
     /** how much of each place her belly's shapes move (0..1: `GAME_TURN.moved`), and its facing's share turned now */
     bellyMask: Float32Array | null; share: Float32Array | null; shareFor: number;
     /** what she wears drawn onto it (gameSkin/dress.ts): its uniforms, her points' places in its picture, her triangles
@@ -2032,7 +2034,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const d = g.dress;
     if (!d || !gameDressOn) { if (d) d.uniforms.gameDressOn.value = 0; return; }
     const hg = g.her.geometry, paint = hg.getAttribute('fabricPaint') as THREE.BufferAttribute | undefined, mat = (Array.isArray(g.her.material) ? g.her.material[0] : g.her.material) as THREE.MeshStandardMaterial;
-    const seen = [paint?.version ?? -1, (hg.getAttribute('position') as THREE.BufferAttribute).version, mat.customProgramCacheKey(), fabricLookKey(mat), mat.map ? `${mat.map.uuid}:${mat.map.version}` : '-', JSON.stringify(head), hg.index?.count ?? 0].join('|');
+    const seen = [paint?.version ?? -1, versionOf(hg.getAttribute('position') as THREE.BufferAttribute), mat.customProgramCacheKey(), fabricLookKey(mat), mat.map ? `${mat.map.uuid}:${mat.map.version}` : '-', JSON.stringify(head), hg.index?.count ?? 0].join('|');
     const now = performance.now();
     if (seen === d.seen || now - d.at < GAME_DRESS.every) { d.uniforms.gameDressOn.value = d.textures.length ? 1 : 0; return; }
     d.seen = seen; d.at = now;
@@ -2096,10 +2098,24 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * its belly a band above her own (MEASURED 2026-11-29, the 20k at her 73%). So each place takes the bones of its three
    * points of hers, weighed by its link, the four heaviest, whenever hers change.
    */
+  /**
+   * AN ATTRIBUTE OF HERS AS NUMBERS PACKED `itemSize` A POINT. A body's file may hold its points' numbers interleaved (his
+   * does: MEASURED 2026-11-29 on the male base model in the room -- his skin's bone indices, its weights and its places one
+   * buffer of 52 bytes a point -- and read as packed the game skin was drawn as a heap of slivers): read out into `into`.
+   */
+  function packedOf(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, into?: Float32Array | null): ArrayLike<number> {
+    const n = a.count * a.itemSize;
+    if (!(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && a.array.length === n) return a.array;
+    const out = into && into.length === n ? into : new Float32Array(n), get = [a.getX, a.getY, a.getZ, a.getW];
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = get[k].call(a, i);
+    return out;
+  }
+  /** An attribute's version, interleaved or not. */
+  const versionOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined): number => (a ? ((a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data.version : (a as THREE.BufferAttribute).version) : -1);
   function followGameWeights(g: NonNullable<typeof gameSkin>): void {
     const hg = g.her.geometry, hj = hg.getAttribute('skinIndex') as THREE.BufferAttribute | undefined, hw = hg.getAttribute('skinWeight') as THREE.BufferAttribute | undefined;
     if (!hj || !hw) return;
-    const seen = `${hj.version}:${hw.version}:${hj.array.length}`;
+    const seen = `${versionOf(hj)}:${versionOf(hw)}:${hj.count}`;
     if (seen === g.weightsSeen) return;
     g.weightsSeen = seen;
     const gg = g.mesh.geometry, { corners: C, weights: W, placeOf } = g.follow.link, n = placeOf.length, m = C.length / 3;
@@ -2108,7 +2124,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     if (!(gj.array instanceof Uint16Array)) { gj = new THREE.BufferAttribute(new Uint16Array(n * 4), 4); gg.setAttribute('skinIndex', gj); }
     // (a bone index past her skeleton's -- MEASURED on the male base model in the room, 2026-11-29: indices to 255 in his
     // skin's weights -- is left out: three looks each bone up when it works out the skin's bounds, and threw)
-    const J = hj.array, Wt = hw.array, PJ = new Uint16Array(m * 4), PW = new Float32Array(m * 4), sum = new Map<number, number>(), bones = g.her.skeleton.bones.length;
+    const J = packedOf(hj), Wt = packedOf(hw), PJ = new Uint16Array(m * 4), PW = new Float32Array(m * 4), sum = new Map<number, number>(), bones = g.her.skeleton.bones.length;
     for (let p = 0; p < m; p++) {
       sum.clear();
       for (let k = 0; k < 3; k++) {
@@ -2168,7 +2184,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     followGameFacing(g);
     const hg = g.her.geometry, hp = hg.getAttribute('position') as THREE.BufferAttribute;
     const jig = hg.getAttribute(JIGGLE_ATTRIBUTE) as THREE.BufferAttribute | undefined, push = hg.getAttribute(PUSH_ATTRIBUTE) as THREE.BufferAttribute | undefined;
-    const version = hp.version + (jig?.version ?? 0) * 1e6 + (push?.version ?? 0) * 1e9;
+    const version = versionOf(hp) + (jig?.version ?? 0) * 1e6 + (push?.version ?? 0) * 1e9;
     const key = gameMorphKey(g.her);
     if (key !== g.morphKey) { g.morphKey = key; linkGameMorphs(g); }
     // her morphs as weighed now, added to its places
@@ -2191,10 +2207,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       for (let p = 0; p < g.share.length; p++) g.share[p] = bumpShare * g.bellyMask![p];
       g.shareFor = bumpShare; g.version = -1;
     }
-    if (version === g.version && hp === g.attr && out === g.navelOut && (!turned || hn!.version === g.normalSeen)) return;
-    g.version = version; g.attr = hp; g.navelOut = out; g.normalSeen = hn?.version ?? -1;
+    if (version === g.version && hp === g.attr && out === g.navelOut && (!turned || versionOf(hn) === g.normalSeen)) return;
+    g.version = version; g.attr = hp; g.navelOut = out; g.normalSeen = versionOf(hn);
     const gg = g.mesh.geometry;
-    let her = hp.array as Float32Array;
+    let her = packedOf(hp, g.herPos) as Float32Array; if (her !== hp.array) g.herPos = her;
     if (nav && out) {
       if (!g.pushed || g.pushed.length !== her.length) g.pushed = new Float32Array(her.length);
       const d = nav.delta, P = g.pushed;
@@ -2207,7 +2223,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // (her facing as her shapes alone give it: where her folds' repair is laid (bodyCrease.ts), her normals before it -- a
     // repair turns a few of her triangles, and carried to its coarser triangles that read as specks along the underside of
     // each breast at her 0% belly: pictured 2026-11-29)
-    let herN = turned ? (hn!.array as Float32Array) : null;
+    let herN = turned ? (packedOf(hn!) as Float32Array) : null;
     const laidN = turned ? crease.laidNormals(g.her) : null;
     if (herN && laidN) {
       if (!g.herNormal || g.herNormal.length !== herN.length) g.herNormal = new Float32Array(herN.length);
@@ -2226,7 +2242,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     for (const [name, attr] of [[JIGGLE_ATTRIBUTE, jig], [PUSH_ATTRIBUTE, push]] as const) {
       const mine = gg.getAttribute(name) as THREE.BufferAttribute | undefined;
       if (!attr || !mine) continue;
-      g.follow.nearest(attr.array as Float32Array, 3, mine.array as Float32Array);
+      g.follow.nearest(packedOf(attr), 3, mine.array as Float32Array);
       mine.needsUpdate = true;
     }
   }
@@ -2306,7 +2322,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     mesh.visible = true;
     // (its bounds hers: three would otherwise work them out over its bones before its weights are hers)
     { if (!her.geometry.boundingSphere) her.geometry.computeBoundingSphere(); const bs = (her.boundingSphere ?? her.geometry.boundingSphere)!.clone(); bs.radius *= 2; mesh.boundingSphere = bs; }
-    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '', placeMorphNormals: [], addedNormal: new Float32Array(link.corners.length), normalSeen: -1, herNormal: null, bellyMask: null, share: null, shareFor: -1, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '', dress };
+    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '', placeMorphNormals: [], addedNormal: new Float32Array(link.corners.length), normalSeen: -1, herNormal: null, herPos: null, bellyMask: null, share: null, shareFor: -1, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '', dress };
     stepGameSkin();
     return {
       size, points: n, places: link.corners.length / 3, triangles: gg.index!.count / 3, morphs: gg.morphAttributes.position?.length ?? 0,
