@@ -2189,8 +2189,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     dropGameSkin();
     const request = gameSkinRequest;
     const b = bodyOf();
-    if (!size || !b || !recovered) return null;
-    const base = `models/game/sarah-game-${size}`, t0 = performance.now();
+    // (hers on her approved body; his on the male base model: scripts/gameSkin/make.mts --body male)
+    const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
+    if (!size || !b || !(recovered || male)) return null;
+    const base = `models/game/${male ? 'male' : 'sarah'}-game-${size}`, t0 = performance.now();
     const [root, linkBytes, height] = await Promise.all([
       assets.loadModel(`${base}.glb`, () => new THREE.Object3D()),
       fetch(assets.assetUrl(`${base}-link.bin`)).then((r) => (r.ok ? r.arrayBuffer() : null)),
@@ -5168,7 +5170,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       version: `${BUILD_INFO.version} · ${BUILD_INFO.commit}`,
       gameBody: {
         asked: () => gameBodyLoading ?? gameSkin?.size ?? 'full',
-        offered: () => loaded && !!bodyOf() && !!recovered && !isMaleModel(SARAH_LAB_MODELS[modelIndex].id),
+        offered: () => loaded && !!bodyOf() && (!!recovered || isMaleModel(SARAH_LAB_MODELS[modelIndex].id)),
         set: (body) => {
           if (body === 'full') { gameBodyLoading = null; gameBodySaid = null; void wearGameSkin(null); refresh(); return; }
           gameBodyLoading = body; gameBodySaid = null;
@@ -5178,9 +5180,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         },
         line: () => {
           if (gameBodyLoading) return `Loading the ${gameBodyLoading.toUpperCase()} game skin…`;
-          if (gameBodySaid === 'failed') return 'The game skin could not be loaded: her own skin is drawn.';
+          const his = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
+          if (gameBodySaid === 'failed') return `The game skin could not be loaded: ${his ? 'his' : 'her'} own skin is drawn.`;
           const b = bodyOf(), tri = b?.mesh.geometry.index ? b.mesh.geometry.index.count / 3 : 0, n = b?.mesh.geometry.getAttribute('position').count ?? 0;
-          if (!gameSkin) return `Her own skin: ${n.toLocaleString('en-US')} points, ${tri.toLocaleString('en-US')} triangles. 20K and 8K are her as a game draws her, over her own skin and following it.`;
+          if (!gameSkin) return `${his ? 'His' : 'Her'} own skin: ${n.toLocaleString('en-US')} points, ${tri.toLocaleString('en-US')} triangles. 20K and 8K are ${his ? 'him' : 'her'} as a game draws ${his ? 'him' : 'her'}, over ${his ? 'his' : 'her'} own skin and following it.`;
           const g = gameSkin, gg = g.mesh.geometry, places = g.follow.link.corners.length / 3, pic = (g.material.map?.image as { width?: number } | undefined)?.width;
           return `The ${g.size.toUpperCase()} game skin: ${places.toLocaleString('en-US')} points, ${((gg.index?.count ?? 0) / 3).toLocaleString('en-US')} triangles${pic ? `, its picture ${pic} px` : ''}. ${g.hole ? 'Round her opening her own skin and her opening are drawn, so a birth plays as on her full skin. ' : ''}Painted clothes are not on it yet.`;
         },

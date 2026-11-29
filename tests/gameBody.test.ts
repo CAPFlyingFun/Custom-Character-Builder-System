@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * GAME BODY (Phase B): SETTINGS' card that draws her as a game does -- FULL, 20K, 8K at once, not kept, offered on the
- * female base model alone -- and the region round her opening where her own skin and her opening are drawn in the game
+ * female and the male base models -- and the region round her opening where her own skin and her opening are drawn in the game
  * skin's place (src/sarahlab/gameSkin/openingHole.ts), told by the same test on both sides.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -47,12 +47,12 @@ describe('GAME BODY in SETTINGS', () => {
     expect(r.set).toHaveBeenLastCalledWith('full');
   });
 
-  it('on a body with no game skins only FULL can be pressed, and the card says why', () => {
+  it('until the body is in only FULL can be pressed, and the card says why', () => {
     const r = room(false);
     expect(r.button('20k').disabled).toBe(true);
     expect(r.button('8k').disabled).toBe(true);
     expect(r.button('full').disabled).toBe(false);
-    expect(r.line().textContent).toContain('female base model');
+    expect(r.line().textContent).toContain('once the body is in');
     r.offer(true);
     expect(r.button('8k').disabled).toBe(false);
   });

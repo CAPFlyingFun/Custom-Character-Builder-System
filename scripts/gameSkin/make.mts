@@ -2,7 +2,11 @@
  * THE GAME SKINS: her full skin laid over with a new, lighter one at each size asked for (Joshua, 2026-11-28: "add new
  * (procedural) skin over the existing skin... link it to the skeleton/old skin points"; of its sizes: "Yes to both" -- about
  * 8k points for crowds, about 20k for a main character).
- *   npx tsx scripts/gameSkin/make.mts [--points 8000,20000] [--rounds 12] [--out scripts/data/gameSkin]
+ *   npx tsx scripts/gameSkin/make.mts [--body female|male] [--points 8000,20000] [--rounds 12] [--out scripts/data/gameSkin]
+ * HIS (`--body male`, Joshua, 2026-11-29: "start the clothes and male skin as well"): laid on his skin as the room draws him
+ * -- his fingers cut apart, formed and closed as hers are (MEASURED in the room: 431 cuts, 20 holes) -- at his file's own
+ * shape (his belly is the room's field, none at 0%: its 100% is the file's `shape:belly`, weighed by his belly's % / 100);
+ * none of her zero shape, her navel's piece, her breasts' fold rule or her bigger bellies' sizing.
  * Stage 1 (this file so far): her skin welded, her sizes worked out (`sizing.ts`), a start made by meshoptimizer and the
  * skin remeshed on her (`remesh.ts`), and how near it lies to her, read back: written as `<out>/skin-<n>.json`.
  */
@@ -14,6 +18,9 @@ import { cloneDocument, meshopt, prune, quantize } from '@gltf-transform/functio
 import { Api } from 'xatlasjs/dist/node/api.mjs';
 import createXAtlasModule from 'xatlasjs/dist/node/xatlas.js';
 import { BODY_FILE, gltfIo, JOINTS, loadBody } from '../preview/body.mjs';
+import { readMale } from '../male/maleSideLock.mjs';
+import { hisBone } from '../../src/sarahlab/maleRig';
+import { MALE_BELLY, maleBellyField } from '../../src/sarahlab/maleBelly';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { remesh } from '../../src/sarahlab/gameSkin/remesh';
 import { curvatureRadius, sizedFor } from '../../src/sarahlab/gameSkin/sizing';
@@ -41,6 +48,13 @@ const FOLD_UNDER_BREASTS = Object.freeze({ y: [1.1, 1.3] as const, x: [0.0, 0.25
 /** The game skin's picture, a side, by its points (GAME TUNING): a crowd's 1024, a main character's 2048. */
 const PICTURE_SIDE = (points: number) => (points <= 10000 ? 1024 : 2048);
 const SITE_OUT = arg2('site', 'public/models/game');
+/** Whose skin: hers (the female base model's) or his (the male base model's). */
+const MALE = arg2('body', 'female') === 'male';
+const BODY = MALE
+  ? { file: 'public/models/male-base.glb', name: 'male-game', midX: MALE_BELLY.midX, colour: 'public/models/skins/male-base-skin-even-2048.webp', rough: null as string | null, height: 'public/models/skins/male-base-skin-height-2048.png' }
+  : { file: BODY_FILE, name: 'sarah-game', midX: 0.0033, colour: 'public/models/skins/sarah-v2-skin-even-2048.webp', rough: 'public/models/skins/sarah-v2-skin-rough-2048.webp' as string | null, height: 'public/models/skins/sarah-v2-skin-height-2048.png' };
+/** A joint's name in the body's rig (his are named one on from hers: maleRig.ts). */
+const J = (k: keyof typeof JOINTS) => (MALE ? hisBone(JOINTS[k]) : JOINTS[k]);
 function arg2(name: string, fallback: string) { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; }
 const arg = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const sizes = arg('points', '8000,20000').split(',').map(Number);
@@ -49,8 +63,8 @@ const out = arg('out', 'scripts/data/gameSkin');
 mkdirSync(out, { recursive: true });
 
 const t0 = Date.now();
-const body = await loadBody({ picture: false });
-const doc = await (await gltfIo()).read(BODY_FILE);
+const doc = await (await gltfIo()).read(BODY.file);
+const body = MALE ? loadHim(doc) : await loadBody({ picture: false });
 const joints = doc.getRoot().listSkins()[0].listJoints();
 const drawn = herDrawnSkin();
 const herTris = drawn.tris, herRest = drawn.rest, herNormal = drawn.normal, herFormed = drawn.formed;
@@ -60,7 +74,7 @@ console.log(`her skin: ${body.rest.length / 3} points, ${w.pos.length / 3} place
 // her parts by the bone weighing most on a place: her head (her neck's bone and all under it), her hands (under her
 // wrists), her feet (under her ankles)
 const under = (k: number, top: string) => { for (let x: any = joints[k]; x; x = x.getParentNode?.()) { if (x.getName() === top) return true; if (!joints.includes(x)) return false; } return false; };
-const boneClass = joints.map((_, k) => (under(k, JOINTS.neck) ? PART.head : under(k, JOINTS.wristL) || under(k, JOINTS.wristR) ? PART.hand : under(k, JOINTS.ankleL) || under(k, JOINTS.ankleR) ? PART.foot : PART.body));
+const boneClass = joints.map((_, k) => (under(k, J('neck')) ? PART.head : under(k, J('wristL')) || under(k, J('wristR')) ? PART.hand : under(k, J('ankleL')) || under(k, J('ankleR')) ? PART.foot : PART.body));
 const part = new Uint8Array(w.pos.length / 3);
 for (let p = 0; p < part.length; p++) {
   const v = drawn.rep[w.pointAt[p]], J = body.bones.joints, W = body.bones.weights;
@@ -78,14 +92,17 @@ if (flat) {
   for (let v = 0; v < flat.getCount(); v++) { flat.getElement(v, e); if (Math.hypot(e[0], e[1], e[2]) > 1e-6) { x += herRest[v * 3]; y += herRest[v * 3 + 1]; z += herRest[v * 3 + 2]; m++; } }
   if (m) navel = [x / m, y / m, z / m];
 }
+// (his: the floor of his navel's hollow, his midline's most forward point there less its depth -- maleBelly.ts, MEASURED)
+if (MALE) { let front = -Infinity; for (let p = 0; p < w.pos.length / 3; p++) if (Math.abs(w.pos[p * 3] - MALE_BELLY.midX) < 0.02 && Math.abs(w.pos[p * 3 + 1] - MALE_BELLY.navelY) < 0.03) front = Math.max(front, w.pos[p * 3 + 2]);
+  if (Number.isFinite(front)) navel = [MALE_BELLY.midX, MALE_BELLY.navelY, front - MALE_BELLY.navelDepth]; }
 // (her opening and the skin between her legs about it: her skin within 2 cm of her middle under her crotch's line and
 // over her thighs' -- y 0.70 to 0.835, z -0.15 to -0.02: her lips hang to 0.76 m at her middle, MEASURED down her middle
 // 2026-11-28 -- and its middle. `birthAreaCentre` reads the room's own frame, not this one)
 let opening: [number, number, number] | null = null;
 { let x = 0, y = 0, z = 0, m = 0;
   for (let p = 0; p < w.pos.length / 3; p++) { const px = w.pos[p * 3], py = w.pos[p * 3 + 1], pz = w.pos[p * 3 + 2]; if (Math.abs(px - 0.0033) < 0.02 && py > 0.7 && py < 0.835 && pz > -0.15 && pz < -0.02) { x += px; y += py; z += pz; m++; } }
-  if (m) opening = [x / m, y / m, z / m]; }
-const marks = { navel, nipples: findNipples(w, part, 0.0033), opening };
+  if (m && !MALE) opening = [x / m, y / m, z / m]; }
+const marks = { navel, nipples: findNipples(w, part, BODY.midX), opening };
 console.log('landmarks', JSON.stringify(marks), 'parts', [0, 1, 2, 3].map((c) => part.filter((x) => x === c).length));
 const region = { share: regionShares(w, part, marks), floor: new Float64Array(w.pos.length / 3) };
 // HER HANDS' CURVATURE MAKES THEIR EDGES NO SHORTER THAN HALF THEIR SHARE (GAME TUNING): read off her formed fingers, her
@@ -102,8 +119,10 @@ const repPlace = Uint32Array.from(w.pointAt, (q) => w.placeOf[drawn.rep[q]]);
 // shapes move her `BELLY_SIZED.moved` and more, and the tightest of the four is taken. Her navel is left out (the room lays
 // it afresh at every size: her file's is a hole), and her fingers are not moved by her belly.
 const BELLY_SIZED = Object.freeze({ shapes: ['belly150', 'belly200'], moved: 0.002, navelClear: 0.05 });
+/** (his: none -- his belly is the room's field, an egg with no crease) */
 const bellyRadius = (() => {
   const n = body.rest.length / 3, P = w.pos.length / 3, out = new Float64Array(P).fill(Infinity);
+  if (MALE) return out;
   const m = doc.getRoot().listMeshes()[0], tn: string[] = (m.getExtras() as { targetNames?: string[] })?.targetNames ?? [];
   const prim = m.listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!, e: number[] = [];
   const shapes: { name: string; pos: Float64Array; nrm: Float64Array }[] = [];
@@ -208,7 +227,7 @@ function herDrawnSkin() {
   parent.forEach((p, i) => { if (p >= 0) kids[p].push(i); });
   const at = (i: number) => joints[i].getWorldTranslation() as [number, number, number];
   const lines: [number, number, number][][] = [], backs: [number, number, number][] = [], centres: number[][] = [];
-  for (const name of [JOINTS.wristL, JOINTS.wristR]) {
+  for (const name of [J('wristL'), J('wristR')]) {
     const wrist = joints.findIndex((j) => j.getName() === name);
     let hand = -1;
     for (const queue = [wrist]; queue.length;) { const j = queue.shift()!; if (kids[j].length >= 4) { hand = j; break; } queue.push(...kids[j]); }
@@ -238,6 +257,7 @@ function herDrawnSkin() {
   // opens -- its pictures drew the crease's few texels across the skin it opened onto: a dark line along each breast's
   // underside (MEASURED 2026-11-28/29, both game skins). Her file's own numbers are as they were: the game skin's file is
   // her 100% shape with her shapes on it (`formed`), only where it lies on her and what it reads off her are her 0%.
+  if (!MALE) {
   const zero = parseZeroRefine(new Uint8Array(readFileSync(`public/${ZERO_REFINE_PATH}`)).buffer);
   const sc0 = (() => { let lo = Infinity, hi = -Infinity, rlo = Infinity, rhi = -Infinity; const fp = doc.getRoot().listMeshes()[0].listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!.getAttribute('POSITION')!, e: number[] = [];
     for (let v = 0; v < n; v++) { fp.getElement(v, e); lo = Math.min(lo, e[1]); hi = Math.max(hi, e[1]); rlo = Math.min(rlo, body.rest[v * 3 + 1]); rhi = Math.max(rhi, body.rest[v * 3 + 1]); } return (rhi - rlo) / (hi - lo); })();
@@ -288,6 +308,7 @@ function herDrawnSkin() {
       for (let c = 0; c < 3; c++) { Q[v * 3 + c] = r[c]; QN[v * 3 + c] = localN[v * 3 + c]; }
     }
     console.log(`  her navel laid flat as the room lays it: ${d.count} places, ${moved} of her points moved, ${(most * 1000).toFixed(1)} mm at the most`);
+  }
   }
   // her thin triangles round her hands joined better (within 11 cm of the middle of a hand's knuckles: the room's
   // HAND_REACH), and the closing laid round her fingers
@@ -478,7 +499,22 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
     nrm: t.getAttribute('NORMAL') ? linkValues(link, herIndex, floats(t.getAttribute('NORMAL')!, 3), 3) : null,
   }));
   // HER NIPPLES OUT (nippleShape.ts, as the room lays them): one more shape, `shape:nipples`, weighed (NIPPLES - 100) / 100
-  { const f = nippleField(body.rest, body.index, body.normal), n = body.rest.length / 3, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
+  if (MALE) {
+    // HIS BELLY (maleBelly.ts, as the room lays it: his trunk's share of each point, none of what his arms carry, his thighs'
+    // eased out at his hips): one shape, `shape:belly`, at his 100% -- weighed by his belly's % / 100 (to 2 at his 200%)
+    const n = body.rest.length / 3, Jn = joints.map((j) => j.getName()), bones = body.bones;
+    const below = (tops: string[]) => Uint8Array.from(joints, (_, k) => (tops.some((t) => under(k, t)) ? 1 : 0));
+    const arm = below([J('shoulderL'), J('shoulderR')]), leg = below([J('hipL'), J('hipR')]), trunk = new Float32Array(n);
+    const ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let i = 0; i < n; i++) { let a = 0, l = 0, all = 0; for (let c = 0; c < 4; c++) { const wt = bones.weights[i * 4 + c], k = bones.joints[i * 4 + c]; all += wt; if (arm[k]) a += wt; else if (leg[k]) l += wt; } if (all > 0) trunk[i] = (1 - a / all) * (1 - (l / all) * ease(0.07, 0.13, Math.abs(body.rest[i * 3] - MALE_BELLY.midX))); }
+    const move = maleBellyField(Float32Array.from(body.rest), trunk), moved = Float32Array.from(body.rest);
+    for (let i = 0; i < moved.length; i++) moved[i] += move[i];
+    const n0 = vertexNormals(body.rest, body.index), n1 = vertexNormals(moved, body.index), pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
+    for (let i = 0; i < n * 3; i++) { pos[i] = move[i] / drawn.scale; nrm[i] = n1[i] - n0[i]; }
+    let most = 0; for (let i = 0; i < n; i++) most = Math.max(most, Math.hypot(move[i * 3], move[i * 3 + 1], move[i * 3 + 2]));
+    console.log(`  his belly at 100%: ${(most * 100).toFixed(1)} cm forward at the most (${Jn.length} bones)`);
+    shapes.push({ pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) });
+  } else { const f = nippleField(body.rest, body.index, body.normal), n = body.rest.length / 3, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
     f.index.forEach((v, k) => { for (let c = 0; c < 3; c++) { pos[v * 3 + c] = f.move[k * 3 + c] / drawn.scale; nrm[v * 3 + c] = f.normal[k * 3 + c]; } });
     shapes.push({ pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) }); }
   // its picture's layout (xatlas: the tool Godot lays its lightmaps by), larger pieces than its own default
@@ -502,9 +538,10 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   const read = async (bytes: Buffer | Uint8Array): Promise<Picture> => { const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { width: info.width, height: info.height, data: new Uint8Array(data) }; };
   const normalMap = await read(prim.getMaterial()!.getNormalTexture()!.getImage()!);
   const pics = {
-    colour: await read(readFileSync('public/models/skins/sarah-v2-skin-even-2048.webp')),
-    rough: await read(readFileSync('public/models/skins/sarah-v2-skin-rough-2048.webp')),
-    height: await read(readFileSync('public/models/skins/sarah-v2-skin-height-2048.png')),
+    colour: await read(readFileSync(BODY.colour)),
+    // (his roughness his file's own picture: glTF's, its green the roughness)
+    rough: await read(BODY.rough ? readFileSync(BODY.rough) : prim.getMaterial()!.getMetallicRoughnessTexture()!.getImage()!),
+    height: await read(readFileSync(BODY.height)),
     normalMap,
   };
   // (her pictures read off her own triangles alone: a finger's closing triangles run across her picture's pieces --
@@ -517,7 +554,7 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   // her normal map off over her groin's creases as well, and in RECLINE, where those open, they showed as flat patches
   // edged by its triangles; MEASURED 2026-11-29, the hollows it bridges as deep at her groin as under her breasts)
   const foldMask = new Float32Array(body.rest.length / 3);
-  { const B = FOLD_UNDER_BREASTS, sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  if (!MALE) { const B = FOLD_UNDER_BREASTS, sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
     for (let v = 0; v < foldMask.length; v++) { const x = Math.abs(herRest[v * 3]), y = herRest[v * 3 + 1], z = herRest[v * 3 + 2];
       foldMask[v] = sm(B.y[0] - B.ease, B.y[0], y) * (1 - sm(B.y[1], B.y[1] + B.ease, y)) * sm(B.x[0] - B.ease, B.x[0], x) * (1 - sm(B.x[1], B.x[1] + B.ease, x)) * sm(B.z - B.ease, B.z, z); } }
   const baked = bake({ surface: drawn.bakeSurface, index: drawn.bakeIndex, pos: herRest, normal: herNormal, uv: body.uv, keep: drawn.keep, span, fill: fillSkin(pics), foldMask }, { pos: R.pos, normal: R.normal, tangent, uv, index }, pics, side);
@@ -571,7 +608,7 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   gPrim.setIndices(acc(index, 'SCALAR'));
   for (const t of gPrim.listTargets()) { gPrim.removeTarget(t); t.dispose(); }
   shapes.forEach((sh) => { const t = game.createPrimitiveTarget(); t.setAttribute('POSITION', acc(pick(sh.pos, 3), 'VEC3')); if (sh.nrm) t.setAttribute('NORMAL', acc(pick(sh.nrm, 3), 'VEC3')); gPrim.addTarget(t); });
-  { const extras = (gMesh.getExtras() ?? {}) as { targetNames?: string[] }; gMesh.setExtras({ ...extras, targetNames: [...(extras.targetNames ?? []), 'shape:nipples'] }); gMesh.setWeights([...gMesh.getWeights(), 0]); }
+  { const extras = (gMesh.getExtras() ?? {}) as { targetNames?: string[] }; gMesh.setExtras({ ...extras, targetNames: [...(extras.targetNames ?? []), MALE ? 'shape:belly' : 'shape:nipples'] }); gMesh.setWeights([...gMesh.getWeights(), 0]); }
   const mat = gPrim.getMaterial()!;
   const tex = (bytes: Buffer, mime: string, name: string) => game.createTexture(name).setImage(new Uint8Array(bytes)).setMimeType(mime);
   mat.setBaseColorTexture(tex(colourPng, 'image/webp', 'gameColour')).setNormalTexture(tex(normalPng, 'image/png', 'gameNormal')).setMetallicRoughnessTexture(tex(roughWebp, 'image/webp', 'gameRough'));
@@ -582,7 +619,7 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   if (new Set(finalOrder).size !== n) throw new Error('the packing lost or doubled a drawn point');
   gPrim.setAttribute('_DRAWN', null); drawnAt.dispose();
   mkdirSync(SITE_OUT, { recursive: true });
-  const name = `sarah-game-${Math.round(points / 1000)}k`;
+  const name = `${BODY.name}-${Math.round(points / 1000)}k`;
   const bytes = await (await gltfIo()).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).writeBinary(game);
   writeFileSync(`${SITE_OUT}/${name}.glb`, bytes);
   writeFileSync(`${SITE_OUT}/${name}-height.png`, heightPng);
@@ -591,4 +628,19 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   // place, and each place's three points of her file and its weights on them (link.ts `encodeLink`)
   writeFileSync(`${SITE_OUT}/${name}-link.bin`, Buffer.from(encodeLink({ ...gameLinkOf(link, herIndex, Uint32Array.from(finalOrder, (j) => old[j]), offsets), turns })));
   console.log(`  wrote ${SITE_OUT}/${name}.glb: ${(bytes.length / 1048576).toFixed(2)} MB (${n} points, ${index.length / 3} triangles, ${shapes.length} shapes); ${((Date.now() - t2) / 1000).toFixed(1)} s`);
+}
+
+/**
+ * HIS BODY FILE READ AS `loadBody` READS HERS (scripts/preview/body.mjs: her reader holds to her midline and her byte
+ * weights): his rest points (metres, his file's frame: `readMale`), his facing (unit), his picture's places, his triangles,
+ * and his bones and weights -- his are 32-bit numbers, given here over 255 as hers are.
+ */
+function loadHim(d: typeof doc) {
+  const m = readMale(d), prim = m.prim, n = m.n;
+  const floats = (a: { getCount(): number; getElement(i: number, e: number[]): number[] }, size: number) => { const o = new Float32Array(a.getCount() * size), e: number[] = []; for (let i = 0; i < a.getCount(); i++) { a.getElement(i, e); for (let c = 0; c < size; c++) o[i * size + c] = e[c]; } return o; };
+  const normal = floats(prim.getAttribute('NORMAL')!, 3);
+  for (let v = 0; v < n; v++) { const l = Math.hypot(normal[v * 3], normal[v * 3 + 1], normal[v * 3 + 2]) || 1; normal[v * 3] /= l; normal[v * 3 + 1] /= l; normal[v * 3 + 2] /= l; }
+  const W = m.W.getArray() as Float32Array, weights = new Float32Array(W.length);
+  for (let i = 0; i < W.length; i++) weights[i] = W[i] * 255;
+  return { rest: Float32Array.from(m.rest), normal, uv: floats(prim.getAttribute('TEXCOORD_0')!, 2), index: Uint32Array.from(m.index), bones: { joints: m.joints, weights } };
 }

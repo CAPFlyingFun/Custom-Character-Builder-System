@@ -222,7 +222,7 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
       if (hooks.gameBody) {
         const g = hooks.gameBody, on = g.offered(), asked = on ? g.asked() : 'full';
         for (const [id, b] of gamePicks) { pressed(b, id === asked); b.disabled = !on && id !== 'full'; }
-        text(gameLine, on ? g.line() : 'The game skins are the female base model\'s (his are to come).');
+        text(gameLine, on ? g.line() : 'The game skins are drawn once the body is in.');
       }
       text(themeButton, hooks.theme() === 'light' ? '☀ LIGHT · tap for dark' : '☾ DARK · tap for light');
       // (the line was the Library's and names itself: the card's title says it here)
