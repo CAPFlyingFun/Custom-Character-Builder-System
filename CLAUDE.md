@@ -385,6 +385,38 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - NOT DONE: her breasts flattened (a Trello card of its own: Joshua, "maybe a later task"); his nipples.
 - `tests/nippleShape.test.ts`, `tests/bodyShape.test.ts`.
 
+## BODY DETAIL through clothes (the trunk's muscles under a top)
+
+- **WORK IN PROGRESS on `claude-work`** (Joshua, 2026-11-29, of the male base model's painted shirt: "can we have the options
+  to smoother his chest area to not see the muscles/abs? Maybe add a fabric show like how we have the navel, breasts, etc…
+  per fabric which can show more of less with manual override?"). A fourth slider beside BREAST, NAVEL and VULVA DETAIL,
+  one for the outfit, AUTO (each piece's fabric row, `detailMaterials.ts` `body`, `autoBody`, `resolveBody`: GAME TUNING --
+  fine jersey 37%, athletic knit 51%, sweater 0, sheer nylon and thin paint 100) or MANUAL 0 to 100%. Kept with a save
+  (`DetailOverride.body`; absent is AUTO) and in the game export (`detailThrough.body`).
+- `bodySmoothing.ts`: THE TRUNK'S SMOOTH COPY, worked out once a body -- at each point of his chest, belly, back and hips
+  the quadric fitted to the skin round it (a Gaussian 5% of his trunk wide, 2.2 of it out; skin facing its way, no arm,
+  hand or head) -- a dome is kept, the grooves of his abs and the edges of his pecs are not. HER CHEST IS LEFT AS IT IS
+  (`chest: false`: her bust and the crease under it are approved shapes); a nipple's and the navel's own areas are out of
+  it (BREAST and NAVEL DETAIL's); it eases in over 8% of the trunk from its edges. The room lays it as `shape:bodySmooth`
+  (`keepBodySmooth`), at each point by how much paint covers it times (1 - that layer's BODY DETAIL) (`bodyHide` in the
+  fabric panel), and over all of the trunk by the tee's own under a cloth tee (`clothShirtOver`); nothing under 0.1
+  anywhere (her bikini's 8%) is worked out or laid. Worked out a slice at a time (`bodySmoothingSteps`, `inSlices`), held
+  behind the opening cover while it is (`dressedWaits` 'body detail'); a change waits until it rests 250 ms.
+- MEASURED 2026-11-29 in the room (light skin, 1x): on him 19,189 points, the copy's move 5.4 mm at the most, worked out in
+  1.9 s of slices on the build machine (a phone NOT MEASURED); his jersey tee AUTO 3.4 mm; on her (a painted tee and
+  leggings) 12,637 points, 6.8 mm, 1.2 s. PICTURED: his painted tee off, AUTO and 0% from his three-quarter -- his abs and
+  the lines of his pecs and ribs gone at 0%, his navel and nipples their own; her back under a painted tee, off and AUTO.
+  Under his cloth tee it is laid (19,189 points) and the tee lies a little smoother: the cloth bridges most of it already.
+- TWO FAULTS FOUND ON THE WAY, fixed: his nipples and navel were found in the wrong places (`bodyDetail.ts` `nippleWay`
+  'ring', `NIPPLE_RING`; the room's `navelHint` for him from `MALE_BELLY`) -- BREAST DETAIL softened a point of each pec 4 to
+  5 cm from his nipple, and his navel was read 14 cm over it, between his upper abs. MEASURED after: his nipples at
+  (0.1205, 1.2379, 0.1035) and (-0.1054, 1.2366, 0.1032), his navel at (0.0087, 1.0437, 0.1132) m.
+- NOT DONE: her back's and his back's own look under a top not tuned; the copy is of the body at rest (her belly and his
+  shapes laid on it as they are).
+- The probe's `bodySmooth(on, tune)`, `keep('body', value)`. After anything changes it: `tests/bodySmoothing.test.ts`,
+  `tests/nippleRing.test.ts`, `tests/sarahLabFabric.test.ts`, `tests/characterSaves.test.ts`; then the room: his painted tee
+  at off, AUTO and 0% from his three-quarter, and her back under a painted tee.
+
 ## Six paint layers, and their order
 
 - **SIX LAYERS** (Joshua, 2026-11-19: "we have a 3 layers, and can we actually raise that amount up to 6 layers? Will be
