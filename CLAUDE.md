@@ -222,7 +222,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   other larger GLB model all together"; of its sizes, "Let's keep for both versions (it can have less vertices in the lower
   version)"). `scripts/gameSkin/make.mts` writes `public/models/game/sarah-game-8k.glb` and `-20k.glb`, each with its
   `-link.bin` and `-height.png`: `npx tsx scripts/gameSkin/make.mts [--points 8000,20000] [--rounds 10] [--site <dir>]`
-  (some 2 minutes; the same files every run). APPROVAL 1 (his pictures of it beside her full skin) is asked; NOT on `main`.
+  (some 2 minutes; the same files every run). APPROVAL 1 GIVEN (Joshua, 2026-11-29, of his pictures of it beside her full skin: "Good to push"); her full skin is still what the room draws (a GAME BODY switch is Phase B).
   - LAID ON HER SKIN AS THE ROOM DRAWS IT, not as her file has it (`herDrawnSkin`): her fingers cut apart, given a finger's
     shape and their closing laid round them as the room does (actor/fingerSplit.ts, ownFingers.ts `formFingers`,
     betterTris.ts, fingerFillShape.ts: the same 581 cuts, 18 holes, as the room's `fingerSplit` probe); her navel's zone
