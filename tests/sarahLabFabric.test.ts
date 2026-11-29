@@ -440,7 +440,7 @@ describe('detail through paint (Joshua, 2026-10-20: nipples to about 45%, the na
   });
 });
 
-import { DETAIL_MATERIALS, FAMILY_MATERIAL, autoKeep, detailMaterial, resolveDetail } from '../src/sarahlab/detailMaterials';
+import { DEFAULT_BODY_KEEP, DETAIL_MATERIALS, FAMILY_MATERIAL, autoBody, autoKeep, detailMaterial, resolveBody, resolveDetail } from '../src/sarahlab/detailMaterials';
 
 describe('detail through paint by material (Joshua, 2026-10-20: thickness and structure decide, sliders override)', () => {
   it("gives his tracker's AUTO percentages for every row of its formula sheet", () => {
@@ -453,6 +453,19 @@ describe('detail through paint by material (Joshua, 2026-10-20: thickness and st
       const k = autoKeep(m);
       expect([Math.round(k.nipple * 100), Math.round(k.navel * 100)], m.id).toEqual(want[m.id]);
     }
+  });
+
+  it('gives BODY DETAIL (the trunk\'s muscles under it, bodySmoothing.ts) by the same formula: a tee bridges most, paint and nylon little', () => {
+    const want: Record<string, number> = {
+      fineJersey: 37, athleticKnit: 51, chunkySweater: 0, ribbedKnit: 28, sheerNylon: 100, swimsuit: 92,
+      sportsBra: 47, structuredBra: 10, paintMedium: 70, paintThin: 100, paintThick: 28,
+    };
+    for (const m of DETAIL_MATERIALS) expect(Math.round(autoBody(m) * 100), m.id).toBe(want[m.id]);
+    const auto = { mode: 'auto' as const, material: null, override: { nipple: 0.3, navel: 0.6 } };
+    expect(resolveBody(auto, 'jersey', undefined)).toBeCloseTo(0.37, 5);
+    expect(resolveBody({ ...auto, mode: 'override' }, 'jersey', undefined)).toBe(DEFAULT_BODY_KEEP);
+    expect(resolveBody({ ...auto, mode: 'override', overrideBody: 0.2 }, 'jersey', undefined)).toBe(0.2);
+    expect(resolveBody({ ...auto, mode: 'off' }, 'jersey', undefined)).toBe(1);
   });
 
   it('takes AUTO from the garment construction first, then the fabric family; OVERRIDE and OFF are what they say', () => {

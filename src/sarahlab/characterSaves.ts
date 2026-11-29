@@ -117,7 +117,7 @@ export interface SavedLayer {
  * own AUTO/MANUAL state"): null is AUTO (each piece's own fabric and construction decides, `detailMaterials.ts`), a number
  * is MANUAL, 0 to 1, for every piece over that detail. One per outfit, saved with the clothes, never with the body.
  */
-export interface DetailOverride { readonly nipple: number | null; readonly navel: number | null; /** absent: AUTO (saves from before it had one) */ readonly vulva?: number | null }
+export interface DetailOverride { readonly nipple: number | null; readonly navel: number | null; /** absent: AUTO (saves from before it had one) */ readonly vulva?: number | null; /** BODY DETAIL (bodySmoothing.ts); absent: AUTO */ readonly body?: number | null }
 export const AUTO_DETAIL: DetailOverride = Object.freeze({ nipple: null, navel: null });
 
 /**
@@ -439,8 +439,8 @@ function readDetail(v: unknown): DetailOverride {
   const one = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : null);
   // (VULVA DETAIL was written and never read back: a save loaded in AUTO -- a fault found 2026-11-29, fixed. Kept only
   // where it is a number, so a save without one reads as it did)
-  const vulva = one(v.vulva);
-  return { nipple: one(v.nipple), navel: one(v.navel), ...(vulva !== null ? { vulva } : {}) };
+  const vulva = one(v.vulva), body = one(v.body);
+  return { nipple: one(v.nipple), navel: one(v.navel), ...(vulva !== null ? { vulva } : {}), ...(body !== null ? { body } : {}) };
 }
 function readLayer(v: unknown): SavedLayer | null {
   if (!isRecord(v)) return null;

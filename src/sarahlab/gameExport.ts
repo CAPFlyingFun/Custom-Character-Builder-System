@@ -117,8 +117,8 @@ export interface GameClothes {
   /** The cloth tee's and the skirt's own numbers, where she has them (the builder's records). */
   readonly clothTee: GarmentRecord | null;
   readonly skirt: SkirtRecord | null;
-  /** Breast, navel and vulva detail through the clothes: null each is AUTO, else 0..1. */
-  readonly detailThrough: { readonly nipple: number | null; readonly navel: number | null; readonly vulva: number | null };
+  /** Breast, navel, vulva and body (the trunk's muscles: bodySmoothing.ts) detail through the clothes: null each is AUTO, else 0..1. */
+  readonly detailThrough: { readonly nipple: number | null; readonly navel: number | null; readonly vulva: number | null; readonly body: number | null };
   /** Pieces made in the clothing builder (straps, cords): how many (the recipe holds them). */
   readonly builtPieces: number;
 }
@@ -209,7 +209,7 @@ function gameClothes(worn: SavedClothes, basedOn: string | null, pictureFile: (i
     takenOff: [...(worn.off ?? [])], shoes: worn.shoes ?? null,
     pieces, garmentFabrics,
     clothTee: worn.garment ?? null, skirt: worn.skirt ?? null,
-    detailThrough: { nipple: worn.detail?.nipple ?? null, navel: worn.detail?.navel ?? null, vulva: worn.detail?.vulva ?? null },
+    detailThrough: { nipple: worn.detail?.nipple ?? null, navel: worn.detail?.navel ?? null, vulva: worn.detail?.vulva ?? null, body: worn.detail?.body ?? null },
     builtPieces: worn.built?.pieces.length ?? 0,
   };
 }

@@ -57,7 +57,7 @@ clothes
     stitch, opacity, params         params: every number of its cut (to rebuild it with the builder's code)
   garmentFabrics { <name>: { fabric, edging } }   a modelled or cloth garment's fabric
   clothTee, skirt                   the cloth tee's and the skirt's own settings, where she has them (null: the outfit's)
-  detailThrough { nipple, navel, vulva }   0..1 through her clothes, null = AUTO
+  detailThrough { nipple, navel, vulva, body }   0..1 through her clothes, null = AUTO (body: the trunk's muscles)
   builtPieces                       straps and cords made in the clothing builder (they are in the recipe)
 stats
   lungs { totalL, vitalL, tidalL, perMinute, tidalOfVital, mostLPerMin, mostPerMinute }

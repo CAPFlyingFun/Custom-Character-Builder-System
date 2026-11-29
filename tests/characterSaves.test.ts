@@ -132,6 +132,9 @@ describe('character saves', () => {
     const lips = importBook(exportBook(saveInto(EMPTY_BOOK, 'Mia', 'all', body(0), { ...tee(0), detail: { nipple: null, navel: null, vulva: 0.3 } }, 't1')))!;
     expect((lips.characters[0].clothes as SavedClothes).detail).toEqual({ nipple: null, navel: null, vulva: 0.3 });
     expect(importBook(JSON.stringify({ version: 1, outfits: [{ name: 'y', clothes: { ...tee(0), detail: { nipple: null, navel: null, vulva: 'x' } } }] }))!.outfits[0].clothes.detail).toEqual({ nipple: null, navel: null });
+    // and BODY DETAIL (the trunk's muscles, bodySmoothing.ts) the same way
+    const trunk = importBook(exportBook(saveInto(EMPTY_BOOK, 'John', 'all', body(0), { ...tee(0), detail: { nipple: null, navel: null, body: 0.15 } }, 't1')))!;
+    expect((trunk.characters[0].clothes as SavedClothes).detail).toEqual({ nipple: null, navel: null, body: 0.15 });
     // a character's detail on a shared outfit is one of her overrides, and resolves back
     book = saveOutfit(EMPTY_BOOK, 'Casual', tee(0), 't1');
     const ref = clothesFor(book, { ...tee(0), detail: { nipple: null, navel: 0.5 } }, 'Casual');

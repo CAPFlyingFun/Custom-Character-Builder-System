@@ -48,7 +48,7 @@ import { layCarried, poseTurns, settleCarry } from './designPose';
 import { besideShapes, makeFrameSlip, makeSkinSlip, slipDriver, type SlipDriver } from './skinSlip';
 import { PUSH_ATTRIBUTE } from './softBody';
 import type { DetailKeep } from './bodyDetail';
-import { DEFAULT_LAYER_DETAIL, DEFAULT_VULVA_KEEP, resolveDetail, resolveVulva, type LayerDetail, type ResolvedDetail } from './detailMaterials';
+import { DEFAULT_LAYER_DETAIL, DEFAULT_VULVA_KEEP, resolveBody, resolveDetail, resolveVulva, type LayerDetail, type ResolvedDetail } from './detailMaterials';
 import { BRUSH_RANGE_CM, BodyPaint, PAINT_LAYER_COUNT, packLayer } from './bodyPaint';
 import { LEVEL_LINE_OFFERED, lineModeLine, lineModeNote, nextLineMode, type LineMode } from './levelLine';
 import { BODY_REGIONS, REGION_GROUPS, groupOf, groupRegions, seamDepth, type BodyMap, type RegionSide } from './bodyRegions';
@@ -161,11 +161,11 @@ export const FABRIC_ACTION = Object.freeze({
   clear: 'sarahlab:fabric:clear',
   remove: 'sarahlab:fabric:remove',
   /** RESET TO AUTO for one detail. */
-  detailAuto: (which: 'nipple' | 'navel' | 'vulva') => `sarahlab:fabric:detail-auto:${which}`,
+  detailAuto: (which: 'nipple' | 'navel' | 'vulva' | 'body') => `sarahlab:fabric:detail-auto:${which}`,
 });
 export const FABRIC_FIELD = Object.freeze({
   imageFile: 'fabric-image-file', imageNote: 'fabric-image-note', layerOrder: 'fabric-layer-order',
-  nippleKeep: 'fabric-nipple-keep', navelKeep: 'fabric-navel-keep', vulvaKeep: 'fabric-vulva-keep', detailInfo: 'fabric-detail-info',
+  nippleKeep: 'fabric-nipple-keep', navelKeep: 'fabric-navel-keep', vulvaKeep: 'fabric-vulva-keep', bodyKeep: 'fabric-body-keep', detailInfo: 'fabric-detail-info',
   style: 'fabric-style', styles: 'fabric-styles', stitch: 'fabric-stitch', opacity: 'fabric-opacity', brush: 'fabric-brush', status: 'fabric-status', pieces: 'fabric-pieces',
 });
 
@@ -391,7 +391,7 @@ export interface FabricPanel {
   detail(): DetailOverride;
   /** How much of her shows through a modelled garment: the MANUAL values where set, else AUTO from its fabric. */
   garmentDetail(name: string): DetailKeep;
-  setDetail(which: 'nipple' | 'navel' | 'vulva', value: number | null): void;
+  setDetail(which: 'nipple' | 'navel' | 'vulva' | 'body', value: number | null): void;
   /**
    * How much of her vulva's lips' shape shows through what is over it now (0 none .. 1 all; Joshua, 2026-10-31: "a
    * slider... to have the lips around the vagina more defined or not... like the nipple and navel slider through
@@ -399,6 +399,17 @@ export interface FabricPanel {
    * over it, else a stretch knit's.
    */
   vulvaKeep(): number;
+  /**
+   * BODY DETAIL (Joshua, 2026-11-29: "smoother his chest area to not see the muscles/abs… per fabric… with manual
+   * override"; `bodySmoothing.ts`): how much of the trunk's shape each point of the body's skin hides under its paint --
+   * the most of any layer shown there, its cover times (1 - its BODY DETAIL) -- with a key that changes when any of it
+   * does. Null with nothing painted on the body.
+   */
+  bodyHide(): { readonly key: string; readonly hide: Float32Array } | null;
+  /** BODY DETAIL under a modelled or simulated garment (the cloth tee): the MANUAL value where set, else AUTO from its fabric. */
+  garmentBody(name: string): number;
+  /** What the trunk's smooth copy is worked out from (`bodySmoothing.ts`): her map, her nipples and her navel as her paint has found them. */
+  bodyTrunk(): { readonly map: BodyMap; readonly nipples: readonly number[]; readonly navel: number } | null;
   /** Another view of the same BREAST and NAVEL DETAIL controls, for the BODY tab. */
   detailControl(): HTMLElement;
   dispose(): void;
@@ -771,7 +782,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
   // ---- DETAIL, shared with the BODY tab
   const detailViews: { draw(): void }[] = [];
   const detailFold = el('details', 'border-top:1px solid var(--sl-line,#ffffff20);padding-top:4px');
-  const detailHead = el('summary', 'cursor:pointer;font-size:11px;opacity:.8;padding:4px 0'); detailHead.textContent = 'BREAST, NAVEL & VULVA DETAIL THROUGH CLOTHES';
+  const detailHead = el('summary', 'cursor:pointer;font-size:11px;opacity:.8;padding:4px 0'); detailHead.textContent = 'BREAST, NAVEL, VULVA & BODY DETAIL THROUGH CLOTHES';
 
   const status = el('div', 'font-size:11px;line-height:1.4;overflow-wrap:anywhere;opacity:.85');
   status.dataset.field = FABRIC_FIELD.status;
@@ -787,7 +798,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     const box = el('div', 'display:flex;flex-direction:column;gap:6px');
     const info = el('div', 'font-size:10px;opacity:.7;line-height:1.35');
     info.dataset.field = FABRIC_FIELD.detailInfo;
-    const one = (which: 'nipple' | 'navel' | 'vulva', title: string, field: string) => {
+    const one = (which: 'nipple' | 'navel' | 'vulva' | 'body', title: string, field: string) => {
       const s = slider(field, { min: 0, max: 1, step: 0.05 }, (v) => setDetailValue(which, v));
       const reset = button('RESET TO AUTO', FABRIC_ACTION.detailAuto(which), () => setDetailValue(which, null));
       reset.style.minHeight = '30px'; reset.style.padding = '3px 8px'; reset.style.fontSize = '10px';
@@ -804,11 +815,13 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       } };
     };
     const nip = one('nipple', 'BREAST DETAIL', FABRIC_FIELD.nippleKeep), nav = one('navel', 'NAVEL DETAIL', FABRIC_FIELD.navelKeep), vul = one('vulva', 'VULVA DETAIL', FABRIC_FIELD.vulvaKeep);
-    box.append(nip.wrap, nav.wrap, vul.wrap, info);
+    // (the trunk's shape under a top: muscles, abs, the edges of the pecs -- bodySmoothing.ts)
+    const bod = one('body', 'BODY DETAIL', FABRIC_FIELD.bodyKeep);
+    box.append(nip.wrap, nav.wrap, vul.wrap, bod.wrap, info);
     detailViews.push({ draw() {
-      nip.draw(); nav.draw(); vul.draw();
-      const parts = (['nipple', 'navel', 'vulva'] as const).map((w) => {
-        const a = autoDetail(w), word = w === 'nipple' ? 'Breast' : w === 'navel' ? 'Navel' : 'Vulva';
+      nip.draw(); nav.draw(); vul.draw(); bod.draw();
+      const parts = (['nipple', 'navel', 'vulva', 'body'] as const).map((w) => {
+        const a = autoDetail(w), word = w === 'nipple' ? 'Breast' : w === 'navel' ? 'Navel' : w === 'vulva' ? 'Vulva' : 'Body (muscles, abs)';
         if ((override[w] ?? null) !== null) return `${word}: your value, on every piece over it.`;
         return a ? `${word}: AUTO from the ${a.piece.toLowerCase()} (${a.material}).` : `${word}: AUTO; nothing painted over it now.`;
       });
@@ -817,10 +830,11 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) box.addEventListener(ev, (e) => e.stopPropagation());
     return box;
   }
-  function setDetailValue(which: 'nipple' | 'navel' | 'vulva', value: number | null): void {
+  function setDetailValue(which: 'nipple' | 'navel' | 'vulva' | 'body', value: number | null): void {
     const v = value === null ? null : Math.max(0, Math.min(1, value));
-    // (the vulva's AUTO is left out of the saved override, so an outfit saved before it had one reads the same)
+    // (the vulva's and the body's AUTO are left out of the saved override, so an outfit saved before each had one reads the same)
     if (which === 'vulva') { const { vulva: _old, ...rest } = override; void _old; override = v === null ? rest : { ...rest, vulva: v }; }
+    else if (which === 'body') { const { body: _old, ...rest } = override; void _old; override = v === null ? rest : { ...rest, body: v }; }
     else override = { ...override, [which]: v };
     sync(); drawDetail(); touched();
   }
@@ -835,25 +849,30 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
   const resolved = (i: number): ResolvedDetail => resolveDetail(details[i], paintChoices[i].fabric?.family ?? null, templates[i] ? COVERAGE_TEMPLATES.find((t) => t.id === templates[i]!.id)?.construction : undefined);
   /** What a layer keeps: the outfit's MANUAL values where set, else the layer's own. */
   const keepOf = (i: number): DetailKeep => { const own = resolved(i).keep; return { nipple: override.nipple ?? own.nipple, navel: override.navel ?? own.navel }; };
+  /** A layer's own BODY DETAIL: its mode, its fabric's family and its template's construction. */
+  const bodyOf = (i: number): number => resolveBody(details[i], paintChoices[i].fabric?.family ?? null, templates[i] ? COVERAGE_TEMPLATES.find((t) => t.id === templates[i]!.id)?.construction : undefined);
+  /** A modelled garment's BODY DETAIL: the outfit's MANUAL value where set, else AUTO from the fabric it is dyed in. */
+  const garmentBody = (name: string): number => override.body ?? resolveBody(DEFAULT_LAYER_DETAIL, garmentChoices.get(name)?.fabric?.family ?? null, undefined);
   /** AUTO's value for a detail: of the pieces shown over it, the one that hides most, as the shader decides. */
-  function autoDetail(which: 'nipple' | 'navel' | 'vulva'): { keep: number; piece: string; material: string } | null {
+  function autoDetail(which: 'nipple' | 'navel' | 'vulva' | 'body'): { keep: number; piece: string; material: string } | null {
     let best: { keep: number; piece: string; material: string } | null = null, most = -1;
     // a simulated garment over her lies over both, wholly (a top: never over her vulva)
     const over = which === 'vulva' ? null : hooks.clothOver?.();
     if (over && which !== 'vulva') {
-      const r = garmentResolved(over.name);
-      best = { keep: r.keep[which], piece: over.label, material: r.material?.name.toLowerCase() ?? 'its fabric' };
-      most = 1 - r.keep[which];
+      const r = garmentResolved(over.name), k = which === 'body' ? resolveBody(DEFAULT_LAYER_DETAIL, garmentChoices.get(over.name)?.fabric?.family ?? null, undefined) : r.keep[which];
+      best = { keep: k, piece: over.label, material: r.material?.name.toLowerCase() ?? 'its fabric' };
+      most = 1 - k;
     }
     const p = paint;
     if (!p) return best;
-    const at = (which === 'navel' ? [p.navelVertex] : which === 'vulva' ? [hooks.vulvaHint?.() ?? -1] : p.nippleVertices).filter((v) => v >= 0);
+    // (the trunk's: read at her navel and her nipples, where a top lies over it)
+    const at = (which === 'navel' ? [p.navelVertex] : which === 'vulva' ? [hooks.vulvaHint?.() ?? -1] : which === 'body' ? [p.navelVertex, ...p.nippleVertices] : p.nippleVertices).filter((v) => v >= 0);
     if (!at.length) return best;
     for (let i = 0; i < PAINT_LAYER_COUNT; i++) {
       if (!p.has(i) || !paintChoices[i].fabric || !layerShown(i)) continue;
       const c = Math.max(...at.map((v) => Math.min(1, p.coverAt(v, [i]) * 1.4)));
       if (c < 0.2) continue;
-      const r = resolved(i), keep = which === 'vulva' ? resolveVulva(details[i], paintChoices[i].fabric?.family ?? null, templates[i] ? COVERAGE_TEMPLATES.find((t) => t.id === templates[i]!.id)?.construction : undefined) : r.keep[which], hide = c * (1 - keep);
+      const r = resolved(i), keep = which === 'vulva' ? resolveVulva(details[i], paintChoices[i].fabric?.family ?? null, templates[i] ? COVERAGE_TEMPLATES.find((t) => t.id === templates[i]!.id)?.construction : undefined) : which === 'body' ? bodyOf(i) : r.keep[which], hide = c * (1 - keep);
       if (hide > most) { most = hide; best = { keep, piece: titleOf(i), material: r.material?.name.toLowerCase() ?? (details[i].mode === 'off' ? 'detail off on it' : 'set on it') }; }
     }
     return best;
@@ -2074,6 +2093,31 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     if (p.stroke(x, y, i, brushCm * units, tool === 'erase', undefined, { mode: LEVEL_LINE_OFFERED ? line : 'free', unitsPerCm: units }) && tool === 'brush') ensurePaintFabric();
     else sync();
   }
+  /** BODY DETAIL's hide at each of her points (see the interface), kept while what it is made of stands. */
+  let bodyHid: { key: string; hide: Float32Array } | null = null;
+  function bodyHide(): { readonly key: string; readonly hide: Float32Array } | null {
+    const p = paint, body = hooks.body();
+    if (!p || p.mesh !== body) return null;
+    const layers: number[] = [], keeps: number[] = [];
+    for (let i = 0; i < PAINT_LAYER_COUNT; i++) {
+      if (!paintChoices[i].fabric || !p.has(i) || !layerShown(i)) continue;
+      const k = override.body ?? bodyOf(i);
+      if (k >= 1) continue;
+      layers.push(i); keeps.push(k);
+    }
+    if (!layers.length) return null;
+    const key = `${p.version}|${layers.join(',')}|${keeps.map((k) => k.toFixed(3)).join(',')}`;
+    if (bodyHid?.key === key) return bodyHid;
+    const n = p.weights.length / PAINT_LAYER_COUNT, hide = bodyHid?.hide.length === n ? bodyHid.hide : new Float32Array(n);
+    // (as the shader reads her paint: a layer's weight a little over full, `fabricC`)
+    for (let v = 0; v < n; v++) {
+      let h = 0;
+      for (let k = 0; k < layers.length; k++) { const c = Math.min(1, p.weights[v * PAINT_LAYER_COUNT + layers[k]] * 1.4); if (c > 0) h = Math.max(h, c * (1 - keeps[k])); }
+      hide[v] = h;
+    }
+    bodyHid = { key, hide };
+    return bodyHid;
+  }
   let lastFlatten = 0;
   function navelFlatten(): number {
     const p = paint, body = hooks.body();
@@ -2288,6 +2332,14 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     garmentDetail,
     setDetail: setDetailValue,
     vulvaKeep: () => override.vulva ?? autoDetail('vulva')?.keep ?? DEFAULT_VULVA_KEEP,
+    bodyHide,
+    garmentBody,
+    bodyTrunk() {
+      const map = regionMap(), body = hooks.body(), p = paint?.mesh === body ? paint : null;
+      if (!map || !body) return null;
+      if (p) { ensureRest(body.geometry as THREE.BufferGeometry, hooks.rest(body)); p.prepareDetail(map, hooks.navelHint(), hooks.nippleWay?.()); }
+      return { map, nipples: p?.nippleVertices ?? [], navel: p && p.navelVertex >= 0 ? p.navelVertex : hooks.navelHint() ?? -1 };
+    },
     detailControl() { const e = detailControl(); drawDetail(); return e; },
     wearsShirt: () => !!paint && templates.some((t, i) => !!t && t.params.length !== null && paint!.has(i) && !!paintChoices[i].fabric),
     dispose() {

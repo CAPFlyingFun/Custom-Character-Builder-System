@@ -177,6 +177,7 @@ import { createFingerFills, type FingerFills } from './fingerFills';
 import { BIRTH_ROOM, BIRTH_ROOM_FIELD, createBirthRoom, type BirthRoom } from './birthRoom';
 import { BIRTH_NORMALS_FIELD, createBirthNormals, type BirthNormals } from './birthNormals';
 import { ARMPIT_RELAX, ARMPIT_RELAX_FIELD, createArmpitRelax, type ArmpitRelax, type ArmpitRelaxResult, type ArmpitTune } from './armpitRelax';
+import { BODY_SMOOTH, bodySmoothingSteps, scaledField, type BodySmooth } from './bodySmoothing';
 /** HER KNEES SMOOTHED AS POSED in a birth pose (Joshua, 2026-10-31: "the upper and lower legs at the knee... should remain
  * separated, but appear merged"): her groin's smoothing (birthNormals.ts) run round each knee */
 const BIRTH_KNEES_FIELD = 'shape:birthKnees';
@@ -3395,6 +3396,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     out[MALE_GROIN_FIELD] = 1; // (laid only while he squats: keepMaleSquat)
     out[MALE_HOLD_FIELD] = 1; // (the same)
     out[ARMPIT_RELAX_FIELD] = 1; // (laid only in a held pose of the library: keepArmpits)
+    out[BODY_SMOOTH_FIELD] = 1; // (laid only under what is worn, by how much of the body it hides: keepBodySmooth)
     // her birth area, shaped the same at every size (birthArea.ts)
     // (its folds fuller only while nothing is worn over them: a fitted bottom is a few millimetres off her skin)
     { const his = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
@@ -3739,6 +3741,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     if (skinState === 'loading') return 'skin';
     if (hairLoading) return 'hair';
     if (fabric?.busy()) return 'fabric';
+    // (the trunk's shape under what is worn: BODY DETAIL, worked out a slice at a time)
+    if (bodySmoothWork) return 'body detail';
     const low = fabric?.lowState();
     return low?.worn && low.slip?.pending ? 'waistband' : '';
   }
@@ -4925,7 +4929,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     bodyDetail.dataset.tab = 'body';
     bodyDetail.style.cssText = 'border-top:1px solid rgba(255,255,255,0.12);padding-top:6px';
     const bodyDetailHead = document.createElement('summary');
-    bodyDetailHead.textContent = 'BREAST & NAVEL DETAIL THROUGH CLOTHES';
+    bodyDetailHead.textContent = 'BREAST, NAVEL, VULVA & BODY DETAIL THROUGH CLOTHES';
     bodyDetailHead.style.cssText = 'cursor:pointer;font:700 12px system-ui,sans-serif;letter-spacing:.08em;padding:4px 0';
     bodyDetail.appendChild(bodyDetailHead);
     right.appendChild(bodyDetail);
@@ -8271,6 +8275,81 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     applyLook();
     maleGroinFor = `${pose}|${maleGroinOn}|${hold.toFixed(3)}|${sb.fields.last.split('|').filter((k) => !mine(k)).join('|')}`;
   }
+  /**
+   * BODY DETAIL THROUGH CLOTHES (bodySmoothing.ts; Joshua, 2026-11-29: "smoother his chest area to not see the
+   * muscles/abs… per fabric… with manual override"): the trunk's smooth copy, worked out once a body (its map, its nipples
+   * and navel), laid as a shape field scaled at each point by how much of the body what is worn hides there -- her paint's
+   * (the fabric panel's `bodyHide`), and under the cloth tee, all of the trunk by the tee's own. While it changes (a
+   * stroke, a slider dragged) what was laid is kept until it rests `BODY_SMOOTH_SETTLE_MS` (GAME TUNING).
+   */
+  const BODY_SMOOTH_FIELD = 'shape:bodySmooth';
+  const BODY_SMOOTH_SETTLE_MS = 250;
+  let bodySmoothOn = true, bodySmoothTune: Partial<{ sigma: number; reach: number; facing: number; fade: number }> | null = null;
+  /** (below this much hidden anywhere -- her bikini's 8% -- nothing is worked out or laid: a tenth of a few millimetres) */
+  const BODY_SMOOTH_LEAST = 0.1;
+  let bodySmoothFull: { key: string; s: BodySmooth; ms: number; work: { ms: number; slices: number; longest: number } } | null = null;
+  let bodySmoothFor = '', bodySmoothWant = '', bodySmoothSince = 0, bodySmoothHide: Float32Array | null = null;
+  /** the trunk's smooth copy being worked out a slice at a time (`inSlices`), by its key */
+  let bodySmoothWork: string | null = null;
+  let bodySmoothTrunk: { nipples: number[][]; navel: number[] | null; trunkLength: number } | null = null;
+  /** The trunk's smooth copy for this body as it is, or null while it is worked out (started here if it is not). */
+  function bodySmoothOf(mesh: THREE.Mesh, fields: ShapeFields): BodySmooth | null {
+    const trunk = fabric?.bodyTrunk();
+    if (!trunk || !fields.baseNrm) return null;
+    const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
+    const key = `${mesh.uuid}|${trunk.nipples.join(',')}|${trunk.navel}|${male}|${JSON.stringify(bodySmoothTune ?? {})}`;
+    if (bodySmoothFull?.key === key) return bodySmoothFull.s;
+    if (bodySmoothWork === key) return null;
+    bodySmoothWork = key;
+    const P = fields.basePos, at = (v: number) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]].map((x) => +x.toFixed(4));
+    bodySmoothTrunk = { nipples: trunk.nipples.filter((v) => v >= 0).map(at), navel: trunk.navel >= 0 ? at(trunk.navel) : null, trunkLength: +trunk.map.trunkLength.toFixed(4) };
+    const t0 = performance.now();
+    let made: BodySmooth | null = null;
+    // (her chest is left as it is: her bust and the crease under it are approved shapes; his pecs are smoothed)
+    const inner = bodySmoothingSteps({ map: trunk.map, rest: fields.basePos, normal: fields.baseNrm, trunkLength: trunk.map.trunkLength, nipples: trunk.nipples, navel: trunk.navel, chest: male, tune: bodySmoothTune ?? undefined });
+    const steps = (function* () { made = yield* inner; })();
+    inSlices(steps, () => bodySmoothWork !== key || bodyOf()?.mesh !== mesh, () => { if (bodySmoothWork === key) bodySmoothWork = null; });
+    // (inSlices goes on in timers: the copy is kept as its last slice ends)
+    const landed = () => {
+      if (bodySmoothWork !== key) return;
+      if (!made) { setTimeout(landed, 50); return; }
+      bodySmoothFull = { key, s: made, ms: performance.now() - t0, work: { ...sliceWork } };
+      bodySmoothWork = null; bodySmoothFor = '-';
+    };
+    setTimeout(landed, 0);
+    return null;
+  }
+  let bodySmoothSeen: { key: string; most: number } | null = null;
+  function keepBodySmooth(): void {
+    const b = bodyOf();
+    if (!b || !fabric) return;
+    const sb = shaped.find((x) => x.mesh === b.mesh); if (!sb) return;
+    let painted = bodySmoothOn ? fabric.bodyHide() : null;
+    if (painted && !(painted.key === bodySmoothSeen?.key ? bodySmoothSeen.most >= BODY_SMOOTH_LEAST : (bodySmoothSeen = { key: painted.key, most: painted.hide.reduce((a, x) => (x > a ? x : a), 0) }).most >= BODY_SMOOTH_LEAST)) painted = null;
+    const over = bodySmoothOn && clothWorn() ? 'shirtSpandexLite' : null, cloth = over ? Math.max(0, 1 - fabric.garmentBody(over)) : 0;
+    const want = !!painted || cloth >= BODY_SMOOTH_LEAST, has = sb.fields.fields.has(BODY_SMOOTH_FIELD);
+    const sig = want ? `${painted?.key ?? '-'}|${cloth.toFixed(3)}|${JSON.stringify(bodySmoothTune ?? {})}` : '';
+    if (sig === bodySmoothFor && want === has) return;
+    if (want && has && sig !== bodySmoothFor) {
+      const now = performance.now();
+      if (sig !== bodySmoothWant) { bodySmoothWant = sig; bodySmoothSince = now; return; }
+      if (now - bodySmoothSince < BODY_SMOOTH_SETTLE_MS) return;
+    }
+    bodySmoothFor = sig; bodySmoothWant = sig;
+    const fields = new Map(sb.fields.fields);
+    if (!want) { if (has) { fields.delete(BODY_SMOOTH_FIELD); sb.fields = { ...sb.fields, fields, last: '' }; applyLook(); } return; }
+    const full = bodySmoothOf(b.mesh, sb.fields);
+    // (being worked out: laid once it lands, `bodySmoothFor` put back then)
+    if (!full) { bodySmoothFor = bodySmoothWork ? sig : '-'; return; }
+    const n = full.mask.length;
+    if (bodySmoothHide?.length !== n) bodySmoothHide = new Float32Array(n);
+    const hide = bodySmoothHide;
+    if (painted && painted.hide.length === n) hide.set(painted.hide); else hide.fill(0);
+    if (cloth > 0) for (let v = 0; v < n; v++) if (hide[v] < cloth) hide[v] = cloth;
+    fields.set(BODY_SMOOTH_FIELD, scaledField(full, hide));
+    sb.fields = { ...sb.fields, fields, last: '' };
+    applyLook();
+  }
   /** HER ARMPITS IN A HELD POSE (armpitRelax.ts, `armpits`): laid while she holds a pose of the library, taken off else. */
   function keepArmpits(): void {
     if (!armpits || !model) return;
@@ -10809,6 +10888,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       keepBirthRoom();
       keepMaleSquat();
       keepArmpits();
+      // BODY DETAIL through clothes: the trunk's shape smoothed under what is worn (nothing is done unless it changed)
+      keepBodySmooth();
       // VULVA DETAIL through clothes, as the fabric panel has it now (nothing is done unless it changed)
       vulva?.setDressedLips(vulvaKeepNow());
       vulva?.sync();
@@ -12595,6 +12676,16 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return { on: armpitsOn, made: !!armpits, points: armpits?.relax.points ?? 0, apexes: armpits?.relax.apexes ?? null, shoulders: armpits && measure ? [measure.joints.shoulderL, measure.joints.shoulderR].map((k) => { const m = armpits!.mesh, j = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().multiplyMatrices(new THREE.Matrix4().copy(m.bindMatrix).invert(), new THREE.Matrix4().copy(m.skeleton.boneInverses[k]).invert())); return [m.skeleton.bones[k].name, ...(babyFrame ? j.applyMatrix4(babyFrame.meshToRest) : j).toArray().map((x) => +x.toFixed(4))]; }) : null, laid: !!sb?.fields.fields.has(ARMPIT_RELAX_FIELD), moved: sb?.fields.fields.get(ARMPIT_RELAX_FIELD)?.index.length ?? 0,
             last: L ? { stretched: L.stretched.map((x) => +x.toFixed(3)), near: L.nearPoints, on: L.on, folds: L.folds, mostMm: +(L.mostM * 1000).toFixed(1), ms: Math.round(L.ms), scale: +L.scale.toFixed(3) } : null };
         },
+        // (a probe's) BODY DETAIL through clothes (bodySmoothing.ts): switched, retuned, and what is laid
+        bodySmooth: (on?: boolean, tune?: Partial<{ sigma: number; reach: number; facing: number; fade: number }> | null) => {
+          if (on !== undefined && on !== bodySmoothOn) { bodySmoothOn = on; bodySmoothFor = '-'; }
+          if (tune !== undefined) { bodySmoothTune = tune; bodySmoothFor = '-'; }
+          const b = bodyOf(), sb = b ? shaped.find((x) => x.mesh === b.mesh) : undefined, f = sb?.fields.fields.get(BODY_SMOOTH_FIELD), F = bodySmoothFull;
+          let most = 0; if (f) for (let k = 0; k < f.index.length; k++) most = Math.max(most, Math.hypot(f.pos[k * 3], f.pos[k * 3 + 1], f.pos[k * 3 + 2]));
+          const perMetre = b && model ? 1 / Math.max(1e-9, metresPerUnitOf(b.mesh, model)) : 1;
+          return { on: bodySmoothOn, tune: { ...BODY_SMOOTH, ...(bodySmoothTune ?? {}) }, laid: !!f, points: f?.index.length ?? 0, mostMm: +(most / perMetre * 1000).toFixed(2),
+            full: F ? { points: F.s.index.length, mostMm: +(F.s.most / perMetre * 1000).toFixed(2), ms: Math.round(F.ms), work: { ms: Math.round(F.work.ms), slices: F.work.slices, longest: Math.round(F.work.longest) } } : null, working: !!bodySmoothWork, trunk: bodySmoothTrunk, keep: fabric?.detail().body ?? null };
+        },
         maleGroin: (on?: boolean) => { if (on !== undefined && on !== maleGroinOn) { maleGroinOn = on; maleGroinFor = '-'; } return { on: maleGroinOn, laid: !!maleGroin, watched: maleGroin?.watched ?? 0, folded: maleGroin?.folded ?? null }; },
         hairDepth: (patch: { strength?: number; groove?: number }) => { if (patch.strength != null) hairStrength = patch.strength; if (patch.groove != null) hairGroove = patch.groove; deepenHair(hairMeshes); return { strength: hairStrength, groove: hairGroove, meshes: hairMeshes.length }; },
         maleNormalMap: (on: boolean) => { const sm = model ? findSkinnedMesh(model) : null, m = sm && (Array.isArray(sm.material) ? sm.material[0] : sm.material) as THREE.MeshStandardMaterial; if (!m) return null; m.userData.ownNormal ??= m.normalMap; m.normalMap = on ? m.userData.ownNormal : null; m.needsUpdate = true; return !!m.normalMap; },
@@ -13095,7 +13186,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // the fitted tee's: her detail's heights, the tee's own navel over its smooth surface, and what is laid on it
         fitted: () => (fitted ? { heights: { navel: fitted.spots.navel.h, nipples: fitted.spots.nipples.map((d) => d.h) }, relief: fitted.navel.relief, fit: fitted.navel.last, keep: clothKeep(), state: fitted.spots.fitted(clothKeep(), fitted.navel), laid: fittedLaid } : null),
         // BREAST or NAVEL DETAIL set (null: AUTO), as the outfit editor's sliders do
-        keep: (which: 'nipple' | 'navel', value: number | null) => fabric?.setDetail(which, value),
+        keep: (which: 'nipple' | 'navel' | 'vulva' | 'body', value: number | null) => fabric?.setDetail(which, value),
         restart: () => { cloth?.restart(); },
         // her skin's colour map swapped for another image (a URL), set up as the file's own was (sRGB, glTF's flipY): to
         // compare an enhanced skin on her before any file changes (Joshua, 2026-10-24); null puts the file's back

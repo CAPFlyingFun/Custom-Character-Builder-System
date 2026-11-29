@@ -188,6 +188,8 @@ export class BodyPaint {
   navelVertex = -1;
   /** Her nipples (`bodyDetail.ts`), -1 where one was not found; empty before `prepareDetail`. */
   nippleVertices: readonly number[] = [];
+  /** Counts every change of her paint (a stroke, an undo, a layer laid or cleared): what is worked out from it is kept while it stands. */
+  get version(): number { return this.attribute.version; }
   /** How much paint covers vertex `v`, on the layers listed (0 to 1). */
   coverAt(v: number, layers: readonly number[]): number {
     let c = 0;
