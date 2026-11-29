@@ -1945,8 +1945,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     follow: GameFollow; her: THREE.SkinnedMesh; version: number; attr: THREE.BufferAttribute | null; morphKey: string; pos: Float32Array; nrm: Float32Array;
     /** her points with her navel's push laid on them (navelSoft.ts: her shader adds it, so the game skin's are given it here) */
     pushed: Float32Array | null; navelOut: number;
-    /** her morphs carried to its places (3 a place each), what they add as weighed now, and those weights */
+    /** her morphs carried to its places (3 a place each), what they add as weighed now, and those weights; and the same of
+     * her morphs' turns of her facing (its facing is hers turned by its own, when its link has its turns: link.ts) */
     placeMorphs: Float32Array[]; added: Float32Array; weighed: string;
+    placeMorphNormals: (Float32Array | null)[]; addedNormal: Float32Array;
+    /** her facing's version as last carried to it */
+    normalSeen: number;
     /** the region round her opening where her own skin and her opening's area are drawn in its place (openingHole.ts), and
      * the area it was worked out for */
     hole: OpeningHole | null; holeFor: VulvaPatch | null;
@@ -2004,6 +2008,15 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   function linkGameMorphs(g: NonNullable<typeof gameSkin>): void {
     const hg = g.her.geometry, m = g.follow.link.corners.length / 3, flat = new Float32Array(hg.getAttribute('position').count * 3);
     g.placeMorphs = (hg.morphAttributes.position ?? []).map((a) => {
+      for (let v = 0; v < a.count; v++) { flat[v * 3] = a.getX(v); flat[v * 3 + 1] = a.getY(v); flat[v * 3 + 2] = a.getZ(v); }
+      const out = new Float32Array(m * 3);
+      g.follow.placeValues(flat, out);
+      return out;
+    });
+    const turns = g.follow.link.turns ? hg.morphAttributes.normal ?? [] : [];
+    g.placeMorphNormals = g.placeMorphs.map((_, k) => {
+      const a = turns[k];
+      if (!a) return null;
       for (let v = 0; v < a.count; v++) { flat[v * 3] = a.getX(v); flat[v * 3 + 1] = a.getY(v); flat[v * 3 + 2] = a.getZ(v); }
       const out = new Float32Array(m * 3);
       g.follow.placeValues(flat, out);
@@ -2096,14 +2109,16 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const weighed = infl.map((w) => (w ? w.toFixed(5) : '')).join(',');
     if (weighed !== g.weighed) {
       g.weighed = weighed; g.version = -1;
-      g.added.fill(0);
+      g.added.fill(0); g.addedNormal.fill(0);
       infl.forEach((w, k) => { const d = g.placeMorphs[k]; if (!w || !d) return; for (let i = 0; i < d.length; i++) g.added[i] += w * d[i]; });
+      infl.forEach((w, k) => { const d = g.placeMorphNormals[k]; if (!w || !d) return; for (let i = 0; i < d.length; i++) g.addedNormal[i] += w * d[i]; });
     }
     // HER NAVEL'S PUSH (navelSoft.ts): her rest shape holds her navel as it is with nothing pressing it, and her shader adds
     // the push of her womb, her baby, her NAVEL control's outie, each frame -- so the game skin is given it on her points
     const nav = navelOffsetOf(g.her), out = nav ? nav.out.value : 0;
-    if (version === g.version && hp === g.attr && out === g.navelOut) return;
-    g.version = version; g.attr = hp; g.navelOut = out;
+    const hn = hg.getAttribute('normal') as THREE.BufferAttribute | undefined, turned = !!(g.follow.link.turns && hn);
+    if (version === g.version && hp === g.attr && out === g.navelOut && (!turned || hn!.version === g.normalSeen)) return;
+    g.version = version; g.attr = hp; g.navelOut = out; g.normalSeen = hn?.version ?? -1;
     const gg = g.mesh.geometry;
     let her = hp.array as Float32Array;
     if (nav && out) {
@@ -2113,11 +2128,14 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       for (let v = 0, n = Math.min(her.length / 3, d.length / 4); v < n; v++) if (d[v * 4] || d[v * 4 + 1] || d[v * 4 + 2]) { P[v * 3] += out * d[v * 4]; P[v * 3 + 1] += out * d[v * 4 + 1]; P[v * 3 + 2] += out * d[v * 4 + 2]; }
       her = P;
     }
-    g.follow.follow(her, g.pos, g.nrm, g.added);
+    // (its facing hers turned by its own, when its link has its turns -- her facing as the room has shaped it, her pose's
+    // smoothings among it: link.ts `turnedFacing`; else worked out over its own triangles)
+    g.follow.follow(her, g.pos, g.nrm, g.added, turned ? { normal: hn!.array as Float32Array, add: g.addedNormal } : null);
     // HER POSE'S SMOOTHINGS OF HER FACING (her groin's and her knees' in SQUAT, RECLINE and seated: birthNormals.ts): they turn
-    // her facing more than they move her, and its facing is worked out on its own triangles -- in RECLINE the 20k shone
-    // on the insides of her thighs where her own skin does not (MEASURED 2026-11-29). So what they turn hers by is added.
-    if (g.facing) { const F = g.facing, P = g.follow.link.placeOf, N = g.nrm; for (let i = 0; i < P.length; i++) { const q = P[i] * 3; let x = N[i * 3] + F[q], y = N[i * 3 + 1] + F[q + 1], z = N[i * 3 + 2] + F[q + 2]; const l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; } }
+    // her facing more than they move her, and its facing worked out on its own triangles did not turn with them -- in RECLINE
+    // the 20k shone on the insides of her thighs where her own skin does not (MEASURED 2026-11-29). So what they turn hers by
+    // is added (with its turns her facing has them already).
+    if (g.facing && !turned) { const F = g.facing, P = g.follow.link.placeOf, N = g.nrm; for (let i = 0; i < P.length; i++) { const q = P[i] * 3; let x = N[i * 3] + F[q], y = N[i * 3 + 1] + F[q + 1], z = N[i * 3 + 2] + F[q + 2]; const l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; } }
     gg.getAttribute('position').needsUpdate = true; gg.getAttribute('normal').needsUpdate = true;
     for (const [name, attr] of [[JIGGLE_ATTRIBUTE, jig], [PUSH_ATTRIBUTE, push]] as const) {
       const mine = gg.getAttribute(name) as THREE.BufferAttribute | undefined;
@@ -2186,7 +2204,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     mesh.castShadow = her.castShadow; mesh.receiveShadow = her.receiveShadow;
     mesh.name = `gameSkin${size}`;
     mesh.visible = true;
-    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '', hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '' };
+    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '', placeMorphNormals: [], addedNormal: new Float32Array(link.corners.length), normalSeen: -1, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '' };
     stepGameSkin();
     return {
       size, points: n, places: link.corners.length / 3, triangles: gg.index!.count / 3, morphs: gg.morphAttributes.position?.length ?? 0,

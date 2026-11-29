@@ -16,7 +16,7 @@ import createXAtlasModule from 'xatlasjs/dist/node/xatlas.js';
 import { BODY_FILE, gltfIo, JOINTS, loadBody } from '../preview/body.mjs';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { remesh } from '../../src/sarahlab/gameSkin/remesh';
-import { sizedFor } from '../../src/sarahlab/gameSkin/sizing';
+import { curvatureRadius, sizedFor } from '../../src/sarahlab/gameSkin/sizing';
 import { findNipples, PART, regionShares, weld } from '../../src/sarahlab/gameSkin/weld';
 import { FINGER_SPLIT, splitFingers } from '../../src/actor/fingerSplit';
 import { formFingers, handBack } from '../../src/actor/ownFingers';
@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
 import { NavelPiece } from '../../src/sarahlab/navelPiece';
 import { BELLY_TARGET } from '../../src/sarahlab/sarahLabTool';
-import { encodeLink, gameLinkOf, linkValues, linkWeights, vertexNormals, type LinkPoint } from '../../src/sarahlab/gameSkin/link';
+import { encodeLink, gameLinkOf, linkValues, linkWeights, turnedFacing, vertexNormals, type LinkPoint } from '../../src/sarahlab/gameSkin/link';
 import { bake, sample, tangents, type FillSkin, type Picture } from '../../src/sarahlab/gameSkin/bake';
 import { FILL_LOOK } from '../../src/sarahlab/fingerFills';
 
@@ -95,6 +95,47 @@ for (let p = 0; p < part.length; p++) if (part[p] === PART.hand) region.floor[p]
 // (each place's place of the point of hers standing for it: itself, or for a point of the closing, its finger's)
 const repPlace = Uint32Array.from(w.pointAt, (q) => w.placeOf[drawn.rep[q]]);
 
+// HER CREASES AT HER BIGGER BELLIES SIZE IT AS WELL (2026-11-29; Joshua: "fix the belly/bump"). Laid at her 0% belly, the
+// game skin is carried to her 100% and 200% by her triangles; where her bump meets her breasts a crease forms that her 0%
+// shape has not got, and its triangles, sized for her 0% shape, spanned it -- a soft lighter line along it at her 100%
+// (pictured, both skins). So her curvature is read on her file's 100% and at her 150% and 200% too, wherever her belly's
+// shapes move her `BELLY_SIZED.moved` and more, and the tightest of the four is taken. Her navel is left out (the room lays
+// it afresh at every size: her file's is a hole), and her fingers are not moved by her belly.
+const BELLY_SIZED = Object.freeze({ shapes: ['belly150', 'belly200'], moved: 0.002, navelClear: 0.05 });
+const bellyRadius = (() => {
+  const n = body.rest.length / 3, P = w.pos.length / 3, out = new Float64Array(P).fill(Infinity);
+  const m = doc.getRoot().listMeshes()[0], tn: string[] = (m.getExtras() as { targetNames?: string[] })?.targetNames ?? [];
+  const prim = m.listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!, e: number[] = [];
+  const shapes: { name: string; pos: Float64Array; nrm: Float64Array }[] = [];
+  for (const name of [null, ...BELLY_SIZED.shapes]) {
+    const pos = new Float64Array(n * 3), nrm = new Float64Array(n * 3);
+    for (let v = 0; v < n * 3; v++) { pos[v] = herFormed[v]; nrm[v] = body.normal[v]; }
+    if (name) {
+      const t = prim.listTargets()[tn.indexOf(name)];
+      if (!t) throw new Error(`her file has no '${name}' shape`);
+      const tp = t.getAttribute('POSITION')!, tnm = t.getAttribute('NORMAL');
+      for (let v = 0; v < n; v++) { tp.getElement(v, e); for (let c = 0; c < 3; c++) pos[v * 3 + c] += drawn.scale * e[c]; if (tnm) { tnm.getElement(v, e); for (let c = 0; c < 3; c++) nrm[v * 3 + c] += e[c]; } }
+    }
+    shapes.push({ name: name ?? 'her file (100%)', pos, nrm });
+  }
+  for (const s of shapes) {
+    const pos = new Float64Array(P * 3), nrm = new Float64Array(P * 3), moved = new Uint8Array(P);
+    for (let p = 0; p < P; p++) {
+      const q = w.pointAt[p];
+      if (q >= n) { for (let c = 0; c < 3; c++) { pos[p * 3 + c] = w.pos[p * 3 + c]; nrm[p * 3 + c] = w.normal[p * 3 + c]; } continue; }
+      const l = Math.hypot(s.nrm[q * 3], s.nrm[q * 3 + 1], s.nrm[q * 3 + 2]) || 1;
+      for (let c = 0; c < 3; c++) { pos[p * 3 + c] = s.pos[q * 3 + c]; nrm[p * 3 + c] = s.nrm[q * 3 + c] / l; }
+      const d = Math.hypot(pos[p * 3] - w.pos[p * 3], pos[p * 3 + 1] - w.pos[p * 3 + 1], pos[p * 3 + 2] - w.pos[p * 3 + 2]);
+      const nv = marks.navel ? Math.hypot(w.pos[p * 3] - marks.navel[0], w.pos[p * 3 + 1] - marks.navel[1], w.pos[p * 3 + 2] - marks.navel[2]) : Infinity;
+      moved[p] = d > BELLY_SIZED.moved && nv > BELLY_SIZED.navelClear ? 1 : 0;
+    }
+    const r = curvatureRadius({ pos, index: w.index, normal: nrm, region: region.share });
+    for (let p = 0; p < P; p++) if (moved[p] && r[p] < out[p]) out[p] = r[p];
+    console.log(`  her curvature at ${s.name}: ${moved.reduce((a, b) => a + b, 0)} places moved by her belly`);
+  }
+  return out;
+})();
+
 const surface = new SurfaceGrid(w.pos, w.index);
 await MeshoptSimplifier.ready;
 for (const points of sizes) {
@@ -102,9 +143,12 @@ for (const points of sizes) {
   // (the closing laid round a finger's side is cut fine and its facing is the room's straight closing's, worked out again:
   // its curvature read off it is a few millimetres -- MEASURED 2026-11-28, the 8k skin gave its hands 3,031 of its 8,000
   // points -- so each of its points is sized as the point of hers it stands for)
+  let bellyTighter = 0;
   const sized = sizedFor({ pos: w.pos, index: w.index, normal: w.normal, region: region.share, floor: region.floor }, points, {}, (radius) => {
     for (let p = 0; p < radius.length; p++) if (w.pointAt[p] >= body.rest.length / 3) radius[p] = radius[repPlace[p]];
+    for (let p = 0; p < radius.length; p++) if (bellyRadius[p] < radius[p]) { if (bellyRadius[p] < 0.6 * radius[p]) bellyTighter++; radius[p] = bellyRadius[p]; }
   });
+  console.log(`  her curvature at her bigger bellies the tighter at ${bellyTighter} places (by 40% and more)`);
   console.log(`\n== ${points} points: base edge ${(sized.length * 1000).toFixed(1)} mm, predicted ${Math.round(sized.predicted)}`);
   // (the sizes asked, times `scale`: an isotropic remesh lays its edges a little under the size asked, so it is run, its
   // points counted, the sizes scaled by the root of how far off it came, and run again from where it stands)
@@ -186,8 +230,8 @@ function herDrawnSkin() {
   const R = formFingers(body.rest, split.tris, split.owner, lines, backs);
   const Q = Float32Array.from(body.rest), QN = Float32Array.from(body.normal);
   for (let k = 0; k < R.index.length; k++) for (let c = 0; c < 3; c++) { Q[R.index[k] * 3 + c] += R.delta[k * 3 + c]; QN[R.index[k] * 3 + c] = R.normal[k * 3 + c]; }
-  // (kept as formed for the file: her navel there as her file has it, at her file's 100% belly)
-  const formed = Float32Array.from(Q);
+  // (kept as formed for the file: her navel there as her file has it, at her file's 100% belly; and her facing so)
+  const formed = Float32Array.from(Q), formedNormal = Float32Array.from(QN);
   // LAID AND BAKED ON HER AS THE ROOM OPENS HER, AT HER 0% BELLY (her belly's `belly` key, her 0% shape refined, her upper
   // belly's, her cleavage's and her groin's smoothings at their 0%: zeroRefine.ts), not on her file's 100% bump. Laid over
   // her file's bump, the game skin spanned the crease between it and her breasts, and at her 0% belly -- where that crease
@@ -306,7 +350,7 @@ function herDrawnSkin() {
   const places = weld(Q, body.index, QN);
   // (the closing on its own, for the bake: fingerFills.ts colours it in her finger's own colour)
   const fill = { tris: Uint32Array.from(round.tris), owner: split.owner, past: split.past, parents: round.parents, bary: round.bary, offset: round.offset, count: round.count, base: n };
-  return { tris, rest, normal, formed, rep, expand, scale, keep, fill, bakeIndex: better.tris, bakeSurface: new SurfaceGrid(places.pos, Uint32Array.from(better.tris, (q) => places.placeOf[q])) };
+  return { tris, rest, normal, formed, formedNormal, rep, expand, scale, keep, fill, bakeIndex: better.tris, bakeSurface: new SurfaceGrid(places.pos, Uint32Array.from(better.tris, (q) => places.placeOf[q])) };
 }
 
 /** The skin's triangles' least angles and its points' edge counts, and its edges against the sizes asked. */
@@ -404,7 +448,26 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
     for (let i = 0; i < herLocal.length; i++) herLocal[i] += (herFormed[i] - body.rest[i]) / scale; }
   const localPos = linkValues(link, herIndex, herLocal, 3);
   for (let i = 0; i < localPos.length; i++) localPos[i] += offsets[i];
-  const restNormal = vertexNormals(restPos, restIndex), localNormal = vertexNormals(localPos, restIndex);
+  const restNormal = vertexNormals(restPos, restIndex);
+  // ITS FACING IS HERS, AS SHE TURNS (link.ts `turnedFacing`): each place's turn, its own facing where it was laid (her 0%
+  // belly, `restNormal`: the facing its pictures are baked to) less her facing carried to it there -- and its file's facing,
+  // at her file's 100% belly, hers there turned by it (worked out on its own triangles at her 100%, its facing spanned the
+  // crease between her bump and her breasts: a soft lighter line along each breast's underside, pictured)
+  const turns = new Float32Array(m * 3), localNormal = new Float32Array(m * 3);
+  { const her0 = linkValues(link, herIndex, herNormal, 3);
+    let most = 0;
+    for (let p = 0; p < m; p++) {
+      const l = Math.hypot(her0[p * 3], her0[p * 3 + 1], her0[p * 3 + 2]) || 1;
+      for (let c = 0; c < 3; c++) turns[p * 3 + c] = restNormal[p * 3 + c] - her0[p * 3 + c] / l;
+      most = Math.max(most, Math.hypot(turns[p * 3], turns[p * 3 + 1], turns[p * 3 + 2]));
+    }
+    const turned = { placeOf: new Uint32Array(0), corners: herIndex, weights: Float32Array.from(link.flatMap((h) => [h.u, h.v, h.w])), offsets, turns };
+    turnedFacing(turned, drawn.formedNormal, null, localNormal);
+    // (and back at her 0%, as the room turns it: its own facing there to the bit)
+    const back = new Float32Array(m * 3); turnedFacing(turned, herNormal, null, back);
+    let off = 0; for (let p = 0; p < m; p++) off = Math.max(off, Math.hypot(back[p * 3] - restNormal[p * 3], back[p * 3 + 1] - restNormal[p * 3 + 1], back[p * 3 + 2] - restNormal[p * 3 + 2]));
+    const deg = (x: number) => ((2 * Math.asin(Math.min(1, x / 2)) * 180) / Math.PI).toFixed(1);
+    console.log(`  its facing turned from hers by ${deg(most)} degrees at the most; at her 0% her facing turned is its own within ${deg(off)} degrees`); }
   const bones = linkWeights(link, herIndex, body.bones.joints, body.bones.weights, 255);
   const coverAt = prim.getAttribute('_CLOTH_COVER'), coverSize = coverAt ? coverAt.getElementSize() : 0;
   const cover = coverAt ? linkValues(link, herIndex, floats(coverAt, coverSize), coverSize) : null;
@@ -504,6 +567,6 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   writeFileSync(`${SITE_OUT}/${name}-height.png`, heightPng);
   // and its link to her, for the room (and a game) to carry her shape files and her shaped points over: each drawn point's
   // place, and each place's three points of her file and its weights on them (link.ts `encodeLink`)
-  writeFileSync(`${SITE_OUT}/${name}-link.bin`, Buffer.from(encodeLink(gameLinkOf(link, herIndex, Uint32Array.from(finalOrder, (j) => old[j]), offsets))));
+  writeFileSync(`${SITE_OUT}/${name}-link.bin`, Buffer.from(encodeLink({ ...gameLinkOf(link, herIndex, Uint32Array.from(finalOrder, (j) => old[j]), offsets), turns })));
   console.log(`  wrote ${SITE_OUT}/${name}.glb: ${(bytes.length / 1048576).toFixed(2)} MB (${n} points, ${index.length / 3} triangles, ${shapes.length} shapes); ${((Date.now() - t2) / 1000).toFixed(1)} s`);
 }

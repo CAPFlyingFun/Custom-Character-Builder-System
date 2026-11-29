@@ -262,9 +262,23 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     and specks down a finger's side.
   - ITS FILE: her file with her body's numbers carried over (her bones' weights, her cover, her 43 shapes and `shape:nipples`
     -- nippleShape.ts), quantised and meshopt-packed: 1.8 MB and 4.2 MB.
-  - ITS LINK (`link.ts` `encodeLink`, 'GSL2'): each point drawn, its place; each place, three points of her FILE, its
-    weights and a carry (her mesh's units; nothing but on the skin the room lays round a finger's closed side). Written in
-    the file's own order (the packing reorders its points: `_DRAWN` carried through it).
+  - ITS LINK (`link.ts` `encodeLink`, 'GSL3'): each point drawn, its place; each place, three points of her FILE, its
+    weights, a carry (her mesh's units; nothing but on the skin the room lays round a finger's closed side) and a TURN (below).
+    Written in the file's own order (the packing reorders its points: `_DRAWN` carried through it).
+  - ITS FACING IS HERS, AS SHE TURNS (since 2026-11-29, Joshua: "fix the belly/bump"; link.ts `turnedFacing`). Worked out on
+    its own triangles, its facing could not turn where hers turns between two of its points: at her 100% belly a crease forms
+    where her bump meets her breasts, which her 0% shape (the one it is laid on) has not got, and its triangles spanning it
+    faced forward where her skin faces down -- a soft lighter line along each breast's underside on both (pictured; its places
+    lie on her there within a millimetre at the 20k's 99th percentile, MEASURED: the line was its facing, not where it lay).
+    So a place's facing is HER facing carried to it by its three points, and its TURN, its own facing less hers where it was
+    laid and baked (her 0%): there it is its own facing to the bit (its pictures are baked to that facing), and wherever she
+    is shaped another way -- her belly, her pose's smoothings, her build -- it turns as she turns. MEASURED, the turns: under
+    her breasts and over her bump p50 1.4 degrees, p95 12.9 on the 20k (2.6 and 14.3 on the 8k); the large ones at a finger's
+    closed side and her ears (179 at the most), where nothing of hers turns. Its FILE's facing is the same (hers at her file's
+    100% turned by it; its shapes' turns of facing hers carried); a link before 'GSL3' is followed over its own triangles.
+  - AND IT IS SIZED BY HER CURVATURE AT HER 100%, 150% AND 200% AS WELL (`BELLY_SIZED`): where her belly's shapes move her 2 mm
+    and more (her navel left out: the room lays it afresh), the tightest of her four shapes' curvature sizes it -- finer along
+    the crease her bump makes (3,228 places tighter by 40% and more; its base edge 29.4 mm to 29.6 for the 8k).
 - **SEEN IN THE ROOM IN HER PLACE** (the probe's `gameSkin('8k' | '20k' | null)`; `SarahLabScene.ts` `wearGameSkin`,
   `stepGameSkin`): on her skeleton, FOLLOWING her points as the room has shaped them (`GameFollow`: her shape fields, her
   build, her pose's fields, her formed fingers, her navel's push, which her shader adds -- navelSoft.ts), HER MORPHS LAID ON

@@ -57,39 +57,68 @@ export function linkWeights(link: readonly LinkPoint[], index: ArrayLike<number>
  * of her triangles; for one on the skin the room lays round a finger's closed side (actor/fingerFillShape.ts), whose points
  * are blends of hers carried off them, what its three nearest points of hers leave. Little-endian: four Uint32
  * (`LINK_MAGIC`, points drawn, places, 0), then `placeOf` (Uint32 a point drawn), `corners` (3 Uint32 a place), `weights`
- * (3 Float32 a place), `offsets` (3 Float32 a place).
+ * (3 Float32 a place), `offsets` (3 Float32 a place), and since 'GSL3' `turns` (3 Float32 a place).
+ *
+ * ITS FACING IS HERS, AS SHE TURNS (2026-11-29, `turns`). Worked out on its own triangles, its facing could not turn where
+ * hers turns between two of its points: at her 100% belly a crease forms where her bump meets her breasts, which her 0%
+ * shape (the one it was laid on) has not got, and its triangles spanning it faced forward where her skin there faces down
+ * -- a soft lighter line along each breast's underside (pictured, both game skins). So a place's facing is HER facing
+ * carried to it by its three points, and the `turn` its own facing had from hers where it was laid and baked: there, her
+ * facing and its turn are its own facing to the bit (the picture baked to that facing is drawn as it was baked), and
+ * wherever she is shaped another way it turns as she turns.
  */
 export interface GameLink {
   readonly placeOf: Uint32Array;
   readonly corners: Uint32Array;
   readonly weights: Float32Array;
   readonly offsets: Float32Array;
+  /** Its own facing at the shape it was laid on, less her facing carried there (3 a place; none in a link before 'GSL3'). */
+  readonly turns?: Float32Array | null;
 }
-/** 'GSL2' (the first, 'GSL1', had no carries) */
-export const LINK_MAGIC = 0x324c5347;
+/** 'GSL3' (the first, 'GSL1', had no carries; 'GSL2' no turns) */
+export const LINK_MAGIC = 0x334c5347;
+const LINK_MAGIC_2 = 0x324c5347;
 const LINK_MAGIC_1 = 0x314c5347;
 
 export function encodeLink(l: GameLink): ArrayBuffer {
-  const n = l.placeOf.length, m = l.corners.length / 3, out = new ArrayBuffer(16 + n * 4 + m * 36);
-  new Uint32Array(out, 0, 4).set([LINK_MAGIC, n, m, 0]);
+  const n = l.placeOf.length, m = l.corners.length / 3, turns = !!l.turns, out = new ArrayBuffer(16 + n * 4 + m * (turns ? 48 : 36));
+  new Uint32Array(out, 0, 4).set([turns ? LINK_MAGIC : LINK_MAGIC_2, n, m, 0]);
   new Uint32Array(out, 16, n).set(l.placeOf);
   new Uint32Array(out, 16 + n * 4, m * 3).set(l.corners);
   new Float32Array(out, 16 + n * 4 + m * 12, m * 3).set(l.weights);
   new Float32Array(out, 16 + n * 4 + m * 24, m * 3).set(l.offsets);
+  if (l.turns) new Float32Array(out, 16 + n * 4 + m * 36, m * 3).set(l.turns);
   return out;
 }
 
 export function decodeLink(buf: ArrayBuffer): GameLink {
-  const head = new Uint32Array(buf, 0, 4), n = head[1], m = head[2], first = head[0] === LINK_MAGIC_1;
-  if (head[0] !== LINK_MAGIC && !first) throw new Error('not a game skin link');
-  if (buf.byteLength !== 16 + n * 4 + m * (first ? 24 : 36)) throw new Error('a game skin link of the wrong length');
+  const head = new Uint32Array(buf, 0, 4), n = head[1], m = head[2], first = head[0] === LINK_MAGIC_1, turns = head[0] === LINK_MAGIC;
+  if (!turns && head[0] !== LINK_MAGIC_2 && !first) throw new Error('not a game skin link');
+  if (buf.byteLength !== 16 + n * 4 + m * (first ? 24 : turns ? 48 : 36)) throw new Error('a game skin link of the wrong length');
   const at = 16 + n * 4;
   return {
     placeOf: new Uint32Array(buf.slice(16, at)),
     corners: new Uint32Array(buf.slice(at, at + m * 12)),
     weights: new Float32Array(buf.slice(at + m * 12, at + m * 24)),
     offsets: first ? new Float32Array(m * 3) : new Float32Array(buf.slice(at + m * 24, at + m * 36)),
+    turns: turns ? new Float32Array(buf.slice(at + m * 36, at + m * 48)) : null,
   };
+}
+
+/** Its facing at each place as her facing (`normal`, 3 a point of hers, and `add`, 3 a place) and its turn from hers (`turns`), into `out` (3 a place, unit). */
+export function turnedFacing(link: GameLink, normal: ArrayLike<number>, add: ArrayLike<number> | null | undefined, out: Float32Array): void {
+  const { corners: C, weights: W } = link, T = link.turns;
+  if (!T) throw new Error('a link with no turns');
+  for (let p = 0, m = C.length / 3; p < m; p++) {
+    const a = C[p * 3] * 3, b = C[p * 3 + 1] * 3, c = C[p * 3 + 2] * 3, u = W[p * 3], v = W[p * 3 + 1], w = W[p * 3 + 2];
+    // (her facing blended over her triangle, her morphs' turns added, as her own skin's shader has it before it is made whole)
+    let x = u * normal[a] + v * normal[b] + w * normal[c], y = u * normal[a + 1] + v * normal[b + 1] + w * normal[c + 1], z = u * normal[a + 2] + v * normal[b + 2] + w * normal[c + 2];
+    if (add) { x += add[p * 3]; y += add[p * 3 + 1]; z += add[p * 3 + 2]; }
+    const l0 = Math.hypot(x, y, z) || 1;
+    x = x / l0 + T[p * 3]; y = y / l0 + T[p * 3 + 1]; z = z / l0 + T[p * 3 + 2];
+    const l = Math.hypot(x, y, z) || 1;
+    out[p * 3] = x / l; out[p * 3 + 1] = y / l; out[p * 3 + 2] = z / l;
+  }
 }
 
 /** The link of each place (`hits`, one a place) to her file's points through her triangles (`index`), with each drawn point's place. */
@@ -121,12 +150,24 @@ export class GameFollow {
   /**
    * Her points as they stand (`her`, 3 a point) into the drawn points' places and facings (`pos`, `nrm`: 3 a drawn point);
    * `add` (3 a place), when given, added to each place before its facing is worked out (her morphs as they are weighed now).
+   * `facing`, when given and the link has its turns: her facing as it stands (`normal`, 3 a point of hers) and her morphs'
+   * turns of it as they are weighed now (`add`, 3 a place) -- its facing is then hers turned by its own (`turnedFacing`);
+   * otherwise it is worked out over its own triangles.
    */
-  follow(her: ArrayLike<number>, pos: Float32Array, nrm: Float32Array, add?: ArrayLike<number> | null): void {
+  follow(her: ArrayLike<number>, pos: Float32Array, nrm: Float32Array, add?: ArrayLike<number> | null, facing?: { normal: ArrayLike<number>; add?: ArrayLike<number> | null } | null): void {
     const { corners: C, weights: W, offsets: O, placeOf } = this.link, P = this.place, N = this.placeNormal, I = this.placeIndex;
     for (let p = 0, m = C.length / 3; p < m; p++) {
       const a = C[p * 3] * 3, b = C[p * 3 + 1] * 3, c = C[p * 3 + 2] * 3, u = W[p * 3], v = W[p * 3 + 1], w = W[p * 3 + 2];
       for (let k = 0; k < 3; k++) P[p * 3 + k] = u * her[a + k] + v * her[b + k] + w * her[c + k] + O[p * 3 + k] + (add ? add[p * 3 + k] : 0);
+    }
+    if (facing && this.link.turns) {
+      turnedFacing(this.link, facing.normal, facing.add, N);
+      for (let i = 0; i < placeOf.length; i++) {
+        const p = placeOf[i] * 3;
+        pos[i * 3] = P[p]; pos[i * 3 + 1] = P[p + 1]; pos[i * 3 + 2] = P[p + 2];
+        nrm[i * 3] = N[p]; nrm[i * 3 + 1] = N[p + 1]; nrm[i * 3 + 2] = N[p + 2];
+      }
+      return;
     }
     N.fill(0);
     for (let t = 0; t < I.length; t += 3) {

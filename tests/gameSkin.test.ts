@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
 import { remesh } from '../src/sarahlab/gameSkin/remesh';
 import { weld } from '../src/sarahlab/gameSkin/weld';
-import { decodeLink, encodeLink, GameFollow, gameLinkOf, linkValues, linkWeights, vertexNormals, type LinkPoint } from '../src/sarahlab/gameSkin/link';
+import { decodeLink, encodeLink, GameFollow, gameLinkOf, linkValues, linkWeights, turnedFacing, vertexNormals, type LinkPoint } from '../src/sarahlab/gameSkin/link';
 import { bake, sample, tangents } from '../src/sarahlab/gameSkin/bake';
 import { sizedFor } from '../src/sarahlab/gameSkin/sizing';
 
@@ -109,6 +109,32 @@ describe('the game skin: its surface, its remesh, its link', () => {
     const out = new Float32Array(6);
     follow.nearest([10, 11, 12, 13], 1, out);
     expect(Array.from(out)).toEqual([10, 11, 12, 10, 12, 13]);
+  });
+
+  it('turns its facing as hers turns: its own where it was laid, hers turned by the same where she is shaped another way', () => {
+    // her: the square in z = 0, facing +z; the game skin's own facing where it was laid, tipped 20 degrees toward +x
+    const herIndex = [0, 1, 2, 0, 2, 3], herN = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1];
+    const hits: LinkPoint[] = [{ tri: 0, u: 1, v: 0, w: 0 }, { tri: 0, u: 0, v: 1, w: 0 }, { tri: 0, u: 0, v: 0, w: 1 }, { tri: 1, u: 0, v: 0, w: 1 }];
+    const a = (20 * Math.PI) / 180, own = [Math.sin(a), 0, Math.cos(a)];
+    const turns = new Float32Array(12); for (let p = 0; p < 4; p++) for (let c = 0; c < 3; c++) turns[p * 3 + c] = own[c] - [0, 0, 1][c];
+    const link = { ...gameLinkOf(hits, herIndex, [0, 1, 2, 3]), turns };
+    const back = decodeLink(encodeLink(link));
+    expect(Array.from(back.turns!)).toEqual(Array.from(turns));
+    // (a link before its turns reads as one with none, and is followed over its own triangles)
+    expect(decodeLink(encodeLink(gameLinkOf(hits, herIndex, [0, 1, 2, 3]))).turns).toBeNull();
+    const out = new Float32Array(12);
+    turnedFacing(back, herN, null, out);
+    for (let p = 0; p < 4; p++) for (let c = 0; c < 3; c++) expect(out[p * 3 + c]).toBeCloseTo(own[c], 6);
+    // her facing turned down 40 degrees (a crease her shape makes between its points): its facing turns with it
+    const b = (-40 * Math.PI) / 180, down = [0, Math.sin(b), Math.cos(b)], herDown = [...down, ...down, ...down, ...down];
+    turnedFacing(back, herDown, null, out);
+    expect(out[1]).toBeLessThan(-0.55);
+    // and through the follow: its own triangles say +z, its facing follows hers
+    const her = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], pos = new Float32Array(12), nrm = new Float32Array(12);
+    new GameFollow(back, [0, 1, 2, 0, 2, 3]).follow(her, pos, nrm, null, { normal: herDown });
+    expect(nrm[1]).toBeCloseTo(out[1], 6);
+    new GameFollow(decodeLink(encodeLink(gameLinkOf(hits, herIndex, [0, 1, 2, 3]))), [0, 1, 2, 0, 2, 3]).follow(her, pos, nrm, null, { normal: herDown });
+    expect(nrm[2]).toBeCloseTo(1, 6);
   });
 
   it('carries a place off her own triangles by its carry', () => {
