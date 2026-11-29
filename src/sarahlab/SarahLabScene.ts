@@ -103,6 +103,7 @@ import { eyesLine, mouthLine, nextEyeMode } from './faceChoices';
 import * as THREE from 'three';
 import { MALE_OWN_HEIGHT, SKIN_DETAIL, SKIN_DETAIL_MAP, SKIN_OWN_HEIGHT, patchSkinDetail, wearOwnHeight, prepareSkinDetailMap, skinDetailUniforms, type SkinDetailUniforms } from './skinDetail';
 import { decodeLink, GameFollow } from './gameSkin/link';
+import { nippleField, NIPPLES, NIPPLES_FIELD } from './nippleShape';
 import { SkeletonInV2, carryLandmarks, type LimbFit } from './skeletonInV2';
 import type { Steps } from '../actor/insideSkin';
 import { footCoverSteps } from './footCover';
@@ -461,7 +462,7 @@ import { applyMilk, applyWomb, applyZeroRefine, babyAnchors, babyWeightState, ch
 import { NAVEL_MORPHS, type NavelPiece } from './navelPiece';
 import { ArmJoints } from './armJoints';
 import { clothingVertex } from './clothingPose';
-import { createNavelSoft, type NavelSoft } from './navelSoft';
+import { createNavelSoft, navelOffsetOf, type NavelSoft } from './navelSoft';
 import { HumanRig, findSkinnedMesh } from '../view/HumanRig';
 import { UNITS_PER_METRE } from './units';
 import { LIGHT_BODY_TRIANGLES,
@@ -1941,19 +1942,31 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   let gameSkin: {
     size: GameSkinSize; mesh: THREE.SkinnedMesh; material: THREE.MeshStandardMaterial; own: THREE.Texture[];
     follow: GameFollow; her: THREE.SkinnedMesh; version: number; attr: THREE.BufferAttribute | null; morphKey: string; pos: Float32Array; nrm: Float32Array;
+    /** her points with her navel's push laid on them (navelSoft.ts: her shader adds it, so the game skin's are given it here) */
+    pushed: Float32Array | null; navelOut: number;
+    /** her morphs carried to its places (3 a place each), what they add as weighed now, and those weights */
+    placeMorphs: Float32Array[]; added: Float32Array; weighed: string;
   } | null = null;
   let gameSkinRequest = 0;
-  const GAME_SKIN_HIDES = /^sarah(Vulva|Vagina|Lips|OuterRing)$/;
-  /** Her own skin and her opening's meshes, which the game skin stands in for. */
+  const GAME_SKIN_HIDES = /^(sarah(Vulva|Vagina|Lips|OuterRing)|finger-fills)$/;
+  /**
+   * What of her the game skin stands in for, left undrawn while it is shown: her opening's meshes and her fingers' fills
+   * (beside her skin and on it). Her own skin is not hidden but left out of the picture (`gameSkinOwn`): her sneakers hang
+   * from it, and are drawn.
+   */
   function gameSkinHidden(her: THREE.SkinnedMesh): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
-    for (const o of her.parent?.children ?? []) {
+    for (const o of [...(her.parent?.children ?? []), ...her.children]) {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || m === gameSkin?.mesh) continue;
+      if (!m.isMesh || m === her || m === gameSkin?.mesh) continue;
       const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
-      if (m === her || GAME_SKIN_HIDES.test(m.name) || /vulvaBacking/.test(mat.customProgramCacheKey?.() ?? '')) out.push(m);
+      if (GAME_SKIN_HIDES.test(m.name) || /vulvaBacking/.test(mat.customProgramCacheKey?.() ?? '')) out.push(m);
     }
     return out;
+  }
+  /** Her own skin drawn (true) or left out of the picture, its depth too (false). */
+  function gameSkinOwn(her: THREE.SkinnedMesh, on: boolean): void {
+    for (const m of Array.isArray(her.material) ? her.material : [her.material]) { m.colorWrite = on; m.depthWrite = on; }
   }
   function dropGameSkin(): void {
     gameSkinRequest++;
@@ -1961,30 +1974,26 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const g = gameSkin;
     gameSkin = null;
     for (const m of gameSkinHidden(g.her)) { const u = m.userData as { gameWasVisible?: boolean }; if (u.gameWasVisible !== undefined) { m.visible = u.gameWasVisible; delete u.gameWasVisible; } }
+    gameSkinOwn(g.her, true);
     g.mesh.removeFromParent(); g.mesh.geometry.dispose(); g.material.dispose();
     for (const t of g.own) t.dispose();
   }
-  /** Her morphs carried to the game skin through the link (all of hers, in her order: it shares her numbers). */
+  /**
+   * HER MORPHS, CARRIED TO ITS PLACES AND LAID ON THEM HERE, NOT BY THE GRAPHICS CARD. The room lays her navel (navelPiece.ts)
+   * and other shapes into her rest points LESS what her morphs then add, and writes her facing there the same way; a facing
+   * worked out on the game skin's rest points alone was then the facing of no surface (MEASURED 2026-11-28: at her 0% belly,
+   * where her belly's morph moves her navel's zone by centimetres, the game skin's navel drawn as a crumpled slit, none of
+   * its triangles folded). So its places are her points with her morphs added, and its facing worked out on those.
+   */
   function linkGameMorphs(g: NonNullable<typeof gameSkin>): void {
-    const hg = g.her.geometry, gg = g.mesh.geometry, { corners: C, weights: W, placeOf } = g.follow.link, n = placeOf.length;
-    const carry = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
-      const out = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) {
-        const p = placeOf[i] * 3;
-        for (let k = 0; k < 3; k++) {
-          const v = C[p + k], w = W[p + k];
-          out[i * 3] += w * a.getX(v); out[i * 3 + 1] += w * a.getY(v); out[i * 3 + 2] += w * a.getZ(v);
-        }
-      }
-      return new THREE.BufferAttribute(out, 3);
-    };
-    gg.morphAttributes.position = (hg.morphAttributes.position ?? []).map(carry);
-    if (hg.morphAttributes.normal?.length) gg.morphAttributes.normal = hg.morphAttributes.normal.map(carry); else delete gg.morphAttributes.normal;
-    gg.morphTargetsRelative = hg.morphTargetsRelative;
-    g.mesh.morphTargetDictionary = g.her.morphTargetDictionary;
-    g.mesh.morphTargetInfluences = g.her.morphTargetInfluences;
-    // (three keeps a geometry's morphs packed in a texture of its own, made once: a new set wants a new geometry key)
-    gg.dispose();
+    const hg = g.her.geometry, m = g.follow.link.corners.length / 3, flat = new Float32Array(hg.getAttribute('position').count * 3);
+    g.placeMorphs = (hg.morphAttributes.position ?? []).map((a) => {
+      for (let v = 0; v < a.count; v++) { flat[v * 3] = a.getX(v); flat[v * 3 + 1] = a.getY(v); flat[v * 3 + 2] = a.getZ(v); }
+      const out = new Float32Array(m * 3);
+      g.follow.placeValues(flat, out);
+      return out;
+    });
+    g.weighed = '';
   }
   const gameMorphKey = (her: THREE.SkinnedMesh) => (her.geometry.morphAttributes.position ?? []).map((a) => `${(a as THREE.BufferAttribute).version ?? 0}`).join(',');
   /** One frame: her points as they stand now carried to it, her springs' weights and her baby's push with them, and her own skin kept undrawn. */
@@ -1992,17 +2001,35 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const g = gameSkin;
     if (!g) return;
     for (const m of gameSkinHidden(g.her)) { const u = m.userData as { gameWasVisible?: boolean }; u.gameWasVisible ??= m.visible; m.visible = false; }
+    gameSkinOwn(g.her, false);
     const hg = g.her.geometry, hp = hg.getAttribute('position') as THREE.BufferAttribute;
     const jig = hg.getAttribute(JIGGLE_ATTRIBUTE) as THREE.BufferAttribute | undefined, push = hg.getAttribute(PUSH_ATTRIBUTE) as THREE.BufferAttribute | undefined;
     const version = hp.version + (jig?.version ?? 0) * 1e6 + (push?.version ?? 0) * 1e9;
     const key = gameMorphKey(g.her);
     if (key !== g.morphKey) { g.morphKey = key; linkGameMorphs(g); }
-    // (her numbers, should the room give her a new list of them)
-    g.mesh.morphTargetInfluences = g.her.morphTargetInfluences; g.mesh.morphTargetDictionary = g.her.morphTargetDictionary;
-    if (version === g.version && hp === g.attr) return;
-    g.version = version; g.attr = hp;
+    // her morphs as weighed now, added to its places
+    const infl = g.her.morphTargetInfluences ?? [];
+    const weighed = infl.map((w) => (w ? w.toFixed(5) : '')).join(',');
+    if (weighed !== g.weighed) {
+      g.weighed = weighed; g.version = -1;
+      g.added.fill(0);
+      infl.forEach((w, k) => { const d = g.placeMorphs[k]; if (!w || !d) return; for (let i = 0; i < d.length; i++) g.added[i] += w * d[i]; });
+    }
+    // HER NAVEL'S PUSH (navelSoft.ts): her rest shape holds her navel as it is with nothing pressing it, and her shader adds
+    // the push of her womb, her baby, her NAVEL control's outie, each frame -- so the game skin is given it on her points
+    const nav = navelOffsetOf(g.her), out = nav ? nav.out.value : 0;
+    if (version === g.version && hp === g.attr && out === g.navelOut) return;
+    g.version = version; g.attr = hp; g.navelOut = out;
     const gg = g.mesh.geometry;
-    g.follow.follow(hp.array as Float32Array, g.pos, g.nrm);
+    let her = hp.array as Float32Array;
+    if (nav && out) {
+      if (!g.pushed || g.pushed.length !== her.length) g.pushed = new Float32Array(her.length);
+      const d = nav.delta, P = g.pushed;
+      P.set(her);
+      for (let v = 0, n = Math.min(her.length / 3, d.length / 4); v < n; v++) if (d[v * 4] || d[v * 4 + 1] || d[v * 4 + 2]) { P[v * 3] += out * d[v * 4]; P[v * 3 + 1] += out * d[v * 4 + 1]; P[v * 3 + 2] += out * d[v * 4 + 2]; }
+      her = P;
+    }
+    g.follow.follow(her, g.pos, g.nrm, g.added);
     gg.getAttribute('position').needsUpdate = true; gg.getAttribute('normal').needsUpdate = true;
     for (const [name, attr] of [[JIGGLE_ATTRIBUTE, jig], [PUSH_ATTRIBUTE, push]] as const) {
       const mine = gg.getAttribute(name) as THREE.BufferAttribute | undefined;
@@ -2035,6 +2062,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
     gg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     gg.deleteAttribute('_cloth_cover');
+    // (its file's morphs are a game's: in the room her own are laid on its places, linkGameMorphs)
+    gg.morphAttributes = {}; mesh.morphTargetInfluences = []; mesh.morphTargetDictionary = {};
     gg.setAttribute(JIGGLE_ATTRIBUTE, new THREE.BufferAttribute(new Float32Array(n * 3), 3)); gg.setAttribute(PUSH_ATTRIBUTE, new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     // her material as she wears it (her colour, sheen and light), with its own pictures, her springs, her face and her relief
     const keep = b.material.userData; b.material.userData = {};
@@ -2060,7 +2089,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     mesh.castShadow = her.castShadow; mesh.receiveShadow = her.receiveShadow;
     mesh.name = `gameSkin${size}`;
     mesh.visible = true;
-    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm };
+    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '' };
     stepGameSkin();
     return {
       size, points: n, places: link.corners.length / 3, triangles: gg.index!.count / 3, morphs: gg.morphAttributes.position?.length ?? 0,
@@ -3203,6 +3232,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
 
   function applyLook(): void {
     babyDirty = true;
+    layNippleRelief();
     // (her face's fields on whatever of hers has them not: a body's own fields are sometimes made again from a file)
     layFaceFields();
     const drawn = shownBump(); bellySettleApplied = bellySettle;
@@ -8146,6 +8176,39 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   }
 
   /**
+   * HER NIPPLES OUT OF HER BREAST (nippleShape.ts; Joshua, 2026-11-28: "make the nipples adjustable from flat to out"): a
+   * shape field on her body, `shape:nipples`, laid once as she loads -- worked out in her rest metres and taken back into her
+   * mesh's own units -- and weighed by her NIPPLES control over 100% (sarahLabTool.ts `bodyShapeFieldWeights`).
+   */
+  function layNipples(root: THREE.Object3D): void {
+    const b = bodyOf(), s = b ? shaped.find((x) => x.mesh === b.mesh) : undefined, idx = b?.mesh.geometry.getIndex();
+    if (!b || !s || !idx || !s.fields.baseNrm) return;
+    root.updateMatrixWorld(true);
+    const toRest = restOfMesh(b.mesh, root), fromRest = new THREE.Matrix3().setFromMatrix4(toRest).invert(), n = s.fields.basePos.length / 3;
+    const rest = new Float32Array(n * 3), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { v.fromArray(s.fields.basePos, i * 3).applyMatrix4(toRest); v.toArray(rest, i * 3); }
+    const f = nippleField(rest, idx.array, s.fields.baseNrm);
+    const pos = new Float32Array(f.move.length);
+    for (let k = 0; k < f.index.length; k++) { v.fromArray(f.move, k * 3).applyMatrix3(fromRest); v.toArray(pos, k * 3); }
+    addShapeField(s.fields, NIPPLES_FIELD, { index: f.index, pos, nrm: f.normal });
+    s.fields.last = '';
+    // and where her areolas are in her rest place, for her normal map's relief under 100%
+    const toGeom = toRest.clone().invert(), perUnit = new THREE.Vector3(1, 0, 0).applyMatrix3(fromRest).length();
+    nippleRest = NIPPLES.at.map((c) => { const p = new THREE.Vector3(...c).applyMatrix4(toGeom); return new THREE.Vector4(p.x, p.y, p.z, NIPPLES.relief.r * perUnit); });
+    nippleFade = NIPPLES.relief.fade * perUnit;
+    layNippleRelief();
+  }
+  let nippleRest: THREE.Vector4[] | null = null, nippleFade = 0;
+  /** Her normal map's relief over her areolas as her NIPPLES control has it (all at 100% and over, none at 0%). */
+  function layNippleRelief(): void {
+    const u = bodyOf()?.material.userData.skinDetail as SkinDetailUniforms | undefined;
+    if (!u?.skinNipples) return;
+    const on = !!nippleRest && !isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
+    u.skinNippleRelief.value.set(on ? Math.min(1, Math.max(0, (body.nipples ?? 100) / 100)) : 1, nippleFade);
+    if (on) nippleRest!.forEach((c, i) => u.skinNipples.value[i].copy(c));
+  }
+
+  /**
    * HIS BELLY AND HIS NAVEL as shape fields on his body (maleBelly.ts), laid once as he loads: each worked out in his rest
    * metres and taken back into his mesh's own units, with the normals his skin has once moved.
    */
@@ -9836,7 +9899,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     thorax?.dispose(); thorax = null; abdomen?.dispose(); abdomen = null; organs?.dispose(); organs = null; v2OrganBones = null; v2Womb = null; organsGrowWomb = false; abdomenFailed = false; thoraxFailed = false;
     skeletonV2?.dispose(); skeletonV2 = null; skeletonV2Request++; relaySkeletonV2 = null;
     // (and v2's opening with her: it is laid again when a v2 body comes; kept, it stood in for her skeleton's in a birth)
-    vulva?.dispose(); vulva = null; remakeVulva = null; herSkinDetail = null; maleGroin = null; maleGroinMesh = null; armpits = null; armpitFor = ''; armpitLast = null;
+    vulva?.dispose(); vulva = null; remakeVulva = null; herSkinDetail = null; nippleRest = null; maleGroin = null; maleGroinMesh = null; armpits = null; armpitFor = ''; armpitLast = null;
     bottomShell?.dispose(); bottomShell = null; bottomShellTried = false; briefTies = null;
     clothBrief?.dispose(); clothBrief = null; clothBriefTried = false; briefData = null; clothBriefPose = '';
     paintedEdge?.dispose(); paintedEdge = null;
@@ -9952,6 +10015,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         const b = bodyOf(), s = b ? shaped.find((x) => x.mesh === b.mesh) : undefined;
         try { buildRig = b && s ? prepareBuildRig(b.mesh, s.fields.basePos, measure.joints, FACE_REST_SCALE) : null; } catch (error) { console.error('[sarahlab] her build could not be measured; BUILD is off', error); buildRig = null; }
       }
+      if (recovered) { try { layNipples(loadedModel); } catch (error) { console.error('[sarahlab] her nipples could not be laid; NIPPLES is off', error); } }
       if (!recovered && outfit >= 5) outfit = 0;
       // (his outfits are his and hers are hers: the male base model opens in his boxer briefs, the female in her own)
       { const his = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
@@ -9997,6 +10061,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           b.mesh.geometry.computeBoundingBox(); const hb = b.mesh.geometry.boundingBox!;
           const u = skinDetailUniforms(prepareSkinDetailMap(t), perM, perM * scale, SKIN_DETAIL, { min: hb.min.y, max: hb.max.y });
           patchSkinDetail(b.material, u);
+          layNippleRelief();
           // (and her opening's area, drawn in place of her skin there, bare: vulvaMesh.ts `setSkinDetail`)
           herSkinDetail = (m) => patchSkinDetail(m, u); vulva?.setSkinDetail(herSkinDetail);
           // (her own skin picture's depth beside it: the hybrid)
@@ -12206,6 +12271,42 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         skinDetail: (patch: { depthM?: number; tileM?: number; cavity?: number; ownM?: number }) => { const sm = model ? findSkinnedMesh(model) : null, m = sm && (Array.isArray(sm.material) ? sm.material[0] : sm.material) as THREE.MeshStandardMaterial, u = m?.userData.skinDetail; if (!u) return null; u.__k ??= u.skinDetailDepth.value / SKIN_DETAIL.depthM; u.__kt ??= u.skinDetailTile.value / SKIN_DETAIL.tileM; u.__depthM ??= SKIN_DETAIL.depthM; u.__tileM ??= SKIN_DETAIL.tileM; const k = u.__k, kt = u.__kt; if (patch.depthM != null) { u.skinDetailDepth.value = patch.depthM * k; u.__depthM = patch.depthM; } if (patch.tileM != null) { u.skinDetailTile.value = patch.tileM * kt; u.__tileM = patch.tileM; } if (patch.cavity != null) u.skinDetailCavity.value = patch.cavity; u.__ownM ??= SKIN_DETAIL.ownDepthM; if (patch.ownM != null) { u.skinOwnDepth.value = patch.ownM * k; u.__ownM = patch.ownM; } const vm = vulva?.mesh.material as THREE.Material | undefined; return { ownM: u.__ownM, ownLoaded: !!u.skinOwnMap.value, depthM: u.__depthM, tileM: u.__tileM, cavity: u.skinDetailCavity.value, area: vulva ? { given: !!herSkinDetail, key: vm?.customProgramCacheKey?.() ?? null, laid: !!vm?.userData.skinDetail, dressed: vulva.dressed, visible: vulva.mesh.visible, programs: (ctx.renderer.gl.info.programs ?? []).filter((q) => /vulvaPatch/.test((q as unknown as { cacheKey: string }).cacheKey)).map((q) => { const gl = ctx.renderer.gl.getContext(), vs = gl.getShaderSource((q as unknown as { vertexShader: WebGLShader }).vertexShader) ?? '', fs = gl.getShaderSource((q as unknown as { fragmentShader: WebGLShader }).fragmentShader) ?? ''; return { vSet: (vs.match(/vSkinRest = [^;]*;/g) ?? []), fUse: (fs.match(/skinDetailBend\(/g) ?? []).length, mainAt: vs.indexOf('void main()'), setAt: vs.indexOf('vSkinRest = ') }; }) } : null }; },
         // (a probe's) her even roughness off or on, to picture what it changes
         evenRough: (on: boolean) => { applyRoughness(on); return { on, loaded: !!roughEven }; },
+        // the game skin's pictures on or off (a probe's: to tell its colour from its shape)
+        gameSkinMaps: (colour: boolean, relief: boolean) => { const g = gameSkin; if (!g) return false; const own = g.material.userData as { gameMaps?: [THREE.Texture | null, THREE.Texture | null] }; own.gameMaps ??= [g.material.map, g.material.normalMap]; g.material.map = colour ? own.gameMaps[0] : null; g.material.normalMap = relief ? own.gameMaps[1] : null; g.material.needsUpdate = true; return true; },
+        // the game skin round her navel against her own skin there (a probe's): how far each of its places in her navel's zone
+        // stands from her nearest point (her push laid on both, as drawn), and how many of its triangles there face away from
+        // her skin's facing (folded)
+        gameSkinNavel: () => {
+          const g = gameSkin; if (!g || !navel) return null;
+          const d = navel.piece.data, her = g.pushed && g.navelOut ? g.pushed : ((g.her.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array);
+          const hn = (g.her.geometry.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array;
+          const zone: number[] = []; for (let k = 0; k < d.count; k++) zone.push(d.splits[d.splitStart[k]]);
+          const seed = d.splits[d.splitStart[d.seed]], c = [0, 0, 0];
+          const { corners: C, weights: W, offsets: O } = g.follow.link, m = C.length / 3, P = new Float32Array(m * 3);
+          for (let p = 0; p < m; p++) for (let k = 0; k < 3; k++) P[p * 3 + k] = W[p * 3] * her[C[p * 3] * 3 + k] + W[p * 3 + 1] * her[C[p * 3 + 1] * 3 + k] + W[p * 3 + 2] * her[C[p * 3 + 2] * 3 + k] + O[p * 3 + k] + g.added[p * 3 + k];
+          // (her zone's points as drawn: her morphs added)
+          const infl = g.her.morphTargetInfluences ?? [], mp = g.her.geometry.morphAttributes.position ?? [];
+          const drawnAt = (v: number, k: number) => { let x = her[v * 3 + k]; infl.forEach((w, j) => { if (w && mp[j]) x += w * (k === 0 ? mp[j].getX(v) : k === 1 ? mp[j].getY(v) : mp[j].getZ(v)); }); return x; };
+          const Z = new Float32Array(zone.length * 3); zone.forEach((v, i) => { for (let k = 0; k < 3; k++) Z[i * 3 + k] = drawnAt(v, k); });
+          for (let k = 0; k < 3; k++) c[k] = drawnAt(seed, k);
+          const R = 0.035 / 0.89974678, near: number[] = [], off: number[] = [];
+          for (let p = 0; p < m; p++) if (Math.hypot(P[p * 3] - c[0], P[p * 3 + 1] - c[1], P[p * 3 + 2] - c[2]) < R) near.push(p);
+          for (const p of near) { let best = Infinity; for (let i = 0; i < zone.length; i++) best = Math.min(best, Math.hypot(P[p * 3] - Z[i * 3], P[p * 3 + 1] - Z[i * 3 + 1], P[p * 3 + 2] - Z[i * 3 + 2])); off.push(best * 0.89974678 * 1000); }
+          const inNear = new Set(near), I = g.mesh.geometry.index!.array, placeOf = g.follow.link.placeOf;
+          let tris = 0, folded = 0;
+          for (let t = 0; t < I.length; t += 3) {
+            const a = placeOf[I[t]], b2 = placeOf[I[t + 1]], c2 = placeOf[I[t + 2]];
+            if (!inNear.has(a) || !inNear.has(b2) || !inNear.has(c2)) continue;
+            tris++;
+            const ux = P[b2 * 3] - P[a * 3], uy = P[b2 * 3 + 1] - P[a * 3 + 1], uz = P[b2 * 3 + 2] - P[a * 3 + 2], vx = P[c2 * 3] - P[a * 3], vy = P[c2 * 3 + 1] - P[a * 3 + 1], vz = P[c2 * 3 + 2] - P[a * 3 + 2];
+            const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, cv = C[a * 3];
+            if (nx * hn[cv * 3] + ny * hn[cv * 3 + 1] + nz * hn[cv * 3 + 2] < 0) folded++;
+          }
+          off.sort((x, y) => x - y);
+          return { places: near.length, offMm: [off[Math.floor(off.length / 2)], off[Math.floor(off.length * 0.95)], off[off.length - 1]].map((x) => +x.toFixed(2)), tris, folded, out: g.navelOut, x: navel.piece.lastX };
+        },
+        // one of her body's controls set as its slider sets it (a probe's), and what it is now
+        bodyControl: (key: string, value?: number) => { const k = key as Parameters<typeof setControl>[1]; if (value !== undefined) { body = setControl(body, k, value); applyLook(); applyMotion(); refresh(); } return body[k]; },
         // THE GAME SKIN in her place ('8k', '20k'), or her own again (null): Approval 1's pictures (gameSkin/)
         gameSkin: (size?: GameSkinSize | null) => (size === undefined ? (gameSkin ? { size: gameSkin.size, points: gameSkin.follow.link.placeOf.length } : null) : wearGameSkin(size)),
         // (a probe's) his groin's smoothing in SQUAT off or on

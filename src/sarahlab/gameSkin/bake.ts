@@ -69,6 +69,14 @@ export interface FullSkin {
   readonly pos: ArrayLike<number>;
   readonly normal: ArrayLike<number>;
   readonly uv: ArrayLike<number>;
+  /**
+   * How much of her SHAPE's detail each of her points gives the game skin's normal map (0..1; all where none is said): the
+   * difference between her surface's facing and the game skin's own. Where her shapes reshape her -- her belly's sizes,
+   * her navel -- the shape baked from her file is not her shape at another size (MEASURED 2026-11-28: her file's 100%
+   * navel and the crease under its bump drawn sharp on the game skin at her 0% belly, where her own skin has a soft
+   * dimple and none), and only her normal map's own detail is laid there, on the game skin's facing.
+   */
+  readonly keep?: ArrayLike<number>;
 }
 
 export interface GameMesh {
@@ -155,7 +163,19 @@ export function bake(full: FullSkin, game: GameMesh, pictures: { colour: Picture
       sample(pictures.normalMap, u, v, s4);
       const mx = s4[0] * 2 - 1, my = -(s4[1] * 2 - 1), mz = s4[2] * 2 - 1;
       let ox = sc * T[0] * mx + sc * B[0] * my + hn[0] * mz, oy = sc * T[1] * mx + sc * B[1] * my + hn[1] * mz, oz = sc * T[2] * mx + sc * B[2] * my + hn[2] * mz;
-      const ol = Math.hypot(ox, oy, oz) || 1; ox /= ol; oy /= ol; oz /= ol;
+      let ol = Math.hypot(ox, oy, oz) || 1; ox /= ol; oy /= ol; oz /= ol;
+      // (her shape's own part of it given up where she is reshaped: her facing turned from her surface's onto the game
+      // skin's, her normal map's detail kept)
+      const keep = F.keep ? hit.u * F.keep[i] + hit.v * F.keep[j] + hit.w * F.keep[k] : 1;
+      if (keep < 1) {
+        const vx = hn[1] * nn[2] - hn[2] * nn[1], vy = hn[2] * nn[0] - hn[0] * nn[2], vz = hn[0] * nn[1] - hn[1] * nn[0], c = hn[0] * nn[0] + hn[1] * nn[1] + hn[2] * nn[2];
+        if (c > -0.9) {
+          const d = (vx * ox + vy * oy + vz * oz) / (1 + c), cx = vy * oz - vz * oy, cy = vz * ox - vx * oz, cz = vx * oy - vy * ox;
+          const rx = ox * c + cx + vx * d, ry = oy * c + cy + vy * d, rz = oz * c + cz + vz * d;
+          ox = keep * ox + (1 - keep) * rx; oy = keep * oy + (1 - keep) * ry; oz = keep * oz + (1 - keep) * rz;
+          ol = Math.hypot(ox, oy, oz) || 1; ox /= ol; oy /= ol; oz /= ol;
+        }
+      }
       // ...written in the game skin's own frame
       let gx = ox * tt[0] + oy * tt[1] + oz * tt[2], gy = ox * bb[0] + oy * bb[1] + oz * bb[2], gz = ox * nn[0] + oy * nn[1] + oz * nn[2];
       const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;

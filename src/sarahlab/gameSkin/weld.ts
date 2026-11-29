@@ -43,7 +43,11 @@ export const PART = Object.freeze({ body: 0, head: 1, hand: 2, foot: 3 });
  */
 export const GAME_SKIN_REGIONS = Object.freeze({
   face: 0.3, head: 0.6, hand: 0.45, foot: 0.75,
-  navel: { r: 0.035, share: 0.35 }, nipple: { r: 0.045, share: 0.4 }, opening: { r: 0.075, share: 0.3 },
+  navel: { r: 0.035, share: 0.2 },
+  // (her navel's own middle finer still: the room lays her navel's bowl or outie, a centimetre across, on a zone her belly
+  // squeezes to half its width at 0% -- at 0.2 of the rest the game skin drew it as a crumpled slit: MEASURED 2026-11-28)
+  navelCore: { r: 0.015, share: 0.1 },
+  nipple: { r: 0.045, share: 0.4 }, opening: { r: 0.075, share: 0.3 },
 });
 
 export interface Landmarks {
@@ -84,6 +88,7 @@ export function regionShares(w: Welded, part: ArrayLike<number>, marks: Landmark
     else if (part[p] === PART.foot) s = R.foot;
     const near = (c: readonly number[] | null, r: number) => !!c && Math.hypot(w.pos[p * 3] - c[0], w.pos[p * 3 + 1] - c[1], w.pos[p * 3 + 2] - c[2]) < r;
     if (near(marks.navel, R.navel.r)) s = Math.min(s, R.navel.share);
+    if (near(marks.navel, R.navelCore.r)) s = Math.min(s, R.navelCore.share);
     for (const c of marks.nipples) if (near(c, R.nipple.r)) s = Math.min(s, R.nipple.share);
     if (near(marks.opening, R.opening.r)) s = Math.min(s, R.opening.share);
     share[p] = s;

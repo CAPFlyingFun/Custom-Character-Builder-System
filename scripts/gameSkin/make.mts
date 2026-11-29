@@ -18,6 +18,14 @@ import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { remesh } from '../../src/sarahlab/gameSkin/remesh';
 import { sizedFor } from '../../src/sarahlab/gameSkin/sizing';
 import { findNipples, PART, regionShares, weld } from '../../src/sarahlab/gameSkin/weld';
+import { FINGER_SPLIT, splitFingers } from '../../src/actor/fingerSplit';
+import { formFingers, handBack } from '../../src/actor/ownFingers';
+import { betterTris } from '../../src/actor/betterTris';
+import { roundFills } from '../../src/actor/fingerFillShape';
+import { nippleField } from '../../src/sarahlab/nippleShape';
+import * as THREE from 'three';
+import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
+import { NavelPiece } from '../../src/sarahlab/navelPiece';
 import { encodeLink, gameLinkOf, linkValues, linkWeights, vertexNormals, type LinkPoint } from '../../src/sarahlab/gameSkin/link';
 import { bake, tangents, type Picture } from '../../src/sarahlab/gameSkin/bake';
 
@@ -33,18 +41,20 @@ mkdirSync(out, { recursive: true });
 
 const t0 = Date.now();
 const body = await loadBody({ picture: false });
-const w = weld(body.rest, body.index, body.normal);
+const doc = await (await gltfIo()).read(BODY_FILE);
+const joints = doc.getRoot().listSkins()[0].listJoints();
+const drawn = herDrawnSkin();
+const herTris = drawn.tris, herRest = drawn.rest, herNormal = drawn.normal, herFormed = drawn.formed;
+const w = weld(herRest, herTris, herNormal);
 console.log(`her skin: ${body.rest.length / 3} points, ${w.pos.length / 3} places, ${w.index.length / 3} triangles`);
 
 // her parts by the bone weighing most on a place: her head (her neck's bone and all under it), her hands (under her
 // wrists), her feet (under her ankles)
-const doc = await (await gltfIo()).read(BODY_FILE);
-const joints = doc.getRoot().listSkins()[0].listJoints();
 const under = (k: number, top: string) => { for (let x: any = joints[k]; x; x = x.getParentNode?.()) { if (x.getName() === top) return true; if (!joints.includes(x)) return false; } return false; };
 const boneClass = joints.map((_, k) => (under(k, JOINTS.neck) ? PART.head : under(k, JOINTS.wristL) || under(k, JOINTS.wristR) ? PART.hand : under(k, JOINTS.ankleL) || under(k, JOINTS.ankleR) ? PART.foot : PART.body));
 const part = new Uint8Array(w.pos.length / 3);
 for (let p = 0; p < part.length; p++) {
-  const v = w.pointAt[p], J = body.bones.joints, W = body.bones.weights;
+  const v = drawn.rep[w.pointAt[p]], J = body.bones.joints, W = body.bones.weights;
   let best = 0; for (let k = 1; k < 4; k++) if (W[v * 4 + k] > W[v * 4 + best]) best = k;
   part[p] = boneClass[J[v * 4 + best]];
 }
@@ -67,13 +77,24 @@ let opening: [number, number, number] | null = null;
   if (m) opening = [x / m, y / m, z / m]; }
 const marks = { navel, nipples: findNipples(w, part, 0.0033), opening };
 console.log('landmarks', JSON.stringify(marks), 'parts', [0, 1, 2, 3].map((c) => part.filter((x) => x === c).length));
-const region = { share: regionShares(w, part, marks) };
+const region = { share: regionShares(w, part, marks), floor: new Float64Array(w.pos.length / 3) };
+// HER HANDS' CURVATURE MAKES THEIR EDGES NO SHORTER THAN HALF THEIR SHARE (GAME TUNING): read off her formed fingers, her
+// nails, her knuckles' creases and the closing's edges, her hands' radius is 3.6 mm at the middle and 0.3 at the tenth
+// (MEASURED 2026-11-28; her body's 34.5 and 3.9), and the 8k skin gave its hands 3,187 of its 8,000 points
+for (let p = 0; p < part.length; p++) if (part[p] === PART.hand) region.floor[p] = 0.5 * region.share[p];
+// (each place's place of the point of hers standing for it: itself, or for a point of the closing, its finger's)
+const repPlace = Uint32Array.from(w.pointAt, (q) => w.placeOf[drawn.rep[q]]);
 
 const surface = new SurfaceGrid(w.pos, w.index);
 await MeshoptSimplifier.ready;
 for (const points of sizes) {
   const t1 = Date.now();
-  const sized = sizedFor({ pos: w.pos, index: w.index, normal: w.normal, region: region.share }, points);
+  // (the closing laid round a finger's side is cut fine and its facing is the room's straight closing's, worked out again:
+  // its curvature read off it is a few millimetres -- MEASURED 2026-11-28, the 8k skin gave its hands 3,031 of its 8,000
+  // points -- so each of its points is sized as the point of hers it stands for)
+  const sized = sizedFor({ pos: w.pos, index: w.index, normal: w.normal, region: region.share, floor: region.floor }, points, {}, (radius) => {
+    for (let p = 0; p < radius.length; p++) if (w.pointAt[p] >= body.rest.length / 3) radius[p] = radius[repPlace[p]];
+  });
   console.log(`\n== ${points} points: base edge ${(sized.length * 1000).toFixed(1)} mm, predicted ${Math.round(sized.predicted)}`);
   // (the sizes asked, times `scale`: an isotropic remesh lays its edges a little under the size asked, so it is run, its
   // points counted, the sizes scaled by the root of how far off it came, and run again from where it stands)
@@ -113,6 +134,141 @@ for (const points of sizes) {
 }
 console.log(`\ndone in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 
+/**
+ * HER SKIN AS THE ROOM DRAWS IT (Joshua, 2026-11-28: the game skin is laid "over the existing skin"). Her file joins her
+ * index, middle and ring fingers' sides past her webbing; the room cuts the joins and closes each finger's side
+ * (actor/fingerSplit.ts; P4, Joshua, 2026-11-05: "Separate in code"), gives her fingers a finger's shape
+ * (actor/ownFingers.ts `formFingers`), joins her thin triangles round her hands better (actor/betterTris.ts) and lays the
+ * closing round each finger, finer, with points of its own (actor/fingerFillShape.ts) -- and the game skin is laid on that
+ * surface, so a finger lifted from the next is a round finger in a game too (MEASURED 2026-11-28: laid on her file's
+ * joined fingers, cut and only rounded, the room drew the game skin's fingers with their sides sunk in a zigzag: its points
+ * on the straight closing across each hole, inside her formed finger). Her fingers found as the room finds them
+ * (`findFingers`): under each wrist the first joint with four branches or more is the hand, each branch a finger to its
+ * tip, the thumb the branch whose base is furthest from the others' middle (not cut, not formed).
+ *   `rest`, `normal`: her points as formed and the closing's own points after them (rest metres); `tris` her triangles as
+ *   drawn and the closing's; `rep` one point of hers standing for each; `expand` a place on the surface as three points of
+ *   hers, its weights and a carry; `keep` how much of her shape's detail each point of hers gives the bake (bake.ts).
+ */
+function herDrawnSkin() {
+  const parent = joints.map((j) => joints.indexOf(j.getParentNode() as never)), kids = joints.map(() => [] as number[]);
+  parent.forEach((p, i) => { if (p >= 0) kids[p].push(i); });
+  const at = (i: number) => joints[i].getWorldTranslation() as [number, number, number];
+  const lines: [number, number, number][][] = [], backs: [number, number, number][] = [], centres: number[][] = [];
+  for (const name of [JOINTS.wristL, JOINTS.wristR]) {
+    const wrist = joints.findIndex((j) => j.getName() === name);
+    let hand = -1;
+    for (const queue = [wrist]; queue.length;) { const j = queue.shift()!; if (kids[j].length >= 4) { hand = j; break; } queue.push(...kids[j]); }
+    if (hand < 0) continue;
+    const chains = kids[hand].map((root) => { const c = [root]; for (let j = root; kids[j].length;) { j = kids[j][0]; c.push(j); } return c; });
+    const bases = chains.map((c) => at(c[0])), mid = [0, 1, 2].map((k) => bases.reduce((a, b) => a + b[k], 0) / bases.length);
+    const far = (b: number[]) => Math.hypot(b[0] - mid[0], b[1] - mid[1], b[2] - mid[2]);
+    const thumb = bases.reduce((best, b, i) => (far(b) > far(bases[best]) ? i : best), 0);
+    const mine = chains.filter((_, i) => i !== thumb);
+    const back = mine.length >= 2 ? handBack(at(wrist), mine.map((c) => at(c[0])), at(chains[thumb][0])) as [number, number, number] : [0, 0, 1] as [number, number, number];
+    for (const c of mine) { lines.push(c.map(at)); backs.push(back); }
+    centres.push([0, 1, 2].map((k) => mine.reduce((a, c) => a + at(c[0])[k], 0) / mine.length));
+  }
+  const n = body.rest.length / 3;
+  const split = splitFingers(body.rest, body.index, lines, FINGER_SPLIT, body.normal);
+  console.log(`her fingers apart: ${lines.length} fingers, ${split.cut} triangles cut, ${split.filled} closing, ${split.holes} holes, ${split.open} edges open`);
+  if (split.cut === 0 || split.open > 0) throw new Error('her fingers could not be cut apart as the room cuts them');
+  // given a finger's shape (the room's FINGERS_FORM_FIELD)
+  const R = formFingers(body.rest, split.tris, split.owner, lines, backs);
+  const Q = Float32Array.from(body.rest), QN = Float32Array.from(body.normal);
+  for (let k = 0; k < R.index.length; k++) for (let c = 0; c < 3; c++) { Q[R.index[k] * 3 + c] += R.delta[k * 3 + c]; QN[R.index[k] * 3 + c] = R.normal[k * 3 + c]; }
+  // (kept as formed for the file: her navel there as her file has it)
+  const formed = Float32Array.from(Q);
+  // HER NAVEL LAID FLAT FOR THE GAME SKIN TO LIE ON AND HER PICTURES TO BE READ OFF, AS THE ROOM LAYS IT (navelPiece.ts, at
+  // its flat: in/out 0.5): the room lays her navel's zone afresh at every size, in the plane of the ring round it, and her
+  // file's at rest is a hole a centimetre and more deep. Laid over the hole, the game skin's picture read her navel's walls
+  // across its opening (a dark slit 2 cm long where her own skin has a soft dimple), and laid over a zone flattened another
+  // way its points were carried by her triangles into folds (MEASURED 2026-11-28, the 20k at NAVEL -100 and +100).
+  { const zero = parseZeroRefine(new Uint8Array(readFileSync(`public/${ZERO_REFINE_PATH}`)).buffer);
+    const fp = doc.getRoot().listMeshes()[0].listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!;
+    const read = (a: { getCount(): number; getElement(i: number, e: number[]): number[] }) => { const o = new Float32Array(a.getCount() * 3), e: number[] = []; for (let i = 0; i < a.getCount(); i++) { a.getElement(i, e); o.set(e.slice(0, 3), i * 3); } return o; };
+    const local = read(fp.getAttribute('POSITION')!), localN = read(fp.getAttribute('NORMAL')!);
+    if (zero.vertices !== n) throw new Error(`her navel's file is for ${zero.vertices} points; she has ${n}`);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(local, 3)); g.setAttribute('normal', new THREE.BufferAttribute(localN, 3));
+    const mesh = new THREE.Mesh(g); mesh.morphTargetDictionary = {};
+    new NavelPiece(zero.navel).apply(mesh, {}, 0.5);
+    // (back into her rest metres: one scale and a carry, read off her file's first point)
+    let lo = Infinity, hi = -Infinity, rlo = Infinity, rhi = -Infinity;
+    for (let v = 0; v < n; v++) { lo = Math.min(lo, local[v * 3 + 1]); hi = Math.max(hi, local[v * 3 + 1]); rlo = Math.min(rlo, body.rest[v * 3 + 1]); rhi = Math.max(rhi, body.rest[v * 3 + 1]); }
+    const d = zero.navel, sc = (rhi - rlo) / (hi - lo);
+    let moved = 0, most = 0;
+    for (let k = 0; k < d.count; k++) for (let j = d.splitStart[k]; j < d.splitStart[k + 1]; j++) {
+      const v = d.splits[j];
+      // (the first point's carry: rest = scale x her file's + carry; every point of her file shares it)
+      const r = [0, 1, 2].map((c) => sc * local[v * 3 + c] + (body.rest[c] - sc * fp.getAttribute('POSITION')!.getElement(0, [])[c]));
+      const mv = Math.hypot(r[0] - Q[v * 3], r[1] - Q[v * 3 + 1], r[2] - Q[v * 3 + 2]);
+      if (mv > 1e-7) moved++; most = Math.max(most, mv);
+      for (let c = 0; c < 3; c++) { Q[v * 3 + c] = r[c]; QN[v * 3 + c] = localN[v * 3 + c]; }
+    }
+    console.log(`  her navel laid flat as the room lays it: ${d.count} places, ${moved} of her points moved, ${(most * 1000).toFixed(1)} mm at the most`);
+  }
+  // her thin triangles round her hands joined better (within 11 cm of the middle of a hand's knuckles: the room's
+  // HAND_REACH), and the closing laid round her fingers
+  const T = split.tris.length / 3, first = (T - split.filled) * 3, all = Array.from(split.tris), herPart = all.slice(0, first), closing = all.slice(first);
+  const nearHand = (i: number) => centres.some((c) => Math.hypot(Q[i * 3] - c[0], Q[i * 3 + 1] - c[1], Q[i * 3 + 2] - c[2]) < 0.11);
+  const better = betterTris(Q, herPart, (t) => nearHand(herPart[t * 3]) && nearHand(herPart[t * 3 + 1]) && nearHand(herPart[t * 3 + 2]), body.normal, body.uv);
+  const round = roundFills(Q, closing, better.tris, split.owner, (f, p) => R.place(f, p));
+  if (round.base !== n) throw new Error(`the closing's own points start at ${round.base}, not after her ${n}`);
+  console.log(`  formed: ${R.index.length} of her points, ${(Math.max(...Array.from(R.delta, Math.abs)) * 1000).toFixed(1)} mm at the most; ${better.turned} triangles turned; the closing ${round.tris.length / 3} triangles on ${round.count} points of its own`);
+  // the whole surface: her points, then the closing's own
+  const N = n + round.count, rest = new Float32Array(N * 3), normal = new Float32Array(N * 3), rep = new Uint32Array(N);
+  rest.set(Q); normal.set(QN);
+  for (let i = 0; i < n; i++) rep[i] = i;
+  for (let k = 0; k < round.count; k++) {
+    let best = 0;
+    for (let j = 0; j < 3; j++) { if (round.bary[k * 3 + j] > round.bary[k * 3 + best]) best = j; for (let c = 0; c < 3; c++) rest[(n + k) * 3 + c] += round.bary[k * 3 + j] * Q[round.parents[k * 3 + j] * 3 + c]; }
+    for (let c = 0; c < 3; c++) rest[(n + k) * 3 + c] += round.offset[k * 3 + c];
+    rep[n + k] = round.parents[k * 3 + best];
+  }
+  const tris = Uint32Array.from([...better.tris, ...round.tris]);
+  // (the closing's own points face as the surface round them does)
+  { const fn = vertexNormals(rest, tris); for (let i = n * 3; i < N * 3; i++) normal[i] = fn[i]; }
+  // her file in her rest metres: rest = scale x her file's place + a carry (one scale: MEASURED 0.89974678)
+  let scale = 0; { let lo = Infinity, hi = -Infinity, rlo = Infinity, rhi = -Infinity; const fp = doc.getRoot().listMeshes()[0].listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!.getAttribute('POSITION')!, e: number[] = [];
+    for (let v = 0; v < n; v++) { fp.getElement(v, e); lo = Math.min(lo, e[1]); hi = Math.max(hi, e[1]); rlo = Math.min(rlo, body.rest[v * 3 + 1]); rhi = Math.max(rhi, body.rest[v * 3 + 1]); } scale = (rhi - rlo) / (hi - lo); }
+  // a place on the surface (a triangle of `tris` and its weights) as three points of hers, its weights on them and a carry
+  // (rest metres) that puts it back where it stands (`at`): none on her own triangles
+  const share = new Map<number, number>();
+  const expand = (t: number, u: number, v: number, ww: number, x: number, y: number, z: number) => {
+    share.clear();
+    let added = false;
+    [u, v, ww].forEach((s, c) => {
+      const q = tris[t * 3 + c];
+      if (q < n) { share.set(q, (share.get(q) ?? 0) + s); return; }
+      added = true;
+      for (let j = 0; j < 3; j++) { const h = round.parents[(q - n) * 3 + j]; share.set(h, (share.get(h) ?? 0) + s * round.bary[(q - n) * 3 + j]); }
+    });
+    const top = [...share].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    while (top.length < 3) top.push([top[0][0], 0]);
+    const sum = top.reduce((a, b) => a + b[1], 0) || 1, weights = top.map((e) => e[1] / sum), corners = top.map((e) => e[0]);
+    const offset = [0, 0, 0];
+    if (added) for (let c = 0; c < 3; c++) offset[c] = [x, y, z][c] - weights.reduce((a, wt, k) => a + wt * Q[corners[k] * 3 + c], 0);
+    return { corners, weights, offset };
+  };
+  // HOW MUCH OF HER SHAPE THE BAKE KEEPS: none where her belly's shapes or her navel's move her more than 15 mm, all where
+  // they move her less than 3 (GAME TUNING; her belly's sways and her seat's corrective left out: they move her a
+  // centimetre everywhere on her belly as she moves, and her shape there is still hers)
+  const keep = new Float32Array(n).fill(1);
+  { const mesh = doc.getRoot().listMeshes()[0], names: string[] = (mesh.getExtras() as { targetNames?: string[] })?.targetNames ?? [];
+    const prim = mesh.listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!, e: number[] = [];
+    prim.listTargets().forEach((t, k) => {
+      const nm = names[k] ?? '';
+      if (!/^(belly|navel)/.test(nm) || /^belly(Bob|Sway|SeatV2)$/.test(nm)) return;
+      const a = t.getAttribute('POSITION')!;
+      for (let v = 0; v < n; v++) { a.getElement(v, e); const mv = Math.hypot(e[0], e[1], e[2]) * scale, f = Math.min(1, Math.max(0, (mv - 0.003) / 0.012)); keep[v] = Math.min(keep[v], 1 - f * f * (3 - 2 * f)); }
+    });
+    let off = 0; for (let v = 0; v < n; v++) if (keep[v] < 0.5) off++;
+    console.log(`  her shape's detail given up where her belly and her navel reshape her: ${off} of her points`); }
+  // the bake reads her pictures off her own triangles alone (the closing has no place in her picture)
+  const places = weld(Q, body.index, QN);
+  return { tris, rest, normal, formed, rep, expand, scale, keep, bakeIndex: better.tris, bakeSurface: new SurfaceGrid(places.pos, Uint32Array.from(better.tris, (q) => places.placeOf[q])) };
+}
+
 /** The skin's triangles' least angles and its points' edge counts, and its edges against the sizes asked. */
 function quality(pos: Float64Array, index: Uint32Array, sizeAt: (h: never) => number, hits: unknown[]) {
   const angles: number[] = [], valence = new Map<number, number>(), ratio: number[] = [];
@@ -145,11 +301,26 @@ function quality(pos: Float64Array, index: Uint32Array, sizeAt: (h: never) => nu
 async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32Array, hits: LinkPoint[]) {
   const t2 = Date.now(), side = PICTURE_SIDE(points);
   const prim = mesh.listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!;
-  const herIndex = body.index, link = hits;
+  // each place linked to three points of HER FILE (a place on the closing round a finger's side to the three of hers its
+  // own points come from most, and a carry: `drawn.expand`)
+  const m = hits.length, herIndex = new Uint32Array(m * 3), offsets = new Float32Array(m * 3), link: LinkPoint[] = [];
+  for (let p = 0; p < m; p++) {
+    const h = hits[p], x = drawn.expand(h.tri, h.u, h.v, h.w, restPos[p * 3], restPos[p * 3 + 1], restPos[p * 3 + 2]);
+    herIndex.set(x.corners, p * 3); link.push({ tri: p, u: x.weights[0], v: x.weights[1], w: x.weights[2] });
+    for (let c = 0; c < 3; c++) offsets[p * 3 + c] = x.offset[c] / drawn.scale;
+  }
   const floats = (a: { getCount(): number; getElement(i: number, e: number[]): number[] }, size: number) => { const o = new Float32Array(a.getCount() * size), e: number[] = []; for (let i = 0; i < a.getCount(); i++) { a.getElement(i, e); for (let c = 0; c < size; c++) o[i * size + c] = e[c]; } return o; };
   // her numbers on her file's own points: her place in her mesh's own units, her bones, her cover, her shapes
   const herLocal = floats(prim.getAttribute('POSITION')!, 3);
+  // (her fingers as the game skin was laid on them, rounded, in her file's own units: rest = s local + offset, one scale --
+  // MEASURED 0.89974678)
+  { let lo = Infinity, hi = -Infinity, rlo = Infinity, rhi = -Infinity;
+    for (let v = 1; v < herLocal.length; v += 3) { lo = Math.min(lo, herLocal[v]); hi = Math.max(hi, herLocal[v]); rlo = Math.min(rlo, body.rest[v]); rhi = Math.max(rhi, body.rest[v]); }
+    const scale = (rhi - rlo) / (hi - lo);
+    if (Math.abs(scale / drawn.scale - 1) > 1e-6) throw new Error('her file and her rest metres disagree');
+    for (let i = 0; i < herLocal.length; i++) herLocal[i] += (herFormed[i] - body.rest[i]) / scale; }
   const localPos = linkValues(link, herIndex, herLocal, 3);
+  for (let i = 0; i < localPos.length; i++) localPos[i] += offsets[i];
   const restNormal = vertexNormals(restPos, restIndex), localNormal = vertexNormals(localPos, restIndex);
   const bones = linkWeights(link, herIndex, body.bones.joints, body.bones.weights, 255);
   const coverAt = prim.getAttribute('_CLOTH_COVER'), coverSize = coverAt ? coverAt.getElementSize() : 0;
@@ -158,6 +329,10 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
     pos: linkValues(link, herIndex, floats(t.getAttribute('POSITION')!, 3), 3),
     nrm: t.getAttribute('NORMAL') ? linkValues(link, herIndex, floats(t.getAttribute('NORMAL')!, 3), 3) : null,
   }));
+  // HER NIPPLES OUT (nippleShape.ts, as the room lays them): one more shape, `shape:nipples`, weighed (NIPPLES - 100) / 100
+  { const f = nippleField(body.rest, body.index, body.normal), n = body.rest.length / 3, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
+    f.index.forEach((v, k) => { for (let c = 0; c < 3; c++) { pos[v * 3 + c] = f.move[k * 3 + c] / drawn.scale; nrm[v * 3 + c] = f.normal[k * 3 + c]; } });
+    shapes.push({ pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) }); }
   // its picture's layout (xatlas: the tool Godot lays its lightmaps by), larger pieces than its own default
   const XA = Api(createXAtlasModule);
   const wasm = createRequire(import.meta.url).resolve('xatlasjs/dist/node/xatlas.wasm');
@@ -182,7 +357,9 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
     height: await read(readFileSync('public/models/skins/sarah-v2-skin-height-2048.png')),
     normalMap,
   };
-  const baked = bake({ surface, index: herIndex, pos: body.rest, normal: body.normal, uv: body.uv }, { pos: R.pos, normal: R.normal, tangent, uv, index }, pics, side);
+  // (her pictures read off her own triangles alone: a finger's closing triangles run across her picture's pieces --
+  // fingerFills.ts -- and a pixel over one is coloured from the skin of the finger beside it)
+  const baked = bake({ surface: drawn.bakeSurface, index: drawn.bakeIndex, pos: herRest, normal: herNormal, uv: body.uv, keep: drawn.keep }, { pos: R.pos, normal: R.normal, tangent, uv, index }, pics, side);
   console.log(`  baked at ${side}: her skin under each pixel p50 ${baked.offMm[0]} mm, p95 ${baked.offMm[1]}, most ${baked.offMm[2]}`);
   const png = (d: Uint8Array) => sharp(Buffer.from(d), { raw: { width: side, height: side, channels: 4 } }).removeAlpha().png({ compressionLevel: 9 }).toBuffer();
   const webp = (d: Uint8Array) => sharp(Buffer.from(d), { raw: { width: side, height: side, channels: 4 } }).removeAlpha().webp({ quality: 92 }).toBuffer();
@@ -200,14 +377,23 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   gPrim.setAttribute('TEXCOORD_0', acc(uv, 'VEC2'));
   { const j = new Uint16Array(n * 4), b = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) { j[i * 4 + c] = bones.joints[old[i] * 4 + c]; b[i * 4 + c] = bones.bytes[old[i] * 4 + c]; } gPrim.setAttribute('JOINTS_0', acc(j, 'VEC4')); gPrim.setAttribute('WEIGHTS_0', acc(b, 'VEC4', true)); }
   if (cover) gPrim.setAttribute('_CLOTH_COVER', acc(pick(cover, coverSize), (['SCALAR', 'VEC2', 'VEC3', 'VEC4'] as const)[coverSize - 1]));
+  // (each drawn point's own number, carried through the packing below, which REORDERS the points for a graphics card's
+  // cache: the link is written in the file's final order from it, and it is taken out before the file is written --
+  // MEASURED 2026-11-28, a link written in the atlas's order drew the game skin as a heap of slivers in the room)
+  gPrim.setAttribute('_DRAWN', acc(Float32Array.from({ length: n }, (_, i) => i), 'SCALAR'));
   gPrim.setIndices(acc(index, 'SCALAR'));
   for (const t of gPrim.listTargets()) { gPrim.removeTarget(t); t.dispose(); }
   shapes.forEach((sh) => { const t = game.createPrimitiveTarget(); t.setAttribute('POSITION', acc(pick(sh.pos, 3), 'VEC3')); if (sh.nrm) t.setAttribute('NORMAL', acc(pick(sh.nrm, 3), 'VEC3')); gPrim.addTarget(t); });
+  { const extras = (gMesh.getExtras() ?? {}) as { targetNames?: string[] }; gMesh.setExtras({ ...extras, targetNames: [...(extras.targetNames ?? []), 'shape:nipples'] }); gMesh.setWeights([...gMesh.getWeights(), 0]); }
   const mat = gPrim.getMaterial()!;
   const tex = (bytes: Buffer, mime: string, name: string) => game.createTexture(name).setImage(new Uint8Array(bytes)).setMimeType(mime);
   mat.setBaseColorTexture(tex(colourPng, 'image/webp', 'gameColour')).setNormalTexture(tex(normalPng, 'image/png', 'gameNormal')).setMetallicRoughnessTexture(tex(roughWebp, 'image/webp', 'gameRough'));
   await MeshoptEncoder.ready;
   await game.transform(prune(), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeWeight: 8 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  const drawnAt = gPrim.getAttribute('_DRAWN')!, finalOrder = new Uint32Array(drawnAt.getCount());
+  { const e: number[] = []; for (let i = 0; i < finalOrder.length; i++) finalOrder[i] = drawnAt.getElement(i, e)[0]; }
+  if (new Set(finalOrder).size !== n) throw new Error('the packing lost or doubled a drawn point');
+  gPrim.setAttribute('_DRAWN', null); drawnAt.dispose();
   mkdirSync(SITE_OUT, { recursive: true });
   const name = `sarah-game-${Math.round(points / 1000)}k`;
   const bytes = await (await gltfIo()).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).writeBinary(game);
@@ -215,6 +401,6 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   writeFileSync(`${SITE_OUT}/${name}-height.png`, heightPng);
   // and its link to her, for the room (and a game) to carry her shape files and her shaped points over: each drawn point's
   // place, and each place's three points of her file and its weights on them (link.ts `encodeLink`)
-  writeFileSync(`${SITE_OUT}/${name}-link.bin`, Buffer.from(encodeLink(gameLinkOf(link, herIndex, old))));
+  writeFileSync(`${SITE_OUT}/${name}-link.bin`, Buffer.from(encodeLink(gameLinkOf(link, herIndex, Uint32Array.from(finalOrder, (j) => old[j]), offsets))));
   console.log(`  wrote ${SITE_OUT}/${name}.glb: ${(bytes.length / 1048576).toFixed(2)} MB (${n} points, ${index.length / 3} triangles, ${shapes.length} shapes); ${((Date.now() - t2) / 1000).toFixed(1)} s`);
 }

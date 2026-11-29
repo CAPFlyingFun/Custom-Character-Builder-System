@@ -3,7 +3,8 @@ import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
 import { remesh } from '../src/sarahlab/gameSkin/remesh';
 import { weld } from '../src/sarahlab/gameSkin/weld';
 import { decodeLink, encodeLink, GameFollow, gameLinkOf, linkValues, linkWeights, vertexNormals, type LinkPoint } from '../src/sarahlab/gameSkin/link';
-import { sample, tangents } from '../src/sarahlab/gameSkin/bake';
+import { bake, sample, tangents } from '../src/sarahlab/gameSkin/bake';
+import { sizedFor } from '../src/sarahlab/gameSkin/sizing';
 
 /** A unit sphere of `rings` x `segs` (a closed surface, outward winding, its poles single points). */
 function sphere(rings: number, segs: number, r = 1): { pos: number[]; index: number[] } {
@@ -93,6 +94,9 @@ describe('the game skin: its surface, its remesh, its link', () => {
     expect(Array.from(back.corners)).toEqual(Array.from(link.corners));
     expect(Array.from(back.weights)).toEqual(Array.from(link.weights));
     expect(() => decodeLink(new ArrayBuffer(16))).toThrow();
+    // (a link of the first kind, with no carries, reads as one whose carries are none)
+    const first = new ArrayBuffer(16 + 6 * 4 + 4 * 24), fh = new Uint32Array(first, 0, 4); fh.set([0x314c5347, 6, 4, 0]);
+    expect(Array.from(decodeLink(first).offsets)).toEqual(new Array(12).fill(0));
     const follow = new GameFollow(back, drawnIndex), pos = new Float32Array(18), nrm = new Float32Array(18);
     // her square bent along its diagonal: its corner 3 lifted
     const bent = her.slice(); bent[11] = 1;
@@ -105,6 +109,42 @@ describe('the game skin: its surface, its remesh, its link', () => {
     const out = new Float32Array(6);
     follow.nearest([10, 11, 12, 13], 1, out);
     expect(Array.from(out)).toEqual([10, 11, 12, 10, 12, 13]);
+  });
+
+  it('carries a place off her own triangles by its carry', () => {
+    const her = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+    const link = gameLinkOf([{ tri: 0, u: 1 / 3, v: 1 / 3, w: 1 / 3 }, { tri: 0, u: 1, v: 0, w: 0 }, { tri: 0, u: 0, v: 1, w: 0 }], [0, 1, 2], [0, 1, 2], [0, 0, 0.5, 0, 0, 0, 0, 0, 0]);
+    const back = decodeLink(encodeLink(link));
+    expect(Array.from(back.offsets)).toEqual(Array.from(link.offsets));
+    const pos = new Float32Array(9), nrm = new Float32Array(9);
+    new GameFollow(back, [0, 1, 2]).follow(her, pos, nrm);
+    expect(pos[0]).toBeCloseTo(1 / 3, 6); expect(pos[2]).toBeCloseTo(0.5, 6);
+  });
+
+  it('sizes no finer than a floor where one is set, however tightly she curves', () => {
+    const S2 = sphere(16, 32, 0.01), n = S2.pos.length / 3, normal = S2.pos.map((x) => x / 0.01);
+    const free = sizedFor({ pos: S2.pos, index: S2.index, normal, region: new Float64Array(n).fill(1) }, 200);
+    const held = sizedFor({ pos: S2.pos, index: S2.index, normal, region: new Float64Array(n).fill(1), floor: new Float64Array(n).fill(1) }, 200);
+    // a 1 cm ball: its curvature makes its share 0.9; held to 1 its size per share is the length itself
+    expect(held.size[0]).toBeCloseTo(held.length, 9);
+    expect(free.size[0]).toBeCloseTo(0.9 * free.length, 3);
+  });
+
+  it('gives up her shape\'s detail where it is told to, keeping her normal map\'s', () => {
+    // her: a square in z = 0 facing +z; the game skin: the same square tilted 30 degrees about x; her normal map flat
+    const flat = { width: 1, height: 1, data: new Uint8Array([128, 128, 255, 255]) }, grey = { width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) };
+    const herPos = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], herIdx = [0, 1, 2, 0, 2, 3], herN = Array(12).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0));
+    const full = (keep?: number[]) => ({ surface: new SurfaceGrid(herPos, herIdx), index: herIdx, pos: herPos, normal: herN, uv: [0, 0, 1, 0, 1, 1, 0, 1], keep });
+    const c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
+    const gPos = [0, 0, 0, 1, 0, 0, 1, c, sn * 0.01, 0, c, sn * 0.01], gN = Array(4).fill([0, -sn, c]).flat(), gUv = [0, 0, 1, 0, 1, 1, 0, 1], gIdx = [0, 1, 2, 0, 2, 3];
+    const game = { pos: gPos, normal: gN, uv: gUv, index: gIdx, tangent: tangents(gPos, gN, gUv, gIdx) };
+    const pics = { colour: grey, normalMap: flat, rough: grey, height: grey };
+    const all = bake(full(), game, pics, 8, 0), none = bake(full([0, 0, 0, 0]), game, pics, 8, 0);
+    const mid = (4 * 8 + 4) * 4;
+    // kept, her +z facing written in the tilted skin's frame (green off its middle); given up, straight out of it
+    expect(Math.abs(all.normal[mid + 1] - 128)).toBeGreaterThan(40);
+    expect(Math.abs(none.normal[mid + 1] - 128)).toBeLessThan(3);
+    expect(none.normal[mid + 2]).toBeGreaterThan(250);
   });
 
   it('lays a picture and its tangents as glTF has them', () => {

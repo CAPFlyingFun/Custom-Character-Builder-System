@@ -215,6 +215,67 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   Imported into PocketForge and walked by its joystick: the walk's frames and her direction by her angle.
 - `tests/spriteExport.test.ts`.
 
+## The game skins: 8k for crowds, 20k for a main character
+
+- **A NEW, LIGHTER SKIN LAID OVER HER FULL ONE AND LINKED TO IT** (Joshua, 2026-11-28: "add new (procedural) skin over the
+  existing skin and if it looks good and I approve, you can link it to the skeleton/old skin points and then remove/hide the
+  other larger GLB model all together"; of its sizes, "Let's keep for both versions (it can have less vertices in the lower
+  version)"). `scripts/gameSkin/make.mts` writes `public/models/game/sarah-game-8k.glb` and `-20k.glb`, each with its
+  `-link.bin` and `-height.png`: `npx tsx scripts/gameSkin/make.mts [--points 8000,20000] [--rounds 10] [--site <dir>]`
+  (some 2 minutes; the same files every run). APPROVAL 1 (his pictures of it beside her full skin) is asked; NOT on `main`.
+  - LAID ON HER SKIN AS THE ROOM DRAWS IT, not as her file has it (`herDrawnSkin`): her fingers cut apart, given a finger's
+    shape and their closing laid round them as the room does (actor/fingerSplit.ts, ownFingers.ts `formFingers`,
+    betterTris.ts, fingerFillShape.ts: the same 581 cuts, 18 holes, as the room's `fingerSplit` probe); her navel's zone
+    laid flat under it BY HER OWN NAVEL PIECE at its flat (navelPiece.ts, in/out 0.5: the room lays her navel afresh at
+    every size, and her file's at rest is a hole -- laid over it, its picture read the hole's walls as a dark slit; laid
+    over a zone flattened another way, its points were carried into folds).
+  - REMESHED (`src/sarahlab/gameSkin/remesh.ts`: split, collapse, flip toward six a point, smoothed, every point laid back
+    on her skin -- on skin FACING ITS WAY, so a point never crosses a gap onto the skin behind it), sized by her curvature
+    and by where her detail is kept (`weld.ts` `GAME_SKIN_REGIONS`: face 0.3, head 0.6, hands 0.45, feet 0.75, navel 0.2
+    and its middle 0.1, nipples 0.4, opening 0.3 of the rest; her hands' curvature held to half their share; GAME TUNING),
+    graded, scaled to the points asked. MEASURED 2026-11-28: 8k 7,955 points, her skin off it p50 0.58 mm, p95 2.92, at
+    most 9.7, the least angle 12.6 degrees, ten edges a point at the most; 20k 19,688 points, p50 0.24 mm, p95 1.03, at most
+    6.5, the least angle 12.8.
+  - ITS PICTURE'S LAYOUT by xatlas, its pictures BAKED from hers (`bake.ts`: her EVEN colour, her roughness, her own
+    height, her normal map with her shape's detail written in its own tangent frame -- 1024 px for 8k, 2048 for 20k), but
+    where her belly's and her navel's shapes move her more than 3 mm her SHAPE's detail is given up and only her normal
+    map's kept (`FullSkin.keep`): her file's 100% navel and the crease under its bump were drawn on it at her 0% belly.
+  - ITS FILE: her file with her body's numbers carried over (her bones' weights, her cover, her 43 shapes and `shape:nipples`
+    -- nippleShape.ts), quantised and meshopt-packed: 1.8 MB and 4.2 MB.
+  - ITS LINK (`link.ts` `encodeLink`, 'GSL2'): each point drawn, its place; each place, three points of her FILE, its
+    weights and a carry (her mesh's units; nothing but on the skin the room lays round a finger's closed side). Written in
+    the file's own order (the packing reorders its points: `_DRAWN` carried through it).
+- **SEEN IN THE ROOM IN HER PLACE** (the probe's `gameSkin('8k' | '20k' | null)`; `SarahLabScene.ts` `wearGameSkin`,
+  `stepGameSkin`): on her skeleton, FOLLOWING her points as the room has shaped them (`GameFollow`: her shape fields, her
+  build, her pose's fields, her formed fingers, her navel's push, which her shader adds -- navelSoft.ts), HER MORPHS LAID ON
+  ITS PLACES ON THE CPU and its facings worked out on that (`linkGameMorphs`: the room writes her navel and her crease into
+  her rest points LESS what her morphs add, and a facing worked out on the rest points alone was the facing of no surface --
+  MEASURED: at her 0% belly its navel was a crumpled slit, none of its triangles folded), her springs and breath, her face
+  and her skin's relief; her own skin left out of the picture. A game's way of drawing it is its file alone (Phase B). Its
+  files are not fetched ahead (`keepList.ts`). The probe's `gameSkinNavel()` measures it round her navel against her own
+  skin there, `gameSkinMaps(colour, relief)` switches its pictures.
+- MEASURED in the room 2026-11-28 (full skin, 1x): her full skin, the 20k and the 8k, each from her front, side and back,
+  close on her face, a hand and her navel, at 100 and 200%, squatting and reclining; her nipples at 0, 100 and 200%; her
+  navel at NAVEL -100, 0 and +100 at 0% and at 200% -- an innie, her dimple, an outie and her outie at 200% on all three
+  (round her navel, none of the game skin's triangles folded; its places within 4.3 mm of a point of hers).
+- NOT DONE: a GAME BODY switch in the room, and births on both (Phase B); the dressed .glb (Phase C); the male's.
+- After anything changes it: `tests/gameSkin.test.ts`; then the generator, and the room: the three skins side by side.
+
+## Her nipples, flat to out
+
+- **NIPPLES, 0 to 200%, 100 as she is** (Joshua, 2026-11-28: "make the nipples adjustable from flat to out (a slider 0-200%
+  normal is 100% like the belly)"; `actor/bodyShape.ts`, the breasts' group; kept with her body). `sarahlab/nippleShape.ts`:
+  - OVER 100 a shape field, `shape:nipples`, laid by the room as she loads (`layNipples`; not in her file): her nipple 5 mm
+    out and her areola raised 1.5 mm round it at 200% (`NIPPLES`, GAME TUNING), along her skin's facing there.
+  - UNDER 100 her normal map's relief over her areolas eased toward her skin's smooth facing, none at 0%
+    (`skinDetail.ts` `skinNipples`, `skinNippleRelief`): her body file's breast is smooth there (MEASURED, her profile
+    through each areola: no step of a millimetre) -- her nipple is her skin's picture and its normal map.
+  - Where: each areola's middle as her EVEN skin's colour has it (MEASURED: (0.1034, 1.2811, 0.0684) and (-0.1032,
+    1.2806, 0.0685) rest metres), 16 mm out from her breasts' most forward points.
+- The game skins carry it: in the room by following her; in their files as `shape:nipples` (weight (NIPPLES - 100) / 100).
+- NOT DONE: her breasts flattened (a Trello card of its own: Joshua, "maybe a later task"); his nipples.
+- `tests/nippleShape.test.ts`, `tests/bodyShape.test.ts`.
+
 ## Six paint layers, and their order
 
 - **SIX LAYERS** (Joshua, 2026-11-19: "we have a 3 layers, and can we actually raise that amount up to 6 layers? Will be

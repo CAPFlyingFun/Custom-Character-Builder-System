@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NIPPLES_FIELD } from '../src/sarahlab/nippleShape';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -189,7 +190,8 @@ describe('the shape fields\' weights', () => {
     expect(extras.bellyLowerScale).toEqual(BELLY_LOWER_SCALE.map((r) => [...r]));
     // every field the weights name is in the file
     const named = Object.keys(bodyShapeFieldWeights(defaultBodyShape(), 150)).concat(Object.keys(bellyHeightWeights(1, 175)), Object.keys(bellyHeightWeights(-1, 90)));
-    for (const k of named) expect(extras.targetNames, k).toContain(k);
+    // (but her nipples', which the room lays on her as she loads: nippleShape.ts)
+    for (const k of named) if (k !== NIPPLES_FIELD) expect(extras.targetNames, k).toContain(k);
   }, 60000);
 });
 

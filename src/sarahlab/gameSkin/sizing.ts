@@ -16,6 +16,8 @@ export interface SizingInput {
   readonly normal: ArrayLike<number>;
   /** A share for each point: 1 as the rest of her, less where her detail is kept (0..1). */
   readonly region: ArrayLike<number>;
+  /** The least share her curvature may bring a point to (none where not said). */
+  readonly floor?: ArrayLike<number>;
 }
 
 export const SIZING = Object.freeze({
@@ -101,11 +103,14 @@ export function pointsFor(input: SizingInput, size: ArrayLike<number>): number {
  * The sizes for a skin of about `points` points: each point's share (`region`, and its curvature's) times one length found
  * by halving, held between `least` and `most`, graded.
  */
-export function sizedFor(input: SizingInput, points: number, tune: Partial<typeof SIZING> = {}): { size: Float64Array; length: number; predicted: number } {
+export function sizedFor(input: SizingInput, points: number, tune: Partial<typeof SIZING> = {}, radiusOf?: (radius: Float64Array) => void): { size: Float64Array; length: number; predicted: number } {
   const s = { ...SIZING, ...tune }, n = input.pos.length / 3, radius = curvatureRadius(input);
+  // (a caller may put right a radius its surface reads wrongly: `make.mts` gives the skin laid round a finger's closed side
+  // its finger's)
+  radiusOf?.(radius);
   // (a share a point: its region's, or its curvature's against a centimetre, whichever is the less)
   const share = new Float64Array(n);
-  for (let v = 0; v < n; v++) share[v] = Math.min(input.region[v], (s.curveShare * radius[v]) / 0.01);
+  for (let v = 0; v < n; v++) share[v] = Math.max(input.floor?.[v] ?? 0, Math.min(input.region[v], (s.curveShare * radius[v]) / 0.01));
   const at = (length: number) => {
     const raw = new Float64Array(n);
     for (let v = 0; v < n; v++) raw[v] = Math.min(s.most, Math.max(s.least, length * share[v]));

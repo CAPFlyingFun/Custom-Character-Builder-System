@@ -53,43 +53,50 @@ export function linkWeights(link: readonly LinkPoint[], index: ArrayLike<number>
  * THE LINK AS A FILE (`sarah-game-<n>k-link.bin`): what a room or a game needs to carry anything of hers -- a shape file of
  * hers, her points as the room has shaped them -- to the game skin. The game skin is drawn with its picture's pieces' edges
  * doubled, so each DRAWN point names its PLACE (`placeOf`), and each place lies on her: her three points (`corners`, her
- * file's own) and its weights on them (`weights`). Little-endian: four Uint32 (`LINK_MAGIC`, points drawn, places, 0), then
- * `placeOf` (Uint32 a point drawn), `corners` (3 Uint32 a place), `weights` (3 Float32 a place).
+ * file's own), its weights on them (`weights`), and a carry (`offsets`, her mesh's own units) -- nothing for a place on one
+ * of her triangles; for one on the skin the room lays round a finger's closed side (actor/fingerFillShape.ts), whose points
+ * are blends of hers carried off them, what its three nearest points of hers leave. Little-endian: four Uint32
+ * (`LINK_MAGIC`, points drawn, places, 0), then `placeOf` (Uint32 a point drawn), `corners` (3 Uint32 a place), `weights`
+ * (3 Float32 a place), `offsets` (3 Float32 a place).
  */
 export interface GameLink {
   readonly placeOf: Uint32Array;
   readonly corners: Uint32Array;
   readonly weights: Float32Array;
+  readonly offsets: Float32Array;
 }
-/** 'GSL1' */
-export const LINK_MAGIC = 0x314c5347;
+/** 'GSL2' (the first, 'GSL1', had no carries) */
+export const LINK_MAGIC = 0x324c5347;
+const LINK_MAGIC_1 = 0x314c5347;
 
 export function encodeLink(l: GameLink): ArrayBuffer {
-  const n = l.placeOf.length, m = l.corners.length / 3, out = new ArrayBuffer(16 + n * 4 + m * 24);
+  const n = l.placeOf.length, m = l.corners.length / 3, out = new ArrayBuffer(16 + n * 4 + m * 36);
   new Uint32Array(out, 0, 4).set([LINK_MAGIC, n, m, 0]);
   new Uint32Array(out, 16, n).set(l.placeOf);
   new Uint32Array(out, 16 + n * 4, m * 3).set(l.corners);
   new Float32Array(out, 16 + n * 4 + m * 12, m * 3).set(l.weights);
+  new Float32Array(out, 16 + n * 4 + m * 24, m * 3).set(l.offsets);
   return out;
 }
 
 export function decodeLink(buf: ArrayBuffer): GameLink {
-  const head = new Uint32Array(buf, 0, 4);
-  if (head[0] !== LINK_MAGIC) throw new Error('not a game skin link');
-  const n = head[1], m = head[2];
-  if (buf.byteLength !== 16 + n * 4 + m * 24) throw new Error('a game skin link of the wrong length');
+  const head = new Uint32Array(buf, 0, 4), n = head[1], m = head[2], first = head[0] === LINK_MAGIC_1;
+  if (head[0] !== LINK_MAGIC && !first) throw new Error('not a game skin link');
+  if (buf.byteLength !== 16 + n * 4 + m * (first ? 24 : 36)) throw new Error('a game skin link of the wrong length');
+  const at = 16 + n * 4;
   return {
-    placeOf: new Uint32Array(buf.slice(16, 16 + n * 4)),
-    corners: new Uint32Array(buf.slice(16 + n * 4, 16 + n * 4 + m * 12)),
-    weights: new Float32Array(buf.slice(16 + n * 4 + m * 12)),
+    placeOf: new Uint32Array(buf.slice(16, at)),
+    corners: new Uint32Array(buf.slice(at, at + m * 12)),
+    weights: new Float32Array(buf.slice(at + m * 12, at + m * 24)),
+    offsets: first ? new Float32Array(m * 3) : new Float32Array(buf.slice(at + m * 24, at + m * 36)),
   };
 }
 
 /** The link of each place (`hits`, one a place) to her file's points through her triangles (`index`), with each drawn point's place. */
-export function gameLinkOf(hits: readonly LinkPoint[], index: ArrayLike<number>, placeOf: ArrayLike<number>): GameLink {
+export function gameLinkOf(hits: readonly LinkPoint[], index: ArrayLike<number>, placeOf: ArrayLike<number>, offsets?: ArrayLike<number>): GameLink {
   const m = hits.length, corners = new Uint32Array(m * 3), weights = new Float32Array(m * 3);
   hits.forEach((h, p) => { for (let c = 0; c < 3; c++) corners[p * 3 + c] = index[h.tri * 3 + c]; weights.set([h.u, h.v, h.w], p * 3); });
-  return { placeOf: Uint32Array.from(placeOf), corners, weights };
+  return { placeOf: Uint32Array.from(placeOf), corners, weights, offsets: offsets ? Float32Array.from(offsets) : new Float32Array(m * 3) };
 }
 
 /**
@@ -111,12 +118,15 @@ export class GameFollow {
     this.place = new Float32Array(m * 3);
     this.placeNormal = new Float32Array(m * 3);
   }
-  /** Her points as they stand (`her`, 3 a point) into the drawn points' places and facings (`pos`, `nrm`: 3 a drawn point). */
-  follow(her: ArrayLike<number>, pos: Float32Array, nrm: Float32Array): void {
-    const { corners: C, weights: W, placeOf } = this.link, P = this.place, N = this.placeNormal, I = this.placeIndex;
+  /**
+   * Her points as they stand (`her`, 3 a point) into the drawn points' places and facings (`pos`, `nrm`: 3 a drawn point);
+   * `add` (3 a place), when given, added to each place before its facing is worked out (her morphs as they are weighed now).
+   */
+  follow(her: ArrayLike<number>, pos: Float32Array, nrm: Float32Array, add?: ArrayLike<number> | null): void {
+    const { corners: C, weights: W, offsets: O, placeOf } = this.link, P = this.place, N = this.placeNormal, I = this.placeIndex;
     for (let p = 0, m = C.length / 3; p < m; p++) {
       const a = C[p * 3] * 3, b = C[p * 3 + 1] * 3, c = C[p * 3 + 2] * 3, u = W[p * 3], v = W[p * 3 + 1], w = W[p * 3 + 2];
-      for (let k = 0; k < 3; k++) P[p * 3 + k] = u * her[a + k] + v * her[b + k] + w * her[c + k];
+      for (let k = 0; k < 3; k++) P[p * 3 + k] = u * her[a + k] + v * her[b + k] + w * her[c + k] + O[p * 3 + k] + (add ? add[p * 3 + k] : 0);
     }
     N.fill(0);
     for (let t = 0; t < I.length; t += 3) {
@@ -130,6 +140,11 @@ export class GameFollow {
       pos[i * 3] = P[p]; pos[i * 3 + 1] = P[p + 1]; pos[i * 3 + 2] = P[p + 2];
       nrm[i * 3] = N[p] / l; nrm[i * 3 + 1] = N[p + 1] / l; nrm[i * 3 + 2] = N[p + 2] / l;
     }
+  }
+  /** Three of her numbers a point carried to each PLACE by its weights (`out`: 3 a place). */
+  placeValues(values: ArrayLike<number>, out: Float32Array): void {
+    const { corners: C, weights: W } = this.link;
+    for (let p = 0, m = C.length / 3; p < m; p++) for (let k = 0; k < 3; k++) out[p * 3 + k] = W[p * 3] * values[C[p * 3] * 3 + k] + W[p * 3 + 1] * values[C[p * 3 + 1] * 3 + k] + W[p * 3 + 2] * values[C[p * 3 + 2] * 3 + k];
   }
   /** One of her numbers a point (`size` of them) at each drawn point, from her NEAREST corner of its place (for numbers that may not be blended, as packed ones). */
   nearest(values: ArrayLike<number>, size: number, out: Float32Array): void {
