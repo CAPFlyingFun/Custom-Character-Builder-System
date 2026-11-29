@@ -1951,6 +1951,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     placeMorphNormals: (Float32Array | null)[]; addedNormal: Float32Array;
     /** her facing's version as last carried to it, and her facing with her folds' repair taken off (bodyCrease.ts) */
     normalSeen: number; herNormal: Float32Array | null;
+    /** how much of each place her belly's shapes move (0..1: `GAME_TURN.moved`), and its facing's share turned now */
+    bellyMask: Float32Array | null; share: Float32Array | null; shareFor: number;
     /** the region round her opening where her own skin and her opening's area are drawn in its place (openingHole.ts), and
      * the area it was worked out for */
     hole: OpeningHole | null; holeFor: VulvaPatch | null;
@@ -1962,6 +1964,15 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   let gameSkinRequest = 0;
   /** (a probe's) its facing hers turned by its own (link.ts `turnedFacing`), or worked out over its own triangles */
   let gameTurnsOn = true;
+  /**
+   * WHERE AND WHEN ITS FACING IS HERS TURNED (GAME TUNING): over the skin her belly's shapes move (all of it where they move
+   * a place `moved[1]` metres and more, none under `moved[0]`), by her belly's size (none to `bump[0]`%, all from
+   * `bump[1]`%) -- elsewhere, and at her small bellies, its own facing as it was laid and baked (v0.9.80's, approved). At her
+   * 0% belly the room's facing of her is not the facing it was laid on to the bit (her folds there, 519 of them, repaired:
+   * bodyCrease.ts -- and summed another way), and hers turned drew the underside of each breast mottled where its own is
+   * smooth (pictured 2026-11-29); the crease it is for forms as her bump grows.
+   */
+  const GAME_TURN = Object.freeze({ moved: [0.001, 0.003] as const, bump: [25, 75] as const });
   /** GAME BODY in SETTINGS: the size pressed while it loads, and what the last wearing said (or that it failed). */
   let gameBodyLoading: GameSkinSize | null = null;
   let gameBodySaid: Record<string, unknown> | 'failed' | null = null;
@@ -2015,6 +2026,15 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       g.follow.placeValues(flat, out);
       return out;
     });
+    // (how much of each place her belly's shapes move: GAME_TURN)
+    { const dict = g.her.morphTargetDictionary ?? {}, M = GEOMETRY_PER_METRE, [lo, hi] = GAME_TURN.moved;
+      const mask = new Float32Array(m);
+      for (const [name, k] of Object.entries(dict)) {
+        if (!/^belly(\d+)?$/.test(name) || !g.placeMorphs[k]) continue;
+        const d = g.placeMorphs[k];
+        for (let p = 0; p < m; p++) { const mv = Math.hypot(d[p * 3], d[p * 3 + 1], d[p * 3 + 2]) / M, t = Math.min(1, Math.max(0, (mv - lo) / (hi - lo))); mask[p] = Math.max(mask[p], t * t * (3 - 2 * t)); }
+      }
+      g.bellyMask = mask; g.shareFor = -1; }
     const turns = g.follow.link.turns ? hg.morphAttributes.normal ?? [] : [];
     g.placeMorphNormals = g.placeMorphs.map((_, k) => {
       const a = turns[k];
@@ -2118,7 +2138,14 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // HER NAVEL'S PUSH (navelSoft.ts): her rest shape holds her navel as it is with nothing pressing it, and her shader adds
     // the push of her womb, her baby, her NAVEL control's outie, each frame -- so the game skin is given it on her points
     const nav = navelOffsetOf(g.her), out = nav ? nav.out.value : 0;
-    const hn = hg.getAttribute('normal') as THREE.BufferAttribute | undefined, turned = !!(gameTurnsOn && g.follow.link.turns && hn);
+    const hn = hg.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    const bumpShare = (() => { const [a, b] = GAME_TURN.bump, t = Math.min(1, Math.max(0, (bump - a) / (b - a))); return t * t * (3 - 2 * t); })();
+    const turned = !!(gameTurnsOn && g.follow.link.turns && hn && g.bellyMask && bumpShare > 0);
+    if (turned && g.shareFor !== bumpShare) {
+      g.share ??= new Float32Array(g.bellyMask!.length);
+      for (let p = 0; p < g.share.length; p++) g.share[p] = bumpShare * g.bellyMask![p];
+      g.shareFor = bumpShare; g.version = -1;
+    }
     if (version === g.version && hp === g.attr && out === g.navelOut && (!turned || hn!.version === g.normalSeen)) return;
     g.version = version; g.attr = hp; g.navelOut = out; g.normalSeen = hn?.version ?? -1;
     const gg = g.mesh.geometry;
@@ -2144,12 +2171,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       for (let k = 0; k < V.length; k++) { const v = V[k] * 3; H[v] = O[k * 3]; H[v + 1] = O[k * 3 + 1]; H[v + 2] = O[k * 3 + 2]; }
       herN = H;
     }
-    g.follow.follow(her, g.pos, g.nrm, g.added, herN ? { normal: herN, add: g.addedNormal } : null);
+    g.follow.follow(her, g.pos, g.nrm, g.added, herN ? { normal: herN, add: g.addedNormal, share: g.share! } : null);
     // HER POSE'S SMOOTHINGS OF HER FACING (her groin's and her knees' in SQUAT, RECLINE and seated: birthNormals.ts): they turn
     // her facing more than they move her, and its facing worked out on its own triangles did not turn with them -- in RECLINE
     // the 20k shone on the insides of her thighs where her own skin does not (MEASURED 2026-11-29). So what they turn hers by
-    // is added (with its turns her facing has them already).
-    if (g.facing && !turned) { const F = g.facing, P = g.follow.link.placeOf, N = g.nrm; for (let i = 0; i < P.length; i++) { const q = P[i] * 3; let x = N[i * 3] + F[q], y = N[i * 3 + 1] + F[q + 1], z = N[i * 3 + 2] + F[q + 2]; const l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; } }
+    // is added where its own facing is kept (where her facing turned is drawn, hers has them already: GAME_TURN).
+    if (g.facing) { const F = g.facing, P = g.follow.link.placeOf, N = g.nrm, sh = turned ? g.share : null; for (let i = 0; i < P.length; i++) { const q = P[i] * 3, o = sh ? 1 - sh[P[i]] : 1; if (o <= 0) continue; let x = N[i * 3] + o * F[q], y = N[i * 3 + 1] + o * F[q + 1], z = N[i * 3 + 2] + o * F[q + 2]; const l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; } }
     gg.getAttribute('position').needsUpdate = true; gg.getAttribute('normal').needsUpdate = true;
     for (const [name, attr] of [[JIGGLE_ATTRIBUTE, jig], [PUSH_ATTRIBUTE, push]] as const) {
       const mine = gg.getAttribute(name) as THREE.BufferAttribute | undefined;
@@ -2218,7 +2245,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     mesh.castShadow = her.castShadow; mesh.receiveShadow = her.receiveShadow;
     mesh.name = `gameSkin${size}`;
     mesh.visible = true;
-    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '', placeMorphNormals: [], addedNormal: new Float32Array(link.corners.length), normalSeen: -1, herNormal: null, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '' };
+    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '', placeMorphNormals: [], addedNormal: new Float32Array(link.corners.length), normalSeen: -1, herNormal: null, bellyMask: null, share: null, shareFor: -1, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '' };
     stepGameSkin();
     return {
       size, points: n, places: link.corners.length / 3, triangles: gg.index!.count / 3, morphs: gg.morphAttributes.position?.length ?? 0,

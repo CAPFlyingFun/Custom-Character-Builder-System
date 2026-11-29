@@ -281,6 +281,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     triangles it drew specks along the underside of each breast at her 0% belly -- pictured, with the repair on and off).
     Its FILE's facing is the same (hers at her file's 100% turned by it; its shapes' turns of facing hers carried); a link
     before 'GSL3' is followed over its own triangles. The probe's `gameSkinTurns(on)` switches it.
+    IN THE ROOM, ONLY OVER THE SKIN HER BELLY'S SHAPES MOVE AND AS HER BUMP GROWS (SarahLabScene.ts `GAME_TURN`: where they
+    move a place 1 to 3 mm and more, from her 25% to her 75%; GAME TUNING). At her 0% belly the room's facing of her is not
+    the facing it was laid on to the bit (her 519 folds there repaired, and summed another way), and hers turned drew the
+    underside of each breast faintly mottled where its own (v0.9.80's, approved) is smooth -- pictured; the crease it is for
+    forms as her bump grows. Elsewhere, and at her small bellies, its own facing as before, her pose's smoothings added.
   - AND IT IS SIZED BY HER CURVATURE AT HER 100%, 150% AND 200% AS WELL (`BELLY_SIZED`): where her belly's shapes move her 2 mm
     and more (her navel left out: the room lays it afresh), the tightest of her four shapes' curvature sizes it -- finer along
     the crease her bump makes (3,228 places tighter by 40% and more; its base edge 29.4 mm to 29.6 for the 8k).
@@ -315,7 +320,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   heaviest, whenever hers change. And her pose's smoothings of her facing alone (her groin's and her knees',
   `GAME_FACING_FIELDS`), which turn her facing more than they move her: worked out on its own triangles its facing did not
   turn with them, and the game skins shone on the insides of her thighs in RECLINE where her own skin does not. Its facing
-  is hers turned now (above), and has them; a link before 'GSL3' has them added (`followGameFacing`).
+  is hers turned over her belly as it grows (above), and has them there; elsewhere they are added (`followGameFacing`).
 - MEASURED in the room 2026-11-28 (full skin, 1x): her full skin, the 20k and the 8k, each from her front, side and back,
   close on her face, a hand and her navel, at 100 and 200%, squatting and reclining; her nipples at 0, 100 and 200%; her
   navel at NAVEL -100, 0 and +100 at 0% and at 200% -- an innie, her dimple, an outie and her outie at 200% on all three

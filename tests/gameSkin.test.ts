@@ -133,6 +133,11 @@ describe('the game skin: its surface, its remesh, its link', () => {
     const her = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], pos = new Float32Array(12), nrm = new Float32Array(12);
     new GameFollow(back, [0, 1, 2, 0, 2, 3]).follow(her, pos, nrm, null, { normal: herDown });
     expect(nrm[1]).toBeCloseTo(out[1], 6);
+    // and by a share of the way from its own: none, its own (+z); half, between
+    new GameFollow(back, [0, 1, 2, 0, 2, 3]).follow(her, pos, nrm, null, { normal: herDown, share: 0 });
+    expect(nrm[2]).toBeCloseTo(1, 6);
+    new GameFollow(back, [0, 1, 2, 0, 2, 3]).follow(her, pos, nrm, null, { normal: herDown, share: [0.5, 0.5, 0.5, 0.5] });
+    expect(nrm[1]).toBeLessThan(0); expect(nrm[1]).toBeGreaterThan(out[1]);
     new GameFollow(decodeLink(encodeLink(gameLinkOf(hits, herIndex, [0, 1, 2, 3]))), [0, 1, 2, 0, 2, 3]).follow(her, pos, nrm, null, { normal: herDown });
     expect(nrm[2]).toBeCloseTo(1, 6);
     // where its turn from her is great (a finger's closed side), its own facing is kept: here +z, its own triangles'

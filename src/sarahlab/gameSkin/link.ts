@@ -169,10 +169,11 @@ export class GameFollow {
    * Her points as they stand (`her`, 3 a point) into the drawn points' places and facings (`pos`, `nrm`: 3 a drawn point);
    * `add` (3 a place), when given, added to each place before its facing is worked out (her morphs as they are weighed now).
    * `facing`, when given and the link has its turns: her facing as it stands (`normal`, 3 a point of hers) and her morphs'
-   * turns of it as they are weighed now (`add`, 3 a place) -- its facing is then hers turned by its own (`turnedFacing`);
-   * otherwise it is worked out over its own triangles.
+   * turns of it as they are weighed now (`add`, 3 a place) -- its facing is then hers turned by its own (`turnedFacing`),
+   * by `share` of the way from its own (1 when not given; a number, or one a place); otherwise it is worked out over its
+   * own triangles.
    */
-  follow(her: ArrayLike<number>, pos: Float32Array, nrm: Float32Array, add?: ArrayLike<number> | null, facing?: { normal: ArrayLike<number>; add?: ArrayLike<number> | null } | null): void {
+  follow(her: ArrayLike<number>, pos: Float32Array, nrm: Float32Array, add?: ArrayLike<number> | null, facing?: { normal: ArrayLike<number>; add?: ArrayLike<number> | null; share?: number | ArrayLike<number> } | null): void {
     const { corners: C, weights: W, offsets: O, placeOf } = this.link, P = this.place, N = this.placeNormal, I = this.placeIndex;
     for (let p = 0, m = C.length / 3; p < m; p++) {
       const a = C[p * 3] * 3, b = C[p * 3 + 1] * 3, c = C[p * 3 + 2] * 3, u = W[p * 3], v = W[p * 3 + 1], w = W[p * 3 + 2];
@@ -188,7 +189,16 @@ export class GameFollow {
     for (let p = 0; p < N.length; p += 3) { const l = Math.hypot(N[p], N[p + 1], N[p + 2]) || 1; N[p] /= l; N[p + 1] /= l; N[p + 2] /= l; }
     // (its own facing, and with its turns hers turned, its own kept where the turn is great)
     let F = N;
-    if (facing && this.link.turns) { this.turned ??= new Float32Array(N.length); turnedFacing(this.link, facing.normal, facing.add, this.turned, N); F = this.turned; }
+    if (facing && this.link.turns) {
+      this.turned ??= new Float32Array(N.length); turnedFacing(this.link, facing.normal, facing.add, this.turned, N); F = this.turned;
+      const sh = facing.share;
+      if (sh !== undefined && sh !== 1) for (let p = 0, q = 0; q < N.length; p++, q += 3) {
+        const k = typeof sh === 'number' ? sh : sh[p];
+        if (k >= 1) continue;
+        const x = N[q] + k * (F[q] - N[q]), y = N[q + 1] + k * (F[q + 1] - N[q + 1]), z = N[q + 2] + k * (F[q + 2] - N[q + 2]), l = Math.hypot(x, y, z) || 1;
+        F[q] = x / l; F[q + 1] = y / l; F[q + 2] = z / l;
+      }
+    }
     for (let i = 0; i < placeOf.length; i++) {
       const p = placeOf[i] * 3;
       pos[i * 3] = P[p]; pos[i * 3 + 1] = P[p + 1]; pos[i * 3 + 2] = P[p + 2];
