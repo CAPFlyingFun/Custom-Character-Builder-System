@@ -147,6 +147,42 @@ describe('the game skin: its surface, its remesh, its link', () => {
     expect(none.normal[mid + 2]).toBeGreaterThan(250);
   });
 
+  it('draws the closing round a finger\'s side in its own look where the game skin lies nearer it than her own skin', () => {
+    const grey = { width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) }, flatN = { width: 1, height: 1, data: new Uint8Array([128, 128, 255, 255]) };
+    // her: a 4 cm square in z = 0; the closing: a strip over its middle a millimetre over her, red; the game skin 2 mm over her
+    const herPos = [0, 0, 0, 0.04, 0, 0, 0.04, 0.04, 0, 0, 0.04, 0], herIdx = [0, 1, 2, 0, 2, 3], herN = Array(12).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0));
+    const fillPos = [0.016, 0, 0.001, 0.024, 0, 0.001, 0.024, 0.04, 0.001, 0.016, 0.04, 0.001], fillIdx = [0, 1, 2, 0, 2, 3];
+    const fill = { surface: new SurfaceGrid(fillPos, fillIdx), index: fillIdx, normal: herN, look: Array(4).fill([1, 0, 0, 0.5]).flat(), rough: 0.4 };
+    const gPos = herPos.map((x, i) => (i % 3 === 2 ? 0.002 : x)), gIdx = [0, 1, 2, 0, 2, 3], gUv = [0, 0, 1, 0, 1, 1, 0, 1];
+    const game = { pos: gPos, normal: herN, uv: gUv, index: gIdx, tangent: tangents(gPos, herN, gUv, gIdx) };
+    const out = bake({ surface: new SurfaceGrid(herPos, herIdx), index: herIdx, pos: herPos, normal: herN, uv: [0, 0, 1, 0, 1, 1, 0, 1], fill }, game, { colour: grey, normalMap: flatN, rough: grey, height: grey }, 10, 0);
+    const px = (x: number, y: number) => (y * 10 + x) * 4;
+    expect(Array.from(out.colour.slice(px(5, 5), px(5, 5) + 3))).toEqual([255, 0, 0]);
+    expect(out.rough[px(5, 5)]).toBe(Math.round(0.4 * 255));
+    expect(out.height[px(5, 5)]).toBe(128);
+    expect(Array.from(out.colour.slice(px(1, 5), px(1, 5) + 3))).toEqual([128, 128, 128]);
+  });
+
+  it('leaves her normal map off where a triangle of the game skin bridges a hollow of hers', () => {
+    const grey = { width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) }, tilted = { width: 1, height: 1, data: new Uint8Array([200, 128, 200, 255]) };
+    // her: a 5 cm square folded down a centimetre along its middle (y = 2.5 cm); the game skin: the flat square over it
+    const d = 0.05, herPos = [0, 0, 0, d, 0, 0, d, d / 2, -0.01, 0, d / 2, -0.01, d, d, 0, 0, d, 0], herIdx = [0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5];
+    const herN = vertexNormals(herPos, herIdx), uv = [0, 0, 1, 0, 1, 0.5, 0, 0.5, 1, 1, 0, 1];
+    const full = (pos: number[]) => ({ surface: new SurfaceGrid(pos, herIdx), index: herIdx, pos, normal: vertexNormals(pos, herIdx), uv, span: Array(6).fill(1) });
+    const gPos = [0, 0, 0.0005, d, 0, 0.0005, d, d, 0.0005, 0, d, 0.0005], gN = Array(4).fill([0, 0, 1]).flat(), gUv = [0, 0, 1, 0, 1, 1, 0, 1], gIdx = [0, 1, 2, 0, 2, 3];
+    const game = { pos: gPos, normal: gN, uv: gUv, index: gIdx, tangent: tangents(gPos, gN, gUv, gIdx) };
+    const pics = { colour: grey, normalMap: tilted, rough: grey, height: grey };
+    const folded = bake(full(herPos), game, pics, 8, 0), lying = bake(full(herPos.map((x, i) => (i % 3 === 2 ? 0 : x))), game, pics, 8, 0);
+    expect(herN.length).toBe(18);
+    const mid = (4 * 8 + 4) * 4;
+    // over the fold: straight out of the game skin; lying on her: her normal map's tilt
+    expect(folded.folded).toBe(4);
+    expect(Math.abs(folded.normal[mid] - 128)).toBeLessThan(3);
+    expect(folded.normal[mid + 2]).toBeGreaterThan(250);
+    expect(lying.folded).toBe(0);
+    expect(Math.abs(lying.normal[mid] - 128)).toBeGreaterThan(30);
+  });
+
   it('lays a picture and its tangents as glTF has them', () => {
     const pic = { width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) }, s = new Float64Array(4);
     sample(pic, 0.5, 0.5, s);

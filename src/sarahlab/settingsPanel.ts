@@ -9,6 +9,7 @@
  *                 chip is the mode's own and says what that is
  *   LOAD AGAIN    there only while what is kept is not what the page was started with (`graphicsSettings.ts`: the
  *                 graphics are made with all three)
+ *   GAME BODY     FULL · 20K · 8K, at once: her as a game draws her (the game skins, gameSkin/), when the room offers it
  *   THEME         LIGHT / DARK, at once
  *   THIS DEVICE   what of the room is kept here, and what the phone did to the page
  *   ABOUT         the version, and her skin as she wears it now
@@ -28,8 +29,13 @@ export const SETTINGS_ACTION = Object.freeze({
   smoothing: 'sarahlab:settings:smoothing:',
   apply: 'sarahlab:settings:apply',
   update: 'sarahlab:settings:update',
+  gameBody: 'sarahlab:settings:game-body:',
 });
-export const SETTINGS_FIELD = Object.freeze({ mode: 'sarahlab-settings-mode', pending: 'sarahlab-settings-pending', skin: 'sarahlab-settings-skin', about: 'sarahlab-settings-about', update: 'sarahlab-settings-update', notice: 'sarahlab-settings-notice' });
+export const SETTINGS_FIELD = Object.freeze({ mode: 'sarahlab-settings-mode', pending: 'sarahlab-settings-pending', skin: 'sarahlab-settings-skin', about: 'sarahlab-settings-about', update: 'sarahlab-settings-update', notice: 'sarahlab-settings-notice', gameBody: 'sarahlab-settings-game-body' });
+
+/** Which body is drawn: her own full skin, or one of the game skins over it. */
+export type GameBody = 'full' | '20k' | '8k';
+export const GAME_BODIES: readonly (readonly [GameBody, string, string])[] = Object.freeze([['full', 'FULL', 'her own'], ['20k', '20K', 'main character'], ['8k', '8K', 'crowd']] as const);
 /** In a row's `data-action`: the chip that gives the row back to the mode. */
 export const BY_MODE = 'mode';
 
@@ -63,6 +69,13 @@ export interface SettingsPanelHooks {
   checkUpdate?(): Promise<UpdateAnswer>;
   update?(): void;
   newer?(): boolean;
+  /**
+   * GAME BODY (Joshua, 2026-11-28: the game skins, "if it looks good and I approve, you can link it to the skeleton/old skin
+   * points"): which body is drawn, at once and not kept -- `asked` the one pressed (it may still be loading), `offered`
+   * whether this body has game skins (the female base model's only), `line` what is drawn in words. Without it the card is
+   * not shown.
+   */
+  gameBody?: { asked(): GameBody; set(body: GameBody): void; offered(): boolean; line(): string };
 }
 
 export interface SettingsPanel { readonly element: HTMLElement; refresh(): void }
@@ -138,6 +151,14 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
   pending.append(pendingLine, apply);
   root.appendChild(pending);
 
+  // ------------------------------------------------------------ game body
+  const gameCard = card('GAME BODY');
+  const gameChips = el('div', 'sl-set-chips');
+  const gamePicks = GAME_BODIES.map(([id, name, sub]) => { const b = chip(`${SETTINGS_ACTION.gameBody}${id}`, () => hooks.gameBody?.set(id)); say(b, name, sub); gameChips.appendChild(b); return [id, b] as const; });
+  const gameLine = el('div', 'sl-set-note'); gameLine.dataset.field = SETTINGS_FIELD.gameBody; gameLine.style.marginTop = '6px';
+  gameCard.append(gameChips, gameLine);
+  if (!hooks.gameBody) gameCard.style.display = 'none';
+
   // ------------------------------------------------------------ theme
   const themeCard = card('THEME');
   const themeButton = el('button', 'sl-set-theme');
@@ -197,6 +218,11 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
         if (now.sharpness !== next.sharpness) parts.push(`${sharpName(next.sharpness).toLowerCase()} sharpness`);
         if (now.smoothing !== next.smoothing) parts.push(`smoothing ${smoothName(next.smoothing).toLowerCase()}`);
         text(pendingLine, `Kept. To draw with ${parts.join(', ')} the room loads again: save her first (Library) if she has changes to keep.`);
+      }
+      if (hooks.gameBody) {
+        const g = hooks.gameBody, on = g.offered(), asked = on ? g.asked() : 'full';
+        for (const [id, b] of gamePicks) { pressed(b, id === asked); b.disabled = !on && id !== 'full'; }
+        text(gameLine, on ? g.line() : 'The game skins are the female base model\'s (his are to come).');
       }
       text(themeButton, hooks.theme() === 'light' ? '☀ LIGHT · tap for dark' : '☾ DARK · tap for light');
       // (the line was the Library's and names itself: the card's title says it here)

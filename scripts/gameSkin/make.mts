@@ -26,8 +26,10 @@ import { nippleField } from '../../src/sarahlab/nippleShape';
 import * as THREE from 'three';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
 import { NavelPiece } from '../../src/sarahlab/navelPiece';
+import { BELLY_TARGET } from '../../src/sarahlab/sarahLabTool';
 import { encodeLink, gameLinkOf, linkValues, linkWeights, vertexNormals, type LinkPoint } from '../../src/sarahlab/gameSkin/link';
-import { bake, tangents, type Picture } from '../../src/sarahlab/gameSkin/bake';
+import { bake, sample, tangents, type FillSkin, type Picture } from '../../src/sarahlab/gameSkin/bake';
+import { FILL_LOOK } from '../../src/sarahlab/fingerFills';
 
 /** The game skin's picture, a side, by its points (GAME TUNING): a crowd's 1024, a main character's 2048. */
 const PICTURE_SIDE = (points: number) => (points <= 10000 ? 1024 : 2048);
@@ -65,7 +67,8 @@ const flat = mesh.listPrimitives()[0].listTargets()[names.indexOf('navelFlat')]?
 let navel: [number, number, number] | null = null;
 if (flat) {
   const e: number[] = []; let x = 0, y = 0, z = 0, m = 0;
-  for (let v = 0; v < flat.getCount(); v++) { flat.getElement(v, e); if (Math.hypot(e[0], e[1], e[2]) > 1e-6) { x += body.rest[v * 3]; y += body.rest[v * 3 + 1]; z += body.rest[v * 3 + 2]; m++; } }
+  // (where it stands on the shape the game skin is laid on: her 0% belly)
+  for (let v = 0; v < flat.getCount(); v++) { flat.getElement(v, e); if (Math.hypot(e[0], e[1], e[2]) > 1e-6) { x += herRest[v * 3]; y += herRest[v * 3 + 1]; z += herRest[v * 3 + 2]; m++; } }
   if (m) navel = [x / m, y / m, z / m];
 }
 // (her opening and the skin between her legs about it: her skin within 2 cm of her middle under her crotch's line and
@@ -176,26 +179,54 @@ function herDrawnSkin() {
   const R = formFingers(body.rest, split.tris, split.owner, lines, backs);
   const Q = Float32Array.from(body.rest), QN = Float32Array.from(body.normal);
   for (let k = 0; k < R.index.length; k++) for (let c = 0; c < 3; c++) { Q[R.index[k] * 3 + c] += R.delta[k * 3 + c]; QN[R.index[k] * 3 + c] = R.normal[k * 3 + c]; }
-  // (kept as formed for the file: her navel there as her file has it)
+  // (kept as formed for the file: her navel there as her file has it, at her file's 100% belly)
   const formed = Float32Array.from(Q);
+  // LAID AND BAKED ON HER AS THE ROOM OPENS HER, AT HER 0% BELLY (her belly's `belly` key, her 0% shape refined, her upper
+  // belly's, her cleavage's and her groin's smoothings at their 0%: zeroRefine.ts), not on her file's 100% bump. Laid over
+  // her file's bump, the game skin spanned the crease between it and her breasts, and at her 0% belly -- where that crease
+  // opens -- its pictures drew the crease's few texels across the skin it opened onto: a dark line along each breast's
+  // underside (MEASURED 2026-11-28/29, both game skins). Her file's own numbers are as they were: the game skin's file is
+  // her 100% shape with her shapes on it (`formed`), only where it lies on her and what it reads off her are her 0%.
+  const zero = parseZeroRefine(new Uint8Array(readFileSync(`public/${ZERO_REFINE_PATH}`)).buffer);
+  const sc0 = (() => { let lo = Infinity, hi = -Infinity, rlo = Infinity, rhi = -Infinity; const fp = doc.getRoot().listMeshes()[0].listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!.getAttribute('POSITION')!, e: number[] = [];
+    for (let v = 0; v < n; v++) { fp.getElement(v, e); lo = Math.min(lo, e[1]); hi = Math.max(hi, e[1]); rlo = Math.min(rlo, body.rest[v * 3 + 1]); rhi = Math.max(rhi, body.rest[v * 3 + 1]); } return (rhi - rlo) / (hi - lo); })();
+  const atZero = new Float32Array(n * 3), atZeroN = new Float32Array(n * 3);
+  { const m = doc.getRoot().listMeshes()[0], tn: string[] = (m.getExtras() as { targetNames?: string[] })?.targetNames ?? [];
+    const prim = m.listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!, e: number[] = [];
+    const t = prim.listTargets()[tn.indexOf(BELLY_TARGET)];
+    if (!t) throw new Error(`her file has no '${BELLY_TARGET}' shape`);
+    const tp = t.getAttribute('POSITION')!, tnm = t.getAttribute('NORMAL');
+    for (let v = 0; v < n; v++) { tp.getElement(v, e); for (let c = 0; c < 3; c++) atZero[v * 3 + c] = e[c]; if (tnm) { tnm.getElement(v, e); for (let c = 0; c < 3; c++) atZeroN[v * 3 + c] = e[c]; } }
+    const fields = [zero.body, zero.upper.get(BELLY_TARGET), zero.chest.find((p) => p.slider === 0), zero.groin.find((p) => p.slider === 0)];
+    for (const f of fields) if (f) f.index.forEach((v, k) => { for (let c = 0; c < 3; c++) { atZero[v * 3 + c] += f.pos[k * 3 + c]; atZeroN[v * 3 + c] += f.nrm[k * 3 + c]; } });
+    let most = 0, atHands = 0;
+    for (const v of R.index) atHands = Math.max(atHands, Math.hypot(atZero[v * 3], atZero[v * 3 + 1], atZero[v * 3 + 2]) * sc0);
+    for (let v = 0; v < n; v++) {
+      const d = Math.hypot(atZero[v * 3], atZero[v * 3 + 1], atZero[v * 3 + 2]) * sc0; most = Math.max(most, d);
+      for (let c = 0; c < 3; c++) Q[v * 3 + c] += sc0 * atZero[v * 3 + c];
+      const nx = QN[v * 3] + atZeroN[v * 3], ny = QN[v * 3 + 1] + atZeroN[v * 3 + 1], nz = QN[v * 3 + 2] + atZeroN[v * 3 + 2], l = Math.hypot(nx, ny, nz) || 1;
+      QN[v * 3] = nx / l; QN[v * 3 + 1] = ny / l; QN[v * 3 + 2] = nz / l;
+    }
+    // (her fingers are not moved by it: a finger's closing is carried from her points by an offset worked out on this shape)
+    if (atHands > 1e-5) throw new Error(`her 0% shape moves her fingers ${(atHands * 1000).toFixed(2)} mm`);
+    console.log(`  laid on her 0% belly: her points moved up to ${(most * 1000).toFixed(1)} mm (${fields.filter(Boolean).length} of her smoothings)`); }
   // HER NAVEL LAID FLAT FOR THE GAME SKIN TO LIE ON AND HER PICTURES TO BE READ OFF, AS THE ROOM LAYS IT (navelPiece.ts, at
   // its flat: in/out 0.5): the room lays her navel's zone afresh at every size, in the plane of the ring round it, and her
   // file's at rest is a hole a centimetre and more deep. Laid over the hole, the game skin's picture read her navel's walls
   // across its opening (a dark slit 2 cm long where her own skin has a soft dimple), and laid over a zone flattened another
   // way its points were carried by her triangles into folds (MEASURED 2026-11-28, the 20k at NAVEL -100 and +100).
-  { const zero = parseZeroRefine(new Uint8Array(readFileSync(`public/${ZERO_REFINE_PATH}`)).buffer);
-    const fp = doc.getRoot().listMeshes()[0].listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!;
+  { const fp = doc.getRoot().listMeshes()[0].listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!;
     const read = (a: { getCount(): number; getElement(i: number, e: number[]): number[] }) => { const o = new Float32Array(a.getCount() * 3), e: number[] = []; for (let i = 0; i < a.getCount(); i++) { a.getElement(i, e); o.set(e.slice(0, 3), i * 3); } return o; };
     const local = read(fp.getAttribute('POSITION')!), localN = read(fp.getAttribute('NORMAL')!);
+    // (at her 0% belly, as the room lays it there)
+    for (let v = 0; v < n; v++) { for (let c = 0; c < 3; c++) { local[v * 3 + c] += atZero[v * 3 + c]; localN[v * 3 + c] += atZeroN[v * 3 + c]; } const l = Math.hypot(localN[v * 3], localN[v * 3 + 1], localN[v * 3 + 2]) || 1; for (let c = 0; c < 3; c++) localN[v * 3 + c] /= l; }
     if (zero.vertices !== n) throw new Error(`her navel's file is for ${zero.vertices} points; she has ${n}`);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(local, 3)); g.setAttribute('normal', new THREE.BufferAttribute(localN, 3));
     const mesh = new THREE.Mesh(g); mesh.morphTargetDictionary = {};
     new NavelPiece(zero.navel).apply(mesh, {}, 0.5);
     // (back into her rest metres: one scale and a carry, read off her file's first point)
-    let lo = Infinity, hi = -Infinity, rlo = Infinity, rhi = -Infinity;
-    for (let v = 0; v < n; v++) { lo = Math.min(lo, local[v * 3 + 1]); hi = Math.max(hi, local[v * 3 + 1]); rlo = Math.min(rlo, body.rest[v * 3 + 1]); rhi = Math.max(rhi, body.rest[v * 3 + 1]); }
-    const d = zero.navel, sc = (rhi - rlo) / (hi - lo);
+    const d = zero.navel, sc = sc0;
     let moved = 0, most = 0;
     for (let k = 0; k < d.count; k++) for (let j = d.splitStart[k]; j < d.splitStart[k + 1]; j++) {
       const v = d.splits[j];
@@ -266,7 +297,9 @@ function herDrawnSkin() {
     console.log(`  her shape's detail given up where her belly and her navel reshape her: ${off} of her points`); }
   // the bake reads her pictures off her own triangles alone (the closing has no place in her picture)
   const places = weld(Q, body.index, QN);
-  return { tris, rest, normal, formed, rep, expand, scale, keep, bakeIndex: better.tris, bakeSurface: new SurfaceGrid(places.pos, Uint32Array.from(better.tris, (q) => places.placeOf[q])) };
+  // (the closing on its own, for the bake: fingerFills.ts colours it in her finger's own colour)
+  const fill = { tris: Uint32Array.from(round.tris), owner: split.owner, past: split.past, parents: round.parents, bary: round.bary, offset: round.offset, count: round.count, base: n };
+  return { tris, rest, normal, formed, rep, expand, scale, keep, fill, bakeIndex: better.tris, bakeSurface: new SurfaceGrid(places.pos, Uint32Array.from(better.tris, (q) => places.placeOf[q])) };
 }
 
 /** The skin's triangles' least angles and its points' edge counts, and its edges against the sizes asked. */
@@ -295,6 +328,49 @@ function quality(pos: Float64Array, index: Uint32Array, sizeAt: (h: never) => nu
   for (const v of valence.values()) hist[v] = (hist[v] ?? 0) + 1;
   const q = (a: number[], f: number) => +a[Math.floor(f * (a.length - 1))].toFixed(2);
   return { leastAngle: { p1: q(angles, 0.01), p5: q(angles, 0.05), p50: q(angles, 0.5), least: q(angles, 0) }, edgeOverSize: { p5: q(ratio, 0.05), p50: q(ratio, 0.5), p95: q(ratio, 0.95) }, valence: hist };
+}
+
+/**
+ * THE CLOSING ROUND HER FINGERS' SIDES AS THE ROOM COLOURS IT (fingerFills.ts, `FILL_LOOK`), for the bake: each of her points
+ * on it her own colour there; each of its own points her finger's colour -- the lighter half of her picture's colours over
+ * that finger's skin a band (`FILL_LOOK.band`) along it at a time -- eased from her own over `FILL_LOOK.ease` from her
+ * skin's edge. Its heights the same way (the mean of her height picture's, not its lighter half).
+ */
+function fillSkin(pics: { colour: Picture; height: Picture }): FillSkin {
+  const F = drawn.fill, n = F.base, N = n + F.count, s4 = new Float64Array(4);
+  const texel = (h: number): [number, number, number, number] => { sample(pics.colour, body.uv[h * 2], body.uv[h * 2 + 1], s4); const c: [number, number, number, number] = [s4[0], s4[1], s4[2], 0]; sample(pics.height, body.uv[h * 2], body.uv[h * 2 + 1], s4); c[3] = s4[0]; return c; };
+  const bandOf = (h: number) => `${F.owner[h]}:${Math.floor(F.past[h] / FILL_LOOK.band)}`;
+  const bands = new Map<string, number[][]>(), whole = new Map<number, number[][]>();
+  for (let h = 0; h < n; h++) { if (!(F.owner[h] >= 0)) continue; const t = texel(h), k = bandOf(h); (bands.get(k) ?? bands.set(k, []).get(k)!).push(t); (whole.get(F.owner[h]) ?? whole.set(F.owner[h], []).get(F.owner[h])!).push(t); }
+  const lighter = (list: number[][]) => {
+    const sorted = [...list].sort((a, b) => (a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11) - (b[0] * 0.3 + b[1] * 0.59 + b[2] * 0.11));
+    const lo = Math.floor(sorted.length * FILL_LOOK.light[0]), hi = Math.max(lo + 1, Math.ceil(sorted.length * FILL_LOOK.light[1])), m = [0, 0, 0, 0];
+    for (let k = lo; k < hi && k < sorted.length; k++) for (let j = 0; j < 3; j++) m[j] += sorted[k][j];
+    const cnt = Math.max(1, Math.min(hi, sorted.length) - lo);
+    for (const e of list) m[3] += e[3];
+    return [m[0] / cnt, m[1] / cnt, m[2] / cnt, m[3] / list.length];
+  };
+  const made = new Map<string, number[]>();
+  const inside = (h: number): number[] => {
+    if (!(F.owner[h] >= 0)) return texel(h);
+    const k = bandOf(h); let m = made.get(k);
+    if (!m) { const list = bands.get(k), all = whole.get(F.owner[h]); m = list && list.length >= 8 ? lighter(list) : all && all.length ? lighter(all) : texel(h); made.set(k, m); }
+    return m;
+  };
+  const look = new Float32Array(N * 4);
+  for (let t = 0; t < F.tris.length; t++) { const h = F.tris[t]; if (h < n) look.set(texel(h), h * 4); }
+  for (let k = 0; k < F.count; k++) {
+    const edge = [0, 0, 0, 0], ins = [0, 0, 0, 0]; let near = Infinity;
+    for (let j = 0; j < 3; j++) {
+      const q = F.parents[k * 3 + j], b = F.bary[k * 3 + j]; if (!(b > 0)) continue;
+      const e = texel(q), m = inside(q); for (let i = 0; i < 4; i++) { edge[i] += b * e[i]; ins[i] += b * m[i]; }
+      let d2 = 0; for (let i = 0; i < 3; i++) { let x = F.offset[k * 3 + i]; for (let jj = 0; jj < 3; jj++) x += F.bary[k * 3 + jj] * herRest[F.parents[k * 3 + jj] * 3 + i]; x -= herRest[q * 3 + i]; d2 += x * x; }
+      near = Math.min(near, Math.sqrt(d2));
+    }
+    const t = Math.min(1, near / FILL_LOOK.ease), u = t * t * (3 - 2 * t);
+    for (let i = 0; i < 4; i++) look[(n + k) * 4 + i] = edge[i] + (ins[i] - edge[i]) * u;
+  }
+  return { surface: new SurfaceGrid(herRest, F.tris), index: F.tris, normal: herNormal, look, rough: FILL_LOOK.roughness };
 }
 
 // ================================================================ stage 2: its picture's layout, her numbers, her look, the file
@@ -363,8 +439,8 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   // hollows are kept -- the game skin is finest there)
   const span = new Float32Array(body.rest.length / 3);
   for (let v = 0; v < span.length; v++) span[v] = part[w.placeOf[v]] === PART.body ? 1 : 0;
-  const baked = bake({ surface: drawn.bakeSurface, index: drawn.bakeIndex, pos: herRest, normal: herNormal, uv: body.uv, keep: drawn.keep, span }, { pos: R.pos, normal: R.normal, tangent, uv, index }, pics, side);
-  console.log(`  baked at ${side}: her skin under each pixel p50 ${baked.offMm[0]} mm, p95 ${baked.offMm[1]}, most ${baked.offMm[2]}`);
+  const baked = bake({ surface: drawn.bakeSurface, index: drawn.bakeIndex, pos: herRest, normal: herNormal, uv: body.uv, keep: drawn.keep, span, fill: fillSkin(pics) }, { pos: R.pos, normal: R.normal, tangent, uv, index }, pics, side);
+  console.log(`  baked at ${side}: her skin under each pixel p50 ${baked.offMm[0]} mm, p95 ${baked.offMm[1]}, most ${baked.offMm[2]}; her normal map left off by ${baked.folded} of its ${n} points (bridging a hollow of hers)`);
   const png = (d: Uint8Array) => sharp(Buffer.from(d), { raw: { width: side, height: side, channels: 4 } }).removeAlpha().png({ compressionLevel: 9 }).toBuffer();
   const webp = (d: Uint8Array) => sharp(Buffer.from(d), { raw: { width: side, height: side, channels: 4 } }).removeAlpha().webp({ quality: 92 }).toBuffer();
   const [colourPng, normalPng, roughWebp, heightPng] = await Promise.all([webp(baked.colour), png(baked.normal), webp(baked.rough), png(baked.height)]);
@@ -377,7 +453,9 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   for (const sem of gPrim.listSemantics()) gPrim.setAttribute(sem, null);
   gPrim.setAttribute('POSITION', acc(pick(localPos, 3), 'VEC3'));
   gPrim.setAttribute('NORMAL', acc(pick(localNormal, 3), 'VEC3'));
-  gPrim.setAttribute('TANGENT', acc(tangent, 'VEC4'));
+  // (its tangents on the file's own shape, her 100% belly, as a game reads them: the pictures' frame at her 0% is the same
+  // frame of its picture's layout, turned with her skin)
+  gPrim.setAttribute('TANGENT', acc(tangents(pick(localPos, 3), pick(localNormal, 3), uv, index), 'VEC4'));
   gPrim.setAttribute('TEXCOORD_0', acc(uv, 'VEC2'));
   { const j = new Uint16Array(n * 4), b = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) { j[i * 4 + c] = bones.joints[old[i] * 4 + c]; b[i * 4 + c] = bones.bytes[old[i] * 4 + c]; } gPrim.setAttribute('JOINTS_0', acc(j, 'VEC4')); gPrim.setAttribute('WEIGHTS_0', acc(b, 'VEC4', true)); }
   if (cover) gPrim.setAttribute('_CLOTH_COVER', acc(pick(cover, coverSize), (['SCALAR', 'VEC2', 'VEC3', 'VEC4'] as const)[coverSize - 1]));
