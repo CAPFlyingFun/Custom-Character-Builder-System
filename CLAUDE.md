@@ -329,6 +329,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   "The 20K game skin: 19,660 points, 39,320 triangles, its picture 2048 px…"); under her breast at 0% and 100% on both and
   on her full skin; her lower belly, her opening and her seat standing on both; a hand on both; RECLINE at her 73% and a
   birth there (78 s, crowning) on both and on her full skin; SQUAT on the 8k. No error on the page.
+  And the same evening (v0.9.81, its facing hers turned over her belly; Joshua: "fix the belly/bump, then push"): her 100%
+  belly where her bump meets her breasts from her front three-quarter and her side on her full skin and both game skins (2x),
+  her 200% on both, her 0% close under her breast on the 20k with her facing turned and its own, with her folds' repair on
+  and off, RECLINE at her 73%, an 8k hand with its facing turned and its own (the same: its own is kept there).
 - NOT RIGHT YET, AND NAMED: under her breasts the game skins' shadow is a little crisper at its edge than her own skin's
   (their triangles, not their pictures); along that crease at her 100% and 200% the 8k's outline is a little uneven (its
   triangles); the 8k's fingers are coarse; the region round her opening shows as a change of tone
