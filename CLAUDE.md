@@ -238,9 +238,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     on her skin -- on skin FACING ITS WAY, so a point never crosses a gap onto the skin behind it), sized by her curvature
     and by where her detail is kept (`weld.ts` `GAME_SKIN_REGIONS`: face 0.3, head 0.6, hands 0.45, feet 0.75, navel 0.2
     and its middle 0.1, nipples 0.4, opening 0.3 of the rest; her hands' curvature held to half their share; GAME TUNING),
-    graded, scaled to the points asked. MEASURED 2026-11-29 (laid at her 0%): 8k 7,903 points, her skin off it p50 0.57 mm,
-    p95 2.98, at most 10.0, the least angle 15.1 degrees, ten edges a point at the most; 20k 19,660 points, p50 0.23 mm, p95
-    1.03, at most 7.0, the least angle 15.4 (laid at her 100%: 12.6 and 12.8).
+    graded, scaled to the points asked. MEASURED 2026-11-29 (laid at her 0%, sized at her bigger bellies too -- below): 8k
+    7,921 points, her skin off it p50 0.56 mm, p95 2.98, at most 8.1, the least angle 14.2 degrees, ten edges a point at the
+    most; 20k 19,748 points, p50 0.23 mm, p95 1.02, at most 6.0, the least angle 14.7 (sized at her 0% alone: 7,903 and
+    19,660 points, at most 10.0 and 7.0; laid at her 100%: the least angles 12.6 and 12.8).
   - ITS PICTURE'S LAYOUT by xatlas, its pictures BAKED from hers (`bake.ts`: her EVEN colour, her roughness, her own
     height, her normal map with her shape's detail written in its own tangent frame -- 1024 px for 8k, 2048 for 20k), but
     where her belly's and her navel's shapes move her more than 3 mm her SHAPE's detail is given up and only her normal
@@ -261,7 +262,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     own at her skin's edge; its roughness; its facing), not her picture read off the next finger -- the 8k's lighter patch
     and specks down a finger's side.
   - ITS FILE: her file with her body's numbers carried over (her bones' weights, her cover, her 43 shapes and `shape:nipples`
-    -- nippleShape.ts), quantised and meshopt-packed: 1.8 MB and 4.2 MB.
+    -- nippleShape.ts), quantised and meshopt-packed: 1.8 MB and 4.3 MB.
   - ITS LINK (`link.ts` `encodeLink`, 'GSL3'): each point drawn, its place; each place, three points of her FILE, its
     weights, a carry (her mesh's units; nothing but on the skin the room lays round a finger's closed side) and a TURN (below).
     Written in the file's own order (the packing reorders its points: `_DRAWN` carried through it).
@@ -282,9 +283,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - **SEEN IN THE ROOM IN HER PLACE** (the probe's `gameSkin('8k' | '20k' | null)`; `SarahLabScene.ts` `wearGameSkin`,
   `stepGameSkin`): on her skeleton, FOLLOWING her points as the room has shaped them (`GameFollow`: her shape fields, her
   build, her pose's fields, her formed fingers, her navel's push, which her shader adds -- navelSoft.ts), HER MORPHS LAID ON
-  ITS PLACES ON THE CPU and its facings worked out on that (`linkGameMorphs`: the room writes her navel and her crease into
-  her rest points LESS what her morphs add, and a facing worked out on the rest points alone was the facing of no surface --
-  MEASURED: at her 0% belly its navel was a crumpled slit, none of its triangles folded), her springs and breath, her face
+  ITS PLACES ON THE CPU (`linkGameMorphs`: the room writes her navel and her crease into her rest points LESS what her morphs
+  add, and a facing worked out on the rest points alone was the facing of no surface -- MEASURED: at her 0% belly its navel
+  was a crumpled slit, none of its triangles folded), its facing HERS TURNED BY ITS OWN (her facing as the room has shaped
+  it and her morphs' turns of it, carried: `turnedFacing`, above), her springs and breath, her face
   and her skin's relief; her own skin left out of the picture. A game's way of drawing it is its file alone. Its files are
   not fetched ahead (`keepList.ts`). The probe's `gameSkinNavel()` measures it round her navel against her own skin there,
   `gameSkinMaps(colour, relief)` switches its pictures, `gameSkin()` says which is worn and its region (below).
@@ -307,8 +309,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   her thighs closer, the game skin's belly a band over her own, and with the region on, torn where the two crossed
   (MEASURED, the 20k at her 73%). Each place now takes the bones of its three points of hers, weighed by its link, the four
   heaviest, whenever hers change. And her pose's smoothings of her facing alone (her groin's and her knees',
-  `GAME_FACING_FIELDS`), which turn her facing more than they move her, are added to its own facings: without them the game
-  skins shone on the insides of her thighs in RECLINE where her own skin does not.
+  `GAME_FACING_FIELDS`), which turn her facing more than they move her: worked out on its own triangles its facing did not
+  turn with them, and the game skins shone on the insides of her thighs in RECLINE where her own skin does not. Its facing
+  is hers turned now (above), and has them; a link before 'GSL3' has them added (`followGameFacing`).
 - MEASURED in the room 2026-11-28 (full skin, 1x): her full skin, the 20k and the 8k, each from her front, side and back,
   close on her face, a hand and her navel, at 100 and 200%, squatting and reclining; her nipples at 0, 100 and 200%; her
   navel at NAVEL -100, 0 and +100 at 0% and at 200% -- an innie, her dimple, an outie and her outie at 200% on all three

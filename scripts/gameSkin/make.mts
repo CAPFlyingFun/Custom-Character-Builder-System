@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
 import { NavelPiece } from '../../src/sarahlab/navelPiece';
 import { BELLY_TARGET } from '../../src/sarahlab/sarahLabTool';
-import { encodeLink, gameLinkOf, linkValues, linkWeights, turnedFacing, vertexNormals, type LinkPoint } from '../../src/sarahlab/gameSkin/link';
+import { encodeLink, gameLinkOf, linkValues, linkWeights, TURN_OWN, turnedFacing, vertexNormals, type LinkPoint } from '../../src/sarahlab/gameSkin/link';
 import { bake, sample, tangents, type FillSkin, type Picture } from '../../src/sarahlab/gameSkin/bake';
 import { FILL_LOOK } from '../../src/sarahlab/fingerFills';
 
@@ -462,9 +462,10 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
       most = Math.max(most, Math.hypot(turns[p * 3], turns[p * 3 + 1], turns[p * 3 + 2]));
     }
     const turned = { placeOf: new Uint32Array(0), corners: herIndex, weights: Float32Array.from(link.flatMap((h) => [h.u, h.v, h.w])), offsets, turns };
-    turnedFacing(turned, drawn.formedNormal, null, localNormal);
+    turnedFacing(turned, drawn.formedNormal, null, localNormal, vertexNormals(localPos, restIndex));
+    { const lo = 2 * Math.sin((TURN_OWN.from * Math.PI) / 360); let own = 0; for (let p = 0; p < m; p++) if (Math.hypot(turns[p * 3], turns[p * 3 + 1], turns[p * 3 + 2]) > lo) own++; console.log(`  its own facing kept (in part) where its turn from hers is over ${TURN_OWN.from} degrees: ${own} of its ${m} places`); }
     // (and back at her 0%, as the room turns it: its own facing there to the bit)
-    const back = new Float32Array(m * 3); turnedFacing(turned, herNormal, null, back);
+    const back = new Float32Array(m * 3); turnedFacing(turned, herNormal, null, back, restNormal);
     let off = 0; for (let p = 0; p < m; p++) off = Math.max(off, Math.hypot(back[p * 3] - restNormal[p * 3], back[p * 3 + 1] - restNormal[p * 3 + 1], back[p * 3 + 2] - restNormal[p * 3 + 2]));
     const deg = (x: number) => ((2 * Math.asin(Math.min(1, x / 2)) * 180) / Math.PI).toFixed(1);
     console.log(`  its facing turned from hers by ${deg(most)} degrees at the most; at her 0% her facing turned is its own within ${deg(off)} degrees`); }

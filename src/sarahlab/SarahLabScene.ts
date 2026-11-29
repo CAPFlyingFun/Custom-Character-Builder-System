@@ -1960,6 +1960,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     facing: Float32Array | null; facingSeen: string;
   } | null = null;
   let gameSkinRequest = 0;
+  /** (a probe's) its facing hers turned by its own (link.ts `turnedFacing`), or worked out over its own triangles */
+  let gameTurnsOn = true;
   /** GAME BODY in SETTINGS: the size pressed while it loads, and what the last wearing said (or that it failed). */
   let gameBodyLoading: GameSkinSize | null = null;
   let gameBodySaid: Record<string, unknown> | 'failed' | null = null;
@@ -2116,7 +2118,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // HER NAVEL'S PUSH (navelSoft.ts): her rest shape holds her navel as it is with nothing pressing it, and her shader adds
     // the push of her womb, her baby, her NAVEL control's outie, each frame -- so the game skin is given it on her points
     const nav = navelOffsetOf(g.her), out = nav ? nav.out.value : 0;
-    const hn = hg.getAttribute('normal') as THREE.BufferAttribute | undefined, turned = !!(g.follow.link.turns && hn);
+    const hn = hg.getAttribute('normal') as THREE.BufferAttribute | undefined, turned = !!(gameTurnsOn && g.follow.link.turns && hn);
     if (version === g.version && hp === g.attr && out === g.navelOut && (!turned || hn!.version === g.normalSeen)) return;
     g.version = version; g.attr = hp; g.navelOut = out; g.normalSeen = hn?.version ?? -1;
     const gg = g.mesh.geometry;
@@ -12445,6 +12447,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         bodyControl: (key: string, value?: number) => { const k = key as Parameters<typeof setControl>[1]; if (value !== undefined) { body = setControl(body, k, value); applyLook(); applyMotion(); refresh(); } return body[k]; },
         // THE GAME SKIN in her place ('8k', '20k'), or her own again (null): Approval 1's pictures (gameSkin/)
         gameSkinHole: (on?: boolean | null, showGame?: boolean) => { if (on !== undefined) gameHoleForced = on; if (gameSkin && showGame !== undefined) gameSkin.mesh.visible = showGame; if (gameSkin) gameSkin.version = -1; return { forced: gameHoleForced, hole: gameSkin?.hole ?? null, on: gameHoleU.gameHoleOn.value }; },
+        gameSkinTurns: (on?: boolean) => { if (on !== undefined) { gameTurnsOn = on; if (gameSkin) { gameSkin.version = -1; gameSkin.facingSeen = '-'; } } return { on: gameTurnsOn, turns: !!gameSkin?.follow.link.turns }; },
         gameSkin: (size?: GameSkinSize | null) => (size === undefined ? (gameSkin ? { size: gameSkin.size, points: gameSkin.follow.link.placeOf.length, hole: gameSkin.hole, holeOn: gameHoleU.gameHoleOn.value } : null) : wearGameSkin(size)),
         // (a probe's) his groin's smoothing in SQUAT off or on
         maleHold: (on?: boolean, numbers?: Partial<typeof MALE_HOLD>) => { if (numbers && maleGroinMesh && measure) { const jt = measure.joints, root = model ?? maleGroinMesh, tr = restOfMesh(maleGroinMesh, root); maleHip = createHipTurn(maleGroinMesh, [jt.hipL, jt.hipR], [jt.hipL, jt.hipR, jt.kneeL, jt.kneeR], tr, { perMetre: 1 / new THREE.Vector3().setFromMatrixScale(tr).x, hold: { ...MALE_HOLD, ...numbers } }); maleGroinFor = '-'; } if (on !== undefined && on !== maleHoldOn) { maleHoldOn = on; maleGroinFor = '-'; } if (numbers?.full !== undefined) { maleHoldFull = numbers.full; maleGroinFor = '-'; } return { on: maleHoldOn, here: maleHeld(), stats: maleHip?.stats ?? null }; },

@@ -135,6 +135,10 @@ describe('the game skin: its surface, its remesh, its link', () => {
     expect(nrm[1]).toBeCloseTo(out[1], 6);
     new GameFollow(decodeLink(encodeLink(gameLinkOf(hits, herIndex, [0, 1, 2, 3]))), [0, 1, 2, 0, 2, 3]).follow(her, pos, nrm, null, { normal: herDown });
     expect(nrm[2]).toBeCloseTo(1, 6);
+    // where its turn from her is great (a finger's closed side), its own facing is kept: here +z, its own triangles'
+    const great = new Float32Array(12); for (let p = 0; p < 4; p++) great.set([1, 0, -1], p * 3);
+    new GameFollow({ ...link, turns: great }, [0, 1, 2, 0, 2, 3]).follow(her, pos, nrm, null, { normal: herN });
+    expect(nrm[2]).toBeCloseTo(1, 6);
   });
 
   it('carries a place off her own triangles by its carry', () => {

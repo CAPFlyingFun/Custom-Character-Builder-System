@@ -105,9 +105,21 @@ export function decodeLink(buf: ArrayBuffer): GameLink {
   };
 }
 
-/** Its facing at each place as her facing (`normal`, 3 a point of hers, and `add`, 3 a place) and its turn from hers (`turns`), into `out` (3 a place, unit). */
-export function turnedFacing(link: GameLink, normal: ArrayLike<number>, add: ArrayLike<number> | null | undefined, out: Float32Array): void {
-  const { corners: C, weights: W } = link, T = link.turns;
+/**
+ * Where its turn from her is great -- its own facing far from hers where it was laid: the skin the room lays round a finger's
+ * closed side, whose three points of hers are the finger's beside it; her ears' rims -- its OWN facing is kept, worked out
+ * on its own triangles: blended in from `from` degrees of turn and all of it by `to` (GAME TUNING; MEASURED 2026-11-29, the
+ * turns under her breasts and over her bump: at most 41 degrees on the 8k, 64 on the 20k, p99 30 and 24).
+ */
+export const TURN_OWN = Object.freeze({ from: 35, to: 60 });
+const chord = (deg: number) => 2 * Math.sin((deg * Math.PI) / 360);
+
+/**
+ * Its facing at each place as her facing (`normal`, 3 a point of hers, and `add`, 3 a place) and its turn from hers
+ * (`turns`), into `out` (3 a place, unit); where the turn is great (`TURN_OWN`), its `own` facing (3 a place, unit) when given.
+ */
+export function turnedFacing(link: GameLink, normal: ArrayLike<number>, add: ArrayLike<number> | null | undefined, out: Float32Array, own?: ArrayLike<number> | null): void {
+  const { corners: C, weights: W } = link, T = link.turns, lo = chord(TURN_OWN.from), hi = chord(TURN_OWN.to);
   if (!T) throw new Error('a link with no turns');
   for (let p = 0, m = C.length / 3; p < m; p++) {
     const a = C[p * 3] * 3, b = C[p * 3 + 1] * 3, c = C[p * 3 + 2] * 3, u = W[p * 3], v = W[p * 3 + 1], w = W[p * 3 + 2];
@@ -116,8 +128,13 @@ export function turnedFacing(link: GameLink, normal: ArrayLike<number>, add: Arr
     if (add) { x += add[p * 3]; y += add[p * 3 + 1]; z += add[p * 3 + 2]; }
     const l0 = Math.hypot(x, y, z) || 1;
     x = x / l0 + T[p * 3]; y = y / l0 + T[p * 3 + 1]; z = z / l0 + T[p * 3 + 2];
-    const l = Math.hypot(x, y, z) || 1;
-    out[p * 3] = x / l; out[p * 3 + 1] = y / l; out[p * 3 + 2] = z / l;
+    let l = Math.hypot(x, y, z) || 1;
+    x /= l; y /= l; z /= l;
+    if (own) {
+      const t = Math.min(1, Math.max(0, (Math.hypot(T[p * 3], T[p * 3 + 1], T[p * 3 + 2]) - lo) / (hi - lo))), k = t * t * (3 - 2 * t);
+      if (k > 0) { x += k * (own[p * 3] - x); y += k * (own[p * 3 + 1] - y); z += k * (own[p * 3 + 2] - z); l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; }
+    }
+    out[p * 3] = x; out[p * 3 + 1] = y; out[p * 3 + 2] = z;
   }
 }
 
@@ -140,6 +157,7 @@ export class GameFollow {
   private readonly placeIndex: Uint32Array;
   private readonly place: Float32Array;
   private readonly placeNormal: Float32Array;
+  private turned: Float32Array | null = null;
   constructor(link: GameLink, drawnIndex: ArrayLike<number>) {
     this.link = link;
     this.placeIndex = Uint32Array.from(drawnIndex, (v) => link.placeOf[v]);
@@ -160,15 +178,6 @@ export class GameFollow {
       const a = C[p * 3] * 3, b = C[p * 3 + 1] * 3, c = C[p * 3 + 2] * 3, u = W[p * 3], v = W[p * 3 + 1], w = W[p * 3 + 2];
       for (let k = 0; k < 3; k++) P[p * 3 + k] = u * her[a + k] + v * her[b + k] + w * her[c + k] + O[p * 3 + k] + (add ? add[p * 3 + k] : 0);
     }
-    if (facing && this.link.turns) {
-      turnedFacing(this.link, facing.normal, facing.add, N);
-      for (let i = 0; i < placeOf.length; i++) {
-        const p = placeOf[i] * 3;
-        pos[i * 3] = P[p]; pos[i * 3 + 1] = P[p + 1]; pos[i * 3 + 2] = P[p + 2];
-        nrm[i * 3] = N[p]; nrm[i * 3 + 1] = N[p + 1]; nrm[i * 3 + 2] = N[p + 2];
-      }
-      return;
-    }
     N.fill(0);
     for (let t = 0; t < I.length; t += 3) {
       const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
@@ -176,10 +185,14 @@ export class GameFollow {
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       N[a] += nx; N[a + 1] += ny; N[a + 2] += nz; N[b] += nx; N[b + 1] += ny; N[b + 2] += nz; N[c] += nx; N[c + 1] += ny; N[c + 2] += nz;
     }
+    for (let p = 0; p < N.length; p += 3) { const l = Math.hypot(N[p], N[p + 1], N[p + 2]) || 1; N[p] /= l; N[p + 1] /= l; N[p + 2] /= l; }
+    // (its own facing, and with its turns hers turned, its own kept where the turn is great)
+    let F = N;
+    if (facing && this.link.turns) { this.turned ??= new Float32Array(N.length); turnedFacing(this.link, facing.normal, facing.add, this.turned, N); F = this.turned; }
     for (let i = 0; i < placeOf.length; i++) {
-      const p = placeOf[i] * 3, l = Math.hypot(N[p], N[p + 1], N[p + 2]) || 1;
+      const p = placeOf[i] * 3;
       pos[i * 3] = P[p]; pos[i * 3 + 1] = P[p + 1]; pos[i * 3 + 2] = P[p + 2];
-      nrm[i * 3] = N[p] / l; nrm[i * 3 + 1] = N[p + 1] / l; nrm[i * 3 + 2] = N[p + 2] / l;
+      nrm[i * 3] = F[p]; nrm[i * 3 + 1] = F[p + 1]; nrm[i * 3 + 2] = F[p + 2];
     }
   }
   /** Three of her numbers a point carried to each PLACE by its weights (`out`: 3 a place). */
