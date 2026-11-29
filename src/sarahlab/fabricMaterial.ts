@@ -1021,3 +1021,30 @@ export function fabricOn(material: THREE.Material): boolean {
   for (let i = 0; i < p.layers; i++) if (p.uniforms[`fabricOn${i}`].value > 0.5) return true;
   return false;
 }
+
+/**
+ * What her painted look is drawn by, as a key that changes whenever any of it does: every number, vector, colour and
+ * picture of the fabric's program on `material` -- but what her bones carry each frame (a top's sleeves' and a bandeau's
+ * planes, a bottom's legs': `pose` false leaves those out, as her look laid onto a game skin is not drawn again for each
+ * step she takes: gameSkin/dress.ts). Empty where the program is not on her.
+ */
+export function fabricLookKey(material: THREE.Material, pose = false): string {
+  const p = patched.get(material);
+  if (!p) return '';
+  const out: string[] = [];
+  for (const [name, u] of Object.entries(p.uniforms)) {
+    if (!pose && /Arm|Chest|Leg|Limb/.test(name)) continue;
+    const v = (u as THREE.IUniform).value;
+    out.push(`${name}=${lookValue(v)}`);
+  }
+  return out.join(';');
+}
+function lookValue(v: unknown): string {
+  if (v === null || v === undefined) return '-';
+  if (typeof v === 'number' || typeof v === 'boolean') return typeof v === 'number' ? v.toFixed(4) : String(v);
+  if (v instanceof THREE.Texture) return `${v.uuid}:${v.version}`;
+  if (v instanceof THREE.Color) return v.getHexString();
+  if (Array.isArray(v) || ArrayBuffer.isView(v)) return Array.from(v as ArrayLike<unknown>, lookValue).join(',');
+  if (typeof (v as { toArray?: () => number[] }).toArray === 'function') return (v as { toArray: () => number[] }).toArray().map((x) => x.toFixed(4)).join(',');
+  return '?';
+}
