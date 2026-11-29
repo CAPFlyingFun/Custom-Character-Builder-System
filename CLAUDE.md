@@ -339,7 +339,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   where her own skin and the game skin meet -- faintly at the top of her cleft standing, in patches on her inner thighs in
   RECLINE, more on the 8k (its picture half her picture's sharpness); painted clothes are not drawn on a game skin
   (Phase C).
-- **HIS GAME SKINS** (Joshua, 2026-11-29: "start the clothes and male skin as well"; WORK IN PROGRESS on `claude-work`):
+- **HIS GAME SKINS** (Joshua, 2026-11-29: "start the clothes and male skin as well"; v0.9.82, its files in `public/models/game/`):
   `npx tsx scripts/gameSkin/make.mts --body male` writes `male-game-8k` and `-20k` beside hers. Laid on his skin as the room
   draws him -- his fingers cut apart, formed and closed as hers are (MEASURED in the room: 431 cuts, 20 holes, 5,137 closing
   triangles) -- at his file's own shape; none of her zero shape, her navel's piece, her breasts' fold rule or her bigger
@@ -351,7 +351,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   (compared). A FAULT FOUND ON THE WAY, fixed: his file's points' numbers are INTERLEAVED (his bone indices, weights and
   places one buffer of 52 bytes a point), and the room read them as packed -- his game skin drawn as a heap of slivers and
   three throwing as it bounded it; read now through `packedOf`.
-- **WHAT SHE WEARS, ON A GAME SKIN** (Phase C, `gameSkin/dress.ts`; WORK IN PROGRESS): the room draws HER skin, her own
+- **WHAT SHE WEARS, ON A GAME SKIN** (Phase C, `gameSkin/dress.ts`; v0.9.82, his too): the room draws HER skin (or his), her own
   program and all (her painted clothes, her face's layer, her freckles, her skin picture), laid out in the game skin's
   picture (storyBake.ts `bakeUV` by `uvName`, `skinned`: as she stands, her bones carrying it), each of her points where the
   generator found it on the game skin (`<name>-her-uv.bin`: u, v and the picture's piece, three Uint16 a point); her
@@ -360,7 +360,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   (`patchGameDress`: under paint its normal map flat). Drawn again when her look changes (`fabricLookKey` and her paint,
   her face, her skin's picture, her shape; not what her bones carry each frame), at most every 700 ms. MEASURED 2026-11-29
   (the build machine's software renderer): her painted leggings on the 20k from her front and back, as on her full skin;
-  a drawing 32 s on the 20k, 18 s on the 8k there (a phone's GPU NOT MEASURED). The probe's `gameSkinDress(on)`.
+  a drawing 32 s on the 20k, 18 s on the 8k there (a phone's GPU NOT MEASURED); its dilation is that many rings a 1024 px
+  of the picture (a 2048 px picture 12: at 6 the 20k's seams showed specks of her bare picture). His boxer briefs on his
+  8k and 20k from his front, side and back. NOT RIGHT YET: small notches along a hem where it crosses a piece's edge of
+  the game skin's picture (her triangles across two pieces are left out there). The probe's `gameSkinDress(on)`.
 - NOT DONE: her opening in a game's file; the dressed .glb (the dressing's pictures written into its file); the cloth
   garments (the tee, the skirts) on a game body; his facing turned over his belly.
 - After anything changes it: `tests/gameSkin.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`; then the
