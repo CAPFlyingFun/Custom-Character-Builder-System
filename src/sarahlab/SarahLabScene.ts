@@ -8326,7 +8326,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const sb = shaped.find((x) => x.mesh === b.mesh); if (!sb) return;
     let painted = bodySmoothOn ? fabric.bodyHide() : null;
     if (painted && !(painted.key === bodySmoothSeen?.key ? bodySmoothSeen.most >= BODY_SMOOTH_LEAST : (bodySmoothSeen = { key: painted.key, most: painted.hide.reduce((a, x) => (x > a ? x : a), 0) }).most >= BODY_SMOOTH_LEAST)) painted = null;
-    const over = bodySmoothOn && clothWorn() ? 'shirtSpandexLite' : null, cloth = over ? Math.max(0, 1 - fabric.garmentBody(over)) : 0;
+    // (the light tee as cloth, the tee tailored to the body -- his cloth tees -- or the fitted tee: each is `shirtSpandexLite`)
+    const over = bodySmoothOn && clothShirtOver() ? 'shirtSpandexLite' : null, cloth = over ? Math.max(0, 1 - fabric.garmentBody(over)) : 0;
     const want = !!painted || cloth >= BODY_SMOOTH_LEAST, has = sb.fields.fields.has(BODY_SMOOTH_FIELD);
     const sig = want ? `${painted?.key ?? '-'}|${cloth.toFixed(3)}|${JSON.stringify(bodySmoothTune ?? {})}` : '';
     if (sig === bodySmoothFor && want === has) return;
