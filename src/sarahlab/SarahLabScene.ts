@@ -105,6 +105,9 @@ import { MALE_OWN_HEIGHT, SKIN_DETAIL, SKIN_DETAIL_MAP, SKIN_OWN_HEIGHT, patchSk
 import { decodeLink, GameFollow } from './gameSkin/link';
 import { GAME_REST_ATTRIBUTE, openingHole, openingHoleUniforms, patchOpeningHole, setOpeningHole, type OpeningHole } from './gameSkin/openingHole';
 import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, patchGameDress, type GameDressUniforms } from './gameSkin/dress';
+import { composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights } from './gameSkin/dressedFile';
+import { fileStem } from './gameExport';
+import { strToU8, zipSync } from 'fflate';
 import { nippleField, NIPPLES, NIPPLES_FIELD } from './nippleShape';
 import { SkeletonInV2, carryLandmarks, type LimbFit } from './skeletonInV2';
 import type { Steps } from '../actor/insideSkin';
@@ -2057,6 +2060,87 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   }
   /** (a probe's) what she wears drawn onto the game skin, or not */
   let gameDressOn = true;
+  /**
+   * THE DRESSED GAME FILES (gameSkin/dressedFile.ts; Joshua, 2026-11-29: "when will the 8/20k characters be ready at the
+   * soonest? I have a few games waiting on them"). The game skin worn, with what she wears drawn onto it as the room shows
+   * it -- her painted clothes, her face, her freckles, her skin's colour -- written into its own three pictures, her shapes
+   * as she is set as its default morph weights (by name: what the file has not got is said), and her hairstyle's file beside
+   * it in her hair's colour and at her hair's length. A game loads the two on her one skeleton and draws them as any .glb,
+   * with none of the room's code. NOT IN IT: her cloth tee and skirts, her opening, her build (HEIGHT & PROPORTIONS), her
+   * face's shapes, her pose.
+   */
+  async function dressedGameFiles(): Promise<{ name: string; files: Record<string, Uint8Array>; said: string } | null> {
+    const g = gameSkin;
+    if (!g?.dress) return null;
+    const d = g.dress, male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id), t0 = performance.now();
+    // (drawn afresh, as she is now)
+    const was = gameDressOn; gameDressOn = true;
+    d.seen = ''; d.at = -Infinity; stepGameDress(g);
+    gameDressOn = was;
+    if (d.textures.length < 2) return null;
+    const base = `models/game/${male ? 'male' : 'sarah'}-game-${g.size}`;
+    const glb = new Uint8Array(await (await fetch(assets.assetUrl(`${base}.glb`))).arrayBuffer());
+    const [colour, normal, rough] = await Promise.all(['gameColour', 'gameNormal', 'gameRough'].map((n) => { const im = readGlbImage(glb, n); return decodePicture(im.bytes, im.mimeType); }));
+    const size = d.size, dressed = (d.textures[0].image as { data: Uint8Array }).data, cover = (d.textures[1].image as { data: Uint8Array }).data;
+    if (colour.width !== size || rough.width !== size) throw new Error(`the game skin's pictures are ${colour.width} and ${rough.width} px; what she wears was drawn at ${size}`);
+    const [c, r, n] = await Promise.all([
+      encodePicture(composeDressedColour(colour.rgba, dressed, size), size, size, 'lossy'),
+      encodePicture(composeDressedRoughness(rough.rgba, cover, size), size, size, 'lossy'),
+      encodePicture(composeDressedNormal(normal.rgba, cover, size, normal.width), normal.width, normal.height, 'lossless'),
+    ]);
+    // her shapes as she is set: her morphs' weights and the shape fields laid on her, by name
+    const her = g.her, weights: Record<string, number> = {};
+    for (const [nm, k] of Object.entries(her.morphTargetDictionary ?? {})) weights[nm] = her.morphTargetInfluences?.[k] ?? 0;
+    for (const [nm, w] of shaped.find((x) => x.mesh === her)?.fields.laid ?? []) weights[nm] = w;
+    let shapes: { set: string[]; missing: string[] } = { set: [], missing: [] };
+    const who = characters?.name().trim() || modelName(SARAH_LAB_MODELS[modelIndex].id), stem = fileStem(who);
+    const extras = { ccbs: { builder: BUILD_INFO.version, commit: BUILD_INFO.commit, character: who, body: male ? 'male' : 'female', size: g.size, dressed: true } };
+    const files: Record<string, Uint8Array> = {};
+    files[`${stem}-${g.size}.glb`] = replaceGlbImages(glb, { gameColour: c, gameRough: r, gameNormal: n }, extras, (json) => { shapes = setDefaultWeights(json, weights); });
+    // her hair, in its colour and at its length
+    const style = hairStyle(head.hair.style, male);
+    let hairSaid = 'no hair';
+    if (style) {
+      const hb = new Uint8Array(await (await fetch(assets.assetUrl(style.file))).arrayBuffer());
+      const names = (() => { try { const dv = new DataView(hb.buffer, hb.byteOffset); return JSON.parse(new TextDecoder().decode(hb.subarray(20, 20 + dv.getUint32(12, true)))).images?.map((im: { name?: string }) => im.name) ?? []; } catch { return []; } })() as string[];
+      const by: Record<string, { bytes: Uint8Array; mimeType: 'image/png' | 'image/jpeg' | 'image/webp' }> = {};
+      if (head.hair.colour) for (const nm of names) { const im = readGlbImage(hb, nm), p = await decodePicture(im.bytes, im.mimeType); by[nm] = await encodePicture(recolourHair(p.rgba, head.hair.colour), p.width, p.height, 'lossless'); }
+      files[`${stem}-hair.glb`] = replaceGlbImages(hb, by, { ccbs: { ...extras.ccbs, hair: style.id, length: head.hair.length, colour: head.hair.colour } }, (json) => { setDefaultWeights(json, { [HAIR_LENGTH_MORPH]: 1 - head.hair.length }); });
+      hairSaid = `${style.name.toLowerCase()}${head.hair.colour ? ` in ${head.hair.colour}` : ''}`;
+    }
+    const missing = shapes.missing.filter((nm) => Math.abs(weights[nm] ?? 0) > 1e-4);
+    files['README.txt'] = strToU8([
+      `${who}, dressed for a game (Character Builder ${BUILD_INFO.version}, ${BUILD_INFO.commit}).`,
+      '',
+      `${stem}-${g.size}.glb: the ${g.size.toUpperCase()} game skin with what ${male ? 'he' : 'she'} wears drawn into its pictures (painted clothes, face, freckles, skin colour), on ${male ? 'his' : 'her'} skeleton, ${male ? 'his' : 'her'} shapes as set (its default morph weights, by name).`,
+      style ? `${stem}-hair.glb: ${hairSaid}, on the same skeleton (its morph "${HAIR_LENGTH_MORPH}" set to ${(1 - head.hair.length).toFixed(2)}: 0 its longest).` : 'No hair.',
+      '',
+      'Not in these files: cloth garments (the cloth tee, skirts), the opening, the build (HEIGHT & PROPORTIONS), the face\'s shapes, the pose.',
+      missing.length ? `Shapes the room laid that the file has not got: ${missing.join(', ')}.` : 'Every shape the room laid is in the file.',
+      '',
+    ].join('\n'));
+    const ms = Math.round(performance.now() - t0);
+    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}; ${ms} ms` };
+  }
+  /** A picture's bytes as RGBA, top row first (as the file's own image is laid out), with no colour conversion. */
+  async function decodePicture(bytes: Uint8Array, type: string): Promise<{ rgba: Uint8ClampedArray; width: number; height: number }> {
+    const bmp = await createImageBitmap(new Blob([bytes as BlobPart], { type }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height;
+    const x = cv.getContext('2d', { willReadFrequently: true })!;
+    x.drawImage(bmp, 0, 0); bmp.close();
+    return { rgba: x.getImageData(0, 0, cv.width, cv.height).data, width: cv.width, height: cv.height };
+  }
+  /** RGBA as a picture's bytes: 'lossy' as WebP (JPEG where a browser can not write WebP -- Safari), 'lossless' as PNG. */
+  async function encodePicture(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, how: 'lossy' | 'lossless'): Promise<{ bytes: Uint8Array; mimeType: 'image/png' | 'image/jpeg' | 'image/webp' }> {
+    const cv = document.createElement('canvas'); cv.width = width; cv.height = height;
+    cv.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.length), width, height), 0, 0);
+    const blob = async (type: string, q?: number) => new Promise<Blob | null>((ok) => cv.toBlob(ok, type, q));
+    let b = how === 'lossless' ? await blob('image/png') : await blob('image/webp', 0.95);
+    if (how === 'lossy' && b?.type !== 'image/webp') b = await blob('image/jpeg', 0.95);
+    if (!b) throw new Error('a picture could not be written');
+    const mimeType = b.type === 'image/webp' ? 'image/webp' : b.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+    return { bytes: new Uint8Array(await b.arrayBuffer()), mimeType };
+  }
   /**
    * HER MORPHS, CARRIED TO ITS PLACES AND LAID ON THEM HERE, NOT BY THE GRAPHICS CARD. The room lays her navel (navelPiece.ts)
    * and other shapes into her rest points LESS what her morphs then add, and writes her facing there the same way; a facing
@@ -5272,6 +5356,15 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           void wearGameSkin(body).then((said) => { if (gameBodyLoading === body) gameBodySaid = said ?? (gameSkin ? null : 'failed'); }, (error) => { console.error('[sarahlab] the game skin could not be worn', error); if (gameBodyLoading === body) gameBodySaid = 'failed'; })
             .finally(() => { if (gameBodyLoading === body) gameBodyLoading = null; refresh(); });
           refresh();
+        },
+        exportDressed: async () => {
+          const r = await dressedGameFiles();
+          if (!r) return 'Put on the 20K or the 8K game skin first, and wait for it to be drawn.';
+          const data = zipSync(Object.fromEntries(Object.entries(r.files).map(([k, v]) => [k, [v, { level: /\.txt$/.test(k) ? 6 : 0 }]])) as Parameters<typeof zipSync>[0]);
+          const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/zip' }));
+          const a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+          return `Exported ${r.name} (${(data.length / 1048576).toFixed(1)} MB): ${r.said}.`;
         },
         line: () => {
           if (gameBodyLoading) return `Loading the ${gameBodyLoading.toUpperCase()} game skin…`;
@@ -12662,6 +12755,19 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         bodyControl: (key: string, value?: number) => { const k = key as Parameters<typeof setControl>[1]; if (value !== undefined) { body = setControl(body, k, value); applyLook(); applyMotion(); refresh(); } return body[k]; },
         // THE GAME SKIN in her place ('8k', '20k'), or her own again (null): Approval 1's pictures (gameSkin/)
         gameSkinHole: (on?: boolean | null, showGame?: boolean) => { if (on !== undefined) gameHoleForced = on; if (gameSkin && showGame !== undefined) gameSkin.mesh.visible = showGame; if (gameSkin) gameSkin.version = -1; return { forced: gameHoleForced, hole: gameSkin?.hole ?? null, on: gameHoleU.gameHoleOn.value }; },
+        gameSkinExport: async () => { const r = await dressedGameFiles(); if (!r) return null; const b64 = (u: Uint8Array) => { let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(t); }; return { name: r.name, said: r.said, files: Object.fromEntries(Object.entries(r.files).map(([k, v]) => [k, b64(v)])) }; },
+        // (a probe's) the game skin drawn with the pictures of a dressed file (base64 .glb) in place of its own and none of the dressing: what a game draws
+        gameSkinWearFile: async (b64: string | null) => {
+          const g = gameSkin; if (!g) return null;
+          const m = g.material, kept = (m.userData.ownPictures ??= { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap }) as Record<string, THREE.Texture | null>;
+          if (!b64) { Object.assign(m, kept); gameDressOn = true; if (g.dress) g.dress.seen = ''; m.needsUpdate = true; return { own: true }; }
+          const glb = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+          const tex = async (name: string, srgb: boolean) => { const im = readGlbImage(glb, name), bmp = await createImageBitmap(new Blob([im.bytes as BlobPart], { type: im.mimeType }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); const t = new THREE.Texture(bmp as unknown as HTMLImageElement); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return { t, mime: im.mimeType }; };
+          const [c, n, r] = await Promise.all([tex('gameColour', true), tex('gameNormal', false), tex('gameRough', false)]);
+          gameDressOn = false; if (g.dress) g.dress.uniforms.gameDressOn.value = 0;
+          m.map = c.t; m.normalMap = n.t; m.roughnessMap = r.t; m.metalnessMap = r.t; m.needsUpdate = true;
+          return { mimes: [c.mime, n.mime, r.mime] };
+        },
         gameSkinDress: (on?: boolean) => { if (on !== undefined) { gameDressOn = on; if (gameSkin?.dress) gameSkin.dress.seen = ''; } const d = gameSkin?.dress; return { on: gameDressOn, ready: !!d, drawn: !!d?.textures.length, size: d?.size ?? null, triangles: d ? d.triangles.length / 3 : 0, ms: d ? Math.round(d.ms) : 0 }; },
         gameSkinTurns: (on?: boolean) => { if (on !== undefined) { gameTurnsOn = on; if (gameSkin) { gameSkin.version = -1; gameSkin.facingSeen = '-'; } } return { on: gameTurnsOn, turns: !!gameSkin?.follow.link.turns }; },
         gameSkin: (size?: GameSkinSize | null) => (size === undefined ? (gameSkin ? { size: gameSkin.size, points: gameSkin.follow.link.placeOf.length, hole: gameSkin.hole, holeOn: gameHoleU.gameHoleOn.value } : null) : wearGameSkin(size)),

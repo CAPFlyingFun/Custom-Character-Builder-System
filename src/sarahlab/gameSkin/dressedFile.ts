@@ -10,6 +10,7 @@
  *
  * Nothing here needs a DOM or three.js. Where nothing is drawn (alpha 0, or w 0) a base byte is returned as it was.
  */
+import { hairColourAt, hairRamp, hairTone } from '../hairColours';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // sRGB <-> linear: the IEC 61966-2-1 piecewise curve, as three's sRGBTransferEOTF / OETF have it.
@@ -95,6 +96,39 @@ export function composeDressedNormal(base: Uint8Array | Uint8ClampedArray, cover
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Her hair's colour, on its picture
+
+/**
+ * A hair file's picture in a chosen colour: what the hair's program draws (hairMaterial.ts `HAIR_TINT_LINE`: each texel's
+ * tone read back out of the bake's copper, drawn in the colour's own ramp -- hairColours.ts), laid in the picture itself so
+ * a game draws it with no shader of the room's. Alpha (the strands' cut-out) is kept to the byte. The room's own grooves
+ * (`HAIR_GROOVE_LINE`, from its height map) are not in it: a game's lighting gives the strands its own.
+ */
+export function recolourHair(rgba: Uint8Array | Uint8ClampedArray, colour: string): Uint8Array {
+  const ramp = hairRamp(colour), out = new Uint8Array(rgba.length);
+  for (let i = 0; i < rgba.length; i += 4) {
+    const c = hairColourAt(hairTone([rgba[i] / 255, rgba[i + 1] / 255, rgba[i + 2] / 255]), ramp);
+    out[i] = toSrgbByte(c[0]); out[i + 1] = toSrgbByte(c[1]); out[i + 2] = toSrgbByte(c[2]); out[i + 3] = rgba[i + 3];
+  }
+  return out;
+}
+
+/**
+ * Each mesh's default morph weights set by its targets' names (`extras.targetNames`), so the file opens shaped as she
+ * was: a name the file has and `weights` does not keeps the file's own weight. Says which names were set and which of
+ * `weights` the file has not got.
+ */
+export function setDefaultWeights(json: any, weights: Record<string, number>): { set: string[]; missing: string[] } {
+  const set = new Set<string>();
+  for (const mesh of json.meshes ?? []) {
+    const names: string[] | undefined = mesh.extras?.targetNames;
+    if (!names?.length) continue;
+    mesh.weights = names.map((n, k) => { if (n in weights && Number.isFinite(weights[n])) { set.add(n); return weights[n]; } return mesh.weights?.[k] ?? 0; });
+  }
+  return { set: [...set], missing: Object.keys(weights).filter((n) => !set.has(n)) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The .glb
 
 /** Image kinds a replaced picture may be. */
@@ -155,6 +189,7 @@ export function replaceGlbImages(
   glb: Uint8Array,
   by: Record<string, { bytes: Uint8Array; mimeType: ImageMime }>,
   extras?: Record<string, unknown>,
+  edit?: (json: any) => void,
 ): Uint8Array {
   const { json, bin } = parseGlb(glb);
   const replaced = new Map<number, { bytes: Uint8Array; mimeType: ImageMime }>(); // bufferView index -> new
@@ -228,6 +263,9 @@ export function replaceGlbImages(
     json.asset = json.asset ?? { version: '2.0' };
     json.asset.extras = { ...(json.asset.extras ?? {}), ...extras };
   }
+
+  // (anything else of the file's own JSON the caller sets: a mesh's default morph weights, `setDefaultWeights`)
+  edit?.(json);
 
   // Write the container.
   const jsonBytes = new TextEncoder().encode(JSON.stringify(json));

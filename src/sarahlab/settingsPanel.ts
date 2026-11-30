@@ -30,8 +30,9 @@ export const SETTINGS_ACTION = Object.freeze({
   apply: 'sarahlab:settings:apply',
   update: 'sarahlab:settings:update',
   gameBody: 'sarahlab:settings:game-body:',
+  gameExport: 'sarahlab:settings:game-export',
 });
-export const SETTINGS_FIELD = Object.freeze({ mode: 'sarahlab-settings-mode', pending: 'sarahlab-settings-pending', skin: 'sarahlab-settings-skin', about: 'sarahlab-settings-about', update: 'sarahlab-settings-update', notice: 'sarahlab-settings-notice', gameBody: 'sarahlab-settings-game-body' });
+export const SETTINGS_FIELD = Object.freeze({ mode: 'sarahlab-settings-mode', pending: 'sarahlab-settings-pending', skin: 'sarahlab-settings-skin', about: 'sarahlab-settings-about', update: 'sarahlab-settings-update', notice: 'sarahlab-settings-notice', gameBody: 'sarahlab-settings-game-body', gameExport: 'sarahlab-settings-game-export' });
 
 /** Which body is drawn: her own full skin, or one of the game skins over it. */
 export type GameBody = 'full' | '20k' | '8k';
@@ -75,7 +76,7 @@ export interface SettingsPanelHooks {
    * whether this body has game skins (the female base model's only), `line` what is drawn in words. Without it the card is
    * not shown.
    */
-  gameBody?: { asked(): GameBody; set(body: GameBody): void; offered(): boolean; line(): string };
+  gameBody?: { asked(): GameBody; set(body: GameBody): void; offered(): boolean; line(): string; exportDressed?(): Promise<string> };
 }
 
 export interface SettingsPanel { readonly element: HTMLElement; refresh(): void }
@@ -156,7 +157,18 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
   const gameChips = el('div', 'sl-set-chips');
   const gamePicks = GAME_BODIES.map(([id, name, sub]) => { const b = chip(`${SETTINGS_ACTION.gameBody}${id}`, () => hooks.gameBody?.set(id)); say(b, name, sub); gameChips.appendChild(b); return [id, b] as const; });
   const gameLine = el('div', 'sl-set-note'); gameLine.dataset.field = SETTINGS_FIELD.gameBody; gameLine.style.marginTop = '6px';
-  gameCard.append(gameChips, gameLine);
+  // EXPORT DRESSED: the game skin worn, with what she wears drawn into its pictures, and her hair (a .zip: SarahLabScene `dressedGameFiles`)
+  const gameExport = el('button', 'sl-set-apply', 'EXPORT DRESSED'); gameExport.type = 'button'; gameExport.dataset.action = SETTINGS_ACTION.gameExport; gameExport.style.marginTop = '9px';
+  const gameExportSays = el('div', 'sl-set-note'); gameExportSays.dataset.field = SETTINGS_FIELD.gameExport; gameExportSays.style.marginTop = '6px';
+  let exporting = false, exportSaid = '';
+  gameExport.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (exporting || !hooks.gameBody?.exportDressed) return;
+    exporting = true; exportSaid = ''; panel.refresh();
+    void hooks.gameBody.exportDressed().then((said) => { exportSaid = said; }, (error) => { console.error('[sarahlab] the dressed game files could not be written', error); exportSaid = `Could not export: ${error instanceof Error ? error.message : String(error)}`; })
+      .finally(() => { exporting = false; panel.refresh(); });
+  });
+  gameCard.append(gameChips, gameLine, gameExport, gameExportSays);
   if (!hooks.gameBody) gameCard.style.display = 'none';
 
   // ------------------------------------------------------------ theme
@@ -223,6 +235,10 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
         const g = hooks.gameBody, on = g.offered(), asked = on ? g.asked() : 'full';
         for (const [id, b] of gamePicks) { pressed(b, id === asked); b.disabled = !on && id !== 'full'; }
         text(gameLine, on ? g.line() : 'The game skins are drawn once the body is in.');
+        const worn = on && asked !== 'full' && !!g.exportDressed;
+        gameExport.style.display = worn ? '' : 'none'; gameExport.disabled = exporting;
+        text(gameExport, exporting ? 'EXPORTING…' : `EXPORT DRESSED ${asked.toUpperCase()} · .glb + hair`);
+        text(gameExportSays, worn ? exportSaid : ''); gameExportSays.style.display = worn && exportSaid ? '' : 'none';
       }
       text(themeButton, hooks.theme() === 'light' ? '☀ LIGHT · tap for dark' : '☾ DARK · tap for light');
       // (the line was the Library's and names itself: the card's title says it here)

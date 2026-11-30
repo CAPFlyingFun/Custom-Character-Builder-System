@@ -8,7 +8,8 @@ import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, replaceGlbImages } from '../src/sarahlab/gameSkin/dressedFile';
+import { composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights } from '../src/sarahlab/gameSkin/dressedFile';
+import { copperAt, hairColourAt, hairRamp, hairTone } from '../src/sarahlab/hairColours';
 
 const lin = (b: number) => { const c = b / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 const srgb = (l: number) => Math.round((l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055) * 255);
@@ -140,4 +141,34 @@ describe.each(['public/models/game/sarah-game-8k.glb', 'public/models/game/male-
     expect(() => replaceGlbImages(glb, { nope: { bytes: png, mimeType: 'image/png' } })).toThrow(/nope/);
     expect(() => replaceGlbImages(new Uint8Array(40), {})).toThrow(/GLB/);
   }, 120000);
+});
+
+describe('her hair and her shapes, written into the files', () => {
+  it('recolours a hair picture as the hair\'s program draws it, its cut-out kept', () => {
+    const tones = [0, 0.3, 0.65, 1], rgba = px(4, (i) => [...copperAt(tones[i]).map((c) => Math.round(c * 255)), [0, 90, 200, 255][i]]);
+    const out = recolourHair(rgba, '#1a1a1a'), ramp = hairRamp('#1a1a1a');
+    for (let i = 0; i < 4; i++) {
+      const want = hairColourAt(hairTone([rgba[i * 4] / 255, rgba[i * 4 + 1] / 255, rgba[i * 4 + 2] / 255]), ramp).map(srgb);
+      for (let c = 0; c < 3; c++) expect(Math.abs(out[i * 4 + c] - want[c])).toBeLessThanOrEqual(1);
+      expect(out[i * 4 + 3]).toBe(rgba[i * 4 + 3]);
+    }
+    // a black is darker than her copper at every tone
+    for (let i = 0; i < 4; i++) expect(out[i * 4]).toBeLessThan(rgba[i * 4]);
+  });
+
+  it('sets a mesh\'s default morph weights by name, keeping the file\'s own for a name not given', () => {
+    const json = { meshes: [{ weights: [0.5, 0, 0], extras: { targetNames: ['belly', 'breast0', 'shape:nipples'] } }] };
+    const r = setDefaultWeights(json, { belly: 0.25, 'shape:nipples': 0.4, 'face:jaw': 1 });
+    expect(json.meshes[0].weights).toEqual([0.25, 0, 0.4]);
+    expect(r.set.sort()).toEqual(['belly', 'shape:nipples']);
+    expect(r.missing).toEqual(['face:jaw']);
+  });
+
+  it('writes a file with its JSON edited as it is written (the weights land in the file)', () => {
+    const glb = new Uint8Array(readFileSync('public/models/hair/ponytail.glb'));
+    const out = replaceGlbImages(glb, {}, undefined, (json) => { setDefaultWeights(json, { shorter: 0.6 }); });
+    const n = new DataView(out.buffer).getUint32(12, true), json = JSON.parse(new TextDecoder().decode(out.subarray(20, 20 + n)));
+    expect(json.meshes[0].weights).toEqual([0.6]);
+    expect(readGlbImage(out, 'sarah-hair').bytes).toEqual(readGlbImage(glb, 'sarah-hair').bytes);
+  });
 });
