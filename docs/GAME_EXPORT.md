@@ -90,6 +90,22 @@ The exceptions carry their unit in their label, for example EDGING WIDTH (CM) an
 
 A fabric's `hex` is its swatch's colour, or the colour picked. `tileCm` is one repeat of its weave on her at `stitch` 1. `family` `"flat"` has no weave.
 
+## A dressed game body (8K or 20K)
+
+Settings › GAME BODY › **20K** or **8K**, then **EXPORT DRESSED** hands over one `.zip` for the character shown:
+
+| File | What it is |
+|---|---|
+| `<name>-20k.glb` (or `-8k`) | The game skin with what she wears drawn into its own pictures: painted clothes, face (eyes, brows, lips), freckles, skin colour. Its roughness and normal pictures carry the paint's too (smooth and flat under paint). On the builder's one skeleton. |
+| `<name>-hair.glb` | Her hairstyle on the same skeleton, its picture in her hair's colour. Its morph `shorter` is set to her length (0 its longest, 1 its shortest). |
+| `README.txt` | What each file is, and which of her shapes the file could not carry. |
+
+Load both .glb files and bind them to one skeleton (they share its bone names). Nothing of the builder's code or shaders is needed: they are ordinary glTF 2.0 with `EXT_meshopt_compression`, `KHR_mesh_quantization` and (where a picture is WebP) `EXT_texture_webp`. A browser that cannot write WebP (Safari) writes JPEG pictures.
+
+**Her shapes.** The game skin's morphs are named (`mesh.extras.targetNames`: `belly`, `belly200`, `breast100`, `navelOut`, `shape:bellyWidth`, … `shape:nipples`; his: `armRaiseL`, `armRaiseR`, `shape:belly`). The dressed file sets `mesh.weights` to her shapes as she was set, so it opens shaped. The bare files on the site (`models/game/*.glb`) have the same names with every weight 0.
+
+**Not in it yet:** cloth garments (the cloth tee, skirts), her opening, her build (HEIGHT & PROPORTIONS), her face's shapes and her pose. `asset.extras.ccbs` names the builder, its commit, the character and the size.
+
 ## Versions
 
 - A game file carries `version`. A change that a game would read wrongly makes a new version; new fields can arrive without one.

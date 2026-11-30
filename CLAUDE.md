@@ -362,10 +362,45 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   (the build machine's software renderer): her painted leggings on the 20k from her front and back, as on her full skin;
   a drawing 32 s on the 20k, 18 s on the 8k there (a phone's GPU NOT MEASURED); its dilation is that many rings a 1024 px
   of the picture (a 2048 px picture 12: at 6 the 20k's seams showed specks of her bare picture). His boxer briefs on his
-  8k and 20k from his front, side and back. NOT RIGHT YET: small notches along a hem where it crosses a piece's edge of
-  the game skin's picture (her triangles across two pieces are left out there). The probe's `gameSkinDress(on)`.
-- NOT DONE: her opening in a game's file; the dressed .glb (the dressing's pictures written into its file); the cloth
-  garments (the tee, the skirts) on a game body; his facing turned over his belly.
+  8k and 20k from his front, side and back. (Its notches along a hem where it crosses a piece's edge, and specks of bare
+  skin: below, "HER TRIANGLES ACROSS ITS PICTURE'S SEAMS".) The probe's `gameSkinDress(on)`.
+- **HER TRIANGLES ACROSS ITS PICTURE'S SEAMS, AND ITS PIECES OF ONE OR TWO TRIANGLES** (Joshua, 2026-11-29: "Yes, fix the
+  seams"; `gameSkin/seams.ts`). Drawn onto the 20k in a painted tee, her back showed bare skin in flecks and diamonds, in
+  the room and in the dressed file alike. THREE CAUSES, MEASURED (her triangles laid out on the CPU as the room draws
+  them): (1) her triangles whose corners lie in two pieces were left out -- 20,955 of her 208,592 on the 8k, 25,455 on
+  the 20k; (2) what they left empty was grown over by the image alone (storyBake.ts `dilate`), and by a piece's edge took
+  the colour of the piece PACKED NEXT TO IT in the picture -- her bare arm's; (3) 72 of the 20k's 268 pieces were still
+  over 30% empty, most of them ONE OR TWO of its triangles on her back (xatlas cuts a piece off where the surface turns):
+  no triangle of hers lies wholly in such a piece, so neither her own drawing nor (1)'s copies reach it -- the diamonds.
+  NOW: (1) each such triangle is drawn ONCE IN EACH PIECE IT TOUCHES, its other corners carried into that piece's layout
+  by the layout's slope over her skin there (`layoutSlopes`, `seamPasses`: 5 or 6 drawings, a point at one place a
+  drawing; a copy's pixel kept only where nothing is drawn and the pixel is its piece's or none's, `mergeSeams`); (3) in a
+  piece under 60% drawn, each of its triangles under 70% drawn is drawn once more from her triangles over it, each corner
+  laid out by the triangle of that piece it lies most inside of, and kept inside those triangles' own pixels
+  (`patchPasses`, `mergePatch`, `PATCH`: GAME TUNING; a drawing a PIECE, never two pieces' copies overlapping in the
+  picture -- a drawing a triangle took 50 drawings on the 20k); (2) what is left is grown over PIECE BY PIECE
+  (`fillByPiece`), a margin pixel from any piece out to the rings it had. MEASURED in the room 2026-11-29 (software
+  renderer, her 73%, the painted V-neck tee and leggings): her back on the 20k and the 8k clean, as on her full skin, and
+  her front; 6 + 5 drawings on the 20k (2,828 of its triangles patched), 5 + 6 on the 8k (1,167); what she wears drawn in
+  125 s on the 20k and 100 s on the 8k there (92 and 59 with the copies alone, 33 and 18 before; a phone NOT MEASURED);
+  laid out once as it is worn, 1.5 s and 0.9 s. The probe's `gameSkinSeams(on)`.
+- **THE DRESSED GAME FILES** (Joshua, 2026-11-29: "when will the 8/20k characters be ready at the soonest? I have a few
+  games waiting on them"): Settings › GAME BODY › EXPORT DRESSED (`SarahLabScene.ts` `dressedGameFiles`;
+  `gameSkin/dressedFile.ts`, its pure part written by an agent and checked here; `docs/GAME_EXPORT.md`). A .zip: the game
+  skin worn with what she wears written into its own three pictures as the room lays it over them (her colour mixed in
+  linear light, her paint's roughness, her normal map flat under paint), her shapes as she is set as its default morph
+  weights by name (what the file has not got is said in its README), her hairstyle's file in her hair's colour
+  (`recolourHair`) at her length, and `asset.extras.ccbs`. Pictures WebP, or JPEG where a browser writes no WebP; the
+  normal map PNG. MEASURED in the room 2026-11-29 (software renderer): the 20k in the painted V-neck tee, the file drawn
+  with nothing but its own pictures beside the room's drawing from her front and back -- the same; 4.3 MB and her
+  ponytail 0.85 MB; 185 s there (a phone NOT MEASURED). NOT IN IT: cloth garments, her opening, her build, her face's
+  shapes, her pose.
+- **ITS MORPHS ARE NAMED** (a fault found on the way, 2026-11-29): every game file's 44 `targetNames` were '' -- a new
+  target has no name and gltf-transform writes the file's names from its targets'. `make.mts` names each shape; the four
+  files made again, their BIN chunks and every other byte of their JSON, links, heights and her-uv files the same
+  (compared). `tests/gameSkinNames.test.ts`.
+- NOT DONE: her opening in a game's file; the cloth garments (the tee, the skirts) on a game body; his facing turned over
+  his belly.
 - After anything changes it: `tests/gameSkin.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`; then the
   generator, and the room: the three skins side by side, under her breast at 0 and 100%, her opening's region from in front
   and behind, and a birth on both.
