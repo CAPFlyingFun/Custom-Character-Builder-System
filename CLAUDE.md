@@ -432,11 +432,13 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `BAKE_WEAVE`). The knit's loops are finer than the game picture's pixel and the knit picture's own small mipmaps carry them
   as broad bands: read 2 x 2 over the pixel, the same stripes (pictured); read at its smallest (8 levels coarser), smooth, in
   her full skin's tone (pictured). The dress bakes and the cloth files' (`weave`), not her full skin.
-- THE 8K'S HANDS FINER, A CANDIDATE (Joshua, 2026-11-29: "keep the hands at 8K around 1500 and not take anything from the
-  'body'"; `make.mts` `HANDS_FINER`, `sizing.ts` `sizedAt`): her hands at 0.3 of the rest, the rest of her sized at the 8k's
-  own length. MEASURED: hers 1,499 hand points (788), 8,686 points in all (7,955), body 4,569 (4,524), head 1,753 (1,776);
-  his 1,551, 8,620 in all. Her 20k made again with the change: the same to the byte. The site's 8k files NOT made again
-  until he says (the comparison sent).
+- THE 8K'S HANDS FINER, ON THE SITE SINCE 2026-11-30 (Joshua, 2026-11-29: "keep the hands at 8K around 1500 and not take
+  anything from the 'body'"; of the comparison, 2026-11-30: "yes, around 1400-1500 hand points for the 8K model which might
+  as well round to 9K"; `make.mts` `HANDS_FINER`, `sizing.ts` `sizedAt`): her hands at 0.3 of the rest, the rest of her
+  sized at the 8k's own length. MEASURED: hers 1,499 hand points (788 before), 8,686 points in all (7,955), body 4,569
+  (4,524), head 1,753 (1,776); his 1,551, 8,620 in all. Its files are still called 8K (a game reads them by that name).
+  Her 20k made again with the change: the same to the byte; the four 8K files of each body made again, the same to the
+  byte as the candidate pictured in the room beside today's (her hand and his, from his three-quarter).
 - NOT DONE: her opening in a game's file; a cloth garment's file does not follow a shape changed in a game, nor swing.
   MEASURED, NOT NEEDED: his facing turned over his belly (his 0, 100 and 200% on the 20k and 8k from his side and
   three-quarter, lit as his full skin is: he has no crease, as she has).
