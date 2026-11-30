@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights } from '../src/sarahlab/gameSkin/dressedFile';
+import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights } from '../src/sarahlab/gameSkin/dressedFile';
 import { copperAt, hairColourAt, hairRamp, hairTone } from '../src/sarahlab/hairColours';
 
 const lin = (b: number) => { const c = b / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -171,4 +171,31 @@ describe('her hair and her shapes, written into the files', () => {
     expect(json.meshes[0].weights).toEqual([0.6]);
     expect(readGlbImage(out, 'sarah-hair').bytes).toEqual(readGlbImage(glb, 'sarah-hair').bytes);
   });
+});
+
+describe('one more morph target on a game skin file (shape:asExported)', () => {
+  it('reads back with gltf-transform: the target, its name and weight, the rest of the file as it was', async () => {
+    const glb = new Uint8Array(readFileSync('public/models/game/sarah-game-8k.glb'));
+    const head = (g: Uint8Array) => { const n = new DataView(g.buffer, g.byteOffset).getUint32(12, true); return JSON.parse(new TextDecoder().decode(g.subarray(20, 20 + n))); };
+    const was = head(glb), count = was.accessors[was.meshes[0].primitives[0].attributes.POSITION].count, targets = was.meshes[0].primitives[0].targets.length;
+    const pos = new Float32Array(count * 3), nrm = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) { pos[i * 3 + 2] = i === 7 ? 0.25 : 0.001; nrm[i * 3] = 0.01; }
+    const out = addMorphTarget(glb, { position: pos, normal: nrm }, 'shape:asExported', 1);
+    const json = head(out), mesh = json.meshes[0];
+    expect(mesh.primitives[0].targets.length).toBe(targets + 1);
+    expect(mesh.extras.targetNames.at(-1)).toBe('shape:asExported');
+    expect(mesh.extras.targetNames.length).toBe(targets + 1);
+    expect(mesh.weights.length).toBe(targets + 1); expect(mesh.weights.at(-1)).toBe(1);
+    expect(readGlbImage(out, 'gameColour').bytes).toEqual(readGlbImage(glb, 'gameColour').bytes);
+    await MeshoptDecoder.ready;
+    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+    const doc = await io.readBinary(out), prim = doc.getRoot().listMeshes()[0].listPrimitives()[0], t = prim.listTargets().at(-1)!;
+    const e: number[] = [];
+    t.getAttribute('POSITION')!.getElement(7, e); expect(e[2]).toBeCloseTo(0.25, 6);
+    t.getAttribute('NORMAL')!.getElement(3, e); expect(e[0]).toBeCloseTo(0.01, 6);
+    // and the file's own points read as they did
+    const before = (await io.readBinary(glb)).getRoot().listMeshes()[0].listPrimitives()[0].getAttribute('POSITION')!;
+    const a: number[] = [], b: number[] = []; before.getElement(100, a); prim.getAttribute('POSITION')!.getElement(100, b);
+    expect(b).toEqual(a);
+  }, 60000);
 });

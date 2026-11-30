@@ -282,3 +282,53 @@ export function replaceGlbImages(
   out.set(binOut, b + 8);
   return out;
 }
+
+/**
+ * ONE MORE MORPH TARGET ON A .glb's FIRST MESH (its every primitive), switched on at `weight`: `position` (and `normal`) its
+ * deltas, three floats a point, in the file's own frame of its points (a quantised file's: what its POSITION reads as,
+ * normalised). Written as plain float accessors at the end of buffer 0 -- the rest of the file byte for byte -- named in
+ * `extras.targetNames`, its weight in `mesh.weights` (the others 0 where the file had none). The dressed game file's
+ * `shape:asExported` (SarahLabScene `dressedGameFiles`): the room's shape of her less what the file's own shapes make of her.
+ */
+export function addMorphTarget(glb: Uint8Array, target: { position: Float32Array; normal?: Float32Array | null }, name: string, weight: number): Uint8Array {
+  const { json, bin } = parseGlb(glb);
+  const mesh = json.meshes?.[0];
+  if (!mesh) throw new Error('the GLB has no mesh');
+  const prims: any[] = mesh.primitives, count = json.accessors[prims[0].attributes.POSITION].count;
+  if (target.position.length !== count * 3) throw new Error(`the target has ${target.position.length / 3} points; the mesh ${count}`);
+  if (target.normal && target.normal.length !== count * 3) throw new Error(`the target's facing has ${target.normal.length / 3} points; the mesh ${count}`);
+  const pad = (n: number) => (n + 3) & ~3, parts: Uint8Array[] = [bin];
+  let at = bin.length;
+  const views: any[] = json.bufferViews, accessors: any[] = json.accessors;
+  const add = (a: Float32Array, withBounds: boolean) => {
+    const start = pad(at);
+    if (start > at) parts.push(new Uint8Array(start - at));
+    parts.push(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)); at = start + a.byteLength;
+    views.push({ buffer: 0, byteOffset: start, byteLength: a.byteLength, target: 34962 });
+    const acc: any = { bufferView: views.length - 1, componentType: 5126, count, type: 'VEC3' };
+    if (withBounds) { const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) { const x = a[i * 3 + c]; if (x < mn[c]) mn[c] = x; if (x > mx[c]) mx[c] = x; } acc.min = mn; acc.max = mx; }
+    accessors.push(acc);
+    return accessors.length - 1;
+  };
+  const t: any = { POSITION: add(target.position, true) };
+  if (target.normal) t.NORMAL = add(target.normal, false);
+  const before = (prims[0].targets ?? []).length;
+  for (const p of prims) { p.targets = p.targets ?? []; if (p.targets.length !== before) throw new Error('the mesh\'s primitives have different numbers of targets'); p.targets.push(t); }
+  mesh.extras = mesh.extras ?? {};
+  const names: string[] = mesh.extras.targetNames ?? Array.from({ length: before }, (_, k) => `target${k}`);
+  mesh.extras.targetNames = [...names, name];
+  mesh.weights = [...(mesh.weights ?? new Array(before).fill(0)), weight];
+  const binLen = pad(at), binOut = new Uint8Array(binLen);
+  { let p = 0; for (const x of parts) { binOut.set(x, p); p += x.length; } }
+  json.buffers[0].byteLength = binLen;
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(json)), jsonLen = pad(jsonBytes.length);
+  const total = 12 + 8 + jsonLen + 8 + binLen, out = new Uint8Array(total).fill(0x20, 20, 20 + jsonLen), dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, jsonLen, true); dv.setUint32(16, 0x4e4f534a, true);
+  out.set(jsonBytes, 20);
+  const b = 20 + jsonLen;
+  out.fill(0, b + 8, total);
+  dv.setUint32(b, binLen, true); dv.setUint32(b + 4, 0x004e4942, true);
+  out.set(binOut, b + 8);
+  return out;
+}
