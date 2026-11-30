@@ -23,7 +23,7 @@ import { hisBone } from '../../src/sarahlab/maleRig';
 import { MALE_BELLY, maleBellyField } from '../../src/sarahlab/maleBelly';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { remesh } from '../../src/sarahlab/gameSkin/remesh';
-import { curvatureRadius, sizedFor } from '../../src/sarahlab/gameSkin/sizing';
+import { curvatureRadius, sizedAt, sizedFor } from '../../src/sarahlab/gameSkin/sizing';
 import { findNipples, PART, regionShares, weld } from '../../src/sarahlab/gameSkin/weld';
 import { FINGER_SPLIT, splitFingers } from '../../src/actor/fingerSplit';
 import { formFingers, handBack } from '../../src/actor/ownFingers';
@@ -157,18 +157,36 @@ const bellyRadius = (() => {
 
 const surface = new SurfaceGrid(w.pos, w.index);
 await MeshoptSimplifier.ready;
-for (const points of sizes) {
+/**
+ * THE CROWD SKIN'S HANDS FINER, THE REST OF HER AS IT WAS (Joshua, 2026-11-29, of the 8k's hands -- 788 of its 7,955
+ * points, the 20k's 2,351: "why not keep the hands at 8K around 1500 and not take anything from the 'body'… at least the
+ * hands and fingers will look better even for lower quality models"). For a size named here, her hands' share of the
+ * rest (`GAME_SKIN_REGIONS.hand`) is this, their curvature's floor half of it as before, and the rest of her is sized at
+ * the very length the size's own skin has: its points are the size's and the hands' more (GAME TUNING).
+ */
+const HANDS_FINER: Readonly<Record<number, number>> = Object.freeze({ 8000: 0.3 });
+for (const asked of sizes) {
   const t1 = Date.now();
   // (the closing laid round a finger's side is cut fine and its facing is the room's straight closing's, worked out again:
   // its curvature read off it is a few millimetres -- MEASURED 2026-11-28, the 8k skin gave its hands 3,031 of its 8,000
   // points -- so each of its points is sized as the point of hers it stands for)
   let bellyTighter = 0;
-  const sized = sizedFor({ pos: w.pos, index: w.index, normal: w.normal, region: region.share, floor: region.floor }, points, {}, (radius) => {
+  const radiusOf = (radius: Float64Array) => {
     for (let p = 0; p < radius.length; p++) if (w.pointAt[p] >= body.rest.length / 3) radius[p] = radius[repPlace[p]];
     for (let p = 0; p < radius.length; p++) if (bellyRadius[p] < radius[p]) { if (bellyRadius[p] < 0.6 * radius[p]) bellyTighter++; radius[p] = bellyRadius[p]; }
-  });
+  };
+  let sized = sizedFor({ pos: w.pos, index: w.index, normal: w.normal, region: region.share, floor: region.floor }, asked, {}, radiusOf);
   console.log(`  her curvature at her bigger bellies the tighter at ${bellyTighter} places (by 40% and more)`);
-  console.log(`\n== ${points} points: base edge ${(sized.length * 1000).toFixed(1)} mm, predicted ${Math.round(sized.predicted)}`);
+  const hands = HANDS_FINER[asked];
+  if (hands !== undefined) {
+    const share = Float64Array.from(region.share), floor = Float64Array.from(region.floor);
+    for (let p = 0; p < part.length; p++) if (part[p] === PART.hand) { share[p] = Math.min(share[p], hands); floor[p] = 0.5 * share[p]; }
+    const was = sized.predicted;
+    sized = sizedAt({ pos: w.pos, index: w.index, normal: w.normal, region: share, floor }, sized.length, {}, radiusOf);
+    console.log(`  her hands at ${hands} of the rest: ${Math.round(sized.predicted - was)} points more, the rest of her as at ${asked}`);
+  }
+  const points = Math.round(sized.predicted);
+  console.log(`\n== ${asked} (${points} points): base edge ${(sized.length * 1000).toFixed(1)} mm, predicted ${Math.round(sized.predicted)}`);
   // (the sizes asked, times `scale`: an isotropic remesh lays its edges a little under the size asked, so it is run, its
   // points counted, the sizes scaled by the root of how far off it came, and run again from where it stands)
   let scale = 1;
@@ -202,8 +220,8 @@ for (const points of sizes) {
   console.log(`    its points by part: body ${partOf.filter((x) => x === 0).length}, head ${partOf.filter((x) => x === 1).length}, hands ${partOf.filter((x) => x === 2).length}, feet ${partOf.filter((x) => x === 3).length}`);
   console.log(`  quality: ${JSON.stringify(report)}`);
   console.log(`  ${((Date.now() - t1) / 1000).toFixed(1)} s`);
-  writeFileSync(`${out}/skin-${points}.json`, JSON.stringify({ points, pos: Array.from(skin.pos, (x) => +x.toFixed(6)), index: Array.from(skin.index), link: skin.hits.map((h) => [h.tri, +h.u.toFixed(6), +h.v.toFixed(6), +h.w.toFixed(6)]) }));
-  await stageTwo(points, skin.pos, skin.index, skin.hits);
+  writeFileSync(`${out}/skin-${asked}.json`, JSON.stringify({ points, pos: Array.from(skin.pos, (x) => +x.toFixed(6)), index: Array.from(skin.index), link: skin.hits.map((h) => [h.tri, +h.u.toFixed(6), +h.v.toFixed(6), +h.w.toFixed(6)]) }));
+  await stageTwo(asked, skin.pos, skin.index, skin.hits);
 }
 console.log(`\ndone in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 
@@ -446,8 +464,8 @@ function fillSkin(pics: { colour: Picture; height: Picture }): FillSkin {
 }
 
 // ================================================================ stage 2: its picture's layout, her numbers, her look, the file
-async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32Array, hits: LinkPoint[]) {
-  const t2 = Date.now(), side = PICTURE_SIDE(points);
+async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32Array, hits: LinkPoint[]) {
+  const t2 = Date.now(), side = PICTURE_SIDE(asked);
   let herUv: Uint16Array | null = null;
   const prim = mesh.listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!;
   // each place linked to three points of HER FILE (a place on the closing round a finger's side to the three of hers its
@@ -536,7 +554,7 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   // (its picture's pieces: each drawn point's piece, numbered)
   const chartOf = new Uint16Array(n);
   let charts = 0; { const parent = Int32Array.from({ length: n }, (_, i) => i); const find = (a: number): number => { while (parent[a] !== a) a = parent[a] = parent[parent[a]]; return a; }; for (let t = 0; t < index.length; t += 3) { parent[find(index[t + 1])] = find(index[t]); parent[find(index[t + 2])] = find(index[t]); } const roots = new Map<number, number>(); for (let i = 0; i < n; i++) { const r = find(i); if (!roots.has(r)) roots.set(r, roots.size); chartOf[i] = roots.get(r)!; } charts = roots.size; }
-  console.log(`  its picture: ${atlas.width} x ${atlas.height}, ${charts} pieces; ${n} points drawn (${points} places, its pieces' edges doubled)`);
+  console.log(`  its picture: ${atlas.width} x ${atlas.height}, ${charts} pieces; ${n} points drawn (${restPos.length / 3} places, its pieces' edges doubled)`);
   // her pictures, read
   const read = async (bytes: Buffer | Uint8Array): Promise<Picture> => { const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { width: info.width, height: info.height, data: new Uint8Array(data) }; };
   const normalMap = await read(prim.getMaterial()!.getNormalTexture()!.getImage()!);
@@ -622,7 +640,7 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   if (new Set(finalOrder).size !== n) throw new Error('the packing lost or doubled a drawn point');
   gPrim.setAttribute('_DRAWN', null); drawnAt.dispose();
   mkdirSync(SITE_OUT, { recursive: true });
-  const name = `${BODY.name}-${Math.round(points / 1000)}k`;
+  const name = `${BODY.name}-${Math.round(asked / 1000)}k`;
   const bytes = await (await gltfIo()).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).writeBinary(game);
   writeFileSync(`${SITE_OUT}/${name}.glb`, bytes);
   writeFileSync(`${SITE_OUT}/${name}-height.png`, heightPng);

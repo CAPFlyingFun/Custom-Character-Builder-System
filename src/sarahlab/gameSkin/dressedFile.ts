@@ -136,10 +136,10 @@ export type ImageMime = 'image/png' | 'image/jpeg' | 'image/webp';
 const WEBP = 'EXT_texture_webp';
 const MESHOPT = 'EXT_meshopt_compression';
 
-interface Glb { json: any; bin: Uint8Array }
+export interface Glb { json: any; bin: Uint8Array }
 
 /** Split a .glb into its JSON and its BIN chunk; refuses anything that is not glTF 2.0 binary. */
-function parseGlb(glb: Uint8Array): Glb {
+export function parseGlb(glb: Uint8Array): Glb {
   if (glb.length < 20) throw new Error('not a GLB: too short');
   const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
   if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('not a GLB: bad magic');

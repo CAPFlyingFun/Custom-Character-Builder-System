@@ -104,6 +104,24 @@ export function pointsFor(input: SizingInput, size: ArrayLike<number>): number {
  * by halving, held between `least` and `most`, graded.
  */
 export function sizedFor(input: SizingInput, points: number, tune: Partial<typeof SIZING> = {}, radiusOf?: (radius: Float64Array) => void): { size: Float64Array; length: number; predicted: number } {
+  const at = sizesAt(input, tune, radiusOf);
+  let lo = 0.001, hi = 0.2;
+  for (let k = 0; k < 40; k++) { const mid = Math.sqrt(lo * hi); if (pointsFor(input, at(mid)) > points) lo = mid; else hi = mid; }
+  const size = at(hi);
+  return { size, length: hi, predicted: pointsFor(input, size) };
+}
+
+/**
+ * The sizes at one length (`sizedFor`'s, found for another skin): what a skin with some region made finer than another's
+ * comes to, the rest of her sized exactly as that other's (`make.mts`: the 8k's hands, the rest of her as the 8k's own).
+ */
+export function sizedAt(input: SizingInput, length: number, tune: Partial<typeof SIZING> = {}, radiusOf?: (radius: Float64Array) => void): { size: Float64Array; length: number; predicted: number } {
+  const size = sizesAt(input, tune, radiusOf)(length);
+  return { size, length, predicted: pointsFor(input, size) };
+}
+
+/** Each point's size at a length: its share of it, held between `least` and `most`, graded. */
+function sizesAt(input: SizingInput, tune: Partial<typeof SIZING>, radiusOf?: (radius: Float64Array) => void): (length: number) => Float64Array {
   const s = { ...SIZING, ...tune }, n = input.pos.length / 3, radius = curvatureRadius(input);
   // (a caller may put right a radius its surface reads wrongly: `make.mts` gives the skin laid round a finger's closed side
   // its finger's)
@@ -111,13 +129,9 @@ export function sizedFor(input: SizingInput, points: number, tune: Partial<typeo
   // (a share a point: its region's, or its curvature's against a centimetre, whichever is the less)
   const share = new Float64Array(n);
   for (let v = 0; v < n; v++) share[v] = Math.max(input.floor?.[v] ?? 0, Math.min(input.region[v], (s.curveShare * radius[v]) / 0.01));
-  const at = (length: number) => {
+  return (length: number) => {
     const raw = new Float64Array(n);
     for (let v = 0; v < n; v++) raw[v] = Math.min(s.most, Math.max(s.least, length * share[v]));
     return graded(input, raw, s.grade);
   };
-  let lo = 0.001, hi = 0.2;
-  for (let k = 0; k < 40; k++) { const mid = Math.sqrt(lo * hi); if (pointsFor(input, at(mid)) > points) lo = mid; else hi = mid; }
-  const size = at(hi);
-  return { size, length: hi, predicted: pointsFor(input, size) };
 }

@@ -418,6 +418,8 @@ export class GarmentCloth {
    * behind her armpits closed standing, walking and seated; her arms out as before. Kept across a rebind.
    */
   get floorUnderArm(): boolean { return this.underArmFloor; }
+  /** The spot of her skin each particle is bound to now (the tailored binding, then where it settled): a game file's bones (gameSkin/clothFile.ts). */
+  get boundNow(): ClothBinding { return this.binding; }
   set floorUnderArm(on: boolean) { this.underArmFloor = on; this.skin.floorUnderArm = on; }
   private underArmFloor = true;
 

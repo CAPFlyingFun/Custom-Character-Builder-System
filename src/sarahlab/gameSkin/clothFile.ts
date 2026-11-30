@@ -1,0 +1,254 @@
+/**
+ * A CLOTH GARMENT'S GAME FILE (pure: numbers in, bytes out; no DOM, no three.js).
+ *
+ * Joshua, 2026-11-29, of the dressed game files ("I have a few games waiting on them"), and of the plan put to him -- the
+ * cloth tee as a .glb of its own on her skeleton, as her hair's is, its shape as it hangs on her when EXPORT is pressed,
+ * carried by her bones, its fabric baked into a picture of its own, its edges cut clean: "Good to keep working". The room
+ * simulates the tee as cloth; a game is handed it as SKIN: each of its points carried by her bones as the spot of her skin
+ * it is bound to is (`garment/bind.ts`: a triangle of hers and where on it), so its body follows her body and its sleeves
+ * her arms. It does not swing, and it does not follow a shape of hers changed in the game.
+ *
+ * What this module does, each part on its own and tested:
+ *   - `packPieces`: its pattern's pieces (metres in each piece's own plane, `SewnGarment.uv`) laid side by side in one
+ *     picture, all at one scale, a margin round each;
+ *   - `weightsFromBinding`: each point's four bones, from the three points of her skin under it, weighed by where on that
+ *     triangle it is;
+ *   - `unskin`: each point taken from where she is drawn now back to where it stands with her in her bind pose -- the
+ *     inverse of glTF's skinning, Σ w (joint world × inverse bind) -- so the file's joints, put as the room has her bones,
+ *     carry it to where it hangs now;
+ *   - `cutMask`: which pixels of its picture lie in a triangle the garment's cut leaves out (`garment/cutEdge.ts`, a
+ *     signed distance a point, dropped below 0), for the picture's alpha;
+ *   - `writeClothGlb`: the file -- her skeleton's nodes copied from another file of hers (the game skin's), the mesh, its
+ *     skin, its picture -- as glTF 2.0 binary, nothing compressed.
+ */
+import { parseGlb, type ImageMime } from './dressedFile';
+
+/**
+ * The pieces laid side by side in one square picture, each at the same scale (picture widths a metre) so the weave is as
+ * fine on a sleeve as on the body; `marginPx` pixels round each (a picture `size` pixels a side). Rows of pieces, tallest
+ * first, the largest scale that fits found by halving. Only the points of `index`'s triangles are placed (the rest 0).
+ */
+export function packPieces(uv: ArrayLike<number>, piece: ArrayLike<number>, index: ArrayLike<number>, size: number, marginPx = 6): { uv: Float32Array; scale: number; pieces: number } {
+  const n = piece.length, used = new Uint8Array(n);
+  for (let k = 0; k < index.length; k++) used[index[k]] = 1;
+  const box = new Map<number, [number, number, number, number]>();
+  for (let v = 0; v < n; v++) {
+    if (!used[v]) continue;
+    const b = box.get(piece[v]), x = uv[v * 2], y = uv[v * 2 + 1];
+    if (!b) box.set(piece[v], [x, y, x, y]);
+    else { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
+  }
+  const order = [...box.keys()].sort((a, b) => (box.get(b)![3] - box.get(b)![1]) - (box.get(a)![3] - box.get(a)![1]) || a - b);
+  const m = marginPx / size;
+  const place = (s: number): Map<number, [number, number]> | null => {
+    const at = new Map<number, [number, number]>();
+    let x = m, y = m, rowH = 0;
+    for (const p of order) {
+      const b = box.get(p)!, w = (b[2] - b[0]) * s, h = (b[3] - b[1]) * s;
+      if (w + 2 * m > 1) return null;
+      if (x + w + m > 1) { x = m; y += rowH + 2 * m; rowH = 0; }
+      if (y + h + m > 1) return null;
+      at.set(p, [x, y]);
+      x += w + 2 * m; rowH = Math.max(rowH, h);
+    }
+    return at;
+  };
+  let lo = 0, hi = 1;
+  while (place(hi)) hi *= 2;
+  for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (place(mid)) lo = mid; else hi = mid; }
+  const at = place(lo) ?? new Map(), out = new Float32Array(n * 2);
+  for (let v = 0; v < n; v++) {
+    if (!used[v]) continue;
+    const b = box.get(piece[v])!, o = at.get(piece[v])!;
+    out[v * 2] = o[0] + (uv[v * 2] - b[0]) * lo;
+    out[v * 2 + 1] = o[1] + (uv[v * 2 + 1] - b[1]) * lo;
+  }
+  return { uv: out, scale: lo, pieces: box.size };
+}
+
+/**
+ * Each point's four bones and their weights (summing to 1), from the spot of her skin it is bound to: the three points of
+ * her triangle (`tri`, 3 a particle), weighed by where on it (`bary`), each with her own four bones and weights (`J`, `W`,
+ * 4 a point of hers). `particleOf` gives each of the garment's points its particle. Bones at or past `bones` are left out.
+ */
+export function weightsFromBinding(tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>, J: ArrayLike<number>, W: ArrayLike<number>, bones: number): { joints: Uint16Array; weights: Float32Array } {
+  const particles = tri.length / 3, PJ = new Uint16Array(particles * 4), PW = new Float32Array(particles * 4), sum = new Map<number, number>();
+  for (let p = 0; p < particles; p++) {
+    sum.clear();
+    for (let c = 0; c < 3; c++) {
+      const v = tri[p * 3 + c], b = bary[p * 3 + c];
+      if (!(b > 0)) continue;
+      for (let k = 0; k < 4; k++) { const j = J[v * 4 + k], w = W[v * 4 + k]; if (w > 0 && j < bones) sum.set(j, (sum.get(j) ?? 0) + b * w); }
+    }
+    const top = [...sum].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4), total = top.reduce((a, e) => a + e[1], 0);
+    for (let k = 0; k < 4; k++) { PJ[p * 4 + k] = top[k]?.[0] ?? 0; PW[p * 4 + k] = total > 0 ? (top[k]?.[1] ?? 0) / total : k === 0 ? 1 : 0; }
+  }
+  const n = particleOf.length, joints = new Uint16Array(n * 4), weights = new Float32Array(n * 4);
+  for (let v = 0; v < n; v++) { const p = particleOf[v]; for (let k = 0; k < 4; k++) { joints[v * 4 + k] = PJ[p * 4 + k]; weights[v * 4 + k] = PW[p * 4 + k]; } }
+  return { joints, weights };
+}
+
+/** A column-major 4x4's inverse (`out`), or false where it has none. */
+function invert4(m: Float64Array, out: Float64Array): boolean {
+  const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;
+  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
+  const b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12, b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
+  const b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+  const det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  if (!det) return false;
+  const d = 1 / det;
+  out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * d; out[1] = (a02 * b10 - a01 * b11 - a03 * b09) * d;
+  out[2] = (a31 * b05 - a32 * b04 + a33 * b03) * d; out[3] = (a22 * b04 - a21 * b05 - a23 * b03) * d;
+  out[4] = (a12 * b08 - a10 * b11 - a13 * b07) * d; out[5] = (a00 * b11 - a02 * b08 + a03 * b07) * d;
+  out[6] = (a32 * b02 - a30 * b05 - a33 * b01) * d; out[7] = (a20 * b05 - a22 * b02 + a23 * b01) * d;
+  out[8] = (a10 * b10 - a11 * b08 + a13 * b06) * d; out[9] = (a01 * b08 - a00 * b10 - a03 * b06) * d;
+  out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * d; out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * d;
+  out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * d; out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * d;
+  out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * d; out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * d;
+  return true;
+}
+
+/**
+ * Each point taken back to her bind pose: with S = Σ w M_bone (M a bone's world now times its inverse bind, 16 numbers a
+ * bone, column-major, `boneMatrices`), its place there is S⁻¹ × its place now and its facing Sᵀ × its facing now,
+ * normalised. A point whose S has no inverse is left where it is.
+ */
+export function unskin(position: ArrayLike<number>, normal: ArrayLike<number>, joints: ArrayLike<number>, weights: ArrayLike<number>, boneMatrices: ArrayLike<number>): { position: Float32Array; normal: Float32Array } {
+  const n = position.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), S = new Float64Array(16), I = new Float64Array(16);
+  for (let v = 0; v < n; v++) {
+    S.fill(0);
+    for (let k = 0; k < 4; k++) { const w = weights[v * 4 + k]; if (!w) continue; const o = joints[v * 4 + k] * 16; for (let e = 0; e < 16; e++) S[e] += w * boneMatrices[o + e]; }
+    const x = position[v * 3], y = position[v * 3 + 1], z = position[v * 3 + 2];
+    if (!invert4(S, I)) { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; N.set([normal[v * 3], normal[v * 3 + 1], normal[v * 3 + 2]], v * 3); continue; }
+    P[v * 3] = I[0] * x + I[4] * y + I[8] * z + I[12];
+    P[v * 3 + 1] = I[1] * x + I[5] * y + I[9] * z + I[13];
+    P[v * 3 + 2] = I[2] * x + I[6] * y + I[10] * z + I[14];
+    const a = normal[v * 3], b = normal[v * 3 + 1], c = normal[v * 3 + 2];
+    // (Sᵀ n: the row of S is its column read down)
+    const nx = S[0] * a + S[1] * b + S[2] * c, ny = S[4] * a + S[5] * b + S[6] * c, nz = S[8] * a + S[9] * b + S[10] * c, l = Math.hypot(nx, ny, nz) || 1;
+    N[v * 3] = nx / l; N[v * 3 + 1] = ny / l; N[v * 3 + 2] = nz / l;
+  }
+  return { position: P, normal: N };
+}
+
+/**
+ * Each pixel of a picture `size` a side (row 0 at v 0): 0 in no triangle, 1 in a triangle where the garment is, 2 in a
+ * triangle where its cut leaves it out (`cut` below 0 there, read on the straight line between its corners: the
+ * shader's `vGarmentCut`). A pixel's middle decides.
+ */
+export function cutMask(uv: ArrayLike<number>, index: ArrayLike<number>, cut: ArrayLike<number> | null, size: number): Uint8Array {
+  const out = new Uint8Array(size * size);
+  for (let t = 0; t + 2 < index.length; t += 3) {
+    const a = index[t], b = index[t + 1], c = index[t + 2];
+    const X = [uv[a * 2] * size - 0.5, uv[b * 2] * size - 0.5, uv[c * 2] * size - 0.5], Y = [uv[a * 2 + 1] * size - 0.5, uv[b * 2 + 1] * size - 0.5, uv[c * 2 + 1] * size - 0.5];
+    const area = (X[1] - X[0]) * (Y[2] - Y[0]) - (Y[1] - Y[0]) * (X[2] - X[0]);
+    if (!area || ![...X, ...Y].every(Number.isFinite)) continue;
+    const x0 = Math.max(0, Math.ceil(Math.min(...X))), x1 = Math.min(size - 1, Math.floor(Math.max(...X)));
+    const y0 = Math.max(0, Math.ceil(Math.min(...Y))), y1 = Math.min(size - 1, Math.floor(Math.max(...Y)));
+    const ca = cut ? cut[a] : 1, cb = cut ? cut[b] : 1, cc = cut ? cut[c] : 1;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const w0 = ((X[1] - x) * (Y[2] - y) - (Y[1] - y) * (X[2] - x)) / area;
+      const w1 = ((X[2] - x) * (Y[0] - y) - (Y[2] - y) * (X[0] - x)) / area;
+      const w2 = 1 - w0 - w1;
+      if (w0 < -1e-9 || w1 < -1e-9 || w2 < -1e-9) continue;
+      const q = y * size + x, kept = w0 * ca + w1 * cb + w2 * cc >= 0;
+      // (a pixel two triangles share is kept if either keeps it)
+      if (kept) out[q] = 1; else if (out[q] !== 1) out[q] = 2;
+    }
+  }
+  return out;
+}
+
+/** The garment's mesh as the file holds it: her bind pose, her geometry's units. */
+export interface ClothMesh {
+  readonly position: Float32Array;
+  readonly normal: Float32Array;
+  readonly uv: Float32Array;
+  readonly joints: Uint16Array;
+  readonly weights: Float32Array;
+  readonly index: Uint32Array;
+}
+
+const pad4 = (n: number) => (n + 3) & ~3;
+
+/**
+ * The file: glTF 2.0 binary, one skinned mesh on her skeleton. `container` is a .glb of hers whose nodes and skin's
+ * joints are her skeleton's (the game skin's): its nodes, scene and joints are kept, everything else of it left out; the
+ * skin's inverse binds are `inverseBinds` (16 a joint, column-major, the joints' order). One material, `name`, its colour
+ * `picture` (its alpha the cut: MASK at 0.5), both sides drawn, `roughness`, no metal. `extras` go to `asset.extras`.
+ */
+export function writeClothGlb(container: Uint8Array, mesh: ClothMesh, inverseBinds: Float32Array, picture: { bytes: Uint8Array; mimeType: ImageMime }, opts: { name: string; roughness: number; extras?: Record<string, unknown> }): Uint8Array {
+  const { json: from } = parseGlb(container);
+  const skin0 = from.skins?.[0];
+  if (!skin0) throw new Error('the file to take her skeleton from has no skin');
+  if (skin0.joints.length * 16 !== inverseBinds.length) throw new Error(`her skeleton has ${skin0.joints.length} joints; ${inverseBinds.length / 16} inverse binds were given`);
+  const n = mesh.position.length / 3;
+  for (const [name, a, k] of [['normal', mesh.normal, 3], ['uv', mesh.uv, 2], ['joints', mesh.joints, 4], ['weights', mesh.weights, 4]] as const) if (a.length !== n * k) throw new Error(`the garment's ${name} has ${a.length / k} points; its places ${n}`);
+
+  // the BIN chunk: each view on a 4-byte boundary
+  const chunks: Uint8Array[] = [], bufferViews: any[] = [], accessors: any[] = [];
+  let at = 0;
+  const view = (bytes: Uint8Array, target?: number) => {
+    const start = pad4(at);
+    if (start > at) chunks.push(new Uint8Array(start - at));
+    chunks.push(bytes); at = start + bytes.length;
+    bufferViews.push({ buffer: 0, byteOffset: start, byteLength: bytes.length, ...(target ? { target } : {}) });
+    return bufferViews.length - 1;
+  };
+  const bytesOf = (a: ArrayBufferView) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+  const accessor = (a: Float32Array | Uint16Array | Uint32Array, type: string, componentType: number, target?: number, extra: Record<string, unknown> = {}) => {
+    const size = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[type]!;
+    accessors.push({ bufferView: view(bytesOf(a), target), componentType, count: a.length / size, type, ...extra });
+    return accessors.length - 1;
+  };
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let v = 0; v < n; v++) for (let c = 0; c < 3; c++) { const x = mesh.position[v * 3 + c]; if (x < min[c]) min[c] = x; if (x > max[c]) max[c] = x; }
+  const ARRAY = 34962, ELEMENTS = 34963, FLOAT = 5126, USHORT = 5123, UINT = 5125;
+  const attributes = {
+    POSITION: accessor(mesh.position, 'VEC3', FLOAT, ARRAY, { min, max }),
+    NORMAL: accessor(mesh.normal, 'VEC3', FLOAT, ARRAY),
+    TEXCOORD_0: accessor(mesh.uv, 'VEC2', FLOAT, ARRAY),
+    JOINTS_0: accessor(mesh.joints, 'VEC4', USHORT, ARRAY),
+    WEIGHTS_0: accessor(mesh.weights, 'VEC4', FLOAT, ARRAY),
+  };
+  const indices = accessor(mesh.index, 'SCALAR', UINT, ELEMENTS);
+  const binds = accessor(inverseBinds, 'MAT4', FLOAT);
+  const imageView = view(picture.bytes);
+  const webp = picture.mimeType === 'image/webp';
+
+  // her skeleton's nodes as they are; the first node that drew a mesh draws the garment, any other draws nothing
+  const nodes = JSON.parse(JSON.stringify(from.nodes ?? []));
+  let drawer = -1;
+  nodes.forEach((nd: any, i: number) => {
+    if (nd.mesh === undefined) return;
+    if (drawer < 0) { drawer = i; nd.mesh = 0; nd.skin = 0; nd.name = opts.name; } else { delete nd.mesh; delete nd.skin; }
+  });
+  if (drawer < 0) throw new Error('the file to take her skeleton from draws no mesh');
+  const json: any = {
+    asset: { version: '2.0', generator: 'Custom Character Builder System (clothFile.ts)', ...(opts.extras ? { extras: opts.extras } : {}) },
+    scene: from.scene ?? 0,
+    scenes: JSON.parse(JSON.stringify(from.scenes)),
+    nodes,
+    skins: [{ ...(skin0.name ? { name: skin0.name } : {}), joints: skin0.joints.slice(), ...(skin0.skeleton !== undefined ? { skeleton: skin0.skeleton } : {}), inverseBindMatrices: binds }],
+    meshes: [{ name: opts.name, primitives: [{ attributes, indices, material: 0, mode: 4 }] }],
+    materials: [{ name: opts.name, doubleSided: true, alphaMode: 'MASK', alphaCutoff: 0.5, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: Math.min(1, Math.max(0, opts.roughness)) } }],
+    samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }],
+    images: [{ name: `${opts.name}Colour`, bufferView: imageView, mimeType: picture.mimeType }],
+    textures: [webp ? { sampler: 0, extensions: { EXT_texture_webp: { source: 0 } } } : { sampler: 0, source: 0 }],
+    accessors,
+    bufferViews,
+    buffers: [{ byteLength: pad4(at) }],
+    ...(webp ? { extensionsUsed: ['EXT_texture_webp'], extensionsRequired: ['EXT_texture_webp'] } : {}),
+  };
+  if (pad4(at) > at) chunks.push(new Uint8Array(pad4(at) - at));
+  const bin = new Uint8Array(pad4(at));
+  { let p = 0; for (const c of chunks) { bin.set(c, p); p += c.length; } }
+  const text = new TextEncoder().encode(JSON.stringify(json)), jsonLen = pad4(text.length);
+  const out = new Uint8Array(12 + 8 + jsonLen + 8 + bin.length), dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+  dv.setUint32(12, jsonLen, true); dv.setUint32(16, 0x4e4f534a, true);
+  out.set(text, 20); out.fill(0x20, 20 + text.length, 20 + jsonLen);
+  dv.setUint32(20 + jsonLen, bin.length, true); dv.setUint32(24 + jsonLen, 0x004e4942, true);
+  out.set(bin, 28 + jsonLen);
+  return out;
+}

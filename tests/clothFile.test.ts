@@ -1,0 +1,108 @@
+/**
+ * A CLOTH GARMENT'S GAME FILE (gameSkin/clothFile.ts): its pieces laid in one picture, its bones from her skin under it,
+ * its places taken back to her bind pose, its cut as the picture's alpha, and the .glb on her skeleton.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { cutMask, packPieces, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
+import { parseGlb } from '../src/sarahlab/gameSkin/dressedFile';
+
+describe('a cloth garment\'s game file', () => {
+  it('lays its pieces side by side at one scale, a margin round each, inside the picture', () => {
+    // two pieces in their own planes, overlapping there: a 0.6 x 0.8 m body and a 0.3 x 0.2 m sleeve
+    const uv = Float32Array.from([0, 0, 0.6, 0, 0.6, 0.8, 0, 0.8, 0.1, 0.1, 0.4, 0.1, 0.4, 0.3, 0.1, 0.3]);
+    const piece = Uint16Array.from([0, 0, 0, 0, 1, 1, 1, 1]), index = Uint32Array.from([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    const size = 256, { uv: out, scale, pieces } = packPieces(uv, piece, index, size, 4);
+    expect(pieces).toBe(2);
+    const m = 4 / size, box = (a: number) => { const xs = [0, 1, 2, 3].map((k) => out[(a + k) * 2]), ys = [0, 1, 2, 3].map((k) => out[(a + k) * 2 + 1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+    const A = box(0), B = box(4);
+    for (const b of [A, B]) { expect(b[0]).toBeGreaterThanOrEqual(m - 1e-6); expect(b[1]).toBeGreaterThanOrEqual(m - 1e-6); expect(b[2]).toBeLessThanOrEqual(1 - m + 1e-6); expect(b[3]).toBeLessThanOrEqual(1 - m + 1e-6); }
+    // one scale: each piece's size in the picture is its size in metres times it
+    expect(A[2] - A[0]).toBeCloseTo(0.6 * scale, 6); expect(B[3] - B[1]).toBeCloseTo(0.2 * scale, 6);
+    // apart, by two margins at least
+    const apart = Math.max(B[0] - A[2], A[0] - B[2], B[1] - A[3], A[1] - B[3]);
+    expect(apart).toBeGreaterThanOrEqual(2 * m - 1e-6);
+    // and as large as it may be: side by side, the two fill the picture's width, four margins with them
+    expect(scale).toBeCloseTo((1 - 4 * m) / 0.9, 4);
+  });
+
+  it('weighs each point\'s bones by where on her triangle it is bound', () => {
+    // her three points: one wholly bone 2, one bone 3, one half 2 and half 5
+    const J = Uint16Array.from([2, 0, 0, 0, 3, 0, 0, 0, 2, 5, 0, 0]), W = Float32Array.from([1, 0, 0, 0, 1, 0, 0, 0, 0.5, 0.5, 0, 0]);
+    const tri = Uint32Array.from([0, 1, 2, 0, 1, 2]), bary = Float32Array.from([1, 0, 0, 0.25, 0.25, 0.5]);
+    const { joints, weights } = weightsFromBinding(tri, bary, Uint32Array.from([0, 1, 1]), J, W, 6);
+    expect([...joints.slice(0, 4)]).toEqual([2, 0, 0, 0]); expect([...weights.slice(0, 4)]).toEqual([1, 0, 0, 0]);
+    // particle 1: bone 2 0.25 + 0.25 = 0.5, bone 3 0.25, bone 5 0.25
+    const w = new Map<number, number>(); for (let k = 0; k < 4; k++) if (weights[4 + k]) w.set(joints[4 + k], weights[4 + k]);
+    expect(w.get(2)).toBeCloseTo(0.5); expect(w.get(3)).toBeCloseTo(0.25); expect(w.get(5)).toBeCloseTo(0.25);
+    expect([...joints.slice(8)]).toEqual([...joints.slice(4, 8)]);
+    // a bone past her skeleton's is left out
+    const cut = weightsFromBinding(tri, bary, Uint32Array.from([1]), J, W, 5);
+    let s = 0; for (let k = 0; k < 4; k++) { expect(cut.joints[k]).not.toBe(5); s += cut.weights[k]; } expect(s).toBeCloseTo(1);
+  });
+
+  it('takes a point back to her bind pose: skinned again, it is where it hung', () => {
+    // two bones' matrices (column-major): a turn and a carry, and a scale with a carry
+    const c = Math.cos(0.7), s = Math.sin(0.7);
+    const M = Float32Array.from([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0.1, 0.2, 0.3, 1, 1.2, 0, 0, 0, 0, 0.9, 0, 0, 0, 0, 1.1, 0, -0.4, 0, 0.05, 1]);
+    const bind = [0.3, 1.1, -0.2], w = [0.7, 0.3];
+    const S = new Float64Array(16); for (let e = 0; e < 16; e++) S[e] = w[0] * M[e] + w[1] * M[16 + e];
+    const now = [S[0] * bind[0] + S[4] * bind[1] + S[8] * bind[2] + S[12], S[1] * bind[0] + S[5] * bind[1] + S[9] * bind[2] + S[13], S[2] * bind[0] + S[6] * bind[1] + S[10] * bind[2] + S[14]];
+    const back = unskin(Float32Array.from(now), Float32Array.from([0, 0, 1]), Uint16Array.from([0, 1, 0, 0]), Float32Array.from([0.7, 0.3, 0, 0]), M);
+    for (let k = 0; k < 3; k++) expect(back.position[k]).toBeCloseTo(bind[k], 5);
+    expect(Math.hypot(back.normal[0], back.normal[1], back.normal[2])).toBeCloseTo(1, 6);
+    // a facing taken back and skinned again (by S⁻ᵀ) is the facing it had
+    const n = back.normal, inv = (() => { const a = [[S[0], S[4], S[8]], [S[1], S[5], S[9]], [S[2], S[6], S[10]]]; const d = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+      return [[(a[1][1] * a[2][2] - a[1][2] * a[2][1]) / d, (a[0][2] * a[2][1] - a[0][1] * a[2][2]) / d, (a[0][1] * a[1][2] - a[0][2] * a[1][1]) / d], [(a[1][2] * a[2][0] - a[1][0] * a[2][2]) / d, (a[0][0] * a[2][2] - a[0][2] * a[2][0]) / d, (a[0][2] * a[1][0] - a[0][0] * a[1][2]) / d], [(a[1][0] * a[2][1] - a[1][1] * a[2][0]) / d, (a[0][1] * a[2][0] - a[0][0] * a[2][1]) / d, (a[0][0] * a[1][1] - a[0][1] * a[1][0]) / d]]; })();
+    const f = [0, 1, 2].map((r) => inv[0][r] * n[0] + inv[1][r] * n[1] + inv[2][r] * n[2]), fl = Math.hypot(...f);
+    expect(f[0] / fl).toBeCloseTo(0, 5); expect(f[1] / fl).toBeCloseTo(0, 5); expect(f[2] / fl).toBeCloseTo(1, 5);
+  });
+
+  it('marks the pixels its cut leaves out', () => {
+    // one triangle over the lower-left half of the picture, cut away where x is past the middle
+    const uv = Float32Array.from([0, 0, 1, 0, 0, 1]), index = Uint32Array.from([0, 1, 2]), cut = Float32Array.from([0.5, -0.5, 0.5]);
+    const size = 16, m = cutMask(uv, index, cut, size);
+    expect(m[2 * size + 2]).toBe(1); // x 0.16: kept
+    expect(m[1 * size + 12]).toBe(2); // x 0.78: cut away
+    expect(m[14 * size + 14]).toBe(0); // in no triangle
+    const whole = cutMask(uv, index, null, size);
+    expect(whole[1 * size + 12]).toBe(1);
+  });
+
+  it('writes a .glb on her skeleton that reads back whole', () => {
+    const container = new Uint8Array(readFileSync('public/models/game/sarah-game-8k.glb'));
+    const { json: her } = parseGlb(container), joints = her.skins[0].joints.length;
+    const mesh = {
+      position: Float32Array.from([0, 1, 0, 0.1, 1, 0, 0, 1.1, 0.02]), normal: Float32Array.from([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      uv: Float32Array.from([0, 0, 1, 0, 0, 1]), joints: Uint16Array.from([3, 0, 0, 0, 3, 4, 0, 0, 4, 0, 0, 0]),
+      weights: Float32Array.from([1, 0, 0, 0, 0.5, 0.5, 0, 0, 1, 0, 0, 0]), index: Uint32Array.from([0, 1, 2]),
+    };
+    const ibm = new Float32Array(joints * 16); for (let j = 0; j < joints; j++) ibm.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, j, 0, 0, 1], j * 16);
+    const picture = { bytes: Uint8Array.from([1, 2, 3, 4, 5]), mimeType: 'image/webp' as const };
+    const glb = writeClothGlb(container, mesh, ibm, picture, { name: 'clothTee', roughness: 0.8, extras: { ccbs: { garment: 'tee' } } });
+    expect(glb.length % 4).toBe(0);
+    const { json, bin } = parseGlb(glb);
+    expect(json.asset.version).toBe('2.0');
+    expect(json.asset.extras.ccbs.garment).toBe('tee');
+    expect(json.nodes.length).toBe(her.nodes.length);
+    expect(json.nodes.filter((n: any) => n.mesh !== undefined).length).toBe(1);
+    expect(json.skins[0].joints).toEqual(her.skins[0].joints);
+    const read = (a: number, Ctor: any) => { const acc = json.accessors[a], v = json.bufferViews[acc.bufferView], size = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[acc.type as string]!; return new Ctor(bin.slice(v.byteOffset, v.byteOffset + v.byteLength).buffer, 0, acc.count * size); };
+    const prim = json.meshes[0].primitives[0];
+    expect([...read(prim.attributes.POSITION, Float32Array)]).toEqual([...mesh.position]);
+    expect([...read(prim.attributes.JOINTS_0, Uint16Array)]).toEqual([...mesh.joints]);
+    expect([...read(prim.indices, Uint32Array)]).toEqual([0, 1, 2]);
+    expect(json.accessors[prim.attributes.POSITION].min).toEqual([0, 1, 0]);
+    expect(json.accessors[prim.attributes.POSITION].max[1]).toBeCloseTo(1.1);
+    const binds = read(json.skins[0].inverseBindMatrices, Float32Array);
+    expect(binds.length).toBe(joints * 16); expect(binds[5 * 16 + 12]).toBe(5);
+    const im = json.bufferViews[json.images[0].bufferView];
+    expect([...bin.slice(im.byteOffset, im.byteOffset + im.byteLength)]).toEqual([1, 2, 3, 4, 5]);
+    expect(json.textures[0].extensions.EXT_texture_webp.source).toBe(0);
+    expect(json.extensionsRequired).toEqual(['EXT_texture_webp']);
+    expect(json.materials[0].alphaMode).toBe('MASK');
+    for (const v of json.bufferViews) expect(v.byteOffset % 4).toBe(0);
+    // none of the container's compression is claimed
+    expect(JSON.stringify(json)).not.toContain('meshopt');
+  });
+});

@@ -50,7 +50,7 @@ import { BEND_COMPLIANCE } from './garment/garmentCloth';
 import { NavelSurface } from './garment/navelSurface';
 import { NavelPatch } from './garment/navelPatch';
 import { DRAPE_PROBE, setDrapeLead } from './tunicDrape';
-import { cutEdgeOn, setCutEdge } from './garment/cutEdge';
+import { CUT_EDGE_ATTRIBUTE, cutEdgeOn, setCutEdge } from './garment/cutEdge';
 import { GARMENT_DEFAULTS, GARMENT_RECORD_VERSION, clampGarmentSettings, tailorKey, withConstruction, type GarmentRecord, type GarmentSettings } from './garment/settings';
 import { GarmentPanel } from './garmentPanel';
 import { FaceMotion } from './faceMotion';
@@ -106,7 +106,8 @@ import { decodeLink, GameFollow } from './gameSkin/link';
 import { GAME_REST_ATTRIBUTE, openingHole, openingHoleUniforms, patchOpeningHole, setOpeningHole, type OpeningHole } from './gameSkin/openingHole';
 import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
 import { coverageOf, fillByPiece, herPieces, mergePatch, mergeSeams, patchPasses, piecePixels, seamPasses, trianglesDrawn, type GameLayout, type PatchPass, type SeamPass } from './gameSkin/seams';
-import { composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights } from './gameSkin/dressedFile';
+import { composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights } from './gameSkin/dressedFile';
+import { cutMask, packPieces, unskin, weightsFromBinding, writeClothGlb } from './gameSkin/clothFile';
 import { fileStem } from './gameExport';
 import { strToU8, zipSync } from 'fflate';
 import { nippleField, NIPPLES, NIPPLES_FIELD } from './nippleShape';
@@ -2150,19 +2151,81 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       files[`${stem}-hair.glb`] = replaceGlbImages(hb, by, { ccbs: { ...extras.ccbs, hair: style.id, length: head.hair.length, colour: head.hair.colour } }, (json) => { setDefaultWeights(json, { [HAIR_LENGTH_MORPH]: 1 - head.hair.length }); });
       hairSaid = `${style.name.toLowerCase()}${head.hair.colour ? ` in ${head.hair.colour}` : ''}`;
     }
+    // the cloth tee, as it hangs on her now (gameSkin/clothFile.ts)
+    const tee = await teeGameFile(glb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth tee' } });
+    if (tee) files[`${stem}-tee.glb`] = tee.bytes;
     const missing = shapes.missing.filter((nm) => Math.abs(weights[nm] ?? 0) > 1e-4);
     files['README.txt'] = strToU8([
       `${who}, dressed for a game (Character Builder ${BUILD_INFO.version}, ${BUILD_INFO.commit}).`,
       '',
       `${stem}-${g.size}.glb: the ${g.size.toUpperCase()} game skin with what ${male ? 'he' : 'she'} wears drawn into its pictures (painted clothes, face, freckles, skin colour), on ${male ? 'his' : 'her'} skeleton, ${male ? 'his' : 'her'} shapes as set (its default morph weights, by name).`,
       style ? `${stem}-hair.glb: ${hairSaid}, on the same skeleton (its morph "${HAIR_LENGTH_MORPH}" set to ${(1 - head.hair.length).toFixed(2)}: 0 its longest).` : 'No hair.',
+      tee ? `${stem}-tee.glb: the cloth tee as it hangs on ${male ? 'him' : 'her'} when this was exported (${tee.said}), on the same skeleton, carried by ${male ? 'his' : 'her'} bones as the skin under it is: it does not swing as cloth, and it fits ${male ? 'his' : 'her'} shapes as set here (change them in the game and it stays as it is). Its edges are its picture's alpha (alpha mask, 0.5).` : 'No cloth tee.',
       '',
-      'Not in these files: cloth garments (the cloth tee, skirts), the opening, the build (HEIGHT & PROPORTIONS), the face\'s shapes, the pose.',
+      'Not in these files: skirts, the opening, the build (HEIGHT & PROPORTIONS), the face\'s shapes, the pose.',
       missing.length ? `Shapes the room laid that the file has not got: ${missing.join(', ')}.` : 'Every shape the room laid is in the file.',
       '',
     ].join('\n'));
     const ms = Math.round(performance.now() - t0);
-    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}; ${ms} ms` };
+    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}${tee ? `; the cloth tee (${tee.said})` : ''}; ${ms} ms` };
+  }
+  /** Where the tee's points went in its file's picture, laid on its geometry for its picture to be drawn (`bakeUV` by `uvName`). */
+  const GAME_CLOTH_UV = 'gameClothUv';
+  /**
+   * THE CLOTH TEE'S GAME FILE (gameSkin/clothFile.ts; Joshua, 2026-11-29, of the plan put to him: "Good to keep working").
+   * The tee as it is drawn now -- its drawn triangles, each point where it hangs (her drawn skin under it, her pose, her
+   * shapes) -- taken back to her bind pose through her bones as they stand now (`unskin`), each point carried by the bones
+   * of the spot of her skin it is bound to (`GarmentCloth.boundNow`, `weightsFromBinding`); its pattern's pieces laid in a
+   * picture of `size` (`packPieces`), its fabric drawn into it by its own program (`bakeUV`: its weave, its colour, a picture
+   * of his own on it), the pixels its cut leaves out see-through (`cutMask`), its roughness its fabric's mean; written on her
+   * skeleton's nodes as `container` (her game skin's file) has them, the inverse binds her skeleton's own. Null when no
+   * cloth tee is worn.
+   */
+  async function teeGameFile(container: Uint8Array, size: number, extras: Record<string, unknown>): Promise<{ bytes: Uint8Array; said: string; drawn: Float32Array; vertices: Int32Array } | null> {
+    const b = bodyOf(), sheet = teeSheetNow();
+    if (!garmentRoom || !b || !sheet || !sheet.index.length) return null;
+    const her = b.mesh, cloth = garmentRoom.cloth, m = cloth.mesh, geo = m.geometry, sewn = cloth.sewn, t0 = performance.now();
+    // its drawn points, in order of first use, and its triangles on them
+    const count = geo.getAttribute('position').count, used = new Int32Array(count).fill(-1), vertices: number[] = [];
+    const index = Uint32Array.from(sheet.index, (v) => { if (used[v] < 0) { used[v] = vertices.length; vertices.push(v); } return used[v]; });
+    const n = vertices.length, world = new Float32Array(n * 3), wnrm = new Float32Array(n * 3);
+    vertices.forEach((v, i) => { for (let c = 0; c < 3; c++) { world[i * 3 + c] = sheet.position[v * 3 + c]; wnrm[i * 3 + c] = sheet.normal[v * 3 + c]; } });
+    // its bones: her skin's under each particle, weighed by where on her triangle it is bound
+    const bound = cloth.boundNow, skel = her.skeleton, bones = skel.bones.length;
+    const J = packedOf(her.geometry.getAttribute('skinIndex') as THREE.BufferAttribute), W = packedOf(her.geometry.getAttribute('skinWeight') as THREE.BufferAttribute);
+    const { joints, weights } = weightsFromBinding(bound.tri, bound.bary, Uint32Array.from(vertices, (v) => sewn.vertexParticle[v]), J, W, bones);
+    // back to her bind pose: her bones as they stand now, each its world times its inverse bind
+    her.updateMatrixWorld(true);
+    const M = new Float32Array(bones * 16), mm = new THREE.Matrix4();
+    for (let k = 0; k < bones; k++) M.set(mm.multiplyMatrices(skel.bones[k].matrixWorld, skel.boneInverses[k]).elements, k * 16);
+    const back = unskin(world, wnrm, joints, weights, M);
+    // its picture: its pieces laid out, its fabric drawn into them, what its cut leaves out see-through
+    const laid = packPieces(sewn.uv, sewn.vertexPiece, sheet.index, size, Math.max(4, Math.round(size / 256)));
+    const uvAttr = new THREE.BufferAttribute(laid.uv, 2);
+    geo.setAttribute(GAME_CLOTH_UV, uvAttr);
+    let colour: Uint8Array, surface: Uint8Array;
+    try {
+      const gl = ctx.renderer.gl, tris = Uint32Array.from(sheet.index), at = { uvName: GAME_CLOTH_UV, triangles: tris, matrix: m.matrixWorld.clone(), dilate: Math.round((8 * size) / 1024) };
+      colour = bakeUV(gl, m, size, camera, { channel: 'albedo', ...at }).rgba;
+      surface = bakeUV(gl, m, size, camera, { channel: 'surface', ...at, dilate: 0 }).rgba;
+    } finally { geo.deleteAttribute(GAME_CLOTH_UV); }
+    const cutAt = geo.getAttribute(CUT_EDGE_ATTRIBUTE) as THREE.BufferAttribute | undefined;
+    const mask = cutMask(laid.uv, sheet.index, cutAt ? (cutAt.array as Float32Array) : null, size);
+    let rough = 0, kept = 0, away = 0;
+    for (let q = 0; q < mask.length; q++) {
+      colour[q * 4 + 3] = mask[q] === 2 ? 0 : 255;
+      if (mask[q] === 1 && surface[q * 4 + 3]) { rough += surface[q * 4 + 1]; kept++; } else if (mask[q] === 2) away++;
+    }
+    const picture = await encodePicture(colour, size, size, 'alpha');
+    const uv = new Float32Array(n * 2); vertices.forEach((v, i) => { uv[i * 2] = laid.uv[v * 2]; uv[i * 2 + 1] = laid.uv[v * 2 + 1]; });
+    const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
+    // (her skeleton's joints are the file's, in its order: told by their names)
+    const { json } = parseGlb(container), names: string[] = json.skins[0].joints.map((j: number) => json.nodes[j].name);
+    const off = names.findIndex((nm, k) => THREE.PropertyBinding.sanitizeNodeName(nm) !== skel.bones[k]?.name);
+    if (names.length !== bones || off >= 0) throw new Error(`her skeleton's bones are not the file's joints (${bones} and ${names.length}; at ${off}: ${skel.bones[off]?.name} and ${names[off]})`);
+    const bytes = writeClothGlb(container, { position: back.position, normal: back.normal, uv, joints, weights, index }, ibm, picture, { name: 'clothTee', roughness: kept ? rough / kept / 255 : 0.8, extras });
+    const said = `${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}; ${Math.round(performance.now() - t0)} ms`;
+    return { bytes, said, drawn: world, vertices: Int32Array.from(vertices) };
   }
   /** A picture's bytes as RGBA, top row first (as the file's own image is laid out), with no colour conversion. */
   async function decodePicture(bytes: Uint8Array, type: string): Promise<{ rgba: Uint8ClampedArray; width: number; height: number }> {
@@ -2172,13 +2235,17 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     x.drawImage(bmp, 0, 0); bmp.close();
     return { rgba: x.getImageData(0, 0, cv.width, cv.height).data, width: cv.width, height: cv.height };
   }
-  /** RGBA as a picture's bytes: 'lossy' as WebP (JPEG where a browser can not write WebP -- Safari), 'lossless' as PNG. */
-  async function encodePicture(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, how: 'lossy' | 'lossless'): Promise<{ bytes: Uint8Array; mimeType: 'image/png' | 'image/jpeg' | 'image/webp' }> {
+  /**
+   * RGBA as a picture's bytes: 'lossy' as WebP (JPEG where a browser can not write WebP -- Safari), 'lossless' as PNG,
+   * 'alpha' as WebP keeping its alpha (PNG where a browser can not write WebP: a JPEG has none).
+   */
+  async function encodePicture(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, how: 'lossy' | 'lossless' | 'alpha'): Promise<{ bytes: Uint8Array; mimeType: 'image/png' | 'image/jpeg' | 'image/webp' }> {
     const cv = document.createElement('canvas'); cv.width = width; cv.height = height;
     cv.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.length), width, height), 0, 0);
     const blob = async (type: string, q?: number) => new Promise<Blob | null>((ok) => cv.toBlob(ok, type, q));
     let b = how === 'lossless' ? await blob('image/png') : await blob('image/webp', 0.95);
     if (how === 'lossy' && b?.type !== 'image/webp') b = await blob('image/jpeg', 0.95);
+    if (how === 'alpha' && b?.type !== 'image/webp') b = await blob('image/png');
     if (!b) throw new Error('a picture could not be written');
     const mimeType = b.type === 'image/webp' ? 'image/webp' : b.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
     return { bytes: new Uint8Array(await b.arrayBuffer()), mimeType };
@@ -2373,14 +2440,15 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       mine.needsUpdate = true;
     }
   }
-  async function wearGameSkin(size: GameSkinSize | null): Promise<Record<string, unknown> | null> {
+  /** (`from`: a probe's, another file's path and name stem in place of the size's own, e.g. a candidate's) */
+  async function wearGameSkin(size: GameSkinSize | null, from?: string): Promise<Record<string, unknown> | null> {
     dropGameSkin();
     const request = gameSkinRequest;
     const b = bodyOf();
     // (hers on her approved body; his on the male base model: scripts/gameSkin/make.mts --body male)
     const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
     if (!size || !b || !(recovered || male)) return null;
-    const base = `models/game/${male ? 'male' : 'sarah'}-game-${size}`, t0 = performance.now();
+    const base = from ?? `models/game/${male ? 'male' : 'sarah'}-game-${size}`, t0 = performance.now();
     const [root, linkBytes, height, herUvBytes] = await Promise.all([
       assets.loadModel(`${base}.glb`, () => new THREE.Object3D()),
       fetch(assets.assetUrl(`${base}-link.bin`)).then((r) => (r.ok ? r.arrayBuffer() : null)),
@@ -12800,6 +12868,43 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         bodyControl: (key: string, value?: number) => { const k = key as Parameters<typeof setControl>[1]; if (value !== undefined) { body = setControl(body, k, value); applyLook(); applyMotion(); refresh(); } return body[k]; },
         // THE GAME SKIN in her place ('8k', '20k'), or her own again (null): Approval 1's pictures (gameSkin/)
         gameSkinHole: (on?: boolean | null, showGame?: boolean) => { if (on !== undefined) gameHoleForced = on; if (gameSkin && showGame !== undefined) gameSkin.mesh.visible = showGame; if (gameSkin) gameSkin.version = -1; return { forced: gameHoleForced, hole: gameSkin?.hole ?? null, on: gameHoleU.gameHoleOn.value }; },
+        // THE CLOTH TEE'S GAME FILE READ BACK AS A GAME READS IT: the file, and the game skin's, loaded by GLTFLoader on
+        // their own, their joints put as her bones stand now (by name), under her skeleton's place; each point skinned on
+        // the CPU against where the room draws it (millimetres: p50, p95, the most)
+        gameClothCheck: async () => {
+          const g = gameSkin, b = bodyOf();
+          if (!g || !b) return null;
+          const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id), base = `models/game/${male ? 'male' : 'sarah'}-game-${g.size}`;
+          const container = new Uint8Array(await (await fetch(assets.assetUrl(`${base}.glb`))).arrayBuffer());
+          const tee = await teeGameFile(container, g.dress?.size ?? 1024, {});
+          const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+          const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+          const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+          const her = b.mesh, byName = new Map(her.skeleton.bones.map((x) => [x.name, x] as const));
+          let top: THREE.Object3D = her.skeleton.bones[0]; while (top.parent && (top.parent as THREE.Bone).isBone) top = top.parent;
+          const armature = top.parent!;
+          const posed = async (bytes: Uint8Array) => {
+            const gl = await loader.parseAsync(bytes.slice().buffer, '');
+            let sk: THREE.SkinnedMesh | null = null;
+            gl.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !sk) sk = o as THREE.SkinnedMesh; const r = byName.get(o.name) ?? (o.name === armature.name ? armature : null); if (r) { o.position.copy(r.position); o.quaternion.copy(r.quaternion); o.scale.copy(r.scale); } });
+            gl.scene.matrixAutoUpdate = false; gl.scene.matrix.copy(armature.parent?.matrixWorld ?? new THREE.Matrix4());
+            gl.scene.updateMatrixWorld(true);
+            return sk as THREE.SkinnedMesh | null;
+          };
+          const mm = (a: number[]) => { a.sort((x, y) => x - y); const q = (f: number) => +a[Math.floor(f * (a.length - 1))].toFixed(2); return a.length ? { p50: q(0.5), p95: q(0.95), most: q(1) } : null; };
+          const v = new THREE.Vector3(), out: Record<string, unknown> = {};
+          if (tee) {
+            const sk = await posed(tee.bytes), d: number[] = [];
+            if (sk) { sk.skeleton.update(); for (let i = 0; i < tee.vertices.length; i++) { sk.getVertexPosition(i, v).applyMatrix4(sk.matrixWorld); d.push((Math.hypot(v.x - tee.drawn[i * 3], v.y - tee.drawn[i * 3 + 1], v.z - tee.drawn[i * 3 + 2]) / M) * 1000); } }
+            out.tee = { said: tee.said, bytes: tee.bytes.length, offMm: mm(d) };
+          }
+          { const sk = await posed(container), d: number[] = [], room = g.mesh;
+            room.updateMatrixWorld(true);
+            const w = new THREE.Vector3();
+            if (sk) { sk.skeleton.update(); const count = Math.min(sk.geometry.getAttribute('position').count, room.geometry.getAttribute('position').count); for (let i = 0; i < count; i += 3) { sk.getVertexPosition(i, v).applyMatrix4(sk.matrixWorld); room.getVertexPosition(i, w).applyMatrix4(room.matrixWorld); d.push((v.distanceTo(w) / M) * 1000); } }
+            out.gameSkin = { offMm: mm(d) }; }
+          return out;
+        },
         gameSkinExport: async () => { const r = await dressedGameFiles(); if (!r) return null; const b64 = (u: Uint8Array) => { let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(t); }; return { name: r.name, said: r.said, files: Object.fromEntries(Object.entries(r.files).map(([k, v]) => [k, b64(v)])) }; },
         // (a probe's) the game skin drawn with the pictures of a dressed file (base64 .glb) in place of its own and none of the dressing: what a game draws
         gameSkinWearFile: async (b64: string | null) => {
@@ -12816,7 +12921,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         gameSkinSeams: (on?: boolean) => { if (on !== undefined) { gameSeamsOn = on; if (gameSkin?.dress) gameSkin.dress.seen = ''; } const z = gameSkin?.dress?.seams; return { on: gameSeamsOn, passes: z?.passes.length ?? 0, copies: z?.copies ?? 0, patchPasses: z?.patches.length ?? 0, patched: z?.patched ?? 0, patchCopies: z ? z.patches.reduce((a, p) => a + p.pass.piece.length, 0) : 0, ms: z ? Math.round(z.ms) : 0, taken: gameSkin?.dress?.seamsTaken ?? 0 }; },
         gameSkinDress: (on?: boolean) => { if (on !== undefined) { gameDressOn = on; if (gameSkin?.dress) gameSkin.dress.seen = ''; } const d = gameSkin?.dress; return { on: gameDressOn, ready: !!d, drawn: !!d?.textures.length, size: d?.size ?? null, triangles: d ? d.triangles.length / 3 : 0, ms: d ? Math.round(d.ms) : 0 }; },
         gameSkinTurns: (on?: boolean) => { if (on !== undefined) { gameTurnsOn = on; if (gameSkin) { gameSkin.version = -1; gameSkin.facingSeen = '-'; } } return { on: gameTurnsOn, turns: !!gameSkin?.follow.link.turns }; },
-        gameSkin: (size?: GameSkinSize | null) => (size === undefined ? (gameSkin ? { size: gameSkin.size, points: gameSkin.follow.link.placeOf.length, hole: gameSkin.hole, holeOn: gameHoleU.gameHoleOn.value } : null) : wearGameSkin(size)),
+        gameSkin: (size?: GameSkinSize | null, from?: string) => (size === undefined ? (gameSkin ? { size: gameSkin.size, points: gameSkin.follow.link.placeOf.length, hole: gameSkin.hole, holeOn: gameHoleU.gameHoleOn.value } : null) : wearGameSkin(size, from)),
         // (a probe's) his groin's smoothing in SQUAT off or on
         maleHold: (on?: boolean, numbers?: Partial<typeof MALE_HOLD>) => { if (numbers && maleGroinMesh && measure) { const jt = measure.joints, root = model ?? maleGroinMesh, tr = restOfMesh(maleGroinMesh, root); maleHip = createHipTurn(maleGroinMesh, [jt.hipL, jt.hipR], [jt.hipL, jt.hipR, jt.kneeL, jt.kneeR], tr, { perMetre: 1 / new THREE.Vector3().setFromMatrixScale(tr).x, hold: { ...MALE_HOLD, ...numbers } }); maleGroinFor = '-'; } if (on !== undefined && on !== maleHoldOn) { maleHoldOn = on; maleGroinFor = '-'; } if (numbers?.full !== undefined) { maleHoldFull = numbers.full; maleGroinFor = '-'; } return { on: maleHoldOn, here: maleHeld(), stats: maleHip?.stats ?? null }; },
         // (MALE_BELLY_CARRY switched, and how much of it is laid now)
