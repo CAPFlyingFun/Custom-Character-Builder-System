@@ -2753,7 +2753,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   past (an adult outie is mostly a small umbilical hernia: Cleveland Clinic). KEPT WITH HIS BODY since 2026-11-30
   (`SavedBody.maleNavel`, 0.5 or 1; an innie, hers and a save from before keep none: `maleNavelOf`; the game export's
   `body.navelOut`). A FAULT FOUND ON THE WAY: the book kept it and its reader (`sanitizeBook`'s `readBody`) dropped it --
-  loaded, he was an innie; `navelKept` now (`tests/characterSaves.test.ts`, through an export and back).
+  loaded, he was an innie; `navelKept` now (`tests/characterSaves.test.ts`, through an export and back). MEASURED in the
+  room 2026-11-30 (software renderer, 1x): him at OUTIE saved, the page loaded again (she opens), his card pressed -- NAVEL ·
+  OUTIE, pictured; the load report 'late' at 90 s (waiting for his hair alone), then 'done', ok, at 339 s (his crew cut on:
+  his body file, its first compile and his hair across bodies; the other way, 96.6 s; a phone NOT MEASURED).
 - **THE ONE SKELETON IN HIM** (her `sarah-skeleton.glb`, laid by `skeletonInV2.ts` through `bodyName`), HIS RIB CAGE SIZED TO
   HIM (`trunkShape`, `MALE_TRUNK_SHAPE_OF`): MEASURED with hers as laid, his breastbone 5 to 8 cm behind his skin and her ribs
   2.5 to 4.5 cm inside his sides; deepened 1.35 from the back of the ribs and widened 1.07 over his chest, his breastbone is 1 to
