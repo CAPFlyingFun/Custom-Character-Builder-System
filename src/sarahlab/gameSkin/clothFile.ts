@@ -159,6 +159,56 @@ export function cutMask(uv: ArrayLike<number>, index: ArrayLike<number>, cut: Ar
   return out;
 }
 
+/**
+ * A SKIRT'S PICTURE LAYOUT: its sheet is rows round her (`cols` points a row, the last column joined to the first), so u
+ * is round her and v down it (0 its ring, 1 its hem), laid out within `margin` of the picture's edges. The join is put at
+ * the BACK of her (`seamAt`, a column: half-way round from her front, where its columns begin) and the points of the
+ * column there are copied, so no triangle runs across the picture: `source` gives each point of the layout the sheet's
+ * point it is, and `index` its triangles on them.
+ */
+export function gridLayout(rows: number, cols: number, triangles: ArrayLike<number>, margin = 0.01, seamAt = Math.floor(cols / 2)): { uv: Float32Array; index: Uint32Array; source: Uint32Array } {
+  const n = rows * cols, source: number[] = Array.from({ length: n }, (_, i) => i), u: number[] = [], v: number[] = [];
+  const span = 1 - 2 * margin;
+  for (let p = 0; p < n; p++) { const r = Math.floor(p / cols), c = p % cols; u.push(((c - seamAt + cols) % cols) / cols); v.push(rows > 1 ? r / (rows - 1) : 0); }
+  const copy = new Map<number, number>();
+  const index = new Uint32Array(triangles.length);
+  for (let t = 0; t < triangles.length; t += 3) {
+    const k = [triangles[t], triangles[t + 1], triangles[t + 2]], us = k.map((p) => u[p]);
+    const wraps = Math.max(...us) - Math.min(...us) > 0.5;
+    for (let j = 0; j < 3; j++) {
+      let p = k[j];
+      if (wraps && us[j] < 0.5) {
+        let q = copy.get(p);
+        if (q === undefined) { q = source.length; source.push(p); u.push(u[p] + 1); v.push(v[p]); copy.set(p, q); }
+        p = q;
+      }
+      index[t + j] = p;
+    }
+  }
+  const uv = new Float32Array(source.length * 2);
+  for (let p = 0; p < source.length; p++) { uv[p * 2] = margin + u[p] * span; uv[p * 2 + 1] = margin + v[p] * span; }
+  return { uv, index, source: Uint32Array.from(source) };
+}
+
+/**
+ * A HANGING GARMENT'S BONES EASED TOWARD ITS TOP'S (a skirt: GAME TUNING). Its points bound to the skin nearest them take
+ * her thighs' bones down its length, and in a game a skirt so carried is pulled apart between her legs as she strides;
+ * each point's weights are eased toward those of the point at the top of its column (her hips', her belly's), by
+ * `share(row)`: its own at the top, `atHem` of the way there at its hem. Weights a point, four bones, summing to 1.
+ */
+export function easeToTop(joints: Uint16Array, weights: Float32Array, rows: number, cols: number, atHem: number): { joints: Uint16Array; weights: Float32Array } {
+  const n = rows * cols, J = new Uint16Array(n * 4), W = new Float32Array(n * 4), sum = new Map<number, number>();
+  for (let p = 0; p < n; p++) {
+    const r = Math.floor(p / cols), c = p % cols, t = rows > 1 ? (r / (rows - 1)) * atHem : 0;
+    sum.clear();
+    for (let k = 0; k < 4; k++) { const w = weights[p * 4 + k] * (1 - t); if (w > 0) sum.set(joints[p * 4 + k], (sum.get(joints[p * 4 + k]) ?? 0) + w); }
+    for (let k = 0; k < 4; k++) { const w = weights[c * 4 + k] * t; if (w > 0) sum.set(joints[c * 4 + k], (sum.get(joints[c * 4 + k]) ?? 0) + w); }
+    const top = [...sum].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4), total = top.reduce((a, e) => a + e[1], 0) || 1;
+    for (let k = 0; k < 4; k++) { J[p * 4 + k] = top[k]?.[0] ?? 0; W[p * 4 + k] = (top[k]?.[1] ?? 0) / total; }
+  }
+  return { joints: J, weights: W };
+}
+
 /** The garment's mesh as the file holds it: her bind pose, her geometry's units. */
 export interface ClothMesh {
   readonly position: Float32Array;

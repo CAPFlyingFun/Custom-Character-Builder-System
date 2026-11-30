@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cutMask, packPieces, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
+import { cutMask, easeToTop, gridLayout, packPieces, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
 import { parseGlb } from '../src/sarahlab/gameSkin/dressedFile';
 
 describe('a cloth garment\'s game file', () => {
@@ -104,5 +104,29 @@ describe('a cloth garment\'s game file', () => {
     for (const v of json.bufferViews) expect(v.byteOffset % 4).toBe(0);
     // none of the container's compression is claimed
     expect(JSON.stringify(json)).not.toContain('meshopt');
+  });
+
+  it('lays a skirt round her in one piece, its join at her back, no triangle across the picture', () => {
+    const rows = 4, cols = 8, tris: number[] = [];
+    for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols; c++) { const d = (c + 1) % cols, a = r * cols + c, b = r * cols + d; tris.push(a, a + cols, b, b, a + cols, b + cols); }
+    const { uv, index, source } = gridLayout(rows, cols, tris, 0.01);
+    expect(source.length).toBe(rows * cols + rows); // one column copied
+    for (let t = 0; t < index.length; t += 3) { const us = [0, 1, 2].map((j) => uv[index[t + j] * 2]); expect(Math.max(...us) - Math.min(...us)).toBeLessThan(0.2); }
+    // its front (column 0) is the middle of the picture; its back (column 4) at the edges
+    expect(uv[0]).toBeCloseTo(0.01 + 0.5 * 0.98, 6);
+    expect(uv[4 * 2]).toBeCloseTo(0.01, 6);
+    // ring at v 0, hem at v 1
+    expect(uv[1]).toBeCloseTo(0.01, 6); expect(uv[(3 * cols) * 2 + 1]).toBeCloseTo(0.99, 6);
+    // each copy is the sheet's point it stands for
+    for (let p = rows * cols; p < source.length; p++) expect(source[p] % cols).toBe(4);
+  });
+
+  it('eases a skirt\'s bones toward its top\'s down its length', () => {
+    // two rows of one column: its top all bone 1 (her hips), its hem all bone 7 (her thigh)
+    const J = Uint16Array.from([1, 0, 0, 0, 7, 0, 0, 0]), W = Float32Array.from([1, 0, 0, 0, 1, 0, 0, 0]);
+    const e = easeToTop(J, W, 2, 1, 0.6);
+    expect([...e.joints.slice(0, 4)]).toEqual([1, 0, 0, 0]); expect(e.weights[0]).toBeCloseTo(1);
+    const w = new Map<number, number>(); for (let k = 0; k < 4; k++) if (e.weights[4 + k]) w.set(e.joints[4 + k], e.weights[4 + k]);
+    expect(w.get(1)).toBeCloseTo(0.6); expect(w.get(7)).toBeCloseTo(0.4);
   });
 });

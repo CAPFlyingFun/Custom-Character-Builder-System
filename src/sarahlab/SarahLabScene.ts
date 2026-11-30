@@ -107,7 +107,7 @@ import { GAME_REST_ATTRIBUTE, openingHole, openingHoleUniforms, patchOpeningHole
 import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
 import { coverageOf, fillByPiece, herPieces, mergePatch, mergeSeams, patchPasses, piecePixels, seamPasses, trianglesDrawn, type GameLayout, type PatchPass, type SeamPass } from './gameSkin/seams';
 import { composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights } from './gameSkin/dressedFile';
-import { cutMask, packPieces, unskin, weightsFromBinding, writeClothGlb } from './gameSkin/clothFile';
+import { cutMask, easeToTop, gridLayout, packPieces, unskin, weightsFromBinding, writeClothGlb } from './gameSkin/clothFile';
 import { fileStem } from './gameExport';
 import { strToU8, zipSync } from 'fflate';
 import { nippleField, NIPPLES, NIPPLES_FIELD } from './nippleShape';
@@ -2154,6 +2154,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // the cloth tee, as it hangs on her now (gameSkin/clothFile.ts)
     const tee = await teeGameFile(glb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth tee' } });
     if (tee) files[`${stem}-tee.glb`] = tee.bytes;
+    const skirt = await skirtGameFile(glb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth skirt' } });
+    if (skirt) files[`${stem}-skirt.glb`] = skirt.bytes;
     const missing = shapes.missing.filter((nm) => Math.abs(weights[nm] ?? 0) > 1e-4);
     files['README.txt'] = strToU8([
       `${who}, dressed for a game (Character Builder ${BUILD_INFO.version}, ${BUILD_INFO.commit}).`,
@@ -2161,13 +2163,14 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       `${stem}-${g.size}.glb: the ${g.size.toUpperCase()} game skin with what ${male ? 'he' : 'she'} wears drawn into its pictures (painted clothes, face, freckles, skin colour), on ${male ? 'his' : 'her'} skeleton, ${male ? 'his' : 'her'} shapes as set (its default morph weights, by name).`,
       style ? `${stem}-hair.glb: ${hairSaid}, on the same skeleton (its morph "${HAIR_LENGTH_MORPH}" set to ${(1 - head.hair.length).toFixed(2)}: 0 its longest).` : 'No hair.',
       tee ? `${stem}-tee.glb: the cloth tee as it hangs on ${male ? 'him' : 'her'} when this was exported (${tee.said}), on the same skeleton, carried by ${male ? 'his' : 'her'} bones as the skin under it is: it does not swing as cloth, and it fits ${male ? 'his' : 'her'} shapes as set here (change them in the game and it stays as it is). Its edges are its picture's alpha (alpha mask, 0.5).` : 'No cloth tee.',
+      skirt ? `${stem}-skirt.glb: the skirt as it hangs when this was exported (${skirt.said}), on the same skeleton: carried by the bones of the skin under it, eased toward ${male ? 'his' : 'her'} hips' down its length (its hem half and half), so it does not swing as cloth and ${male ? 'his' : 'her'} legs may pass through a long one in a stride.` : 'No skirt.',
       '',
-      'Not in these files: skirts, the opening, the build (HEIGHT & PROPORTIONS), the face\'s shapes, the pose.',
+      'Not in these files: the opening, the build (HEIGHT & PROPORTIONS), the face\'s shapes, the pose.',
       missing.length ? `Shapes the room laid that the file has not got: ${missing.join(', ')}.` : 'Every shape the room laid is in the file.',
       '',
     ].join('\n'));
     const ms = Math.round(performance.now() - t0);
-    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}${tee ? `; the cloth tee (${tee.said})` : ''}; ${ms} ms` };
+    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}${tee ? `; the cloth tee (${tee.said})` : ''}${skirt ? `; the skirt (${skirt.said})` : ''}; ${ms} ms` };
   }
   /** Where the tee's points went in its file's picture, laid on its geometry for its picture to be drawn (`bakeUV` by `uvName`). */
   const GAME_CLOTH_UV = 'gameClothUv';
@@ -2226,6 +2229,68 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const bytes = writeClothGlb(container, { position: back.position, normal: back.normal, uv, joints, weights, index }, ibm, picture, { name: 'clothTee', roughness: kept ? rough / kept / 255 : 0.8, extras });
     const said = `${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(vertices) };
+  }
+  /**
+   * A SKIRT'S BONES IN A GAME (GAME TUNING): each point of its sheet is carried by the bones of the spot of her skin it is
+   * bound to, eased toward its column's top's down its length (`easeToTop`): its hem half its own and half her hips'. Its
+   * own alone, a long skirt follows each thigh and in a game is pulled apart between her legs in a stride; all its top's,
+   * it hangs as a bell her legs pass through.
+   */
+  const SKIRT_GAME = Object.freeze({ hemToTop: 0.5 });
+  /**
+   * THE SKIRT'S GAME FILE, as the tee's (`teeGameFile`): its sheet as it is drawn now, rows round her, laid out in a
+   * picture of `size` round her and down it (`gridLayout`: its join at her back), its fabric drawn into it, taken back to her
+   * bind pose through the bones of her skin it is bound to (`ClothSkirt.shownBinding`), eased toward her hips' down its
+   * length (`SKIRT_GAME`). Null when no skirt is worn.
+   */
+  async function skirtGameFile(container: Uint8Array, size: number, extras: Record<string, unknown>): Promise<{ bytes: Uint8Array; said: string; drawn: Float32Array; vertices: Int32Array } | null> {
+    const b = bodyOf(), s = skirtRoom, shown = s?.shown;
+    if (!s || !b || !shown || skirtProbe) return null;
+    const her = b.mesh, d = s.draft, m = s.mesh, geo = m.geometry, t0 = performance.now();
+    m.updateMatrixWorld(true);
+    const lay = gridLayout(d.rows, d.columns, d.triangles, Math.max(4, Math.round(size / 256)) / size), n = lay.source.length;
+    const N = geo.getAttribute('normal') as THREE.BufferAttribute, nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), v = new THREE.Vector3();
+    const world = new Float32Array(n * 3), wnrm = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const p = lay.source[i];
+      v.set(shown[p * 3], shown[p * 3 + 1], shown[p * 3 + 2]).applyMatrix4(m.matrixWorld).toArray(world, i * 3);
+      v.fromBufferAttribute(N, p).applyMatrix3(nm).normalize().toArray(wnrm, i * 3);
+    }
+    // its bones: her skin's under each point, eased toward its column's top's
+    const skel = her.skeleton, bones = skel.bones.length;
+    const J = packedOf(her.geometry.getAttribute('skinIndex') as THREE.BufferAttribute), W = packedOf(her.geometry.getAttribute('skinWeight') as THREE.BufferAttribute);
+    const own = weightsFromBinding(s.shownBinding.tri.subarray(0, d.count * 3), s.shownBinding.bary.subarray(0, d.count * 3), Uint32Array.from({ length: d.count }, (_, i) => i), J, W, bones);
+    const eased = easeToTop(own.joints, own.weights, d.rows, d.columns, SKIRT_GAME.hemToTop);
+    const joints = new Uint16Array(n * 4), weights = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { const p = lay.source[i]; joints.set(eased.joints.subarray(p * 4, p * 4 + 4), i * 4); weights.set(eased.weights.subarray(p * 4, p * 4 + 4), i * 4); }
+    her.updateMatrixWorld(true);
+    const M = new Float32Array(bones * 16), mm = new THREE.Matrix4();
+    for (let k = 0; k < bones; k++) M.set(mm.multiplyMatrices(skel.bones[k].matrixWorld, skel.boneInverses[k]).elements, k * 16);
+    const back = unskin(world, wnrm, joints, weights, M);
+    // its picture: its fabric drawn by its own program on a copy of its sheet laid out round her (the join's column twice)
+    const copy = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(geo.attributes) as [string, THREE.BufferAttribute][]) {
+      const k = a.itemSize, out = new Float32Array(n * k);
+      for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) out[i * k + c] = a.array[lay.source[i] * k + c] as number;
+      copy.setAttribute(name, new THREE.BufferAttribute(out, k));
+    }
+    copy.setAttribute(GAME_CLOTH_UV, new THREE.BufferAttribute(lay.uv, 2));
+    copy.setIndex(new THREE.BufferAttribute(lay.index, 1));
+    const flat = new THREE.Mesh(copy, m.material);
+    let colour: Uint8Array, surface: Uint8Array;
+    try {
+      const gl = ctx.renderer.gl, at = { uvName: GAME_CLOTH_UV, triangles: lay.index, matrix: m.matrixWorld.clone(), dilate: Math.round((8 * size) / 1024) };
+      colour = bakeUV(gl, flat, size, camera, { channel: 'albedo', ...at }).rgba;
+      surface = bakeUV(gl, flat, size, camera, { channel: 'surface', ...at, dilate: 0 }).rgba;
+    } finally { copy.dispose(); }
+    const mask = cutMask(lay.uv, lay.index, null, size);
+    let rough = 0, kept = 0;
+    for (let q = 0; q < mask.length; q++) { colour[q * 4 + 3] = 255; if (mask[q] === 1 && surface[q * 4 + 3]) { rough += surface[q * 4 + 1]; kept++; } }
+    const picture = await encodePicture(colour, size, size, 'alpha');
+    const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
+    const bytes = writeClothGlb(container, { position: back.position, normal: back.normal, uv: lay.uv, joints, weights, index: lay.index }, ibm, picture, { name: 'clothSkirt', roughness: kept ? rough / kept / 255 : 0.8, extras });
+    const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px; ${Math.round(performance.now() - t0)} ms`;
+    return { bytes, said, drawn: world, vertices: Int32Array.from(lay.source) };
   }
   /** A picture's bytes as RGBA, top row first (as the file's own image is laid out), with no colour conversion. */
   async function decodePicture(bytes: Uint8Array, type: string): Promise<{ rgba: Uint8ClampedArray; width: number; height: number }> {
@@ -12893,10 +12958,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           };
           const mm = (a: number[]) => { a.sort((x, y) => x - y); const q = (f: number) => +a[Math.floor(f * (a.length - 1))].toFixed(2); return a.length ? { p50: q(0.5), p95: q(0.95), most: q(1) } : null; };
           const v = new THREE.Vector3(), out: Record<string, unknown> = {};
-          if (tee) {
-            const sk = await posed(tee.bytes), d: number[] = [];
-            if (sk) { sk.skeleton.update(); for (let i = 0; i < tee.vertices.length; i++) { sk.getVertexPosition(i, v).applyMatrix4(sk.matrixWorld); d.push((Math.hypot(v.x - tee.drawn[i * 3], v.y - tee.drawn[i * 3 + 1], v.z - tee.drawn[i * 3 + 2]) / M) * 1000); } }
-            out.tee = { said: tee.said, bytes: tee.bytes.length, offMm: mm(d) };
+          const skirt = await skirtGameFile(container, g.dress?.size ?? 1024, {});
+          for (const [name, f] of [['tee', tee], ['skirt', skirt]] as const) {
+            if (!f) continue;
+            const sk = await posed(f.bytes), d: number[] = [];
+            if (sk) { sk.skeleton.update(); for (let i = 0; i < f.vertices.length; i++) { sk.getVertexPosition(i, v).applyMatrix4(sk.matrixWorld); d.push((Math.hypot(v.x - f.drawn[i * 3], v.y - f.drawn[i * 3 + 1], v.z - f.drawn[i * 3 + 2]) / M) * 1000); } }
+            out[name] = { said: f.said, bytes: f.bytes.length, offMm: mm(d) };
           }
           { const sk = await posed(container), d: number[] = [], room = g.mesh;
             room.updateMatrixWorld(true);
