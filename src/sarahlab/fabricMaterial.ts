@@ -83,7 +83,7 @@ export interface FabricLayer {
    * `setFabricLow` lays her own measures for it on the material. A material is given this code the first time one of
    * its layers is a drawn bottom (it is compiled again once); until then its program is exactly as it was.
    */
-  readonly low?: { readonly waist: readonly [number, number, number, number] | null; readonly end: number | null; readonly start: number | null; readonly open?: readonly [number, number, number] | null; readonly band: readonly [number, number, number]; readonly shade: number; readonly hinge?: number | null; readonly edging?: { readonly colour: readonly [number, number, number]; readonly knit: number } | null } | null;
+  readonly low?: { readonly waist: readonly [number, number, number, number] | null; readonly end: number | null; readonly start: number | null; readonly open?: readonly [number, number, number] | null; readonly gusset?: number; readonly band: readonly [number, number, number]; readonly shade: number; readonly hinge?: number | null; readonly edging?: { readonly colour: readonly [number, number, number]; readonly knit: number } | null } | null;
 }
 
 type V4 = readonly [number, number, number, number];
@@ -115,6 +115,8 @@ export interface FabricLow {
   readonly legL: readonly [V4, V4, V4]; readonly legR: readonly [V4, V4, V4];
   /** each leg's two planes round its thigh at rest (`bottomCut.legSides`): a leg opening shaped round the thigh is read by them at a pixel's rest place */
   readonly sideL?: readonly [V4, V4]; readonly sideR?: readonly [V4, V4];
+  /** a gusset's numbers (`bottomCut.gussetUniform`) */
+  readonly gusset?: V4;
   readonly seam: readonly [number, number];
 }
 /**
@@ -589,7 +591,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
           return vec4(place.x - fabricCutLimb.x, place.y, 1.0, max(length(fwidth(place)), 1e-7) * 0.75);
         }`] : []),
       // a drawn bottom: her measures, each layer's own cut, and the functions (bottomCut.ts `lowGlsl`)
-      ...(masked && entry.low ? ['varying vec4 vFabricLow;', 'uniform vec4 fabricLowAxis;', 'uniform vec4 fabricLowSpineA;', 'uniform vec4 fabricLowSpineB;', 'uniform float fabricLowFloor;', 'uniform vec4 fabricLowStay;', `uniform float fabricLowCrease[${CREASE_STEPS}];`, 'uniform vec4 fabricLowTurn;', `uniform vec4 fabricLowInner[${(BAND_STEPS / 4) * layers}];`, 'uniform vec4 fabricLowMoonK;', 'uniform vec4 fabricLowFrontK;', 'uniform vec4 fabricLowFoldK;', 'uniform float fabricLowFoldT[16];', 'uniform float fabricLowFoldS[16];', 'uniform vec4 fabricLowSideL[2];', 'uniform vec4 fabricLowSideR[2];', `uniform vec4 fabricLowMoon[${((2 * MOON_STEPS) / 4) * layers}];`,
+      ...(masked && entry.low ? ['varying vec4 vFabricLow;', 'uniform vec4 fabricLowAxis;', 'uniform vec4 fabricLowSpineA;', 'uniform vec4 fabricLowSpineB;', 'uniform float fabricLowFloor;', 'uniform vec4 fabricLowStay;', `uniform float fabricLowCrease[${CREASE_STEPS}];`, 'uniform vec4 fabricLowTurn;', `uniform vec4 fabricLowInner[${(BAND_STEPS / 4) * layers}];`, 'uniform vec4 fabricLowMoonK;', 'uniform vec4 fabricLowFrontK;', 'uniform vec4 fabricLowFoldK;', 'uniform float fabricLowFoldT[16];', 'uniform float fabricLowFoldS[16];', 'uniform vec4 fabricLowSideL[2];', 'uniform vec4 fabricLowSideR[2];', 'uniform vec4 fabricLowGusset;', `uniform vec4 fabricLowMoon[${((2 * MOON_STEPS) / 4) * layers}];`,
         ...idx.flatMap((i) => [`uniform float fabricLowOn${i};`, `uniform vec4 fabricLowWaist${i};`, `uniform vec4 fabricLowLeg${i};`, `uniform vec4 fabricLowBand${i};`, `uniform vec4 fabricLowSwing${i};`, `uniform float fabricLowInnerOn${i};`, `uniform vec4 fabricLowMoonW${i};`, `uniform vec4 fabricLowFront${i};`, `uniform vec4 fabricLowOpen${i};`]), lowGlsl()] : []),
       ...idx.flatMap((i) => [`uniform float fabricOn${i};`, `uniform sampler2D fabricMap${i};`, `uniform float fabricTile${i};`, `uniform float fabricOpacity${i};`, `uniform float fabricRough${i};`]),
       shader.fragmentShader,
@@ -676,7 +678,7 @@ export function setFabricLayer(mesh: THREE.Mesh, material: THREE.Material, index
         const swung = uniforms[`fabricLowSwing${index}`].value as THREE.Vector4, hinge = w.waist ? w.hinge ?? null : null;
         if (hinge === null) { swung.set(0, 1, 0, 0); uniforms[`fabricLowInnerOn${index}`].value = 0; (uniforms[`fabricLowMoonW${index}`].value as THREE.Vector4).set(0, 0, 0, 0); } else swung.x = hinge;
         (uniforms[`fabricLowLeg${index}`].value as THREE.Vector4).set(w.end ?? LOW_CUT.far, w.start ?? -LOW_CUT.far, w.waist ? 1 : 0, 0);
-        { const o = w.end !== null ? w.open ?? null : null; (uniforms[`fabricLowOpen${index}`].value as THREE.Vector4).set(o ? o[0] : 0, o ? o[1] : 0, o ? o[2] : 0, o ? 1 : 0); }
+        { const o = w.end !== null ? w.open ?? null : null; (uniforms[`fabricLowOpen${index}`].value as THREE.Vector4).set(o ? o[0] : 0, o ? o[1] : 0, o ? o[2] : 0, o ? w.gusset ?? 0 : 0); }
         (uniforms[`fabricLowBand${index}`].value as THREE.Vector4).set(w.band[0], w.band[1], w.band[2], w.shade);
         const e = w.edging ?? null;
         (uniforms[`fabricCutEdge${index}`].value as THREE.Vector4).set(e ? e.colour[0] : 0, e ? e.colour[1] : 0, e ? e.colour[2] : 0, e ? Math.max(0, e.knit) : -1);
@@ -732,7 +734,7 @@ function withLow(material: THREE.Material): void {
     fabricLowStay: { value: new THREE.Vector4(1, LOW_CUT.far, 0, 1) }, fabricLowCrease: { value: new Float32Array(CREASE_STEPS).fill(-LOW_CUT.far) },
     fabricLowTurn: { value: v4() }, fabricLowInner: { value: new Float32Array(BAND_STEPS * p.layers) }, fabricLowMoonK: { value: v4() }, fabricLowFrontK: { value: v4() }, fabricLowFoldK: { value: v4() }, fabricLowFoldT: { value: new Float32Array(16) }, fabricLowFoldS: { value: new Float32Array(16).fill(1) }, fabricLowMoon: { value: new Float32Array(2 * MOON_STEPS * p.layers) },
     fabricLowLegL: { value: [v4(), v4(), v4()] }, fabricLowLegR: { value: [v4(), v4(), v4()] },
-    fabricLowSideL: { value: [v4(), v4()] }, fabricLowSideR: { value: [v4(), v4()] },
+    fabricLowSideL: { value: [v4(), v4()] }, fabricLowSideR: { value: [v4(), v4()] }, fabricLowGusset: { value: v4() },
   });
   for (let i = 0; i < p.layers; i++) {
     p.uniforms[`fabricLowOn${i}`] = { value: 0 };
@@ -773,6 +775,7 @@ export function setFabricLow(material: THREE.Material, low: FabricLow | null): v
   (u.fabricLowLegL.value as THREE.Vector4[])[2].fromArray(low.legL[2]);
   (u.fabricLowLegR.value as THREE.Vector4[])[2].fromArray(low.legR[2]);
   if (low.sideL && low.sideR) setFabricLowSides(material, low.sideL, low.sideR);
+  if (low.gusset) (u.fabricLowGusset.value as THREE.Vector4).fromArray(low.gusset);
   (u.fabricCutSeam.value as THREE.Vector2).fromArray(low.seam);
 }
 /**

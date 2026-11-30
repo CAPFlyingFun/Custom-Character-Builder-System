@@ -39,7 +39,7 @@ import {
   type FabricPick, type FabricSet, type OutfitConfig, type PaintTool,
 } from './fabricLibrary';
 import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricCutWorn, fabricFieldWorn, fabricLowWorn, fabricSlip, fieldCells, setArmSkin, setDetailKeep, setFabricCut, setFabricCutArms, setFabricCutChest, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowMoon, setFabricLowSwing, setHang, setRegionOverlay, setUnder, type FabricCut, type FabricLayer, type FabricLow } from './fabricMaterial';
-import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, legBlend, legPlanes, legSides, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec } from './bottomCut';
+import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, gussetUniform, legBlend, legPlanes, legSides, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec } from './bottomCut';
 import { makePulledSlip, pulledSlipDriver, type PulledDriver } from './pulledSlip';
 import { MOTION_SHAPES } from './levelLine';
 import { ARMSCYE, CHEST_CUTOUT, NECK_RANGE, TOP_CUT, type CutoutParams, type CutoutShape, TOP_OUTLINES, cutPicture, hasNoHem, isCatsuit, isCutTop, isOnePiece, sleevePlane, takesTurtleneck, topFrame, type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind } from './topCut';
@@ -1031,12 +1031,12 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     return frame ? lowSpec(params, frame) : null;
   }
   /** A drawn bottom's layer beside its fabric: its waistband (and its hoop's hinge, an under-belly one's), its legs' ends, its bands and its EDGING. */
-  const lowLayerOf = (spec: LowSpec, c: FabricChoice): NonNullable<FabricLayer['low']> => ({ waist: spec.waist, end: spec.end, start: spec.start, open: spec.open, band: [spec.bands.waist, spec.bands.leg, spec.bands.top], shade: BAND_SHADE, hinge: spec.hinge ? spec.hinge[0] : null, edging: edgingOf(c) });
+  const lowLayerOf = (spec: LowSpec, c: FabricChoice): NonNullable<FabricLayer['low']> => ({ waist: spec.waist, end: spec.end, start: spec.start, open: spec.open, gusset: spec.gusset, band: [spec.bands.waist, spec.bands.leg, spec.bands.top], shade: BAND_SHADE, hinge: spec.hinge ? spec.hinge[0] : null, edging: edgingOf(c) });
   /** Her measures as her skin's material reads them for a drawn bottom (`fabricMaterial.FabricLow`), her legs' cuts as they are at rest. */
   function fabricLowOf(frame: LowFrame): FabricLow {
     const U = frame.unitsPerMetre, S = frame.spine, leg = (l: LowLeg) => { const p = legPlanes(l); return [p.thigh, p.shin, legBlend(l, U)] as const; };
     const T = frame.stay;
-    return { axis: [frame.mid, frame.facing, frame.seam, LOW_CUT.range * U], spineA: [S[0][0], S[0][1], S[1][0], S[1][1]], spineB: [S[2][0], S[2][1], S[3][0], S[3][1]], floor: frame.floor, stay: [T.wide, 0, 0, T.round], crease: frame.crease, moon: [LOW_CUT.moonBlend * U, LOW_CUT.moonBack * U, LOW_CUT.moonOn * U, 0], front: [LOW_CUT.foldIn * U, LOW_CUT.foldOut * U, LOW_CUT.foldFrom * U, LOW_CUT.foldTo * U], fold: [0.01 * U, frame.hipY, LOW_CUT.foldDepth * U, LOW_CUT.foldCurve / U], foldLine: FOLD_LINE.map((y) => y * U), legL: leg(frame.legs[0]), legR: leg(frame.legs[1]), sideL: legSides(frame.legs[0], frame), sideR: legSides(frame.legs[1], frame), seam: [CUT_SEAM.dark, CUT_SEAM.halfWidth * U] };
+    return { axis: [frame.mid, frame.facing, frame.seam, LOW_CUT.range * U], spineA: [S[0][0], S[0][1], S[1][0], S[1][1]], spineB: [S[2][0], S[2][1], S[3][0], S[3][1]], floor: frame.floor, stay: [T.wide, 0, 0, T.round], crease: frame.crease, moon: [LOW_CUT.moonBlend * U, LOW_CUT.moonBack * U, LOW_CUT.moonOn * U, 0], front: [LOW_CUT.foldIn * U, LOW_CUT.foldOut * U, LOW_CUT.foldFrom * U, LOW_CUT.foldTo * U], fold: [0.01 * U, frame.hipY, LOW_CUT.foldDepth * U, LOW_CUT.foldCurve / U], foldLine: FOLD_LINE.map((y) => y * U), legL: leg(frame.legs[0]), legR: leg(frame.legs[1]), sideL: legSides(frame.legs[0], frame), sideR: legSides(frame.legs[1], frame), gusset: gussetUniform(frame), seam: [CUT_SEAM.dark, CUT_SEAM.halfWidth * U] };
   }
   /** A template's drawn cut on her (`paintTemplates.templateCut`), kept by what it is cut to; null for any other template. */
   function cutOf(params: CoverageParams | null | undefined): WornCut | null {

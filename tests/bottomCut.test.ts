@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  BAND_STEPS, CREASE_STEPS, FOLD_HIP, FOLD_LINE, LOW_BANDS, LOW_CUT, aheadOf, foldAt, foldEase, foldLift, foldNear, foldOf, foldShares, foldStretch, foldStretchAt, isDrawnBottom, legAlong, legBlend, legMeasure, legOf, legOpenAt, legOpenOf, legPlanes, legSides, legShareOf, limbSkin, lowAt, lowFrame, lowGlsl, lowSpec, planeAt, planeFront, roomAt, planeShare, roundAt, spineDepth, stayAt, swingOf,  waistAt, waistBanded,  waistLine,
+  BAND_STEPS, CREASE_STEPS, FOLD_HIP, FOLD_LINE, LOW_BANDS, LOW_CUT, aheadOf, foldAt, foldEase, foldLift, foldNear, foldOf, foldShares, foldStretch, foldStretchAt, GUSSET, gussetAt, isDrawnBottom, legAlong, legBlend, legMeasure, legOf, legOpenAt, legOpenOf, legPlanes, legSides, legShareOf, limbSkin, lowAt, lowFrame, lowGlsl, lowSpec, planeAt, planeFront, roomAt, planeShare, roundAt, spineDepth, stayAt, swingOf,  waistAt, waistBanded,  waistLine,
   type BandPoint, type LowFrame, type LowLeg, type LowSpec, type V3,
 } from '../src/sarahlab/bottomCut';
 import { LOW_SLIP_ATTRIBUTE, fabricLowWorn, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowSwing } from '../src/sarahlab/fabricMaterial';
@@ -1055,5 +1055,18 @@ describe('a leg opening shaped round the thigh (his true briefs, 2026-11-30)', (
     expect(template('boxerBriefs').params.legOpen ?? null).toBeNull();
     expect(template('briefsMale').params.legOpen).toBeTruthy();
     expect(isDrawnBottom(template('briefsMale').params)).toBe(true);
+  });
+  it('a gusset: a strip down the middle under the crotch is cloth whatever the legs do, and nothing out of it', () => {
+    const f = { mid: 0.01, hipY: 0.87, unitsPerMetre: 1 }, g = 0.025;
+    // (in the middle, from the hip joints' height down to 12 cm under them: all of it; 2.5 cm out still; then eased away)
+    expect(gussetAt(f, g, [0.01, 0.80, 0.05])).toBeCloseTo(GUSSET.add, 9);
+    expect(gussetAt(f, g, [0.01 + 0.024, 0.80, 0])).toBeCloseTo(GUSSET.add, 9);
+    expect(gussetAt(f, g, [0.01 + g + GUSSET.ease + 0.001, 0.80, 0])).toBe(0);
+    // (not down her inner thighs: none 15 cm under the hip joints and lower)
+    expect(gussetAt(f, g, [0.01, 0.87 - GUSSET.below - GUSSET.belowEase - 0.001, 0])).toBe(0);
+    // (and none with no gusset)
+    expect(gussetAt(f, 0, [0.01, 0.80, 0])).toBe(0);
+    expect(lowSpec(template('briefsMale').params, { ...lowFrame({ unitsPerMetre: 1, joints: { pelvis: [0, 0.9, 0], spine: [0, 1.0, 0], chest: [0, 1.2, 0], neck: [0, 1.42, 0], hipL: [0.09, 0.87, 0], kneeL: [0.09, 0.48, 0], ankleL: [0.09, 0.08, 0], hipR: [-0.09, 0.87, 0], kneeR: [-0.09, 0.48, 0], ankleR: [-0.09, 0.08, 0] } }) }).gusset).toBeCloseTo(0.025, 9);
+    expect(lowSpec(template('boxerBriefs').params, lowFrame({ unitsPerMetre: 1, joints: { pelvis: [0, 0.9, 0], spine: [0, 1.0, 0], chest: [0, 1.2, 0], neck: [0, 1.42, 0], hipL: [0.09, 0.87, 0], kneeL: [0.09, 0.48, 0], ankleL: [0.09, 0.08, 0], hipR: [-0.09, 0.87, 0], kneeR: [-0.09, 0.48, 0], ankleR: [-0.09, 0.08, 0] } })).gusset).toBe(0);
   });
 });

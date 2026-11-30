@@ -324,6 +324,8 @@ export interface LowSpec {
    * + s1 sin + c2 cos 2` (her units) -- the one smooth curve through the four heights a template gives.
    */
   readonly open: V3 | null;
+  /** Half the width of its GUSSET (her units; 0 none): a strip down her middle under her crotch that is cloth whatever her legs do (`gussetAt`). */
+  readonly gusset: number;
 }
 
 /**
@@ -360,7 +362,7 @@ export function lowSpec(p: Pick<CoverageParams, 'riseFront' | 'riseSide' | 'rise
   return {
     waist, end: p.feet ? null : shaped ? shaped.end : along(p.legEnd), start: p.legStart > 0 ? along(p.legStart) : null,
     bands: { waist: waist ? (B.waist ?? LOW_BANDS.waist) * U : 0, leg: p.feet ? 0 : (B.leg ?? LOW_BANDS.leg) * U, top: p.legStart > 0 ? (B.top ?? LOW_BANDS.top) * U : 0 },
-    hinge, reach, open: shaped ? shaped.open : null,
+    hinge, reach, open: shaped ? shaped.open : null, gusset: shaped ? (p.legOpen?.gusset ?? 0) * U : 0,
   };
 }
 
@@ -391,6 +393,26 @@ export function legSides(leg: LowLeg, frame: Pick<LowFrame, 'facing'>): readonly
   // (the front square to the outside as well: the two are the leg's own frame)
   const k = dot(f0, out), f1: V3 = [f0[0] - out[0] * k, f0[1] - out[1] * k, f0[2] - out[2] * k], fl = Math.hypot(...f1) || 1e-12, fwd: V3 = [f1[0] / fl, f1[1] / fl, f1[2] / fl];
   return [[out[0], out[1], out[2], -dot(out, leg.hip)], [fwd[0], fwd[1], fwd[2], -dot(fwd, leg.hip)]];
+}
+/**
+ * A GUSSET (GAME TUNING, metres): a strip down her middle, `LowSpec.gusset` either side of it and eased out over `ease`,
+ * from her hip joints' height down to `below` under it (eased out over `belowEase`) -- the front of her crotch, under it
+ * and up her back -- whose leg's skin is cloth whatever her legs do: its leg's end told `add` further down. A stride
+ * pulls the two legs' openings apart where they meet there (MEASURED in the room 2026-11-30, his briefs walking: a ragged
+ * notch of his skin at the front of his crotch).
+ */
+export const GUSSET = Object.freeze({ ease: 0.012, below: 0.12, belowEase: 0.03, add: 0.3 });
+/** How much further down the leg its end is told at a place for a bottom's gusset (her units; 0 with none): `GUSSET`. */
+export function gussetAt(frame: Pick<LowFrame, 'mid' | 'hipY' | 'unitsPerMetre'>, gusset: number, place: V3): number {
+  if (!(gusset > 0)) return 0;
+  const U = frame.unitsPerMetre, across = 1 - smoothstep(gusset, gusset + GUSSET.ease * U, Math.abs(place[0] - frame.mid));
+  const down = smoothstep(frame.hipY - (GUSSET.below + GUSSET.belowEase) * U, frame.hipY - GUSSET.below * U, place[1]);
+  return GUSSET.add * U * across * down;
+}
+/** The shader's numbers for a gusset (`gussetAt`): the height it is all of it down to, where it is none, how far out it eases, and how far further down its leg's end is told. */
+export function gussetUniform(frame: Pick<LowFrame, 'hipY' | 'unitsPerMetre'>): V4 {
+  const U = frame.unitsPerMetre;
+  return [frame.hipY - GUSSET.below * U, frame.hipY - (GUSSET.below + GUSSET.belowEase) * U, GUSSET.ease * U, GUSSET.add * U];
 }
 /** How far past a leg's `end` its opening is at a place (her units): `open` as `LowSpec.open`, `sides` its leg's (`legSides`), `p` where the place is in the sides' own space. */
 export function legOpenAt(open: V3 | null, sides: readonly [V4, V4], p: V3): number {
@@ -1312,7 +1334,7 @@ export function lowAt(spec: LowSpec, frame: LowFrame, place: V3, along: number, 
   // (and a hoop, swung or not, is ONE PLANE ON HER AS SHE STANDS: `planeAt`)
   if (shaped && spec.waist && spec.hinge) { const w = planeShare(spec.hinge); if (w > 0) { const plane = planeAt(frame, front === null ? spec.waist : [front, spec.waist[1], spec.waist[2], spec.waist[3]], spec.hinge, swing, shaped, legShareOf(limb)); waist += (plane - waist) * w; banded += (plane - banded) * w; } }
   // (a leg opening shaped round the thigh, `LowSpec.open`: here at rest, the place's own way round its thigh)
-  const end = spec.end === null ? far : spec.end + (spec.open ? legOpenAt(spec.open, legSides(legOf(frame, place[0]), frame), place) : 0) - along, top = spec.start === null ? far : along - spec.start;
+  const end = spec.end === null ? far : spec.end + (spec.open ? legOpenAt(spec.open, legSides(legOf(frame, place[0]), frame), place) : 0) + gussetAt(frame, spec.gusset, place) - along, top = spec.start === null ? far : along - spec.start;
   // her leg's skin: every edge; the rest of her: under a waistband, and nothing of a stocking; her arm's skin, which
   // hangs beside her hips under any waistband: never
   const inside = limb > 0.5 ? -far : leg ? Math.min(waist, end, top) : spec.waist ? waist : -far;
@@ -1363,14 +1385,15 @@ export function lowGlsl(): string {
   return `
 // (a leg opening shaped round the thigh, \`legOpenAt\`: how far past its leg's end the opening is at this pixel, by its
 // way round its thigh -- a point of the skin's own, read at its rest place against its thigh's two sides at rest)
+// (\`o.w\`, its gusset's half width: a strip down her middle under her crotch told further down, \`gussetAt\`)
 float fabricLowOpenAt(vec4 o) {
-  if (o.w < 0.5) return 0.0;
+  if (o == vec4(0.0)) return 0.0;
   bool left = vFabricPos.x >= fabricLowAxis.x;
   vec4 p = vec4(vFabricPos, 1.0);
   float l = dot(left ? fabricLowSideL[0] : fabricLowSideR[0], p), f = dot(left ? fabricLowSideL[1] : fabricLowSideR[1], p), r = length(vec2(l, f));
-  if (r < 1e-6) return 0.0;
-  float c = l / r, s = f / r;
-  return o.x * c + o.y * s + o.z * (c * c - s * s);
+  float c = r < 1e-6 ? 0.0 : l / r, s = r < 1e-6 ? 0.0 : f / r;
+  float g = o.w > 0.0 ? fabricLowGusset.w * (1.0 - smoothstep(o.w, o.w + fabricLowGusset.z, abs(vFabricPos.x - fabricLowAxis.x))) * smoothstep(fabricLowGusset.y, fabricLowGusset.x, vFabricPos.y) : 0.0;
+  return o.x * c + o.y * s + o.z * (c * c - s * s) + g;
 }
 float fabricLowSpine(float y) {
   vec4 a = fabricLowSpineA, b = fabricLowSpineB;

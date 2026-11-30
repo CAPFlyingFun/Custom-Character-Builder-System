@@ -44,8 +44,10 @@ export interface CoverageParams {
    * ring round his leg left the lower half of his seat bare): how much further down his leg than `legEnd` (shares of his
    * leg, as `legEnd`; under 0 higher) its edge is at the OUTSIDE of his hip, at his FRONT, on the INSIDE of his thigh and
    * at his BACK, a smooth curve round his thigh through the four. Absent or null: a flat ring at `legEnd`, as always.
+   * `gusset`: half the width of a strip down his middle under his crotch (metres) that is cloth whatever his legs do
+   * (`bottomCut.gussetAt`): a stride pulls the two legs' openings apart there.
    */
-  readonly legOpen?: { readonly outer: number; readonly front: number; readonly inner: number; readonly back: number } | null;
+  readonly legOpen?: { readonly outer: number; readonly front: number; readonly inner: number; readonly back: number; readonly gusset?: number } | null;
   /** Lower body: carry on over the feet. */
   readonly feet: boolean;
   /** Upper body: hem at front and back, neckline at front and back, on the trunk (null: no upper part). */
@@ -553,9 +555,15 @@ const MALE_RISE = Object.freeze({ front: 0.1, side: 0.14, back: 0.18 });
  * behind a wedge between his cheeks); at 0.13 the briefs run under his crotch, front to back.
  */
 const BRIEF_AT = Object.freeze({ outer: -0.0125, front: 0.03, inner: 0.13, back: 0.12 });
+/**
+ * Half the width of his briefs' GUSSET (metres; GAME TUNING): a strip down his middle under his crotch that is cloth
+ * whatever his legs do. MEASURED in the room 2026-11-30, walking: without it a ragged notch of his skin at the front of
+ * his crotch in a stride, where the two legs' openings meet and the leg in front pulls its own open.
+ */
+const BRIEF_GUSSET = 0.025;
 const BRIEF_OPEN = (() => {
   const end = (BRIEF_AT.outer + BRIEF_AT.front + BRIEF_AT.inner + BRIEF_AT.back) / 4;
-  return Object.freeze({ end, open: Object.freeze({ outer: BRIEF_AT.outer - end, front: BRIEF_AT.front - end, inner: BRIEF_AT.inner - end, back: BRIEF_AT.back - end }) });
+  return Object.freeze({ end, open: Object.freeze({ outer: BRIEF_AT.outer - end, front: BRIEF_AT.front - end, inner: BRIEF_AT.inner - end, back: BRIEF_AT.back - end, gusset: BRIEF_GUSSET }) });
 })();
 const BRIEF_BANDS = Object.freeze({ waist: 0.035, leg: 0.01 }), MALE_SHORTS_BANDS = Object.freeze({ waist: 0.035, leg: 0.015 });
 const STOCKING_BANDS = Object.freeze({ top: 0.045 }), KNEE_SOCK_BANDS = Object.freeze({ top: 0.02 }), CREW_SOCK_BANDS = Object.freeze({ top: 0.04 });
