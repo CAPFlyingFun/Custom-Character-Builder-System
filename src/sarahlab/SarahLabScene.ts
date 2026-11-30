@@ -5392,6 +5392,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       poseFields: () => POSE_SHAPE_FIELDS,
       // (her groin's smoothing ridden in front of her and not behind: `GROIN_RIDE`; on HIM not ridden at all: `MALE_NORMALS_RIDE`)
       poseRide: (name) => (name !== BIRTH_NORMALS_FIELD ? null : !isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? groinRide() : maleRide()),
+      // (a leg opening shaped round the thigh: on the skin, but as posed in a birth pose -- `fabricMaterial.setFabricLowOnSkin`)
+      legOnSkin: () => (isBirthPose(pose) ? 0 : 1),
       // all of her skin's triangles, each once: her opening's area is drawn by its own patch, its triangles hers all the
       // same (her own list has them again when the patch is not shown)
       skinTriangles: (mesh) => skinTrianglesOf(mesh),

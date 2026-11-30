@@ -692,8 +692,8 @@ describe('a bottom\'s cut in the shader', () => {
     // legs where a place's stand round her swings from pixel to pixel, its slope is no pixel's width)
     for (const i of [0, 1, 2]) {
       // (its legs' end shaped round the thigh where the layer has an opening: `fabricLowOpenAt`, none where it has not)
-      // (and cut where it lies on the skin: `legSides`, `fabricLowRestAlong`)
-      expect(s.fragmentShader).toContain(`float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - (fabricLowOpen${i} == vec4(0.0) ? vFabricLow.w : fabricLowRestAlong(fabricLowPlace)), fls = vFabricLow.w - fabricLowLeg${i}.y;`);
+      // (and cut where it lies on the skin, out of a birth pose: `legSides`, `fabricLowRestAlong`, `setFabricLowOnSkin`)
+      expect(s.fragmentShader).toContain(`float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - (fabricLowOpen${i} == vec4(0.0) ? vFabricLow.w : mix(vFabricLow.w, fabricLowRestAlong(fabricLowPlace), fabricLowOnSkin)), fls = vFabricLow.w - fabricLowLeg${i}.y;`);
       expect(s.fragmentShader).toContain(`uniform vec4 fabricLowOpen${i};`);
       expect(s.fragmentShader).toContain(`float flg = fabricEdge(clamp(0.5 + fle / (2.0 * fabricLowAxis.w), 0.0, 1.0)) * fabricEdge(clamp(0.5 + fls / (2.0 * fabricLowAxis.w), 0.0, 1.0));`);
       // (and a cut beside it -- the catsuit -- is ended at its legs' rings alone)

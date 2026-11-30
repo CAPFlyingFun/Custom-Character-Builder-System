@@ -389,7 +389,8 @@ export function legOpenOf(legEnd: number, o: NonNullable<CoverageParams['legOpen
  * at, as a waistband is. A fault found 2026-11-30, his true briefs SEATED: measured down his thigh as posed, as a flat
  * ring's hem is, the edge is within 1 to 5 cm of his hip joint -- and a thigh turned 90 degrees forward turns that
  * measure round with it: all of the front of his briefs and his lower belly over it read past the leg's end, and only
- * the gusset's strip was drawn (MEASURED in the room: his boxer briefs, a ring 6 cm down his thigh, whole).
+ * the gusset's strip was drawn (MEASURED in the room: his boxer briefs, a ring 6 cm down his thigh, whole). In a birth
+ * pose the shader cuts it as posed again (`fabricMaterial.setFabricLowOnSkin` says why); the CPU (`lowAt`) on the skin.
  */
 export function legSides(leg: LowLeg, frame: Pick<LowFrame, 'facing'>): readonly [V4, V4, V4] {
   const t0 = sub(leg.knee, leg.hip), tl = Math.hypot(...t0) || 1e-12, t: V3 = [t0[0] / tl, t0[1] / tl, t0[2] / tl];
