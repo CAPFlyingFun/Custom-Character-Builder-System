@@ -113,8 +113,8 @@ export interface FabricLow {
   /** his line (`bottomCut.FOLD_LINE`): a centimetre and her hip joints' height (her units), and its heights at each centimetre out (her units) */
   readonly fold?: V4; readonly foldLine?: ArrayLike<number>;
   readonly legL: readonly [V4, V4, V4]; readonly legR: readonly [V4, V4, V4];
-  /** each leg's two planes round its thigh at rest (`bottomCut.legSides`): a leg opening shaped round the thigh is read by them at a pixel's rest place */
-  readonly sideL?: readonly [V4, V4]; readonly sideR?: readonly [V4, V4];
+  /** each leg's three planes round its thigh at rest (`bottomCut.legSides`): a leg opening shaped round the thigh is read by them at a pixel's rest place */
+  readonly sideL?: readonly [V4, V4, V4]; readonly sideR?: readonly [V4, V4, V4];
   /** a gusset's numbers (`bottomCut.gussetUniform`) */
   readonly gusset?: V4;
   readonly seam: readonly [number, number];
@@ -462,7 +462,8 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
             fpd = fabricLowNearTo(fpl, 1.0);
             fcw = fabricEdge(clamp(0.5 + fws / (2.0 * fabricLowAxis.w), 0.0, 1.0));
           }
-          float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - vFabricLow.w, fls = vFabricLow.w - fabricLowLeg${i}.y;
+          // (a leg opening shaped round the thigh is cut where it lies on the skin: \`bottomCut.legSides\`)
+          float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - (fabricLowOpen${i} == vec4(0.0) ? vFabricLow.w : fabricLowRestAlong(fabricLowPlace)), fls = vFabricLow.w - fabricLowLeg${i}.y;
           float flg = fabricEdge(clamp(0.5 + fle / (2.0 * fabricLowAxis.w), 0.0, 1.0)) * fabricEdge(clamp(0.5 + fls / (2.0 * fabricLowAxis.w), 0.0, 1.0));
           // (a CUT beside it -- the catsuit, \`topCut.isCatsuit\`: its cut is all of it but its legs' ends, which are these)
           fe${i} = fe${i} >= 0.0 ? min(fe${i}, mix(1.0, flg, fabricLegShare)) : fcw * mix(fabricLowLeg${i}.z, flg, fabricLegShare) * fabricNotArm;${lowWaistBand(i)}${lowBand('fle', `fabricLowBand${i}.y`, 'fabricLegShare', i)}${lowBand('fls', `fabricLowBand${i}.z`, 'fabricLegShare', i)}
@@ -591,7 +592,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
           return vec4(place.x - fabricCutLimb.x, place.y, 1.0, max(length(fwidth(place)), 1e-7) * 0.75);
         }`] : []),
       // a drawn bottom: her measures, each layer's own cut, and the functions (bottomCut.ts `lowGlsl`)
-      ...(masked && entry.low ? ['varying vec4 vFabricLow;', 'uniform vec4 fabricLowAxis;', 'uniform vec4 fabricLowSpineA;', 'uniform vec4 fabricLowSpineB;', 'uniform float fabricLowFloor;', 'uniform vec4 fabricLowStay;', `uniform float fabricLowCrease[${CREASE_STEPS}];`, 'uniform vec4 fabricLowTurn;', `uniform vec4 fabricLowInner[${(BAND_STEPS / 4) * layers}];`, 'uniform vec4 fabricLowMoonK;', 'uniform vec4 fabricLowFrontK;', 'uniform vec4 fabricLowFoldK;', 'uniform float fabricLowFoldT[16];', 'uniform float fabricLowFoldS[16];', 'uniform vec4 fabricLowSideL[2];', 'uniform vec4 fabricLowSideR[2];', 'uniform vec4 fabricLowGusset;', `uniform vec4 fabricLowMoon[${((2 * MOON_STEPS) / 4) * layers}];`,
+      ...(masked && entry.low ? ['varying vec4 vFabricLow;', 'uniform vec4 fabricLowAxis;', 'uniform vec4 fabricLowSpineA;', 'uniform vec4 fabricLowSpineB;', 'uniform float fabricLowFloor;', 'uniform vec4 fabricLowStay;', `uniform float fabricLowCrease[${CREASE_STEPS}];`, 'uniform vec4 fabricLowTurn;', `uniform vec4 fabricLowInner[${(BAND_STEPS / 4) * layers}];`, 'uniform vec4 fabricLowMoonK;', 'uniform vec4 fabricLowFrontK;', 'uniform vec4 fabricLowFoldK;', 'uniform float fabricLowFoldT[16];', 'uniform float fabricLowFoldS[16];', 'uniform vec4 fabricLowSideL[3];', 'uniform vec4 fabricLowSideR[3];', 'uniform vec4 fabricLowGusset;', `uniform vec4 fabricLowMoon[${((2 * MOON_STEPS) / 4) * layers}];`,
         ...idx.flatMap((i) => [`uniform float fabricLowOn${i};`, `uniform vec4 fabricLowWaist${i};`, `uniform vec4 fabricLowLeg${i};`, `uniform vec4 fabricLowBand${i};`, `uniform vec4 fabricLowSwing${i};`, `uniform float fabricLowInnerOn${i};`, `uniform vec4 fabricLowMoonW${i};`, `uniform vec4 fabricLowFront${i};`, `uniform vec4 fabricLowOpen${i};`]), lowGlsl()] : []),
       ...idx.flatMap((i) => [`uniform float fabricOn${i};`, `uniform sampler2D fabricMap${i};`, `uniform float fabricTile${i};`, `uniform float fabricOpacity${i};`, `uniform float fabricRough${i};`]),
       shader.fragmentShader,
@@ -734,7 +735,7 @@ function withLow(material: THREE.Material): void {
     fabricLowStay: { value: new THREE.Vector4(1, LOW_CUT.far, 0, 1) }, fabricLowCrease: { value: new Float32Array(CREASE_STEPS).fill(-LOW_CUT.far) },
     fabricLowTurn: { value: v4() }, fabricLowInner: { value: new Float32Array(BAND_STEPS * p.layers) }, fabricLowMoonK: { value: v4() }, fabricLowFrontK: { value: v4() }, fabricLowFoldK: { value: v4() }, fabricLowFoldT: { value: new Float32Array(16) }, fabricLowFoldS: { value: new Float32Array(16).fill(1) }, fabricLowMoon: { value: new Float32Array(2 * MOON_STEPS * p.layers) },
     fabricLowLegL: { value: [v4(), v4(), v4()] }, fabricLowLegR: { value: [v4(), v4(), v4()] },
-    fabricLowSideL: { value: [v4(), v4()] }, fabricLowSideR: { value: [v4(), v4()] }, fabricLowGusset: { value: v4() },
+    fabricLowSideL: { value: [v4(), v4(), v4()] }, fabricLowSideR: { value: [v4(), v4(), v4()] }, fabricLowGusset: { value: v4() },
   });
   for (let i = 0; i < p.layers; i++) {
     p.uniforms[`fabricLowOn${i}`] = { value: 0 };
@@ -797,15 +798,15 @@ export function setFabricLowGusset(material: THREE.Material, gusset: V4): void {
   (p.uniforms.fabricLowGusset.value as THREE.Vector4).fromArray(gusset);
 }
 /**
- * Each leg's two planes round its thigh at rest (`bottomCut.legSides`; her leg on the side of x over her middle, then her
- * other): a leg opening shaped round the thigh is told by them at a pixel's rest place (`LowSpec.open`). Laid with her
- * own measures (`setFabricLow`), and not again: the way round a thigh is the skin's own.
+ * Each leg's three planes round its thigh at rest (`bottomCut.legSides`; her leg on the side of x over her middle, then
+ * her other): a leg opening shaped round the thigh is told by them at a pixel's rest place (`LowSpec.open`) -- its way
+ * round its thigh and how far down it. Laid with her own measures (`setFabricLow`), and not again: both are the skin's own.
  */
-export function setFabricLowSides(material: THREE.Material, sideL: readonly [V4, V4], sideR: readonly [V4, V4]): void {
+export function setFabricLowSides(material: THREE.Material, sideL: readonly [V4, V4, V4], sideR: readonly [V4, V4, V4]): void {
   const p = patched.get(material);
   if (!p?.low) return;
   const L = p.uniforms.fabricLowSideL.value as THREE.Vector4[], R = p.uniforms.fabricLowSideR.value as THREE.Vector4[];
-  L[0].fromArray(sideL[0]); L[1].fromArray(sideL[1]); R[0].fromArray(sideR[0]); R[1].fromArray(sideR[1]);
+  for (let k = 0; k < 3; k++) { L[k].fromArray(sideL[k]); R[k].fromArray(sideR[k]); }
 }
 /**
  * HOW FAR A LAYER'S HOOP HAS SWUNG, laid as she is shaped (`bottomCut.swingOf`; radians) with its surface's room

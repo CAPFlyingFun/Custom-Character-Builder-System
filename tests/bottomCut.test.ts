@@ -12,8 +12,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   BAND_STEPS, CREASE_STEPS, FOLD_HIP, FOLD_LINE, LOW_BANDS, LOW_CUT, aheadOf, foldAt, foldEase, foldLift, foldNear, foldOf, foldShares, foldStretch, foldStretchAt, GUSSET, gussetAt, isDrawnBottom, legAlong, legBlend, legMeasure, legOf, legOpenAt, legOpenOf, legPlanes, legSides, legShareOf, limbSkin, lowAt, lowFrame, lowGlsl, lowSpec, planeAt, planeFront, roomAt, planeShare, roundAt, spineDepth, stayAt, swingOf,  waistAt, waistBanded,  waistLine,
-  type BandPoint, type LowFrame, type LowLeg, type LowSpec, type V3,
-} from '../src/sarahlab/bottomCut';
+  type BandPoint, type LowFrame, type LowLeg, type LowSpec, type V3, legRestAlong } from '../src/sarahlab/bottomCut';
 import { LOW_SLIP_ATTRIBUTE, fabricLowWorn, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowSwing } from '../src/sarahlab/fabricMaterial';
 import { makePulledSlip } from '../src/sarahlab/pulledSlip';
 import { COVERAGE_TEMPLATES, RISES, coverage, pieceKind, waistline, withDial, wornParams } from '../src/sarahlab/paintTemplates';
@@ -693,7 +692,8 @@ describe('a bottom\'s cut in the shader', () => {
     // legs where a place's stand round her swings from pixel to pixel, its slope is no pixel's width)
     for (const i of [0, 1, 2]) {
       // (its legs' end shaped round the thigh where the layer has an opening: `fabricLowOpenAt`, none where it has not)
-      expect(s.fragmentShader).toContain(`float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - vFabricLow.w, fls = vFabricLow.w - fabricLowLeg${i}.y;`);
+      // (and cut where it lies on the skin: `legSides`, `fabricLowRestAlong`)
+      expect(s.fragmentShader).toContain(`float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - (fabricLowOpen${i} == vec4(0.0) ? vFabricLow.w : fabricLowRestAlong(fabricLowPlace)), fls = vFabricLow.w - fabricLowLeg${i}.y;`);
       expect(s.fragmentShader).toContain(`uniform vec4 fabricLowOpen${i};`);
       expect(s.fragmentShader).toContain(`float flg = fabricEdge(clamp(0.5 + fle / (2.0 * fabricLowAxis.w), 0.0, 1.0)) * fabricEdge(clamp(0.5 + fls / (2.0 * fabricLowAxis.w), 0.0, 1.0));`);
       // (and a cut beside it -- the catsuit -- is ended at its legs' rings alone)
@@ -1049,6 +1049,21 @@ describe('a leg opening shaped round the thigh (his true briefs, 2026-11-30)', (
     expect(c0 + legOpenAt(open, right, [-0.1 - r, y, 0])).toBeCloseTo(along(at.outer), 9);
     // (between them, a smooth curve: never past the highest and the lowest of the four by more than a share of the spread)
     for (let k = 0; k < 64; k++) { const t = (k / 64) * 2 * Math.PI, v = way([0.1 + r * Math.cos(t), y, r * Math.sin(t)]); expect(v).toBeGreaterThan(along(at.outer) - 0.02); expect(v).toBeLessThan(along(at.back) + 0.02); }
+  });
+  it('is cut where it lies on the skin, not as the thigh is posed (his briefs SEATED, a fault found 2026-11-30)', () => {
+    const sides = legSides(leg as unknown as LowLeg, { facing: 1 });
+    // (the third plane: how far down the thigh a place is at rest -- 0 at the hip joint, the thigh's length at the knee)
+    expect(legRestAlong(sides, [0.1, 1, 0])).toBeCloseTo(0, 9);
+    expect(legRestAlong(sides, [0.1, 0.55, 0.03])).toBeCloseTo(0.45, 9);
+    expect(legRestAlong(sides, [0.14, 0.95, 0.05])).toBeCloseTo(0.05, 9);
+    // a place on the front of his thigh just under his hip joint is cloth -- whatever a posed measure down his thigh says
+    // (seated, his thigh turned 90 degrees forward, a posed measure of his lower belly is 5 to 10 cm down it)
+    const frame = lowFrame({ unitsPerMetre: 1, joints: { pelvis: [0, 0.9, 0], spine: [0, 1.0, 0], chest: [0, 1.2, 0], neck: [0, 1.42, 0], hipL: [0.09, 0.87, 0], kneeL: [0.09, 0.48, 0], ankleL: [0.09, 0.08, 0], hipR: [-0.09, 0.87, 0], kneeR: [-0.09, 0.48, 0], ankleR: [-0.09, 0.08, 0] } });
+    const spec = lowSpec(template('briefsMale').params, frame), place: readonly [number, number, number] = [0.1, 0.865, 0.09];
+    for (const along of [0, 0.05, 0.1, 0.3]) expect(lowAt(spec, frame, place, along, -1).end).toBeGreaterThan(0);
+    // (and a flat ring's hem is told by the measure it is given, as always)
+    const boxer = lowSpec(template('boxerBriefs').params, frame);
+    expect(lowAt(boxer, frame, place, 0.3, -1).end).toBeLessThan(0);
   });
   it('a template with none is a flat ring at its LEG LENGTH, as always; his briefs have one', () => {
     expect(legOpenAt(null, legSides(leg as unknown as LowLeg, { facing: 1 }), [0.18, 0.95, 0])).toBe(0);

@@ -380,20 +380,27 @@ export function legOpenOf(legEnd: number, o: NonNullable<CoverageParams['legOpen
   return { end: (O + I + F + B) / 4, open: [(O - I) / 2, (F - B) / 2, (O + I - F - B) / 4] };
 }
 /**
- * Each leg's two planes ROUND ITS THIGH, at rest (her units): the first how far a place is out from the leg's own
+ * Each leg's three planes ROUND ITS THIGH, at rest (her units): the first how far a place is out from the leg's own
  * middle line toward the outside of her hip, the second how far in front of it -- each square to her thigh's bone,
- * through her hip joint. A place's way round its thigh is read at its REST place: it is the skin's own, as the room
- * draws it posed -- its posed measure down the leg is set against the end that way gives (a first build carried the
- * sides by the thigh's bone and read them at the place before her bones posed it: right standing, and not posed).
+ * through her hip joint -- and the third how far down her thigh's bone it is from her hip joint (`legPlanes`' thigh, at
+ * rest). A place's way round its thigh is read at its REST place: it is the skin's own (a first build carried the sides
+ * by the thigh's bone and read them at the place before her bones posed it: right standing, and not posed). AND SO IS
+ * HOW FAR DOWN IT (`legRestAlong`): a leg opening shaped round the thigh is cut at the place on the skin it was drawn
+ * at, as a waistband is. A fault found 2026-11-30, his true briefs SEATED: measured down his thigh as posed, as a flat
+ * ring's hem is, the edge is within 1 to 5 cm of his hip joint -- and a thigh turned 90 degrees forward turns that
+ * measure round with it: all of the front of his briefs and his lower belly over it read past the leg's end, and only
+ * the gusset's strip was drawn (MEASURED in the room: his boxer briefs, a ring 6 cm down his thigh, whole).
  */
-export function legSides(leg: LowLeg, frame: Pick<LowFrame, 'facing'>): readonly [V4, V4] {
+export function legSides(leg: LowLeg, frame: Pick<LowFrame, 'facing'>): readonly [V4, V4, V4] {
   const t0 = sub(leg.knee, leg.hip), tl = Math.hypot(...t0) || 1e-12, t: V3 = [t0[0] / tl, t0[1] / tl, t0[2] / tl];
   const square = (v: V3): V3 => { const k = dot(v, t), w: V3 = [v[0] - t[0] * k, v[1] - t[1] * k, v[2] - t[2] * k], l = Math.hypot(...w) || 1e-12; return [w[0] / l, w[1] / l, w[2] / l]; };
   const out = square([leg.side, 0, 0]), f0 = square([0, 0, frame.facing]);
   // (the front square to the outside as well: the two are the leg's own frame)
   const k = dot(f0, out), f1: V3 = [f0[0] - out[0] * k, f0[1] - out[1] * k, f0[2] - out[2] * k], fl = Math.hypot(...f1) || 1e-12, fwd: V3 = [f1[0] / fl, f1[1] / fl, f1[2] / fl];
-  return [[out[0], out[1], out[2], -dot(out, leg.hip)], [fwd[0], fwd[1], fwd[2], -dot(fwd, leg.hip)]];
+  return [[out[0], out[1], out[2], -dot(out, leg.hip)], [fwd[0], fwd[1], fwd[2], -dot(fwd, leg.hip)], legPlanes(leg).thigh];
 }
+/** How far down its thigh a place on the skin is, at rest (her units, from the hip joint): `sides` its leg's (`legSides`). */
+export const legRestAlong = (sides: readonly [V4, V4, V4], p: V3): number => plane(sides[2], p[0], p[1], p[2]);
 /**
  * A GUSSET (GAME TUNING, metres): a strip down her middle, `LowSpec.gusset` either side of it and eased out over `ease`,
  * from her hip joints' height down to `below` under it (eased out over `belowEase`) -- the front of her crotch, under it
@@ -419,7 +426,7 @@ export function gussetUniform(frame: Pick<LowFrame, 'hipY' | 'unitsPerMetre'>): 
   return [frame.hipY - GUSSET.below * U, frame.hipY - (GUSSET.below + GUSSET.belowEase) * U, GUSSET.ease * U, GUSSET.add * U];
 }
 /** How far past a leg's `end` its opening is at a place (her units): `open` as `LowSpec.open`, `sides` its leg's (`legSides`), `p` where the place is in the sides' own space. */
-export function legOpenAt(open: V3 | null, sides: readonly [V4, V4], p: V3): number {
+export function legOpenAt(open: V3 | null, sides: readonly [V4, V4] | readonly [V4, V4, V4], p: V3): number {
   if (!open) return 0;
   const l = plane(sides[0], p[0], p[1], p[2]), f = plane(sides[1], p[0], p[1], p[2]), r = Math.hypot(l, f);
   if (!(r > 1e-9)) return 0;
@@ -1337,8 +1344,10 @@ export function lowAt(spec: LowSpec, frame: LowFrame, place: V3, along: number, 
   }
   // (and a hoop, swung or not, is ONE PLANE ON HER AS SHE STANDS: `planeAt`)
   if (shaped && spec.waist && spec.hinge) { const w = planeShare(spec.hinge); if (w > 0) { const plane = planeAt(frame, front === null ? spec.waist : [front, spec.waist[1], spec.waist[2], spec.waist[3]], spec.hinge, swing, shaped, legShareOf(limb)); waist += (plane - waist) * w; banded += (plane - banded) * w; } }
-  // (a leg opening shaped round the thigh, `LowSpec.open`: here at rest, the place's own way round its thigh)
-  const end = spec.end === null ? far : spec.end + (spec.open ? legOpenAt(spec.open, legSides(legOf(frame, place[0]), frame), place) : 0) + gussetAt(frame, spec.gusset, place) - along, top = spec.start === null ? far : along - spec.start;
+  // (a leg opening shaped round the thigh, `LowSpec.open`: here at rest, the place's own way round its thigh -- and how
+  // far down it the place is on the skin, not as posed: `legSides`)
+  const sides = spec.open ? legSides(legOf(frame, place[0]), frame) : null;
+  const end = spec.end === null ? far : spec.end + (sides ? legOpenAt(spec.open, sides, place) : 0) + gussetAt(frame, spec.gusset, place) - (sides ? legRestAlong(sides, place) : along), top = spec.start === null ? far : along - spec.start;
   // her leg's skin: every edge; the rest of her: under a waistband, and nothing of a stocking; her arm's skin, which
   // hangs beside her hips under any waistband: never
   const inside = limb > 0.5 ? -far : leg ? Math.min(waist, end, top) : spec.waist ? waist : -far;
@@ -1399,6 +1408,9 @@ float fabricLowOpenAt(vec4 o) {
   float g = o.w > 0.0 ? fabricLowGusset.w * (1.0 - smoothstep(o.w, o.w + fabricLowGusset.z, abs(vFabricPos.x - fabricLowAxis.x))) * smoothstep(fabricLowGusset.y, fabricLowGusset.x, vFabricPos.y) : 0.0;
   return o.x * c + o.y * s + o.z * (c * c - s * s) + g;
 }
+// (and how far down its thigh the pixel is ON THE SKIN -- at its place on her rest skin, her shapes' slide taken off --
+// not as posed, as a flat ring's hem is: \`legRestAlong\`)
+float fabricLowRestAlong(vec3 place) { return dot(vFabricPos.x >= fabricLowAxis.x ? fabricLowSideL[2] : fabricLowSideR[2], vec4(place, 1.0)); }
 float fabricLowSpine(float y) {
   vec4 a = fabricLowSpineA, b = fabricLowSpineB;
   if (y <= a.x) return a.y;
