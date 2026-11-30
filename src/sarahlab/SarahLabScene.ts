@@ -12936,11 +12936,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // THE CLOTH TEE'S GAME FILE READ BACK AS A GAME READS IT: the file, and the game skin's, loaded by GLTFLoader on
         // their own, their joints put as her bones stand now (by name), under her skeleton's place; each point skinned on
         // the CPU against where the room draws it (millimetres: p50, p95, the most)
-        gameClothCheck: async () => {
+        // (`skinB64`: a game skin file to read back in place of the bare one on the site -- a dressed file, base64)
+        gameClothCheck: async (skinB64?: string) => {
           const g = gameSkin, b = bodyOf();
           if (!g || !b) return null;
           const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id), base = `models/game/${male ? 'male' : 'sarah'}-game-${g.size}`;
           const container = new Uint8Array(await (await fetch(assets.assetUrl(`${base}.glb`))).arrayBuffer());
+          const skinFile = skinB64 ? Uint8Array.from(atob(skinB64), (c) => c.charCodeAt(0)) : container;
           const tee = await teeGameFile(container, g.dress?.size ?? 1024, {});
           const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
           const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
@@ -12965,7 +12967,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             if (sk) { sk.skeleton.update(); for (let i = 0; i < f.vertices.length; i++) { sk.getVertexPosition(i, v).applyMatrix4(sk.matrixWorld); d.push((Math.hypot(v.x - f.drawn[i * 3], v.y - f.drawn[i * 3 + 1], v.z - f.drawn[i * 3 + 2]) / M) * 1000); } }
             out[name] = { said: f.said, bytes: f.bytes.length, offMm: mm(d) };
           }
-          { const sk = await posed(container), d: number[] = [], room = g.mesh;
+          { const sk = await posed(skinFile), d: number[] = [], room = g.mesh;
             room.updateMatrixWorld(true);
             const w = new THREE.Vector3();
             // (and where the worst of it is: centimetres from the middle of her hip joints, the room's place and the file's)
