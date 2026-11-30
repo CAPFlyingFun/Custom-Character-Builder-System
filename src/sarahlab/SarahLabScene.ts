@@ -534,6 +534,8 @@ const GROIN_RIDE = Object.freeze({ from: 0.03, to: 0.08 });
  */
 const MALE_NORMALS_RIDE = Object.freeze({ from: 0.0075, to: 0.02 });
 let maleNormalsRide: 'all' | 'none' | 'low' = 'low';
+/** (a probe's: how much a leg opening shaped round the thigh is cut on the skin, over what the pose says; null, the pose's) */
+let legOnSkinSet: number | null = null;
 /**
  * SEATED, HER HIPS' TURN EASED IN BY HER THIGH'S SHARE OF A POINT (hipTurn.ts `compute`'s `ease`): turned from a twentieth
  * of a thigh's share, a point a hand up her belly's flank was put 4 mm off its neighbour that is not turned -- a dashed
@@ -5393,7 +5395,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       // (her groin's smoothing ridden in front of her and not behind: `GROIN_RIDE`; on HIM not ridden at all: `MALE_NORMALS_RIDE`)
       poseRide: (name) => (name !== BIRTH_NORMALS_FIELD ? null : !isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? groinRide() : maleRide()),
       // (a leg opening shaped round the thigh: on the skin, but as posed in a birth pose -- `fabricMaterial.setFabricLowOnSkin`)
-      legOnSkin: () => (isBirthPose(pose) ? 0 : 1),
+      legOnSkin: () => legOnSkinSet ?? (isBirthPose(pose) ? 0 : 1),
       // all of her skin's triangles, each once: her opening's area is drawn by its own patch, its triangles hers all the
       // same (her own list has them again when the patch is not shown)
       skinTriangles: (mesh) => skinTrianglesOf(mesh),
@@ -13154,6 +13156,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return { on: bodySmoothOn, tune: { ...BODY_SMOOTH, ...(bodySmoothTune ?? {}) }, laid: !!f, points: f?.index.length ?? 0, mostMm: +(most / perMetre * 1000).toFixed(2),
             full: F ? { points: F.s.index.length, mostMm: +(F.s.most / perMetre * 1000).toFixed(2), ms: Math.round(F.ms), work: { ms: Math.round(F.work.ms), slices: F.work.slices, longest: Math.round(F.work.longest) } } : null, working: !!bodySmoothWork, trunk: bodySmoothTrunk, keep: fabric?.detail().body ?? null };
         },
+        legOnSkin: (share?: number | null) => { if (share !== undefined) legOnSkinSet = share; return legOnSkinSet; },
         maleNormalsRide: (how?: 'all' | 'none' | 'low') => { if (how !== undefined && how !== maleNormalsRide) { maleNormalsRide = how; birthRoomFor = ''; applyLook(); } return { ride: maleNormalsRide, slip: fabric?.lowState()?.slip ?? null }; },
         maleGroin: (on?: boolean) => { if (on !== undefined && on !== maleGroinOn) { maleGroinOn = on; maleGroinFor = '-'; } return { on: maleGroinOn, laid: !!maleGroin, watched: maleGroin?.watched ?? 0, folded: maleGroin?.folded ?? null }; },
         hairDepth: (patch: { strength?: number; groove?: number }) => { if (patch.strength != null) hairStrength = patch.strength; if (patch.groove != null) hairGroove = patch.groove; deepenHair(hairMeshes); return { strength: hairStrength, groove: hairGroove, meshes: hairMeshes.length }; },
