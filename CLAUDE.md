@@ -387,7 +387,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 
 ## BODY DETAIL through clothes (the trunk's muscles under a top)
 
-- **WORK IN PROGRESS on `claude-work`** (Joshua, 2026-11-29, of the male base model's painted shirt: "can we have the options
+- **IN THE SITE SINCE v0.9.84** (Joshua, 2026-11-29: "Good to push"; first asked of the male base model's painted shirt: "can we have the options
   to smoother his chest area to not see the muscles/abs? Maybe add a fabric show like how we have the navel, breasts, etc…
   per fabric which can show more of less with manual override?"). A fourth slider beside BREAST, NAVEL and VULVA DETAIL,
   one for the outfit, AUTO (each piece's fabric row, `detailMaterials.ts` `body`, `autoBody`, `resolveBody`: GAME TUNING --
