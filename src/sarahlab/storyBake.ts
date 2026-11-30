@@ -530,20 +530,23 @@ export interface UvBakeOptions {
    */
   readonly skinned?: boolean;
   /**
-   * A fabric's weave read as an AVERAGE over each pixel of the picture (`BAKE_WEAVE`), not at its middle alone: the game
-   * skins' and the cloth files' pictures. A knit's ribs are a millimetre or two apart, near the game skin's picture's own
-   * pixel, and read once a pixel they came out of it in wavy stripes across her leggings (moiré: MEASURED 2026-11-30 in
-   * the room, the 20k and the 8k close on her thigh, beside her full skin's fine knit).
+   * A fabric's weave read as its MEAN COLOUR (`BAKE_WEAVE`): the game skins' and the cloth files' pictures. A knit's loops
+   * are a millimetre or so apart, finer than the game skin's picture's own pixel (0.8 mm on the 20k, 1.6 on the 8k), and
+   * read there -- at its middle, or averaged over the pixel -- they came out in wavy stripes about a centimetre apart down
+   * her leggings (moiré: MEASURED 2026-11-30 in the room, the 20k close on her thigh beside her full skin's fine knit;
+   * averaged over the pixel, 2 x 2 reads, the same stripes). They are in the knit picture's own smaller mipmaps (each a
+   * 2 x 2 box of the one above, which turns a pattern this fine into broad bands): so a game picture takes the weave at
+   * its smallest, its colour all but even.
    */
   readonly weave?: boolean;
 }
 
 /**
- * The weave averaged over a picture's pixel (GAME TUNING): read `taps` × `taps` times across it, each a little coarser
- * than the pixel alone would read it (`bias`, in levels of its picture's mipmaps).
+ * The weave as a game picture reads it (GAME TUNING): `taps` × `taps` reads across each pixel, each `bias` levels of its
+ * picture's mipmaps coarser than the pixel alone would read it -- far enough for its smallest, its mean colour.
  */
-export const BAKE_WEAVE = Object.freeze({ taps: 2, bias: 0.5 });
-/** A fragment shader's fabric weave reads (fabricMaterial.ts `fabricMap<n>`) made averages over the pixel (`BAKE_WEAVE`); a shader with none is as it was. */
+export const BAKE_WEAVE = Object.freeze({ taps: 1, bias: 8 });
+/** A fragment shader's fabric weave reads (fabricMaterial.ts `fabricMap<n>`) read as a game picture reads them (`BAKE_WEAVE`); a shader with none is as it was. */
 export function averagedWeave(fragment: string): string {
   if (!/texture2D\(fabricMap\d+,/.test(fragment)) return fragment;
   const n = BAKE_WEAVE.taps, taps: string[] = [];
