@@ -529,6 +529,27 @@ export interface UvBakeOptions {
    * then worked out as it is drawn on her (the game skins' look: gameSkin/dress.ts).
    */
   readonly skinned?: boolean;
+  /**
+   * A fabric's weave read as an AVERAGE over each pixel of the picture (`BAKE_WEAVE`), not at its middle alone: the game
+   * skins' and the cloth files' pictures. A knit's ribs are a millimetre or two apart, near the game skin's picture's own
+   * pixel, and read once a pixel they came out of it in wavy stripes across her leggings (moiré: MEASURED 2026-11-30 in
+   * the room, the 20k and the 8k close on her thigh, beside her full skin's fine knit).
+   */
+  readonly weave?: boolean;
+}
+
+/**
+ * The weave averaged over a picture's pixel (GAME TUNING): read `taps` × `taps` times across it, each a little coarser
+ * than the pixel alone would read it (`bias`, in levels of its picture's mipmaps).
+ */
+export const BAKE_WEAVE = Object.freeze({ taps: 2, bias: 0.5 });
+/** A fragment shader's fabric weave reads (fabricMaterial.ts `fabricMap<n>`) made averages over the pixel (`BAKE_WEAVE`); a shader with none is as it was. */
+export function averagedWeave(fragment: string): string {
+  if (!/texture2D\(fabricMap\d+,/.test(fragment)) return fragment;
+  const n = BAKE_WEAVE.taps, taps: string[] = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) taps.push(`texture2D(m, c + dx * ${((i + 0.5) / n - 0.5).toFixed(4)} + dy * ${((j + 0.5) / n - 0.5).toFixed(4)}, ${BAKE_WEAVE.bias.toFixed(2)})`);
+  const helper = `vec4 fabricBakeWeave(sampler2D m, vec2 c) {\n  vec2 dx = dFdx(c), dy = dFdy(c);\n  return (${taps.join(' + ')}) * ${(1 / (n * n)).toFixed(6)};\n}\n`;
+  return fragment.replace(/texture2D\(fabricMap(\d+), /g, 'fabricBakeWeave(fabricMap$1, ').replace('void main() {', `${helper}void main() {`);
 }
 
 const UV_TAIL: Record<UvChannel, string> = {
@@ -589,7 +610,7 @@ export function bakeUV(renderer: THREE.WebGLRenderer, mesh: THREE.Mesh, size: nu
   }
   const geometry = sharedGeometry(mesh.geometry, new THREE.BufferAttribute(triangles, 1));
   const matrix = options.matrix ?? restSkinMatrix(mesh as THREE.SkinnedMesh).matrix;
-  const material = captureMaterial(original, `uv-${options.channel}-${uvName}`, (shader) => {
+  const material = captureMaterial(original, `uv-${options.channel}-${uvName}${options.weave ? '-weave' : ''}`, (shader) => {
     // (an attribute of its own, not one three declares for its maps, is declared here)
     const own = !/^uv\d?$/.test(uvName);
     shader.vertexShader = atEndOfMain((own ? `attribute vec2 ${uvName};\n` : '') + shader.vertexShader, `gl_Position = vec4(${uvName} * 2.0 - 1.0, 0.0, 1.0);`);
@@ -597,6 +618,7 @@ export function bakeUV(renderer: THREE.WebGLRenderer, mesh: THREE.Mesh, size: nu
     if (!frame.includes(ORIENTED_FRAME)) throw new Error('story bake: three\'s getTangentFrame is not the one this was written against');
     const cover = options.channel === 'cover' && /float fabricMatte\b/.test(shader.fragmentShader) ? '#define FABRIC_COVER_BAKE 1\n' : '';
     shader.fragmentShader = cover + atEndOfMain(shader.fragmentShader.replace('#include <normalmap_pars_fragment>', () => frame.replace(ORIENTED_FRAME, ORIENTED_FRAME_FIX)), UV_TAIL[options.channel]);
+    if (options.weave) shader.fragmentShader = averagedWeave(shader.fragmentShader);
   }, {}, THREE.DoubleSide);
   const flat = options.skinned && (mesh as THREE.SkinnedMesh).isSkinnedMesh ? skinnedStandIn(geometry, material, mesh as THREE.SkinnedMesh) : standIn(new THREE.Mesh(geometry, material), mesh, matrix);
   const target = new THREE.WebGLRenderTarget(size, size, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });

@@ -2073,20 +2073,20 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       if (hg.getAttribute(GAME_DRESS_UV) !== d.uv) hg.setAttribute(GAME_DRESS_UV, d.uv);
       const gl = ctx.renderer.gl, rings = Math.round((GAME_DRESS.dilate * d.size) / 1024);
       // her triangles in one piece, then those across a seam in each piece they touch, then the rest grown past each piece's edge
-      const colour = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }).rgba;
+      const colour = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0, weave: gameWeaveOn }).rgba;
       const cover = bakeUV(gl, g.her, d.size, camera, { channel: 'cover', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }).rgba;
       d.seamsTaken = 0;
       if (d.seams && gameSeamsOn) {
         try {
           for (const p of d.seams.passes) {
             hg.setAttribute(GAME_DRESS_UV, p.attr);
-            const pc = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }).rgba;
+            const pc = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0, weave: gameWeaveOn }).rgba;
             const pv = bakeUV(gl, g.her, d.size, camera, { channel: 'cover', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }).rgba;
             d.seamsTaken += mergeSeams(colour, pc, p.pass, d.seams.pixels, d.seams.pieceOf, d.size, cover, pv);
           }
           for (const p of d.seams.patches) {
             hg.setAttribute(GAME_DRESS_UV, p.attr);
-            const pc = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }).rgba;
+            const pc = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0, weave: gameWeaveOn }).rgba;
             const pv = bakeUV(gl, g.her, d.size, camera, { channel: 'cover', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }).rgba;
             d.seamsTaken += mergePatch(colour, pc, p.pass, d.seams.layout, d.size, cover, pv);
           }
@@ -2103,6 +2103,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   }
   /** (a probe's) what she wears drawn onto the game skin, or not */
   let gameDressOn = true;
+  /** (a probe's) a fabric's weave drawn into a game picture as its average over each pixel (`BAKE_WEAVE`), or at the pixel's middle as before */
+  let gameWeaveOn = true;
   /**
    * THE DRESSED GAME FILES (gameSkin/dressedFile.ts; Joshua, 2026-11-29: "when will the 8/20k characters be ready at the
    * soonest? I have a few games waiting on them"). The game skin worn, with what she wears drawn onto it as the room shows
@@ -2209,7 +2211,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     let colour: Uint8Array, surface: Uint8Array;
     try {
       const gl = ctx.renderer.gl, tris = Uint32Array.from(sheet.index), at = { uvName: GAME_CLOTH_UV, triangles: tris, matrix: m.matrixWorld.clone(), dilate: Math.round((8 * size) / 1024) };
-      colour = bakeUV(gl, m, size, camera, { channel: 'albedo', ...at }).rgba;
+      colour = bakeUV(gl, m, size, camera, { channel: 'albedo', ...at, weave: gameWeaveOn }).rgba;
       surface = bakeUV(gl, m, size, camera, { channel: 'surface', ...at, dilate: 0 }).rgba;
     } finally { geo.deleteAttribute(GAME_CLOTH_UV); }
     const cutAt = geo.getAttribute(CUT_EDGE_ATTRIBUTE) as THREE.BufferAttribute | undefined;
@@ -2280,7 +2282,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     let colour: Uint8Array, surface: Uint8Array;
     try {
       const gl = ctx.renderer.gl, at = { uvName: GAME_CLOTH_UV, triangles: lay.index, matrix: m.matrixWorld.clone(), dilate: Math.round((8 * size) / 1024) };
-      colour = bakeUV(gl, flat, size, camera, { channel: 'albedo', ...at }).rgba;
+      colour = bakeUV(gl, flat, size, camera, { channel: 'albedo', ...at, weave: gameWeaveOn }).rgba;
       surface = bakeUV(gl, flat, size, camera, { channel: 'surface', ...at, dilate: 0 }).rgba;
     } finally { copy.dispose(); }
     const mask = cutMask(lay.uv, lay.index, null, size);
@@ -12993,6 +12995,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return { mimes: [c.mime, n.mime, r.mime] };
         },
         gameSkinSeams: (on?: boolean) => { if (on !== undefined) { gameSeamsOn = on; if (gameSkin?.dress) gameSkin.dress.seen = ''; } const z = gameSkin?.dress?.seams; return { on: gameSeamsOn, passes: z?.passes.length ?? 0, copies: z?.copies ?? 0, patchPasses: z?.patches.length ?? 0, patched: z?.patched ?? 0, patchCopies: z ? z.patches.reduce((a, p) => a + p.pass.piece.length, 0) : 0, ms: z ? Math.round(z.ms) : 0, taken: gameSkin?.dress?.seamsTaken ?? 0 }; },
+        gameSkinWeave: (on?: boolean) => { if (on !== undefined) { gameWeaveOn = on; if (gameSkin?.dress) gameSkin.dress.seen = ''; } return gameWeaveOn; },
         gameSkinDress: (on?: boolean) => { if (on !== undefined) { gameDressOn = on; if (gameSkin?.dress) gameSkin.dress.seen = ''; } const d = gameSkin?.dress; return { on: gameDressOn, ready: !!d, drawn: !!d?.textures.length, size: d?.size ?? null, triangles: d ? d.triangles.length / 3 : 0, ms: d ? Math.round(d.ms) : 0 }; },
         gameSkinTurns: (on?: boolean) => { if (on !== undefined) { gameTurnsOn = on; if (gameSkin) { gameSkin.version = -1; gameSkin.facingSeen = '-'; } } return { on: gameTurnsOn, turns: !!gameSkin?.follow.link.turns }; },
         gameSkin: (size?: GameSkinSize | null, from?: string) => (size === undefined ? (gameSkin ? { size: gameSkin.size, points: gameSkin.follow.link.placeOf.length, hole: gameSkin.hole, holeOn: gameHoleU.gameHoleOn.value } : null) : wearGameSkin(size, from)),
