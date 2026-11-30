@@ -560,7 +560,7 @@ const BRIEF_AT = Object.freeze({ outer: -0.0125, front: 0.03, inner: 0.13, back:
  * whatever his legs do. MEASURED in the room 2026-11-30, walking: without it a ragged notch of his skin at the front of
  * his crotch in a stride, where the two legs' openings meet and the leg in front pulls its own open.
  */
-const BRIEF_GUSSET = 0.02;
+const BRIEF_GUSSET = 0.015;
 const BRIEF_OPEN = (() => {
   const end = (BRIEF_AT.outer + BRIEF_AT.front + BRIEF_AT.inner + BRIEF_AT.back) / 4;
   return Object.freeze({ end, open: Object.freeze({ outer: BRIEF_AT.outer - end, front: BRIEF_AT.front - end, inner: BRIEF_AT.inner - end, back: BRIEF_AT.back - end, gusset: BRIEF_GUSSET }) });

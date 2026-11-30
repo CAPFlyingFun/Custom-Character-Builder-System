@@ -2895,10 +2895,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - HIS HEIGHTS (`BRIEF_AT`, GAME TUNING by eye in the room): outside -0.0125 (a centimetre over his hip joint), front 0.03,
     inside 0.13, back 0.12; its LEG LENGTH their mean. The inside at 0.0625 and 0.105 left a strip of his skin bare under his
     crotch (from below, and from behind a wedge between his cheeks); at 0.13 they run under it, front to back.
-  - A GUSSET (`bottomCut.GUSSET`, `gussetAt`; `legOpen.gusset`, his 2 cm a side): a strip down his middle from his hip joints'
-    height to 8 cm under them, eased out over 1 and 2 cm, that is cloth whatever his legs do -- a stride pulled the two legs'
-    openings apart where they meet, a ragged notch of skin at the front of his crotch. To 12 cm it hung between his thighs as a
-    tab; to 4 cm the notch was back. The probe's `lowGusset(patch)` tries its numbers.
+  - A GUSSET (`bottomCut.GUSSET`, `gussetAt`; `legOpen.gusset`, his 1.5 cm a side): a strip down his middle from his hip
+    joints' height to 6 cm under them, eased out over 1 and 2 cm, that is cloth whatever his legs do -- a stride pulled the two
+    legs' openings apart where they meet, a ragged notch of skin at the front of his crotch. To 12 cm it hung between his
+    thighs as a tab; to 4 cm the notch was back; to 8 cm (2 cm a side) a small square tab under the front of his crotch at 2x
+    and its corners ragged with his legs apart. The probe's `lowGusset(patch)` tries its numbers.
   - MEASURED in the room 2026-11-30 (light skin; 1x, 2x for his pictures): standing from his front, three-quarter, side, back,
     back three-quarter and below; SQUAT, LEGS APART, seated and three moments of a stride: one smooth line from his hip down
     the crease of his groin, under his crotch and under his seat. NOT RIGHT YET: in SQUAT its edge along the crease of his

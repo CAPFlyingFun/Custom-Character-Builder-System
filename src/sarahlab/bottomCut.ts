@@ -400,11 +400,12 @@ export function legSides(leg: LowLeg, frame: Pick<LowFrame, 'facing'>): readonly
  * and up her back -- whose leg's skin is cloth whatever her legs do: its leg's end told `add` further down. A stride
  * pulls the two legs' openings apart where they meet there (MEASURED in the room 2026-11-30, his briefs walking: a ragged
  * notch of his skin at the front of his crotch). Down to 12 cm under his hip joints, it hung between his thighs as a tab
- * from his front and his back; to 4 cm (2 cm a side), the notch was back in a stride; to 8 cm and 2 cm a side, neither
- * (MEASURED in the room the same day, standing from below and behind, and at three moments of a stride). Mutable for the
- * probe's `lowGusset` alone.
+ * from his front and his back; to 4 cm (2 cm a side), the notch was back in a stride; to 8 cm and 2 cm a side, at a
+ * phone's 2x a small square tab under the front of his crotch, and its corners ragged with his legs apart; to 6 cm and
+ * 1.5 cm a side, none of these (MEASURED in the room the same day, standing from his front, three-quarter, back and below,
+ * with his legs apart, and at three moments of a stride). Mutable for the probe's `lowGusset` alone.
  */
-export const GUSSET: { ease: number; below: number; belowEase: number; add: number } = { ease: 0.01, below: 0.08, belowEase: 0.02, add: 0.3 };
+export const GUSSET: { ease: number; below: number; belowEase: number; add: number } = { ease: 0.01, below: 0.06, belowEase: 0.02, add: 0.3 };
 /** How much further down the leg its end is told at a place for a bottom's gusset (her units; 0 with none): `GUSSET`. */
 export function gussetAt(frame: Pick<LowFrame, 'mid' | 'hipY' | 'unitsPerMetre'>, gusset: number, place: V3): number {
   if (!(gusset > 0)) return 0;
