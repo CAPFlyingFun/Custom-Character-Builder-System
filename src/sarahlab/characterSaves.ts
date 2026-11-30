@@ -81,6 +81,17 @@ export interface SavedBody {
    */
   readonly lungs?: Lungs;
   readonly heart?: Heart;
+  /**
+   * HIS NAVEL (the male base model's NAVEL · INNIE / HALF OUT / OUTIE: 0, 0.5 or 1, `maleBelly.ts` `maleOutieField`). Left
+   * out when it is his innie, and by every save from before: `maleNavelOf` reads those as his innie.
+   */
+  readonly maleNavel?: number;
+}
+/** A saved body's navel, his (0 innie, 0.5 half out, 1 outie: the nearest of those to what it kept); 0 for hers. */
+export function maleNavelOf(body: SavedBody | null | undefined): number {
+  if (!body || !isMaleModel(body.model) || typeof body.maleNavel !== 'number' || !Number.isFinite(body.maleNavel)) return 0;
+  const v = Math.max(0, Math.min(1, body.maleNavel));
+  return v < 0.25 ? 0 : v < 0.75 ? 0.5 : 1;
 }
 /** A saved body's lungs: what it kept, or its model's own (the male base body's, or the female's). */
 export function lungsOf(body: SavedBody | null | undefined): Lungs {
@@ -465,7 +476,12 @@ function readRandom(v: unknown): RandomRules {
 }
 function readBody(v: unknown): SavedBody | null {
   if (!isRecord(v) || typeof v.model !== 'string') return null;
-  return { model: str(v.model, 40), bump: num(v.bump, 0, 1000, 0), shape: str(v.shape, 20_000), refine: v.refine === true, random: readRandom(v.random), ...(isRecord(v.pregnancy) ? { pregnancy: readPregnancy(v.pregnancy) } : {}), ...(isRecord(v.head) ? savedHead(normaliseHead(v.head)) : {}), ...lungsAndHeart(v) };
+  return { model: str(v.model, 40), bump: num(v.bump, 0, 1000, 0), shape: str(v.shape, 20_000), refine: v.refine === true, random: readRandom(v.random), ...(isRecord(v.pregnancy) ? { pregnancy: readPregnancy(v.pregnancy) } : {}), ...(isRecord(v.head) ? savedHead(normaliseHead(v.head)) : {}), ...lungsAndHeart(v), ...navelKept(v) };
+}
+/** His navel as kept (the male base body's alone; an innie, or a save from before, keeps none). */
+function navelKept(v: Record<string, unknown>): { maleNavel?: number } {
+  const n = maleNavelOf({ model: typeof v.model === 'string' ? v.model : '', maleNavel: v.maleNavel } as SavedBody);
+  return n > 0 ? { maleNavel: n } : {};
 }
 /** Her lungs and heart as kept (each clamped to its range; a number missing her model's own). */
 function lungsAndHeart(v: Record<string, unknown>): { lungs?: Lungs; heart?: Heart } {

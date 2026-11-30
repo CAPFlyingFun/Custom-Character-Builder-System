@@ -2750,7 +2750,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   squished at the bottom"). Taken off his own side photograph and then his drawing over the chart of it (neither kept): his
   profile is nearest her belly at 40% in shape and 45% in size. GAME TUNING: `MALE_BELLY`.
 - **HIS NAVEL**: an innie as modelled; NAVEL · INNIE / HALF OUT / OUTIE (`maleOutie`) pushes its floor out to his skin and 4 mm
-  past (an adult outie is mostly a small umbilical hernia: Cleveland Clinic). NOT YET KEPT IN A SAVE.
+  past (an adult outie is mostly a small umbilical hernia: Cleveland Clinic). KEPT WITH HIS BODY since 2026-11-30
+  (`SavedBody.maleNavel`, 0.5 or 1; an innie, hers and a save from before keep none: `maleNavelOf`; the game export's
+  `body.navelOut`). A FAULT FOUND ON THE WAY: the book kept it and its reader (`sanitizeBook`'s `readBody`) dropped it --
+  loaded, he was an innie; `navelKept` now (`tests/characterSaves.test.ts`, through an export and back).
 - **THE ONE SKELETON IN HIM** (her `sarah-skeleton.glb`, laid by `skeletonInV2.ts` through `bodyName`), HIS RIB CAGE SIZED TO
   HIM (`trunkShape`, `MALE_TRUNK_SHAPE_OF`): MEASURED with hers as laid, his breastbone 5 to 8 cm behind his skin and her ribs
   2.5 to 4.5 cm inside his sides; deepened 1.35 from the back of the ribs and widened 1.07 over his chest, his breastbone is 1 to
@@ -2898,7 +2901,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   at (0.1205, 1.2379, 0.1035) and (-0.1054, 1.2366, 0.1032) m, his navel at (0.0087, 1.0437, 0.1132); his painted tee
   pictured, his nipples softened. Hers are found as before. `tests/nippleRing.test.ts`.
 - NOT DONE: his own pelvis bone; true briefs; loose shorts and trousers;
-  RECLINE floats (her bed is not drawn either); his NAVEL setting kept in a save.
+  RECLINE floats (her bed is not drawn either).
 - After anything changes him: `tests/maleBase.test.ts`, `tests/maleBelly.test.ts`, `tests/sarahBase.test.ts`; then the room:
   MALE, his belly at 0, 100 and 200% from his side and front, T-POSE from his back, X-RAY from his side.
 

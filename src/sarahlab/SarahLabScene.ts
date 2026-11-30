@@ -7,7 +7,7 @@ import { strapBuilder, type StrapBuilder } from './strapBuilder';
 import { mapBody } from './bodyRegions';
 import { COVERAGE_TEMPLATES, DEFAULT_SHIRT_LENGTH, PAINTED_SHIRT_LONGEST } from './paintTemplates';
 import { CHARACTER_LOADED_EVENT, askedOf, dressedProblems, loadProblems, piecesOf, reportLine, type BuilderKnows, type CharacterLoadReport, type LoadWorn } from './characterReport';
-import { AUTO_DETAIL, EMPTY_BOOK, headOf, heartOf, lungsOf, savedHead, type CharacterBook, type CharacterSave, type SavedBody, type SavedClothes } from './characterSaves';
+import { AUTO_DETAIL, EMPTY_BOOK, headOf, heartOf, lungsOf, maleNavelOf, savedHead, type CharacterBook, type CharacterSave, type SavedBody, type SavedClothes } from './characterSaves';
 import { characterPanel, type CharacterPanel } from './characterPanel';
 import { outfitPanel, type OutfitPanel, type OutfitSource } from './outfitPanel';
 import { NO_RULES, isLocked, randomize, ruleFor, withGroupLock, withRule, type RandomRules, type RandomSpec } from '../actor/bodyRandom';
@@ -786,6 +786,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   let hasBelly = false;
   /** HIS NAVEL (maleBelly.ts): 0 an innie, as he is modelled, to 1 pushed out (NAVEL · OUTIE). */
   let maleOutie = 0;
+  /** His navel in a save: only an outie or half out on the male base model (`SavedBody.maleNavel`). */
+  const navelSaved = (): { maleNavel?: number } => (isMaleModel(SARAH_LAB_MODELS[modelIndex].id) && maleOutie > 0 ? { maleNavel: maleOutie } : {});
   let recovered = false;
   /** her light skin's triangles while it is on (`hooks.lightBody`), else nothing */
   let lightBodyOn = 0;
@@ -5195,7 +5197,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     characters = characterPanel({
       read: () => book.read(),
       write: (b) => book.write(b),
-      body: (): SavedBody => ({ model: SARAH_LAB_MODELS[modelIndex].id, bump, shape: serializeShape(body), refine, random: randomRules, pregnancy, ...savedHead(head, headMale), lungs: lungsNow(), heart: heartNow() }),
+      body: (): SavedBody => ({ model: SARAH_LAB_MODELS[modelIndex].id, bump, shape: serializeShape(body), refine, random: randomRules, pregnancy, ...savedHead(head, headMale), lungs: lungsNow(), heart: heartNow(), ...navelSaved() }),
       clothes: () => currentClothes(),
       wornFrom: () => wornFrom,
       putOnBody: (saved) => {
@@ -5207,6 +5209,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         { const male = isMaleModel(saved.model); typedVitals.set(male, typedOver(lungsOf(saved), heartOf(saved), male)); }
         refine = saved.refine;
         randomRules = saved.random;
+        // his navel as he was saved (an innie for her, and for a save from before)
+        maleOutie = maleNavelOf(saved);
+        if (buttons.maleNavel) buttons.maleNavel.textContent = `NAVEL · ${maleOutie === 0 ? 'INNIE' : maleOutie < 1 ? 'HALF OUT' : 'OUTIE'}`;
         // her head as the character has it (one saved before a head could be chosen: the head she had), or his
         { const male = isMaleModel(saved.model); if (male !== headMale) { headsBy.set(headMale, head); headMale = male; } setHead(headOf(saved, male)); }
         const index = SARAH_LAB_MODELS.findIndex((m) => m.id === saved.model);
@@ -5268,7 +5273,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       read: () => book.read(),
       write: (b) => { book.write(b); characters?.refresh(); },
       clothes: clothesNow,
-      body: (): SavedBody => ({ model: SARAH_LAB_MODELS[modelIndex].id, bump, shape: serializeShape(body), refine, random: randomRules, pregnancy, ...savedHead(head, headMale), lungs: lungsNow(), heart: heartNow() }),
+      body: (): SavedBody => ({ model: SARAH_LAB_MODELS[modelIndex].id, bump, shape: serializeShape(body), refine, random: randomRules, pregnancy, ...savedHead(head, headMale), lungs: lungsNow(), heart: heartNow(), ...navelSaved() }),
       characterName: () => characters?.name() ?? '',
       builtins: () => OUTFITS.filter((o) => (o.his ? isMaleModel(SARAH_LAB_MODELS[modelIndex].id) : o.paint ? recovered : o.name !== 'none')).map((o) => o.name),
       // her own outfit first, then the rest in the room's order

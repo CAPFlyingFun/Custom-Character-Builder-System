@@ -39,6 +39,7 @@ body
   belly { percent, size }           percent: the belly slider, 0..200; size: the same, plus her Depth past 200 (to 215)
   refine                            her refined 0% shape on
   controls { <key>: { value, unit, approved, min, max, group, label } }   every body control, moved or not
+  navelOut                          his navel (male base body): 0 innie, 0.5 half out, 1 outie; 0 for hers
 head                                the builder's HeadLook: hair { style, length 0..1, colour }, eyes, brows, lips,
                                     lashes, face sliders, beard / marks / detail / overlay when she has them.
                                     A colour is "#rrggbb", or null: the body's own (the part's own picture).

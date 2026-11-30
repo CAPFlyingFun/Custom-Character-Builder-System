@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { NO_RULES, isLocked, randomize, ruleFor, sanitizeRules, withGroupLock, withRule, type RandomSpec } from '../src/actor/bodyRandom';
 import {
   AUTO_DETAIL, EMPTY_BOOK, clothesFor, exportBook, holds, importBook, mergeBooks, removeFrom, resolveClothes, sameClothes, saveInto, saveOutfit, type SavedBody, type SavedClothes,
+  maleNavelOf,
 } from '../src/sarahlab/characterSaves';
 import { COVERAGE_TEMPLATES, pieceKind } from '../src/sarahlab/paintTemplates';
 import { BODY_RANDOM_SPECS } from '../src/sarahlab/sarahLabTool';
@@ -217,5 +218,36 @@ describe('outfit pieces', () => {
     expect(pieceKind('socks')).toBe('legwear');
     expect(pieceKind('nope')).toBeNull();
     for (const t of COVERAGE_TEMPLATES) expect(pieceKind(t.id)).not.toBeNull();
+  });
+});
+
+describe('his navel in a save', () => {
+  const him = { model: 'male-base', bump: 0, shape: '', refine: true, random: NO_RULES } as const;
+  it('reads his innie from a save that keeps none, and from hers', () => {
+    expect(maleNavelOf({ ...him })).toBe(0);
+    expect(maleNavelOf({ ...him, model: 'v2-body', maleNavel: 1 })).toBe(0);
+    expect(maleNavelOf(null)).toBe(0);
+  });
+  it('reads back what was kept, as the nearest of innie, half out and outie', () => {
+    expect(maleNavelOf({ ...him, maleNavel: 0.5 })).toBe(0.5);
+    expect(maleNavelOf({ ...him, maleNavel: 1 })).toBe(1);
+    expect(maleNavelOf({ ...him, maleNavel: 0.8 })).toBe(1);
+    expect(maleNavelOf({ ...him, maleNavel: Number.NaN })).toBe(0);
+    expect(maleNavelOf({ ...him, maleNavel: 7 })).toBe(1);
+  });
+  // a fault found in the room (2026-11-30): the book kept "maleNavel": 1 and the reader dropped it -- loaded, he was an innie
+  it('is kept through the book as the room reads it, and through an export', () => {
+    const clothes: SavedClothes = { outfit: 'none', removed: [], fabrics: {}, paint: [] } as unknown as SavedClothes;
+    const book = saveInto(EMPTY_BOOK, 'John', 'all', { ...him, maleNavel: 1 }, clothes, '2026-11-30T00:00:00Z');
+    const back = importBook(exportBook(book));
+    expect(maleNavelOf(back?.characters[0].body)).toBe(1);
+    expect(back?.characters[0].body?.maleNavel).toBe(1);
+    const half = importBook(exportBook(saveInto(EMPTY_BOOK, 'John', 'all', { ...him, maleNavel: 0.5 }, clothes, '2026-11-30T00:00:00Z')));
+    expect(half?.characters[0].body?.maleNavel).toBe(0.5);
+    // an innie and hers keep none
+    const innie = importBook(exportBook(saveInto(EMPTY_BOOK, 'John', 'all', { ...him }, clothes, '2026-11-30T00:00:00Z')));
+    expect(innie?.characters[0].body && 'maleNavel' in innie.characters[0].body).toBe(false);
+    const hers = importBook(exportBook(saveInto(EMPTY_BOOK, 'Mary', 'all', { ...him, model: 'v2-body', maleNavel: 1 }, clothes, '2026-11-30T00:00:00Z')));
+    expect(hers?.characters[0].body && 'maleNavel' in hers.characters[0].body).toBe(false);
   });
 });

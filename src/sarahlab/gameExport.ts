@@ -25,7 +25,7 @@ import { BODY_CONTROLS, parseShape, type BodyShape } from '../actor/bodyShape';
 import { vitalsFor, type Heart, type Lungs } from '../actor/vitals';
 import { herChart, herWeek } from './baby';
 import {
-  exportBook, headOf, heartOf, lungsOf, resolveClothes,
+  exportBook, headOf, heartOf, lungsOf, maleNavelOf, resolveClothes,
   type CharacterBook, type CharacterSave, type SavedClothes, type SavedLayer,
 } from './characterSaves';
 import { strToU8, zipSync } from 'fflate';
@@ -63,6 +63,8 @@ export interface GameBody {
   readonly refine: boolean;
   /** Every body control, moved or not. */
   readonly controls: Readonly<Record<string, GameControl>>;
+  /** His navel (the male base body's NAVEL): 0 innie, 0.5 half out, 1 outie; 0 for hers. */
+  readonly navelOut: number;
 }
 /** A fabric as a game reads it. */
 export interface GameFabric {
@@ -234,7 +236,7 @@ export function gameCharacter(book: CharacterBook, save: CharacterSave, builder:
     const shape: BodyShape = parseShape(save.body.shape);
     const controls: Record<string, GameControl> = {};
     for (const c of BODY_CONTROLS) controls[c.key] = { value: shape[c.key], unit: c.unit, approved: c.fallback, min: c.min, max: c.max, group: c.group, label: c.label };
-    body = { sex: male ? 'male' : 'female', model: save.body.model, belly: { percent: save.body.bump, size: round(bellySize(save.body.bump, shape.bellyDepth), 2) }, refine: save.body.refine, controls };
+    body = { sex: male ? 'male' : 'female', model: save.body.model, belly: { percent: save.body.bump, size: round(bellySize(save.body.bump, shape.bellyDepth), 2) }, refine: save.body.refine, controls, navelOut: maleNavelOf(save.body) };
     const lungs = lungsOf(save.body), heart = heartOf(save.body), pregnancy = pregnancyOf(save.body);
     const chart = herChart(1, pregnancy), size = bellySize(save.body.bump, shape.bellyDepth);
     const weeks = !male && pregnancy.pregnant ? herWeek(size, 1, pregnancy) : undefined;
