@@ -113,7 +113,7 @@ export interface FabricLow {
   /** his line (`bottomCut.FOLD_LINE`): a centimetre and her hip joints' height (her units), and its heights at each centimetre out (her units) */
   readonly fold?: V4; readonly foldLine?: ArrayLike<number>;
   readonly legL: readonly [V4, V4, V4]; readonly legR: readonly [V4, V4, V4];
-  /** each leg's two planes round its thigh at rest (`bottomCut.legSides`), carried each frame as its thigh's bone has them (`setFabricLowLegs`) */
+  /** each leg's two planes round its thigh at rest (`bottomCut.legSides`): a leg opening shaped round the thigh is read by them at a pixel's rest place */
   readonly sideL?: readonly [V4, V4]; readonly sideR?: readonly [V4, V4];
   readonly seam: readonly [number, number];
 }
@@ -788,9 +788,9 @@ export function setFabricLowLegs(material: THREE.Material, legL: readonly [V4, V
   L[0].fromArray(legL[0]); L[1].fromArray(legL[1]); R[0].fromArray(legR[0]); R[1].fromArray(legR[1]);
 }
 /**
- * Each leg's two planes round its thigh as its thigh's bone carries them now (`bottomCut.legSides`; her leg on the side
- * of x over her middle, then her other): a leg opening shaped round the thigh is told by them (`LowSpec.open`). Laid once
- * a frame while a drawn bottom is worn, beside its legs' cuts.
+ * Each leg's two planes round its thigh at rest (`bottomCut.legSides`; her leg on the side of x over her middle, then her
+ * other): a leg opening shaped round the thigh is told by them at a pixel's rest place (`LowSpec.open`). Laid with her
+ * own measures (`setFabricLow`), and not again: the way round a thigh is the skin's own.
  */
 export function setFabricLowSides(material: THREE.Material, sideL: readonly [V4, V4], sideR: readonly [V4, V4]): void {
   const p = patched.get(material);

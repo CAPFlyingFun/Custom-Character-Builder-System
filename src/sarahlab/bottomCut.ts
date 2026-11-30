@@ -380,7 +380,9 @@ export function legOpenOf(legEnd: number, o: NonNullable<CoverageParams['legOpen
 /**
  * Each leg's two planes ROUND ITS THIGH, at rest (her units): the first how far a place is out from the leg's own
  * middle line toward the outside of her hip, the second how far in front of it -- each square to her thigh's bone,
- * through her hip joint. Laid again each frame as her thigh's bone carries them (`fabricPanel` `layLowLegs`).
+ * through her hip joint. A place's way round its thigh is read at its REST place: it is the skin's own, as the room
+ * draws it posed -- its posed measure down the leg is set against the end that way gives (a first build carried the
+ * sides by the thigh's bone and read them at the place before her bones posed it: right standing, and not posed).
  */
 export function legSides(leg: LowLeg, frame: Pick<LowFrame, 'facing'>): readonly [V4, V4] {
   const t0 = sub(leg.knee, leg.hip), tl = Math.hypot(...t0) || 1e-12, t: V3 = [t0[0] / tl, t0[1] / tl, t0[2] / tl];
@@ -1360,11 +1362,11 @@ export function legShareOf(limb: number): number { return smoothstep(0.4, 0.6, -
 export function lowGlsl(): string {
   return `
 // (a leg opening shaped round the thigh, \`legOpenAt\`: how far past its leg's end the opening is at this pixel, by its
-// way round its thigh -- its posed place against its thigh's two sides as its bone carries them)
+// way round its thigh -- a point of the skin's own, read at its rest place against its thigh's two sides at rest)
 float fabricLowOpenAt(vec4 o) {
   if (o.w < 0.5) return 0.0;
   bool left = vFabricPos.x >= fabricLowAxis.x;
-  vec4 p = vec4(vFabricLow.xyz, 1.0);
+  vec4 p = vec4(vFabricPos, 1.0);
   float l = dot(left ? fabricLowSideL[0] : fabricLowSideR[0], p), f = dot(left ? fabricLowSideL[1] : fabricLowSideR[1], p), r = length(vec2(l, f));
   if (r < 1e-6) return 0.0;
   float c = l / r, s = f / r;

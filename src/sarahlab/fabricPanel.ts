@@ -38,8 +38,8 @@ import {
   fabricFamily, matchSet as matchedSet, opacityOf, setMatches, swatchRect, tileUnits, trimPick, IMAGE_TILE_CM, type FabricChoice, type FabricFamilyId, type FabricLayout,
   type FabricPick, type FabricSet, type OutfitConfig, type PaintTool,
 } from './fabricLibrary';
-import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricCutWorn, fabricFieldWorn, fabricLowWorn, fabricSlip, fieldCells, setArmSkin, setDetailKeep, setFabricCut, setFabricCutArms, setFabricCutChest, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowMoon, setFabricLowSides, setFabricLowSwing, setHang, setRegionOverlay, setUnder, type FabricCut, type FabricLayer, type FabricLow } from './fabricMaterial';
-import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, legBlend, legPlanes, legSides, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec, type V4 } from './bottomCut';
+import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricCutWorn, fabricFieldWorn, fabricLowWorn, fabricSlip, fieldCells, setArmSkin, setDetailKeep, setFabricCut, setFabricCutArms, setFabricCutChest, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowMoon, setFabricLowSwing, setHang, setRegionOverlay, setUnder, type FabricCut, type FabricLayer, type FabricLow } from './fabricMaterial';
+import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, legBlend, legPlanes, legSides, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec } from './bottomCut';
 import { makePulledSlip, pulledSlipDriver, type PulledDriver } from './pulledSlip';
 import { MOTION_SHAPES } from './levelLine';
 import { ARMSCYE, CHEST_CUTOUT, NECK_RANGE, TOP_CUT, type CutoutParams, type CutoutShape, TOP_OUTLINES, cutPicture, hasNoHem, isCatsuit, isCutTop, isOnePiece, sleevePlane, takesTurtleneck, topFrame, type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind } from './topCut';
@@ -1750,7 +1750,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
    * joints as her thigh's, her shin's and her foot's bones have them now, and her leg's measure laid from them
    * (`bottomCut.legPlanes`) -- a leg's end is then a flat ring square to the bone it is on in any pose, as a sleeve's.
    */
-  const legCarried = new THREE.Matrix4(), legJoint = new THREE.Vector3(), legSide = new THREE.Vector3();
+  const legCarried = new THREE.Matrix4(), legJoint = new THREE.Vector3();
   function layLowLegs(): void {
     const body = hooks.body(), frame = body && lowOf?.mesh === body ? lowOf.frame : null;
     if (!body || !frame) return;
@@ -1764,14 +1764,6 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     };
     const cuts = frame.legs.map((leg) => { const p = legPlanes(leg, { hip: posed(leg, 'hip'), knee: posed(leg, 'knee'), ankle: posed(leg, 'ankle') }); return [p.thigh, p.shin] as const; });
     setFabricLowLegs(material, cuts[0], cuts[1]);
-    // (and each thigh's two sides, carried by its bone: a leg opening shaped round the thigh, `bottomCut.legSides`)
-    const sides = frame.legs.map((leg) => {
-      const rest = legSides(leg, frame), m = hooks.boneCarry?.(body, `hip${leg.name}`, legCarried) ?? null;
-      if (!m) return rest;
-      const hip = legJoint.set(leg.hip[0], leg.hip[1], leg.hip[2]).applyMatrix4(m).clone();
-      return rest.map((s) => { const n = legSide.set(s[0], s[1], s[2]).transformDirection(m); return [n.x, n.y, n.z, -n.dot(hip)] as const; }) as unknown as readonly [V4, V4];
-    });
-    setFabricLowSides(material, sides[0], sides[1]);
   }
   /**
    * HOW FAR EACH LAYER'S HOOP HAS SWUNG (once a frame while a drawn bottom is worn; `bottomCut.swingOf`): the middle of
