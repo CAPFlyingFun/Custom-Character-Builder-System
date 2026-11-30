@@ -498,7 +498,10 @@ import { spriteExportPanel, type SpriteExportPanel } from './spriteExportPanel';
  */
 /** The poses a skirt has ridden up her thighs in (`syncSkirt`). */
 const SKIRT_RIDES_UP: ReadonlySet<string> = new Set(['squat', 'recline']);
-const POSE_SHAPE_FIELDS: readonly string[] = Object.freeze([BIRTH_THIGHS_FIELD, BIRTH_GAP_FIELD, BIRTH_SEAT_FIELD, BIRTH_ROOM_FIELD, BIRTH_NORMALS_FIELD, BIRTH_KNEES_FIELD, KNEE_TURN_FIELD, HIP_TURN_FIELD, BIRTH_CONTACT_FIELD, SIT_BELLY_FIELD, BELLY_CONTACT_FIELD, ARMPIT_RELAX_FIELD]);
+// (HIS groin's smoothing in SQUAT and his belly's hold are his pose's as well: a fault found 2026-11-30 -- left off this list,
+// their slide was taken for his shape's, his drawn bottoms' waistband looked up as far as 15 cm from where it lies, and in
+// SQUAT his seat was bare from behind; MEASURED, the waistband's slip 149 mm squatting, 2.2 standing)
+const POSE_SHAPE_FIELDS: readonly string[] = Object.freeze([BIRTH_THIGHS_FIELD, BIRTH_GAP_FIELD, BIRTH_SEAT_FIELD, BIRTH_ROOM_FIELD, BIRTH_NORMALS_FIELD, BIRTH_KNEES_FIELD, KNEE_TURN_FIELD, HIP_TURN_FIELD, BIRTH_CONTACT_FIELD, SIT_BELLY_FIELD, BELLY_CONTACT_FIELD, ARMPIT_RELAX_FIELD, MALE_GROIN_FIELD, MALE_HOLD_FIELD]);
 /**
  * WHAT OF HER GROIN'S SMOOTHING A DRAWN GARMENT RIDES (`birthNormals.ts`): in front of her it rides it, as all of her
  * pose; BEHIND HER it does not -- there the smoothing irons her posed skin by sliding its points along it, each its own
@@ -5352,7 +5355,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       // what of her shape is her pose's: a designed garment rides it (fabricPanel.ts)
       poseFields: () => POSE_SHAPE_FIELDS,
       // (her groin's smoothing ridden in front of her and not behind: `GROIN_RIDE`)
-      poseRide: (name) => (name === BIRTH_NORMALS_FIELD ? groinRide() : null),
+      // (HIS is ridden all round: the middle of her opening is hers -- on him, taken off behind it, its slide put his
+      // drawn bottoms' waistband 12 cm off in SQUAT and 1.5 cm with his legs apart; MEASURED 2026-11-30)
+      poseRide: (name) => (name === BIRTH_NORMALS_FIELD && !isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? groinRide() : null),
       // all of her skin's triangles, each once: her opening's area is drawn by its own patch, its triangles hers all the
       // same (her own list has them again when the patch is not shown)
       skinTriangles: (mesh) => skinTrianglesOf(mesh),
