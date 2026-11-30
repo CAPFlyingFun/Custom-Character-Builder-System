@@ -420,6 +420,8 @@ export class GarmentCloth {
   get floorUnderArm(): boolean { return this.underArmFloor; }
   /** The spot of her skin each particle is bound to now (the tailored binding, then where it settled): a game file's bones (gameSkin/clothFile.ts). */
   get boundNow(): ClothBinding { return this.binding; }
+  /** All its drawn triangles, those it leaves to the fine drawing round her navel (`navelPatch.ts`) among them: a game file's (gameSkin/clothFile.ts). */
+  get drawnTriangles(): Uint32Array { return this.drawnNow(); }
   set floorUnderArm(on: boolean) { this.underArmFloor = on; this.skin.floorUnderArm = on; }
   private underArmFloor = true;
 

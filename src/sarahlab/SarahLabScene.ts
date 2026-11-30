@@ -2169,7 +2169,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       tee ? `${stem}-tee.glb: the cloth tee as it hangs on ${male ? 'him' : 'her'} when this was exported (${tee.said}), on the same skeleton, carried by ${male ? 'his' : 'her'} bones as the skin under it is: it does not swing as cloth, and it fits ${male ? 'his' : 'her'} shapes as set here (change them in the game and it stays as it is). Its edges are its picture's alpha (alpha mask, 0.5).` : 'No cloth tee.',
       skirt ? `${stem}-skirt.glb: the skirt as it hangs when this was exported (${skirt.said}), on the same skeleton: carried by the bones of the skin under it, eased toward ${male ? 'his' : 'her'} hips' down its length (its hem half and half), so it does not swing as cloth and ${male ? 'his' : 'her'} legs may pass through a long one in a stride.` : 'No skirt.',
       '',
-      'Not in these files: the opening, the build (HEIGHT & PROPORTIONS), the face\'s shapes, the pose.',
+      'Not in these files: the shoes, the opening, the build (HEIGHT & PROPORTIONS), the face\'s shapes, the pose.',
       missing.length ? `Shapes the room laid that the file has not got: ${missing.join(', ')}.` : 'Every shape the room laid is in the file.',
       '',
     ].join('\n'));
@@ -2189,14 +2189,21 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * cloth tee is worn.
    */
   async function teeGameFile(container: Uint8Array, size: number, extras: Record<string, unknown>): Promise<{ bytes: Uint8Array; said: string; drawn: Float32Array; vertices: Int32Array } | null> {
-    const b = bodyOf(), sheet = teeSheetNow();
-    if (!garmentRoom || !b || !sheet || !sheet.index.length) return null;
+    const b = bodyOf();
+    if (!garmentRoom || !b) return null;
     const her = b.mesh, cloth = garmentRoom.cloth, m = cloth.mesh, geo = m.geometry, sewn = cloth.sewn, t0 = performance.now();
-    // its drawn points, in order of first use, and its triangles on them
+    // ALL its drawn triangles: those it leaves to the fine drawing round her navel as well (`navelPatch.ts`, its own mesh in
+    // the room; without them the file had a hole there, MEASURED 2026-11-30: what she wore under it seen through it)
+    const drawnTris = cloth.drawnTriangles;
+    if (!drawnTris.length) return null;
+    // its drawn points, in order of first use, and its triangles on them, where they are drawn now (world)
     const count = geo.getAttribute('position').count, used = new Int32Array(count).fill(-1), vertices: number[] = [];
-    const index = Uint32Array.from(sheet.index, (v) => { if (used[v] < 0) { used[v] = vertices.length; vertices.push(v); } return used[v]; });
+    const index = Uint32Array.from(drawnTris, (v) => { if (used[v] < 0) { used[v] = vertices.length; vertices.push(v); } return used[v]; });
     const n = vertices.length, world = new Float32Array(n * 3), wnrm = new Float32Array(n * 3);
-    vertices.forEach((v, i) => { for (let c = 0; c < 3; c++) { world[i * 3 + c] = sheet.position[v * 3 + c]; wnrm[i * 3 + c] = sheet.normal[v * 3 + c]; } });
+    { m.updateMatrixWorld(true);
+      const P = geo.getAttribute('position') as THREE.BufferAttribute, N = geo.getAttribute('normal') as THREE.BufferAttribute, nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), p = new THREE.Vector3();
+      vertices.forEach((v, i) => { p.fromBufferAttribute(P, v).applyMatrix4(m.matrixWorld).toArray(world, i * 3); p.fromBufferAttribute(N, v).applyMatrix3(nm).normalize().toArray(wnrm, i * 3); }); }
+    const sheet = { index: drawnTris };
     // its bones: her skin's under each particle, weighed by where on her triangle it is bound
     const bound = cloth.boundNow, skel = her.skeleton, bones = skel.bones.length;
     const J = packedOf(her.geometry.getAttribute('skinIndex') as THREE.BufferAttribute), W = packedOf(her.geometry.getAttribute('skinWeight') as THREE.BufferAttribute);
