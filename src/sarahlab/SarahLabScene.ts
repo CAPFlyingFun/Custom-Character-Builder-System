@@ -535,6 +535,8 @@ const GROIN_RIDE = Object.freeze({ from: 0.03, to: 0.08 });
  */
 const MALE_NORMALS_EVEN = 30;
 let maleNormalsEven = MALE_NORMALS_EVEN;
+/** (where it moves a point further along his skin than this (metres, all of it from the second), its own move kept: an iron of a fold, `evenAlongSkin`'s `keepOver`) */
+let maleEvenKeep: [number, number] | null = [0.012, 0.03];
 /**
  * WHERE HIS BRIEFS' LEG OPENINGS ARE CUT ON HIS SKIN (`fabricMaterial.setFabricLowOnSkin`): in every pose but SQUAT. In
  * SQUAT her groin's smoothing irons his crotch by 20 cm and more, which no evening undoes: cut on his skin there the
@@ -8850,7 +8852,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     /** (another of her pose's fields kept off her bump, `sitBelly`) */
     const offBump = <F extends { index: ArrayLike<number>; pos: Float32Array; nrm: Float32Array }>(f: F): F => (map.has(SIT_BELLY_FIELD) && sitBelly ? sitBelly.under(f) : f);
     // (on HIM her groin's smoothing's move along his skin evened: `MALE_NORMALS_EVEN`)
-    const evenHis = <F extends { index: ArrayLike<number>; pos: Float32Array; nrm: Float32Array }>(f: F): F => (isMaleModel(SARAH_LAB_MODELS[modelIndex].id) && maleNormalsEven > 0 && sb.fields.baseNrm && g.index ? evenAlongSkin(f, sb.fields.basePos, sb.fields.baseNrm, g.index.array, maleNormalsEven) : f);
+    const evenHis = <F extends { index: ArrayLike<number>; pos: Float32Array; nrm: Float32Array }>(f: F): F => (isMaleModel(SARAH_LAB_MODELS[modelIndex].id) && maleNormalsEven > 0 && sb.fields.baseNrm && g.index ? evenAlongSkin(f, sb.fields.basePos, sb.fields.baseNrm, g.index.array, maleNormalsEven, maleEvenKeep ?? undefined) : f);
     if (sitting ? sitRoom && sitRoomOn : birthRoom && birthRoomOn) map.set(BIRTH_ROOM_FIELD, offBump((sitting ? sitRoom : birthRoom)!.compute(P)));
     /** HER THIGHS GIVE WAY TO HER BUMP (bellyContact.ts): on her shape with everything else laid */
     const giveWay = () => {
@@ -13152,7 +13154,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             full: F ? { points: F.s.index.length, mostMm: +(F.s.most / perMetre * 1000).toFixed(2), ms: Math.round(F.ms), work: { ms: Math.round(F.work.ms), slices: F.work.slices, longest: Math.round(F.work.longest) } } : null, working: !!bodySmoothWork, trunk: bodySmoothTrunk, keep: fabric?.detail().body ?? null };
         },
         legOnSkin: (share?: number | null) => { if (share !== undefined) legOnSkinSet = share; return legOnSkinSet; },
-        maleNormalsEven: (passes?: number) => { if (passes !== undefined && passes !== maleNormalsEven) { maleNormalsEven = passes; birthRoomFor = ''; applyLook(); } return maleNormalsEven; },
+        maleNormalsEven: (passes?: number, keep?: [number, number] | null) => { if (keep !== undefined) { maleEvenKeep = keep; birthRoomFor = ''; } if (passes !== undefined && passes !== maleNormalsEven) { maleNormalsEven = passes; birthRoomFor = ''; } applyLook(); return { passes: maleNormalsEven, keep: maleEvenKeep }; },
         maleGroin: (on?: boolean) => { if (on !== undefined && on !== maleGroinOn) { maleGroinOn = on; maleGroinFor = '-'; } return { on: maleGroinOn, laid: !!maleGroin, watched: maleGroin?.watched ?? 0, folded: maleGroin?.folded ?? null }; },
         hairDepth: (patch: { strength?: number; groove?: number }) => { if (patch.strength != null) hairStrength = patch.strength; if (patch.groove != null) hairGroove = patch.groove; deepenHair(hairMeshes); return { strength: hairStrength, groove: hairGroove, meshes: hairMeshes.length }; },
         maleNormalMap: (on: boolean) => { const sm = model ? findSkinnedMesh(model) : null, m = sm && (Array.isArray(sm.material) ? sm.material[0] : sm.material) as THREE.MeshStandardMaterial; if (!m) return null; m.userData.ownNormal ??= m.normalMap; m.normalMap = on ? m.userData.ownNormal : null; m.needsUpdate = true; return !!m.normalMap; },

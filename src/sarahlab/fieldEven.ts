@@ -74,7 +74,7 @@ function weld(index: ArrayLike<number>, base: ArrayLike<number>, tris: ArrayLike
  * The field with its move along the skin evened (`passes` rounds; 0 gives the field back as it is). `base`, `normals`:
  * the skin's places and facings at rest, three numbers a vertex (the field's own space); `tris`: its triangles.
  */
-export function evenAlongSkin<F extends FieldMove>(field: F, base: ArrayLike<number>, normals: ArrayLike<number>, tris: ArrayLike<number>, passes: number): F {
+export function evenAlongSkin<F extends FieldMove>(field: F, base: ArrayLike<number>, normals: ArrayLike<number>, tris: ArrayLike<number>, passes: number, keepOver?: readonly [number, number]): F {
   if (!(passes > 0) || !field.index.length) return field;
   let kept = cache.get(field.index as object);
   if (!kept || kept.tris !== tris) { kept = { tris, welded: weld(field.index, base, tris) }; cache.set(field.index as object, kept); }
@@ -86,13 +86,13 @@ export function evenAlongSkin<F extends FieldMove>(field: F, base: ArrayLike<num
     for (let c = 0; c < 3; c++) { d[w * 3 + c] += field.pos[k * 3 + c]; f[w * 3 + c] += normals[v * 3 + c]; }
     copies[w]++;
   }
-  const out = new Float64Array(moved * 3), along = new Float64Array(n * 3);
+  const out = new Float64Array(moved * 3), along = new Float64Array(n * 3), raw = new Float64Array(moved * 3);
   for (let w = 0; w < moved; w++) {
     for (let c = 0; c < 3; c++) d[w * 3 + c] /= copies[w];
     const l = Math.hypot(f[w * 3], f[w * 3 + 1], f[w * 3 + 2]) || 1;
     for (let c = 0; c < 3; c++) f[w * 3 + c] /= l;
     const dn = d[w * 3] * f[w * 3] + d[w * 3 + 1] * f[w * 3 + 1] + d[w * 3 + 2] * f[w * 3 + 2];
-    for (let c = 0; c < 3; c++) { out[w * 3 + c] = dn * f[w * 3 + c]; along[w * 3 + c] = d[w * 3 + c] - out[w * 3 + c]; }
+    for (let c = 0; c < 3; c++) { out[w * 3 + c] = dn * f[w * 3 + c]; along[w * 3 + c] = raw[w * 3 + c] = d[w * 3 + c] - out[w * 3 + c]; }
   }
   // the move along the skin evened: half way to its neighbours' mean, `passes` times (a point outside the field: none)
   const next = new Float64Array(n * 3);
@@ -107,6 +107,12 @@ export function evenAlongSkin<F extends FieldMove>(field: F, base: ArrayLike<num
       }
     }
     for (let w = 0; w < moved; w++) for (let c = 0; c < 3; c++) along[w * 3 + c] = next[w * 3 + c];
+  }
+  // (where it moved a point far along the skin -- an iron of a fold, not a stray -- its own move kept: `keepOver`, all of the
+  // evened under the first, none over the second)
+  if (keepOver) for (let w = 0; w < moved; w++) {
+    const r = Math.hypot(raw[w * 3], raw[w * 3 + 1], raw[w * 3 + 2]), t = Math.min(1, Math.max(0, (r - keepOver[0]) / (keepOver[1] - keepOver[0]))), k = t * t * (3 - 2 * t);
+    for (let c = 0; c < 3; c++) along[w * 3 + c] += (raw[w * 3 + c] - along[w * 3 + c]) * k;
   }
   // laid along the skin's facing again, and its part out of the skin as it was
   const pos = new Float32Array(field.pos.length);
