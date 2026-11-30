@@ -494,7 +494,10 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   const bones = linkWeights(link, herIndex, body.bones.joints, body.bones.weights, 255);
   const coverAt = prim.getAttribute('_CLOTH_COVER'), coverSize = coverAt ? coverAt.getElementSize() : 0;
   const cover = coverAt ? linkValues(link, herIndex, floats(coverAt, coverSize), coverSize) : null;
-  const shapes = prim.listTargets().map((t) => ({
+  // (each shape keeps its NAME: a new target has none, and the file's targetNames are written from its targets' names --
+  // MEASURED 2026-11-29, every game file's 44 names were '': a game could not tell her belly from her breasts)
+  const shapes = prim.listTargets().map((t, k) => ({
+    name: t.getName() || names[k] || `shape${k}`,
     pos: linkValues(link, herIndex, floats(t.getAttribute('POSITION')!, 3), 3),
     nrm: t.getAttribute('NORMAL') ? linkValues(link, herIndex, floats(t.getAttribute('NORMAL')!, 3), 3) : null,
   }));
@@ -513,10 +516,10 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
     for (let i = 0; i < n * 3; i++) { pos[i] = move[i] / drawn.scale; nrm[i] = n1[i] - n0[i]; }
     let most = 0; for (let i = 0; i < n; i++) most = Math.max(most, Math.hypot(move[i * 3], move[i * 3 + 1], move[i * 3 + 2]));
     console.log(`  his belly at 100%: ${(most * 100).toFixed(1)} cm forward at the most (${Jn.length} bones)`);
-    shapes.push({ pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) });
+    shapes.push({ name: 'shape:belly', pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) });
   } else { const f = nippleField(body.rest, body.index, body.normal), n = body.rest.length / 3, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
     f.index.forEach((v, k) => { for (let c = 0; c < 3; c++) { pos[v * 3 + c] = f.move[k * 3 + c] / drawn.scale; nrm[v * 3 + c] = f.normal[k * 3 + c]; } });
-    shapes.push({ pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) }); }
+    shapes.push({ name: 'shape:nipples', pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) }); }
   // its picture's layout (xatlas: the tool Godot lays its lightmaps by), larger pieces than its own default
   const XA = Api(createXAtlasModule);
   const wasm = createRequire(import.meta.url).resolve('xatlasjs/dist/node/xatlas.wasm');
@@ -607,8 +610,8 @@ async function stageTwo(points: number, restPos: Float64Array, restIndex: Uint32
   gPrim.setAttribute('_DRAWN', acc(Float32Array.from({ length: n }, (_, i) => i), 'SCALAR'));
   gPrim.setIndices(acc(index, 'SCALAR'));
   for (const t of gPrim.listTargets()) { gPrim.removeTarget(t); t.dispose(); }
-  shapes.forEach((sh) => { const t = game.createPrimitiveTarget(); t.setAttribute('POSITION', acc(pick(sh.pos, 3), 'VEC3')); if (sh.nrm) t.setAttribute('NORMAL', acc(pick(sh.nrm, 3), 'VEC3')); gPrim.addTarget(t); });
-  { const extras = (gMesh.getExtras() ?? {}) as { targetNames?: string[] }; gMesh.setExtras({ ...extras, targetNames: [...(extras.targetNames ?? []), MALE ? 'shape:belly' : 'shape:nipples'] }); gMesh.setWeights([...gMesh.getWeights(), 0]); }
+  shapes.forEach((sh) => { const t = game.createPrimitiveTarget(sh.name); t.setAttribute('POSITION', acc(pick(sh.pos, 3), 'VEC3')); if (sh.nrm) t.setAttribute('NORMAL', acc(pick(sh.nrm, 3), 'VEC3')); gPrim.addTarget(t); });
+  { const extras = (gMesh.getExtras() ?? {}) as { targetNames?: string[] }; gMesh.setExtras({ ...extras, targetNames: shapes.map((sh) => sh.name) }); gMesh.setWeights(shapes.map((_, k) => gMesh.getWeights()[k] ?? 0)); }
   const mat = gPrim.getMaterial()!;
   const tex = (bytes: Buffer, mime: string, name: string) => game.createTexture(name).setImage(new Uint8Array(bytes)).setMimeType(mime);
   mat.setBaseColorTexture(tex(colourPng, 'image/webp', 'gameColour')).setNormalTexture(tex(normalPng, 'image/png', 'gameNormal')).setMetallicRoughnessTexture(tex(roughWebp, 'image/webp', 'gameRough'));
