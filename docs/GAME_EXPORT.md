@@ -98,13 +98,19 @@ Settings › GAME BODY › **20K** or **8K**, then **EXPORT DRESSED** hands over
 |---|---|
 | `<name>-20k.glb` (or `-8k`) | The game skin with what she wears drawn into its own pictures: painted clothes, face (eyes, brows, lips), freckles, skin colour. Its roughness and normal pictures carry the paint's too (smooth and flat under paint). On the builder's one skeleton. |
 | `<name>-hair.glb` | Her hairstyle on the same skeleton, its picture in her hair's colour. Its morph `shorter` is set to her length (0 its longest, 1 its shortest). |
-| `README.txt` | What each file is, and which of her shapes the file could not carry. |
+| `<name>-tee.glb` | The cloth tee, when she wears one: its shape as it hangs on her when EXPORT is pressed, skinned to the same skeleton (each point carried by the bones of the skin under it), its fabric baked into its own picture, the edges its cut leaves see-through in that picture's alpha (alpha mask, cutoff 0.5). Both sides drawn. Plain glTF: nothing compressed. |
+| `<name>-skirt.glb` | The cloth skirt, when she wears one: as the tee, its bones eased toward her hips' down its length (its hem half its own, half her hips'). |
+| `README.txt` | What each file is, and the shape `shape:asExported` (below). |
 
-Load both .glb files and bind them to one skeleton (they share its bone names). Nothing of the builder's code or shaders is needed: they are ordinary glTF 2.0 with `EXT_meshopt_compression`, `KHR_mesh_quantization` and (where a picture is WebP) `EXT_texture_webp`. A browser that cannot write WebP (Safari) writes JPEG pictures.
+Load the .glb files and bind them to one skeleton (they share its bone names). The tee and the skirt do not swing as cloth, and fit her as she was when exported: change her shapes in the game and they stay as they were. Nothing of the builder's code or shaders is needed: they are ordinary glTF 2.0 with `EXT_meshopt_compression`, `KHR_mesh_quantization` and (where a picture is WebP) `EXT_texture_webp`. A browser that cannot write WebP (Safari) writes JPEG pictures.
 
 **Her shapes.** The game skin's morphs are named (`mesh.extras.targetNames`: `belly`, `belly200`, `breast100`, `navelOut`, `shape:bellyWidth`, … `shape:nipples`; his: `armRaiseL`, `armRaiseR`, `shape:belly`). The dressed file sets `mesh.weights` to her shapes as she was set, so it opens shaped. The bare files on the site (`models/game/*.glb`) have the same names with every weight 0.
 
-**Not in it yet:** cloth garments (the cloth tee, skirts), her opening, her build (HEIGHT & PROPORTIONS), her face's shapes and her pose. `asset.extras.ccbs` names the builder, its commit, the character and the size.
+**`shape:asExported`.** The dressed file has one more morph, last, on at 1: her shape as the builder drew her, less what the file's own shapes make of her at their weights -- the builder's smoothings the file has no shape for (at her 0% belly, up to 2.7 cm on her lower belly). With it the file is her as the builder drew her to 2 mm. Moving her own shapes far from those exported, turn it down.
+
+**Its fabrics.** A fabric's weave (a knit's loops) is finer than a pixel of the game skin's picture: in the dressed pictures it is its even colour.
+
+**Not in it yet:** her shoes, her opening, her build (HEIGHT & PROPORTIONS), her face's shapes and her pose. `asset.extras.ccbs` names the builder, its commit, the character and the size.
 
 ## Versions
 

@@ -400,11 +400,52 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   target has no name and gltf-transform writes the file's names from its targets'. `make.mts` names each shape; the four
   files made again, their BIN chunks and every other byte of their JSON, links, heights and her-uv files the same
   (compared). `tests/gameSkinNames.test.ts`.
-- NOT DONE: her opening in a game's file; the cloth garments (the tee, the skirts) on a game body; his facing turned over
-  his belly.
-- After anything changes it: `tests/gameSkin.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`; then the
-  generator, and the room: the three skins side by side, under her breast at 0 and 100%, her opening's region from in front
-  and behind, and a birth on both.
+- **THE CLOTH TEE AND THE SKIRT, IN THE DRESSED FILES** (Joshua, 2026-11-29, of the plan put to him -- each its own .glb on
+  her skeleton as her hair's is, its shape as it hangs when EXPORT is pressed, carried by her bones, its fabric baked: "Good
+  to keep working"). In the room they were drawn on a game skin already (pictured 2026-11-29: the crew tee on her full skin,
+  the 20k and the 8k from her back and side; the A-line on the 20k -- the same). `gameSkin/clothFile.ts` (pure) and the
+  room's `teeGameFile`, `skirtGameFile`: `<stem>-tee.glb`, `<stem>-skirt.glb` in the zip.
+  - ITS POINTS taken back to her bind pose (`unskin`: S⁻¹ × where it is drawn now, S = Σ w × each bone's world times its
+    inverse bind; its facing by Sᵀ), each carried by the bones of the spot of her skin it is bound to (`weightsFromBinding`
+    on `GarmentCloth.boundNow`, `ClothSkirt.shownBinding`: her triangle's three points' bones, weighed where on it). A
+    skirt's eased toward her hips' down its length (`easeToTop`, `SKIRT_GAME.hemToTop` 0.5, GAME TUNING: its own alone, a
+    long one follows each thigh and in a game is pulled apart between her legs).
+  - ITS PICTURE: the tee's pattern pieces laid side by side at one scale (`packPieces`), a skirt round her and down it, its
+    join at her back (`gridLayout`); its fabric drawn in by its own program (`bakeUV`), the pixels its cut leaves out
+    see-through (`cutMask`; alpha MASK 0.5); its roughness its fabric's mean. Its nodes and joints her game skin's file's,
+    its inverse binds her skeleton's own (`writeClothGlb`, plain glTF, nothing compressed).
+  - ALL THE TEE'S DRAWN TRIANGLES (`GarmentCloth.drawnTriangles`): those under its navel are drawn in the room by a fine
+    mesh of their own (`navelPatch.ts`), and the first file had a hole there (a fault found in its picture, fixed).
+  - MEASURED in the room 2026-11-30 (software renderer, her 0%, standing, the clock held; the probe's `gameClothCheck`): each
+    file read back by GLTFLoader, its joints put as her bones stand, every point skinned on the CPU -- the tee 0.00 mm from
+    where the room draws it at every point (4,890 points), the A-line 0.00 (1,971), at 0% and 150%. PICTURED, the files drawn
+    beside her by GLTFLoader alone (`gameFilesShow`): the same but for her shoes (not in the files: the README says so).
+- **`shape:asExported`, ON THE DRESSED FILE** (a fault found 2026-11-30 reading the dressed 20k back against the room, her 0%:
+  p50 0.06 mm, but her lower belly up to 26.7 mm flatter -- the room lays her 0% smoothings, `shape:zeroRefine`,
+  `shape:upper:belly`, `shape:chest:0`, `shape:groin:0`, and BODY DETAIL's `shape:bodySmooth`, which the file has no shape
+  for). One more morph target, on at 1 (`asExportedOf`, `dressedFile.ts` `addMorphTarget`): each point where the room draws
+  it at rest, taken into the file's frame (her inverse binds against the file's, `GameFileShape.toFile`), less the file's
+  own point with its own shapes at their weights; its facing the same. The four files on the site are as they were.
+  MEASURED after: p50 0.00 mm, p95 0.01, at most 1.98 at her 0%; p95 0.03, at most 1.98 at her 150%.
+- **A FABRIC'S WEAVE IN A GAME PICTURE IS ITS MEAN COLOUR** (a fault found 2026-11-30: wavy stripes about a centimetre apart
+  down her leggings on the 20k and 8k, pictured beside her full skin's fine knit; `storyBake.ts` `averagedWeave`,
+  `BAKE_WEAVE`). The knit's loops are finer than the game picture's pixel and the knit picture's own small mipmaps carry them
+  as broad bands: read 2 x 2 over the pixel, the same stripes (pictured); read at its smallest (8 levels coarser), smooth, in
+  her full skin's tone (pictured). The dress bakes and the cloth files' (`weave`), not her full skin.
+- THE 8K'S HANDS FINER, A CANDIDATE (Joshua, 2026-11-29: "keep the hands at 8K around 1500 and not take anything from the
+  'body'"; `make.mts` `HANDS_FINER`, `sizing.ts` `sizedAt`): her hands at 0.3 of the rest, the rest of her sized at the 8k's
+  own length. MEASURED: hers 1,499 hand points (788), 8,686 points in all (7,955), body 4,569 (4,524), head 1,753 (1,776);
+  his 1,551, 8,620 in all. Her 20k made again with the change: the same to the byte. The site's 8k files NOT made again
+  until he says (the comparison sent).
+- NOT DONE: her opening in a game's file; a cloth garment's file does not follow a shape changed in a game, nor swing.
+  MEASURED, NOT NEEDED: his facing turned over his belly (his 0, 100 and 200% on the 20k and 8k from his side and
+  three-quarter, lit as his full skin is: he has no crease, as she has).
+- FOUND, NOT LOOKED INTO: on his full skin at 200% a wet-looking streaky shine on his upper belly under his chest (pictured;
+  not on the game skins, not at 100%).
+- After anything changes it: `tests/gameSkin.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`,
+  `tests/clothFile.test.ts`, `tests/dressedFile.test.ts`, `tests/bakeWeave.test.ts`; then the generator, and the room: the
+  three skins side by side, under her breast at 0 and 100%, her opening's region from in front and behind, a birth on both,
+  and EXPORT DRESSED read back (`gameClothCheck` with the dressed file) and drawn beside her (`gameFilesShow`).
 
 ## Her nipples, flat to out
 
