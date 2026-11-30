@@ -384,7 +384,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   her front; 6 + 5 drawings on the 20k (2,828 of its triangles patched), 5 + 6 on the 8k (1,167); what she wears drawn in
   125 s on the 20k and 100 s on the 8k there (92 and 59 with the copies alone, 33 and 18 before; a phone NOT MEASURED);
   laid out once as it is worn, 1.5 s and 0.9 s. The probe's `gameSkinSeams(on)`.
-- **THE DRESSED GAME FILES** (Joshua, 2026-11-29: "when will the 8/20k characters be ready at the soonest? I have a few
+- **THE DRESSED GAME FILES** (IN THE SITE SINCE v0.9.85, with the seams and the morphs' names: Joshua, 2026-11-29, "you can push
+  what you have so far"; first asked: "when will the 8/20k characters be ready at the soonest? I have a few
   games waiting on them"): Settings › GAME BODY › EXPORT DRESSED (`SarahLabScene.ts` `dressedGameFiles`;
   `gameSkin/dressedFile.ts`, its pure part written by an agent and checked here; `docs/GAME_EXPORT.md`). A .zip: the game
   skin worn with what she wears written into its own three pictures as the room lays it over them (her colour mixed in
