@@ -164,7 +164,9 @@ describe('the room opens with only what she has on', () => {
     for (let i = 53; i < 59; i++) { expect(OUTFITS[i].his).toBe(true); expect(OUTFITS[i].paint?.length).toBeGreaterThan(0); expect(recoveredPartsFor(wornGarments(i, all))).toEqual([]); }
     // ...and HIS three cloth tees (the same day): drafted on him, fetching nothing (her light tee's file is hers)
     for (let i = 59; i < 62; i++) { expect(OUTFITS[i].his).toBe(true); expect(OUTFITS[i].procedural).toBe('raglan'); expect(recoveredPartsFor(wornGarments(i, all))).toEqual([]); }
-    expect(OUTFITS).toHaveLength(62);
+    // ...and HIS true briefs (2026-11-30): paint, fetching nothing
+    expect(OUTFITS[62].his).toBe(true); expect(OUTFITS[62].paint?.[0]?.template).toBe('briefsMale'); expect(recoveredPartsFor(wornGarments(62, all))).toEqual([]);
+    expect(OUTFITS).toHaveLength(63);
   });
 
   it('cycles through the painted outfits, the light tee, the bikini and none on the slim v2 body, never the big modelled shirts and leggings', () => {
