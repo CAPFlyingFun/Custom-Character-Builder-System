@@ -546,11 +546,13 @@ export function followedRises(bellyPct: number): { readonly front: number; reado
  */
 const MALE_RISE = Object.freeze({ front: 0.1, side: 0.14, back: 0.18 });
 /**
- * HIS BRIEFS' LEG OPENING (GAME TUNING, a first cut by eye): its edge at the outside of his hip, his front, the inside of
+ * HIS BRIEFS' LEG OPENING (GAME TUNING, by eye in the room): its edge at the outside of his hip, his front, the inside of
  * his thigh and his back, as shares of his leg from his hip joint (a centimetre is about 0.0125 of it; under 0 higher).
- * Its LEG LENGTH is their mean, so his paint a value a vertex is a ring through the middle of it.
+ * Its LEG LENGTH is their mean, so his paint a value a vertex is a ring through the middle of it. MEASURED in the room
+ * 2026-11-30: the inside at 0.0625 and at 0.105 left a strip of his skin bare under his crotch (from below, and from
+ * behind a wedge between his cheeks); at 0.13 the briefs run under his crotch, front to back.
  */
-const BRIEF_AT = Object.freeze({ outer: -0.0125, front: 0.025, inner: 0.0625, back: 0.11 });
+const BRIEF_AT = Object.freeze({ outer: -0.0125, front: 0.03, inner: 0.13, back: 0.12 });
 const BRIEF_OPEN = (() => {
   const end = (BRIEF_AT.outer + BRIEF_AT.front + BRIEF_AT.inner + BRIEF_AT.back) / 4;
   return Object.freeze({ end, open: Object.freeze({ outer: BRIEF_AT.outer - end, front: BRIEF_AT.front - end, inner: BRIEF_AT.inner - end, back: BRIEF_AT.back - end }) });
