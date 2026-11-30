@@ -182,6 +182,7 @@ import { createOwnFingers, type OwnFingers, type OwnFingersHand } from './ownFin
 import { createFingerFills, type FingerFills } from './fingerFills';
 import { BIRTH_ROOM, BIRTH_ROOM_FIELD, createBirthRoom, type BirthRoom } from './birthRoom';
 import { BIRTH_NORMALS_FIELD, createBirthNormals, type BirthNormals } from './birthNormals';
+import { evenAlongSkin } from './fieldEven';
 import { ARMPIT_RELAX, ARMPIT_RELAX_FIELD, createArmpitRelax, type ArmpitRelax, type ArmpitRelaxResult, type ArmpitTune } from './armpitRelax';
 import { BODY_SMOOTH, bodySmoothingSteps, scaledField, type BodySmooth } from './bodySmoothing';
 /** HER KNEES SMOOTHED AS POSED in a birth pose (Joshua, 2026-10-31: "the upper and lower legs at the knee... should remain
@@ -534,6 +535,8 @@ const GROIN_RIDE = Object.freeze({ from: 0.03, to: 0.08 });
  */
 const MALE_NORMALS_RIDE = Object.freeze({ from: 0.0075, to: 0.02 });
 let maleNormalsRide: 'all' | 'none' | 'low' = 'low';
+/** HOW MANY ROUNDS HER GROIN'S SMOOTHING'S MOVE ALONG HIS SKIN IS EVENED (fieldEven.ts; GAME TUNING; 0 none) */
+let maleNormalsEven = 0;
 /** (a probe's: how much a leg opening shaped round the thigh is cut on the skin, over what the pose says; null, the pose's) */
 let legOnSkinSet: number | null = null;
 /**
@@ -8856,6 +8859,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const P = (g.getAttribute('position') as THREE.BufferAttribute).array as Float32Array, N = (g.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array;
     /** (another of her pose's fields kept off her bump, `sitBelly`) */
     const offBump = <F extends { index: ArrayLike<number>; pos: Float32Array; nrm: Float32Array }>(f: F): F => (map.has(SIT_BELLY_FIELD) && sitBelly ? sitBelly.under(f) : f);
+    // (on HIM her groin's smoothing's move along his skin evened: `MALE_NORMALS_EVEN`)
+    const evenHis = <F extends { index: ArrayLike<number>; pos: Float32Array; nrm: Float32Array }>(f: F): F => (isMaleModel(SARAH_LAB_MODELS[modelIndex].id) && maleNormalsEven > 0 && sb.fields.baseNrm && g.index ? evenAlongSkin(f, sb.fields.basePos, sb.fields.baseNrm, g.index.array, maleNormalsEven) : f);
     if (sitting ? sitRoom && sitRoomOn : birthRoom && birthRoomOn) map.set(BIRTH_ROOM_FIELD, offBump((sitting ? sitRoom : birthRoom)!.compute(P)));
     /** HER THIGHS GIVE WAY TO HER BUMP (bellyContact.ts): on her shape with everything else laid */
     const giveWay = () => {
@@ -8871,7 +8876,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         const Ps = (g.getAttribute('position') as THREE.BufferAttribute).array as Float32Array, Ns = (g.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array;
         if (halfByPose) birthNormals.setHalf(!sitHipHere());
         const smoothed = birthNormals.compute(Ps, Ns, 0, 0);
-        map.set(BIRTH_NORMALS_FIELD, sitBellyUnderNormals ? offBump(smoothed) : smoothed);
+        map.set(BIRTH_NORMALS_FIELD, evenHis(sitBellyUnderNormals ? offBump(smoothed) : smoothed));
       }
       giveWay();
       sb.fields = { ...sb.fields, fields: map, last: '' };
@@ -8881,7 +8886,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     }
     // (the hip's half-turn helps RECLINE; in SQUAT's deeper bend it cracked her: off there)
     if (birthNormals && halfByPose) birthNormals.setHalf(pose !== 'squat' && !hipTurnHere());
-    if (birthNormals && birthNormalsOn) map.set(BIRTH_NORMALS_FIELD, offBump(birthNormals.compute(P, N, pose === 'squat' ? birthFillSquat : pose === 'recline' ? birthFillRecline : 0, pose === 'squat' ? squatPull : 0)));
+    if (birthNormals && birthNormalsOn) map.set(BIRTH_NORMALS_FIELD, evenHis(offBump(birthNormals.compute(P, N, pose === 'squat' ? birthFillSquat : pose === 'recline' ? birthFillRecline : 0, pose === 'squat' ? squatPull : 0))));
     // her knees turned round, on her shape with her groin's smoothing on (and her knees' smoothing worked out after, on it)
     if (kneeTurn && kneeTurnHere()) {
       sb.fields = { ...sb.fields, fields: new Map(map), last: '' };
@@ -13157,6 +13162,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             full: F ? { points: F.s.index.length, mostMm: +(F.s.most / perMetre * 1000).toFixed(2), ms: Math.round(F.ms), work: { ms: Math.round(F.work.ms), slices: F.work.slices, longest: Math.round(F.work.longest) } } : null, working: !!bodySmoothWork, trunk: bodySmoothTrunk, keep: fabric?.detail().body ?? null };
         },
         legOnSkin: (share?: number | null) => { if (share !== undefined) legOnSkinSet = share; return legOnSkinSet; },
+        maleNormalsEven: (passes?: number) => { if (passes !== undefined && passes !== maleNormalsEven) { maleNormalsEven = passes; birthRoomFor = ''; applyLook(); } return maleNormalsEven; },
         maleNormalsRide: (how?: 'all' | 'none' | 'low') => { if (how !== undefined && how !== maleNormalsRide) { maleNormalsRide = how; birthRoomFor = ''; applyLook(); } return { ride: maleNormalsRide, slip: fabric?.lowState()?.slip ?? null }; },
         maleGroin: (on?: boolean) => { if (on !== undefined && on !== maleGroinOn) { maleGroinOn = on; maleGroinFor = '-'; } return { on: maleGroinOn, laid: !!maleGroin, watched: maleGroin?.watched ?? 0, folded: maleGroin?.folded ?? null }; },
         hairDepth: (patch: { strength?: number; groove?: number }) => { if (patch.strength != null) hairStrength = patch.strength; if (patch.groove != null) hairGroove = patch.groove; deepenHair(hairMeshes); return { strength: hairStrength, groove: hairGroove, meshes: hairMeshes.length }; },
