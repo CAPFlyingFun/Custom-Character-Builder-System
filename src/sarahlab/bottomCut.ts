@@ -399,9 +399,12 @@ export function legSides(leg: LowLeg, frame: Pick<LowFrame, 'facing'>): readonly
  * from her hip joints' height down to `below` under it (eased out over `belowEase`) -- the front of her crotch, under it
  * and up her back -- whose leg's skin is cloth whatever her legs do: its leg's end told `add` further down. A stride
  * pulls the two legs' openings apart where they meet there (MEASURED in the room 2026-11-30, his briefs walking: a ragged
- * notch of his skin at the front of his crotch).
+ * notch of his skin at the front of his crotch). Down to 12 cm under his hip joints, it hung between his thighs as a tab
+ * from his front and his back; to 4 cm (2 cm a side), the notch was back in a stride; to 8 cm and 2 cm a side, neither
+ * (MEASURED in the room the same day, standing from below and behind, and at three moments of a stride). Mutable for the
+ * probe's `lowGusset` alone.
  */
-export const GUSSET: { ease: number; below: number; belowEase: number; add: number } = { ease: 0.012, below: 0.12, belowEase: 0.03, add: 0.3 };
+export const GUSSET: { ease: number; below: number; belowEase: number; add: number } = { ease: 0.01, below: 0.08, belowEase: 0.02, add: 0.3 };
 /** How much further down the leg its end is told at a place for a bottom's gusset (her units; 0 with none): `GUSSET`. */
 export function gussetAt(frame: Pick<LowFrame, 'mid' | 'hipY' | 'unitsPerMetre'>, gusset: number, place: V3): number {
   if (!(gusset > 0)) return 0;

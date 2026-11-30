@@ -1066,7 +1066,7 @@ describe('a leg opening shaped round the thigh (his true briefs, 2026-11-30)', (
     expect(gussetAt(f, g, [0.01, 0.87 - GUSSET.below - GUSSET.belowEase - 0.001, 0])).toBe(0);
     // (and none with no gusset)
     expect(gussetAt(f, 0, [0.01, 0.80, 0])).toBe(0);
-    expect(lowSpec(template('briefsMale').params, { ...lowFrame({ unitsPerMetre: 1, joints: { pelvis: [0, 0.9, 0], spine: [0, 1.0, 0], chest: [0, 1.2, 0], neck: [0, 1.42, 0], hipL: [0.09, 0.87, 0], kneeL: [0.09, 0.48, 0], ankleL: [0.09, 0.08, 0], hipR: [-0.09, 0.87, 0], kneeR: [-0.09, 0.48, 0], ankleR: [-0.09, 0.08, 0] } }) }).gusset).toBeCloseTo(0.025, 9);
+    expect(lowSpec(template('briefsMale').params, { ...lowFrame({ unitsPerMetre: 1, joints: { pelvis: [0, 0.9, 0], spine: [0, 1.0, 0], chest: [0, 1.2, 0], neck: [0, 1.42, 0], hipL: [0.09, 0.87, 0], kneeL: [0.09, 0.48, 0], ankleL: [0.09, 0.08, 0], hipR: [-0.09, 0.87, 0], kneeR: [-0.09, 0.48, 0], ankleR: [-0.09, 0.08, 0] } }) }).gusset).toBeCloseTo(0.02, 9);
     expect(lowSpec(template('boxerBriefs').params, lowFrame({ unitsPerMetre: 1, joints: { pelvis: [0, 0.9, 0], spine: [0, 1.0, 0], chest: [0, 1.2, 0], neck: [0, 1.42, 0], hipL: [0.09, 0.87, 0], kneeL: [0.09, 0.48, 0], ankleL: [0.09, 0.08, 0], hipR: [-0.09, 0.87, 0], kneeR: [-0.09, 0.48, 0], ankleR: [-0.09, 0.08, 0] } })).gusset).toBe(0);
   });
 });

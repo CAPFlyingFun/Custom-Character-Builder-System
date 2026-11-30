@@ -1316,6 +1316,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     bones say which, `limbSkin`: her seat and her hips' sides hang from her thigh bones and are among it); the rest of
     her under a waistband is covered whatever her legs do; her ARM's skin, which hangs beside her hips under any
     waistband, never (`fabricNotArm`: a first build painted her hands as gloves);
+  - OR A LEG OPENING SHAPED ROUND THE THIGH, four heights round it (`CoverageParams.legOpen`, `bottomCut.legOpenOf`), and a
+    gusset under the crotch (since 2026-11-30: "The male base model", HIS TRUE BRIEFS);
   - BANDS (`LOW_BANDS`: a waistband 3 cm deep, a hem 1.2 cm at each leg's end, a welt 3 cm at a stocking's top; a
     template's own in `CoverageParams.lowBand`; GAME TUNING): the bottom's own fabric a tenth darker with a seam, or its
     EDGING colour -- the editor's EDGING is offered for a drawn bottom as for a drawn top.
@@ -2876,11 +2878,41 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     ankles than his heels). (3) HIS FILE GIVES HIS ARM BONES THE SIDE OF HIS CHEST under his armpit: a sleeveless shirt's
     armhole was bare there in a ragged patch. His arm's skin is what lies within `MALE_ARM_REACH` (8.5 cm) of his arm's
     bones (`mapBody`'s `armReach`); further, it is his torso's. Hers is told as it always was.
-  - TRUE BRIEFS ARE NOT A RING ROUND HIS LEG: tried at 0.04 of his leg, the lower half of his seat was bare. They want a
-    drawn leg opening, as her bikini bottom has: NOT DONE. MEASURED in the room (light skin, 1x): the six from his
-    three-quarter and his back, his underwear from his front, side, back and below, the sleeveless from both sides.
+  - TRUE BRIEFS ARE NOT A RING ROUND HIS LEG: tried at 0.04 of his leg, the lower half of his seat was bare. MEASURED in the
+    room (light skin, 1x): the six from his three-quarter and his back, his underwear from his front, side, back and below,
+    the sleeveless from both sides. (His true briefs since 2026-11-30: "HIS TRUE BRIEFS", below.)
   - Their cards: `MALE=1 node scripts/bakeOutfitThumbs.mjs` (ONLY= his); his styles' pictures: `MALE=1
-    ONLY=trunks,boxerBriefs,shortsMale,tightsMale node scripts/bakeStyleThumbs.mjs`.
+    ONLY=trunks,boxerBriefs,shortsMale,tightsMale,briefsMale node scripts/bakeStyleThumbs.mjs`.
+- **HIS TRUE BRIEFS: A LEG OPENING SHAPED ROUND HIS THIGH** (Joshua, 2026-11-30: "work on the male model/clothing"; the order
+  given 2026-11-20, his underwear first). `paintTemplates.ts` `briefsMale` ("Briefs"), the outfit `his briefs` (black, put
+  after everything there was). A drawn bottom's legs end in a flat ring; a template may give its opening FOUR HEIGHTS instead
+  (`CoverageParams.legOpen`: at the outside of his hip, his front, the inside of his thigh and his back, shares of his leg
+  past `legEnd`), and its edge is the one smooth curve round his thigh through them (`bottomCut.legOpenOf`: `c0 + c1 cos t +
+  s1 sin t + c2 cos 2t`, t his way round his thigh from its outside -- exact at the four). The way round is READ AT A PIXEL'S
+  REST PLACE against each thigh's two sides at rest (`legSides`, the shader's `fabricLowOpenAt`): it is the skin's own; its
+  measure down his leg is the posed one, as a ring's. (A first build carried the sides by the thigh's bone and read them at
+  the place before his bones posed it: right standing, not posed.) A template with none is as it was to the letter.
+  - HIS HEIGHTS (`BRIEF_AT`, GAME TUNING by eye in the room): outside -0.0125 (a centimetre over his hip joint), front 0.03,
+    inside 0.13, back 0.12; its LEG LENGTH their mean. The inside at 0.0625 and 0.105 left a strip of his skin bare under his
+    crotch (from below, and from behind a wedge between his cheeks); at 0.13 they run under it, front to back.
+  - A GUSSET (`bottomCut.GUSSET`, `gussetAt`; `legOpen.gusset`, his 2 cm a side): a strip down his middle from his hip joints'
+    height to 8 cm under them, eased out over 1 and 2 cm, that is cloth whatever his legs do -- a stride pulled the two legs'
+    openings apart where they meet, a ragged notch of skin at the front of his crotch. To 12 cm it hung between his thighs as a
+    tab; to 4 cm the notch was back. The probe's `lowGusset(patch)` tries its numbers.
+  - MEASURED in the room 2026-11-30 (light skin; 1x, 2x for his pictures): standing from his front, three-quarter, side, back,
+    back three-quarter and below; SQUAT, LEGS APART, seated and three moments of a stride: one smooth line from his hip down
+    the crease of his groin, under his crotch and under his seat. NOT RIGHT YET: in SQUAT its edge along the crease of his
+    groin is a little wavy (a centimetre), as his waistband's is ("FOUND", below).
+  - `tests/bottomCut.test.ts` ("a leg opening shaped round the thigh").
+- **HIS GROIN'S FIELDS ARE HIS POSE'S, AS HIS DRAWN BOTTOMS READ THEM** (a fault found 2026-11-30 putting his briefs on him,
+  fixed: `POSE_SHAPE_FIELDS` has `shape:maleGroin` and `shape:maleHold`, and her birth poses' groin smoothing is ridden all
+  round him -- `GROIN_RIDE` is hers). Their slide was read as his shape's: the waistband's slip 149 mm squatting and 14.5 mm
+  with his legs apart, 2.2 standing (MEASURED, `paintLowState().slip.longest`), now 2.2 in every pose. Most of it round his
+  crotch, under the cloth: nothing of it was seen in the pictures. A WRONG READING OF MINE FIRST, told to him and taken back:
+  a bare back seen in SQUAT from behind and above is his lower back over his waistband, his seat facing the floor.
+  `tests/poseFieldsMale.test.ts`.
+- FOUND, NOT FIXED: in SQUAT and with his legs apart the top edge of his drawn bottoms' waistband in front is wavy, about a
+  centimetre (his boxer briefs, his briefs; straight standing and walking; there before the fault above, and after it).
 - **HIS CLOTH TEE** (Joshua, 2026-11-20: "we should focus on his cloth tee now"). The procedural tee (`garment/`) DRAFTED ON
   HIM: `bodyInput.ts` `rigOf` (his joints by role, his arm bones every bone from a shoulder down, his geometry's metres as
   they are: `bindScale` 1, no offset) in place of her `SARAH_V2_RIG`; `RoomGarment`'s `rig`, `detailPoints: null` (her
@@ -2905,7 +2937,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   his navel is the floor of its hollow as `MALE_BELLY` has it (the room's `navelHint`). MEASURED in the room: his nipples
   at (0.1205, 1.2379, 0.1035) and (-0.1054, 1.2366, 0.1032) m, his navel at (0.0087, 1.0437, 0.1132); his painted tee
   pictured, his nipples softened. Hers are found as before. `tests/nippleRing.test.ts`.
-- NOT DONE: his own pelvis bone; true briefs; loose shorts and trousers;
+- NOT DONE: his own pelvis bone; loose shorts and trousers;
   RECLINE floats (her bed is not drawn either).
 - After anything changes him: `tests/maleBase.test.ts`, `tests/maleBelly.test.ts`, `tests/sarahBase.test.ts`; then the room:
   MALE, his belly at 0, 100 and 200% from his side and front, T-POSE from his back, X-RAY from his side.
