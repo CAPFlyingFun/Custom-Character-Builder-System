@@ -11,8 +11,8 @@ import { createHash } from 'node:crypto';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  BAND_STEPS, CREASE_STEPS, FOLD_HIP, FOLD_LINE, LOW_BANDS, LOW_CUT, aheadOf, foldAt, foldEase, foldLift, foldNear, foldOf, foldShares, foldStretch, foldStretchAt, isDrawnBottom, legAlong, legBlend, legMeasure, legOf, legPlanes, legShareOf, limbSkin, lowAt, lowFrame, lowGlsl, lowSpec, planeAt, planeFront, roomAt, planeShare, roundAt, spineDepth, stayAt, swingOf,  waistAt, waistBanded,  waistLine,
-  type BandPoint, type LowFrame, type LowSpec, type V3,
+  BAND_STEPS, CREASE_STEPS, FOLD_HIP, FOLD_LINE, LOW_BANDS, LOW_CUT, aheadOf, foldAt, foldEase, foldLift, foldNear, foldOf, foldShares, foldStretch, foldStretchAt, isDrawnBottom, legAlong, legBlend, legMeasure, legOf, legOpenAt, legOpenOf, legPlanes, legSides, legShareOf, limbSkin, lowAt, lowFrame, lowGlsl, lowSpec, planeAt, planeFront, roomAt, planeShare, roundAt, spineDepth, stayAt, swingOf,  waistAt, waistBanded,  waistLine,
+  type BandPoint, type LowFrame, type LowLeg, type LowSpec, type V3,
 } from '../src/sarahlab/bottomCut';
 import { LOW_SLIP_ATTRIBUTE, fabricLowWorn, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowSwing } from '../src/sarahlab/fabricMaterial';
 import { makePulledSlip } from '../src/sarahlab/pulledSlip';
@@ -21,7 +21,7 @@ import { loadHerBody, type HerBody } from './herBodyMap';
 
 let her: HerBody, frame: LowFrame, limb: Float32Array, along: Float32Array, MM: number;
 const template = (id: string) => COVERAGE_TEMPLATES.find((t) => t.id === id)!;
-const DRAWN = ['leggingsHigh', 'leggingsLow', 'leggingsFull', 'leggingsUnder', 'leggingsCapri', 'leggingsKnee', 'shortsAthletic', 'shortsMid', 'shortsBike', 'shortsKnee', 'trunks', 'boxerBriefs', 'shortsMale', 'tightsMale', 'stockings', 'socksKnee', 'socks'];
+const DRAWN = ['leggingsHigh', 'leggingsLow', 'leggingsFull', 'leggingsUnder', 'leggingsCapri', 'leggingsKnee', 'shortsAthletic', 'shortsMid', 'shortsBike', 'shortsKnee', 'briefsMale', 'trunks', 'boxerBriefs', 'shortsMale', 'tightsMale', 'stockings', 'socksKnee', 'socks'];
 
 beforeAll(async () => {
   her = await loadHerBody();
@@ -283,6 +283,8 @@ describe('her leg\'s measure', () => {
 });
 
 describe('each drawn bottom on her own rest skin', () => {
+  // (a flat ring's legs: his true briefs' opening is shaped round his thigh, and is held by its own describe, below)
+  const RINGS = DRAWN.filter((id) => !template(id).params.legOpen);
   /** Where an edge crosses the sides of her triangles (her leg's skin's, or all of her but her arms'): the crossings' places. */
   const crossings = (value: (v: number) => number, keep: (v: number) => boolean): V3[] => {
     const out: V3[] = [], P = her.rest, I = her.index;
@@ -301,7 +303,7 @@ describe('each drawn bottom on her own rest skin', () => {
 
   it('its legs end in a flat ring square to the bone, where the painted line ran', () => {
     const report: string[] = [];
-    for (const id of DRAWN) {
+    for (const id of RINGS) {
       const p = template(id).params, spec = lowSpec(p, frame);
       for (const [edge, share] of [[spec.end, p.legEnd], [spec.start, p.legStart]] as const) {
         if (edge === null) continue;
@@ -330,7 +332,7 @@ describe('each drawn bottom on her own rest skin', () => {
     for (let t = 0; t < I.length; t += 3) { const tri = [I[t], I[t + 1], I[t + 2]], legs = tri.filter((v) => limb[v] === -1).length; if (legs > 0 && legs < 3 && tri.every((v) => limb[v] <= 0)) row.push(...tri); }
     // (MEASURED: 627 triangles, round her groin's creases, over her seat and up to her hips' crests)
     expect(row.length / 3).toBeGreaterThan(500);
-    for (const id of DRAWN) {
+    for (const id of RINGS) {
       const spec = lowSpec(template(id).params, frame);
       // a leg's end is under the row by more than its band and 2 cm (the shortest shorts': 45 mm); a stocking's top 12 cm under it
       if (spec.end !== null) expect(Math.min(...row.map((v) => spec.end! - along[v])) / MM, id).toBeGreaterThan(spec.bands.leg / MM + 20);
@@ -343,7 +345,7 @@ describe('each drawn bottom on her own rest skin', () => {
 
   it('her paint per vertex finds the garment where the room draws it, and nothing of a bottom is on her arms', () => {
     const P = her.rest, n = P.length / 3;
-    for (const id of DRAWN) {
+    for (const id of RINGS) {
       const p = template(id).params, spec = lowSpec(p, frame), paint = coverage(her.map, p);
       let checked = 0, wrong = 0;
       for (let v = 0; v < n; v++) {
@@ -690,7 +692,9 @@ describe('a bottom\'s cut in the shader', () => {
     // (each edge's distance held to its own range before its slope is taken: far inside a garment, and between her
     // legs where a place's stand round her swings from pixel to pixel, its slope is no pixel's width)
     for (const i of [0, 1, 2]) {
-      expect(s.fragmentShader).toContain(`float fle = fabricLowLeg${i}.x - vFabricLow.w, fls = vFabricLow.w - fabricLowLeg${i}.y;`);
+      // (its legs' end shaped round the thigh where the layer has an opening: `fabricLowOpenAt`, none where it has not)
+      expect(s.fragmentShader).toContain(`float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - vFabricLow.w, fls = vFabricLow.w - fabricLowLeg${i}.y;`);
+      expect(s.fragmentShader).toContain(`uniform vec4 fabricLowOpen${i};`);
       expect(s.fragmentShader).toContain(`float flg = fabricEdge(clamp(0.5 + fle / (2.0 * fabricLowAxis.w), 0.0, 1.0)) * fabricEdge(clamp(0.5 + fls / (2.0 * fabricLowAxis.w), 0.0, 1.0));`);
       // (and a cut beside it -- the catsuit -- is ended at its legs' rings alone)
       expect(s.fragmentShader).toContain(`fe${i} = fe${i} >= 0.0 ? min(fe${i}, mix(1.0, flg, fabricLegShare)) : fcw * mix(fabricLowLeg${i}.z, flg, fabricLegShare) * fabricNotArm;`);
@@ -1023,5 +1027,33 @@ describe('his line under her belly (an under-belly waistband\'s front, once its 
     expect(foldStretchAt(frame, null, [frame.mid, 0, 0])).toBe(1);
     // (a hoop's band is its plane's own distance at every size, and this table is read
     // only by the cut it replaces)
+  });
+});
+
+describe('a leg opening shaped round the thigh (his true briefs, 2026-11-30)', () => {
+  // a leg standing straight down, its hip joint at (0.1, 1, 0), facing +z
+  const leg = { hip: [0.1, 1, 0], knee: [0.1, 0.55, 0], ankle: [0.1, 0.1, 0], thigh: 0.45, shin: 0.45, side: 1, name: 'L' } as const;
+  const along = (f: number) => f * 0.9;
+  const at = { outer: -0.0125, front: 0.025, inner: 0.0625, back: 0.11 }, end = 0.05;
+  const off = { outer: at.outer - end, front: at.front - end, inner: at.inner - end, back: at.back - end };
+  it('ends exactly at its four heights: the outside of the hip, the front, the inside and the back', () => {
+    const { end: c0, open } = legOpenOf(end, off, along), sides = legSides(leg as unknown as LowLeg, { facing: 1 });
+    const r = 0.08, y = 0.95;
+    const way = (p: readonly [number, number, number]) => c0 + legOpenAt(open, sides, p);
+    expect(way([0.1 + r, y, 0])).toBeCloseTo(along(at.outer), 9);
+    expect(way([0.1, y, r])).toBeCloseTo(along(at.front), 9);
+    expect(way([0.1 - r, y, 0])).toBeCloseTo(along(at.inner), 9);
+    expect(way([0.1, y, -r])).toBeCloseTo(along(at.back), 9);
+    // (the other leg's outside is the other way: its sides are its own)
+    const right = legSides({ ...leg, hip: [-0.1, 1, 0], knee: [-0.1, 0.55, 0], ankle: [-0.1, 0.1, 0], side: -1, name: 'R' } as unknown as LowLeg, { facing: 1 });
+    expect(c0 + legOpenAt(open, right, [-0.1 - r, y, 0])).toBeCloseTo(along(at.outer), 9);
+    // (between them, a smooth curve: never past the highest and the lowest of the four by more than a share of the spread)
+    for (let k = 0; k < 64; k++) { const t = (k / 64) * 2 * Math.PI, v = way([0.1 + r * Math.cos(t), y, r * Math.sin(t)]); expect(v).toBeGreaterThan(along(at.outer) - 0.02); expect(v).toBeLessThan(along(at.back) + 0.02); }
+  });
+  it('a template with none is a flat ring at its LEG LENGTH, as always; his briefs have one', () => {
+    expect(legOpenAt(null, legSides(leg as unknown as LowLeg, { facing: 1 }), [0.18, 0.95, 0])).toBe(0);
+    expect(template('boxerBriefs').params.legOpen ?? null).toBeNull();
+    expect(template('briefsMale').params.legOpen).toBeTruthy();
+    expect(isDrawnBottom(template('briefsMale').params)).toBe(true);
   });
 });

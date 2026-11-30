@@ -912,6 +912,9 @@ export const OUTFITS: readonly BuiltInOutfit[] = [
     paint: [{ template: 'shortsMale', fabric: { family: 'athletic', colour: 0, tint: shorts } }],
     fabrics: { shirtSpandexLite: { family: 'jersey', colour: 0, tint: tee } },
   })),
+  // HIS TRUE BRIEFS (Joshua, 2026-11-30): a leg opening shaped round his thigh (paintTemplates `briefsMale`). Put after
+  // everything there was
+  { name: 'his briefs', garments: [], his: true, paint: [{ template: 'briefsMale', fabric: { family: 'athletic', colour: 0, tint: MALE_COLOURS.black } }] },
 ];
 /**
  * NAMES THE BUILT-IN OUTFITS HAD (Joshua, 2026-11-13: "let's remove the word Sarah and keep everything generic"): the

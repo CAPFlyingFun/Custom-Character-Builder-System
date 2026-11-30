@@ -38,8 +38,8 @@ import {
   fabricFamily, matchSet as matchedSet, opacityOf, setMatches, swatchRect, tileUnits, trimPick, IMAGE_TILE_CM, type FabricChoice, type FabricFamilyId, type FabricLayout,
   type FabricPick, type FabricSet, type OutfitConfig, type PaintTool,
 } from './fabricLibrary';
-import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricCutWorn, fabricFieldWorn, fabricLowWorn, fabricSlip, fieldCells, setArmSkin, setDetailKeep, setFabricCut, setFabricCutArms, setFabricCutChest, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowMoon, setFabricLowSwing, setHang, setRegionOverlay, setUnder, type FabricCut, type FabricLayer, type FabricLow } from './fabricMaterial';
-import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, legBlend, legPlanes, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec } from './bottomCut';
+import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricCutWorn, fabricFieldWorn, fabricLowWorn, fabricSlip, fieldCells, setArmSkin, setDetailKeep, setFabricCut, setFabricCutArms, setFabricCutChest, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowMoon, setFabricLowSides, setFabricLowSwing, setHang, setRegionOverlay, setUnder, type FabricCut, type FabricLayer, type FabricLow } from './fabricMaterial';
+import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, legBlend, legPlanes, legSides, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec, type V4 } from './bottomCut';
 import { makePulledSlip, pulledSlipDriver, type PulledDriver } from './pulledSlip';
 import { MOTION_SHAPES } from './levelLine';
 import { ARMSCYE, CHEST_CUTOUT, NECK_RANGE, TOP_CUT, type CutoutParams, type CutoutShape, TOP_OUTLINES, cutPicture, hasNoHem, isCatsuit, isCutTop, isOnePiece, sleevePlane, takesTurtleneck, topFrame, type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind } from './topCut';
@@ -295,7 +295,7 @@ export interface FabricPanel {
    * does not goes back to its own look; fabrics picked by hand on other garments are left alone), and `trims` their
    * edgings in a fabric of their own (without one a garment's edging follows its fabric).
    */
-  wearOutfit(layers: readonly { readonly template: string; readonly fabric: FabricPick; readonly edging?: FabricPick; readonly dials?: Readonly<Partial<Record<CoverageDial['id'], number>>>; readonly neckShape?: NeckStyle | null; readonly cutout?: CutoutParams | null }[] | null, garments?: Readonly<Record<string, FabricPick | undefined>>, trims?: Readonly<Record<string, FabricPick | undefined>>): boolean;
+  wearOutfit(layers: readonly { readonly template: string; readonly fabric: FabricPick; readonly edging?: FabricPick; readonly dials?: Readonly<Partial<Record<CoverageDial['id'], number>>>; readonly neckShape?: NeckStyle | null; readonly cutout?: CutoutParams | null; readonly legOpen?: CoverageParams['legOpen'] }[] | null, garments?: Readonly<Record<string, FabricPick | undefined>>, trims?: Readonly<Record<string, FabricPick | undefined>>): boolean;
   /** Whether a set's two halves are kept in one fabric (TOP + BOTTOM MATCH). */
   setMatched(): boolean;
   /** Every paint layer and garment fabric off (a blank NEW OUTFIT); the detail back to AUTO. */
@@ -1031,12 +1031,12 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     return frame ? lowSpec(params, frame) : null;
   }
   /** A drawn bottom's layer beside its fabric: its waistband (and its hoop's hinge, an under-belly one's), its legs' ends, its bands and its EDGING. */
-  const lowLayerOf = (spec: LowSpec, c: FabricChoice): NonNullable<FabricLayer['low']> => ({ waist: spec.waist, end: spec.end, start: spec.start, band: [spec.bands.waist, spec.bands.leg, spec.bands.top], shade: BAND_SHADE, hinge: spec.hinge ? spec.hinge[0] : null, edging: edgingOf(c) });
+  const lowLayerOf = (spec: LowSpec, c: FabricChoice): NonNullable<FabricLayer['low']> => ({ waist: spec.waist, end: spec.end, start: spec.start, open: spec.open, band: [spec.bands.waist, spec.bands.leg, spec.bands.top], shade: BAND_SHADE, hinge: spec.hinge ? spec.hinge[0] : null, edging: edgingOf(c) });
   /** Her measures as her skin's material reads them for a drawn bottom (`fabricMaterial.FabricLow`), her legs' cuts as they are at rest. */
   function fabricLowOf(frame: LowFrame): FabricLow {
     const U = frame.unitsPerMetre, S = frame.spine, leg = (l: LowLeg) => { const p = legPlanes(l); return [p.thigh, p.shin, legBlend(l, U)] as const; };
     const T = frame.stay;
-    return { axis: [frame.mid, frame.facing, frame.seam, LOW_CUT.range * U], spineA: [S[0][0], S[0][1], S[1][0], S[1][1]], spineB: [S[2][0], S[2][1], S[3][0], S[3][1]], floor: frame.floor, stay: [T.wide, 0, 0, T.round], crease: frame.crease, moon: [LOW_CUT.moonBlend * U, LOW_CUT.moonBack * U, LOW_CUT.moonOn * U, 0], front: [LOW_CUT.foldIn * U, LOW_CUT.foldOut * U, LOW_CUT.foldFrom * U, LOW_CUT.foldTo * U], fold: [0.01 * U, frame.hipY, LOW_CUT.foldDepth * U, LOW_CUT.foldCurve / U], foldLine: FOLD_LINE.map((y) => y * U), legL: leg(frame.legs[0]), legR: leg(frame.legs[1]), seam: [CUT_SEAM.dark, CUT_SEAM.halfWidth * U] };
+    return { axis: [frame.mid, frame.facing, frame.seam, LOW_CUT.range * U], spineA: [S[0][0], S[0][1], S[1][0], S[1][1]], spineB: [S[2][0], S[2][1], S[3][0], S[3][1]], floor: frame.floor, stay: [T.wide, 0, 0, T.round], crease: frame.crease, moon: [LOW_CUT.moonBlend * U, LOW_CUT.moonBack * U, LOW_CUT.moonOn * U, 0], front: [LOW_CUT.foldIn * U, LOW_CUT.foldOut * U, LOW_CUT.foldFrom * U, LOW_CUT.foldTo * U], fold: [0.01 * U, frame.hipY, LOW_CUT.foldDepth * U, LOW_CUT.foldCurve / U], foldLine: FOLD_LINE.map((y) => y * U), legL: leg(frame.legs[0]), legR: leg(frame.legs[1]), sideL: legSides(frame.legs[0], frame), sideR: legSides(frame.legs[1], frame), seam: [CUT_SEAM.dark, CUT_SEAM.halfWidth * U] };
   }
   /** A template's drawn cut on her (`paintTemplates.templateCut`), kept by what it is cut to; null for any other template. */
   function cutOf(params: CoverageParams | null | undefined): WornCut | null {
@@ -1750,7 +1750,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
    * joints as her thigh's, her shin's and her foot's bones have them now, and her leg's measure laid from them
    * (`bottomCut.legPlanes`) -- a leg's end is then a flat ring square to the bone it is on in any pose, as a sleeve's.
    */
-  const legCarried = new THREE.Matrix4(), legJoint = new THREE.Vector3();
+  const legCarried = new THREE.Matrix4(), legJoint = new THREE.Vector3(), legSide = new THREE.Vector3();
   function layLowLegs(): void {
     const body = hooks.body(), frame = body && lowOf?.mesh === body ? lowOf.frame : null;
     if (!body || !frame) return;
@@ -1764,6 +1764,14 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     };
     const cuts = frame.legs.map((leg) => { const p = legPlanes(leg, { hip: posed(leg, 'hip'), knee: posed(leg, 'knee'), ankle: posed(leg, 'ankle') }); return [p.thigh, p.shin] as const; });
     setFabricLowLegs(material, cuts[0], cuts[1]);
+    // (and each thigh's two sides, carried by its bone: a leg opening shaped round the thigh, `bottomCut.legSides`)
+    const sides = frame.legs.map((leg) => {
+      const rest = legSides(leg, frame), m = hooks.boneCarry?.(body, `hip${leg.name}`, legCarried) ?? null;
+      if (!m) return rest;
+      const hip = legJoint.set(leg.hip[0], leg.hip[1], leg.hip[2]).applyMatrix4(m).clone();
+      return rest.map((s) => { const n = legSide.set(s[0], s[1], s[2]).transformDirection(m); return [n.x, n.y, n.z, -n.dot(hip)] as const; }) as unknown as readonly [V4, V4];
+    });
+    setFabricLowSides(material, sides[0], sides[1]);
   }
   /**
    * HOW FAR EACH LAYER'S HOOP HAS SWUNG (once a frame while a drawn bottom is worn; `bottomCut.swingOf`): the middle of
@@ -2136,7 +2144,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
   const outfitLayers: boolean[] = Array.from({ length: PAINT_LAYER_COUNT }, () => false);
   // ...and which garments it dressed
   const outfitGarments = new Set<string>();
-  function wearOutfit(layers: readonly { readonly template: string; readonly fabric: FabricPick; readonly edging?: FabricPick; readonly dials?: Readonly<Partial<Record<CoverageDial['id'], number>>>; readonly neckShape?: NeckStyle | null; readonly cutout?: CutoutParams | null }[] | null, garments: Readonly<Record<string, FabricPick | undefined>> = {}, trims: Readonly<Record<string, FabricPick | undefined>> = {}): boolean {
+  function wearOutfit(layers: readonly { readonly template: string; readonly fabric: FabricPick; readonly edging?: FabricPick; readonly dials?: Readonly<Partial<Record<CoverageDial['id'], number>>>; readonly neckShape?: NeckStyle | null; readonly cutout?: CutoutParams | null; readonly legOpen?: CoverageParams['legOpen'] }[] | null, garments: Readonly<Record<string, FabricPick | undefined>> = {}, trims: Readonly<Record<string, FabricPick | undefined>> = {}): boolean {
     const p = bodyPaint(), map = regionMap();
     if (!p || !map) return false;
     for (const name of outfitGarments) if (!garments[name]) garmentChoices.delete(name);
@@ -2148,6 +2156,8 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
         // (a shirt at the room's LENGTH; and the outfit's own settings of the template's sliders, a crop tee's hem)
         let params = t.params.length !== null ? withDial(t.params, 'length', shirtLength) : t.params;
         if (want.cutout !== undefined) params = { ...params, cutout: want.cutout };
+        // (a leg opening shaped round the thigh, as a probe tries one: `bottomCut.legOpenOf`)
+        if (want.legOpen !== undefined) params = { ...params, legOpen: want.legOpen };
         if (want.neckShape) params = { ...params, neckShape: want.neckShape, neckFront: DRAWN_NECK[want.neckShape] };
         // (a template that follows her belly is laid at her belly's size -- unless the outfit sets one of its following
         // dials itself, the grey crop tee's hem over his sheet's leggings: that piece keeps the outfit's number at every

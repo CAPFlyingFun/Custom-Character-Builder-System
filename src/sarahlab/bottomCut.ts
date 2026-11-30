@@ -318,6 +318,12 @@ export interface LowSpec {
    * her belly or over it -- and no waistband.
    */
   readonly hinge: readonly [number, number] | null; readonly reach: number;
+  /**
+   * ITS LEG OPENING SHAPED ROUND THE THIGH (`legOpenOf`; null: a flat ring at `end`): with a place's way round its thigh
+   * (`legRound`: its cosine and sine, 0 the outside of the hip, a quarter turn the front), its legs end at `end + c1 cos
+   * + s1 sin + c2 cos 2` (her units) -- the one smooth curve through the four heights a template gives.
+   */
+  readonly open: V3 | null;
 }
 
 /**
@@ -335,7 +341,7 @@ export function legAlong(leg: LowLeg, fraction: number): number {
 }
 
 /** A template's bottom on her: its waistband by its rises, its legs' ends and tops by its LEG LENGTH and LEG TOP, its bands. */
-export function lowSpec(p: Pick<CoverageParams, 'riseFront' | 'riseSide' | 'riseBack' | 'legStart' | 'legEnd' | 'feet'> & { readonly lowBand?: Partial<LowBands> | null; readonly lowBowl?: number | null }, frame: LowFrame): LowSpec {
+export function lowSpec(p: Pick<CoverageParams, 'riseFront' | 'riseSide' | 'riseBack' | 'legStart' | 'legEnd' | 'feet' | 'legOpen'> & { readonly lowBand?: Partial<LowBands> | null; readonly lowBowl?: number | null }, frame: LowFrame): LowSpec {
   const U = frame.unitsPerMetre, at = (t: number) => frame.hipY + t * frame.trunk, along = (f: number) => (legAlong(frame.legs[0], f) + legAlong(frame.legs[1], f)) / 2;
   const front = p.riseFront ?? 0, back = p.riseBack ?? front, side = p.riseSide ?? (front + back) / 2;
   // (legwear -- a leg's top of its own -- has no waistband: `paintTemplates.coverage`)
@@ -350,11 +356,47 @@ export function lowSpec(p: Pick<CoverageParams, 'riseFront' | 'riseSide' | 'rise
     if (most > 0) { hinge = [behind, waist[2]]; reach = Math.min(LOW_CUT.far, (most + frame.stay.reach) / hold); }
   }
   const B = p.lowBand ?? {};
+  const shaped = !p.feet && p.legOpen ? legOpenOf(p.legEnd, p.legOpen, along) : null;
   return {
-    waist, end: p.feet ? null : along(p.legEnd), start: p.legStart > 0 ? along(p.legStart) : null,
+    waist, end: p.feet ? null : shaped ? shaped.end : along(p.legEnd), start: p.legStart > 0 ? along(p.legStart) : null,
     bands: { waist: waist ? (B.waist ?? LOW_BANDS.waist) * U : 0, leg: p.feet ? 0 : (B.leg ?? LOW_BANDS.leg) * U, top: p.legStart > 0 ? (B.top ?? LOW_BANDS.top) * U : 0 },
-    hinge, reach,
+    hinge, reach, open: shaped ? shaped.open : null,
   };
+}
+
+/**
+ * A LEG OPENING SHAPED ROUND THE THIGH, from its four heights (Joshua, 2026-11-30, his true briefs: a flat ring round his
+ * leg at 0.04 of it left the lower half of his seat bare, and one low enough to cover his seat stood far down the front
+ * of his thigh). Its edge at the outside of the hip (`outer`), the front (`front`), the inside of the thigh (`inner`) and
+ * the back (`back`), each a share of the leg past `legEnd` as `legEnd` is counted, and between them the one smooth
+ * curve round the thigh through all four: `c0 + c1 cos t + s1 sin t + c2 cos 2t`, t the way round from the outside (a
+ * quarter turn the front) -- exact at the four, and no turn of its own between them. `along` counts a share of the leg
+ * in her units (`legAlong`). The end is `c0`; `open` is the rest.
+ */
+export function legOpenOf(legEnd: number, o: NonNullable<CoverageParams['legOpen']>, along: (f: number) => number): { readonly end: number; readonly open: V3 } {
+  const O = along(legEnd + o.outer), F = along(legEnd + o.front), I = along(legEnd + o.inner), B = along(legEnd + o.back);
+  return { end: (O + I + F + B) / 4, open: [(O - I) / 2, (F - B) / 2, (O + I - F - B) / 4] };
+}
+/**
+ * Each leg's two planes ROUND ITS THIGH, at rest (her units): the first how far a place is out from the leg's own
+ * middle line toward the outside of her hip, the second how far in front of it -- each square to her thigh's bone,
+ * through her hip joint. Laid again each frame as her thigh's bone carries them (`fabricPanel` `layLowLegs`).
+ */
+export function legSides(leg: LowLeg, frame: Pick<LowFrame, 'facing'>): readonly [V4, V4] {
+  const t0 = sub(leg.knee, leg.hip), tl = Math.hypot(...t0) || 1e-12, t: V3 = [t0[0] / tl, t0[1] / tl, t0[2] / tl];
+  const square = (v: V3): V3 => { const k = dot(v, t), w: V3 = [v[0] - t[0] * k, v[1] - t[1] * k, v[2] - t[2] * k], l = Math.hypot(...w) || 1e-12; return [w[0] / l, w[1] / l, w[2] / l]; };
+  const out = square([leg.side, 0, 0]), f0 = square([0, 0, frame.facing]);
+  // (the front square to the outside as well: the two are the leg's own frame)
+  const k = dot(f0, out), f1: V3 = [f0[0] - out[0] * k, f0[1] - out[1] * k, f0[2] - out[2] * k], fl = Math.hypot(...f1) || 1e-12, fwd: V3 = [f1[0] / fl, f1[1] / fl, f1[2] / fl];
+  return [[out[0], out[1], out[2], -dot(out, leg.hip)], [fwd[0], fwd[1], fwd[2], -dot(fwd, leg.hip)]];
+}
+/** How far past a leg's `end` its opening is at a place (her units): `open` as `LowSpec.open`, `sides` its leg's (`legSides`), `p` where the place is in the sides' own space. */
+export function legOpenAt(open: V3 | null, sides: readonly [V4, V4], p: V3): number {
+  if (!open) return 0;
+  const l = plane(sides[0], p[0], p[1], p[2]), f = plane(sides[1], p[0], p[1], p[2]), r = Math.hypot(l, f);
+  if (!(r > 1e-9)) return 0;
+  const c = l / r, s = f / r;
+  return open[0] * c + open[1] * s + open[2] * (c * c - s * s);
 }
 
 /**
@@ -1267,7 +1309,8 @@ export function lowAt(spec: LowSpec, frame: LowFrame, place: V3, along: number, 
   }
   // (and a hoop, swung or not, is ONE PLANE ON HER AS SHE STANDS: `planeAt`)
   if (shaped && spec.waist && spec.hinge) { const w = planeShare(spec.hinge); if (w > 0) { const plane = planeAt(frame, front === null ? spec.waist : [front, spec.waist[1], spec.waist[2], spec.waist[3]], spec.hinge, swing, shaped, legShareOf(limb)); waist += (plane - waist) * w; banded += (plane - banded) * w; } }
-  const end = spec.end === null ? far : spec.end - along, top = spec.start === null ? far : along - spec.start;
+  // (a leg opening shaped round the thigh, `LowSpec.open`: here at rest, the place's own way round its thigh)
+  const end = spec.end === null ? far : spec.end + (spec.open ? legOpenAt(spec.open, legSides(legOf(frame, place[0]), frame), place) : 0) - along, top = spec.start === null ? far : along - spec.start;
   // her leg's skin: every edge; the rest of her: under a waistband, and nothing of a stocking; her arm's skin, which
   // hangs beside her hips under any waistband: never
   const inside = limb > 0.5 ? -far : leg ? Math.min(waist, end, top) : spec.waist ? waist : -far;
@@ -1316,6 +1359,17 @@ export function legShareOf(limb: number): number { return smoothstep(0.4, 0.6, -
  */
 export function lowGlsl(): string {
   return `
+// (a leg opening shaped round the thigh, \`legOpenAt\`: how far past its leg's end the opening is at this pixel, by its
+// way round its thigh -- its posed place against its thigh's two sides as its bone carries them)
+float fabricLowOpenAt(vec4 o) {
+  if (o.w < 0.5) return 0.0;
+  bool left = vFabricPos.x >= fabricLowAxis.x;
+  vec4 p = vec4(vFabricLow.xyz, 1.0);
+  float l = dot(left ? fabricLowSideL[0] : fabricLowSideR[0], p), f = dot(left ? fabricLowSideL[1] : fabricLowSideR[1], p), r = length(vec2(l, f));
+  if (r < 1e-6) return 0.0;
+  float c = l / r, s = f / r;
+  return o.x * c + o.y * s + o.z * (c * c - s * s);
+}
 float fabricLowSpine(float y) {
   vec4 a = fabricLowSpineA, b = fabricLowSpineB;
   if (y <= a.x) return a.y;
