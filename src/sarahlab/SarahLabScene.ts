@@ -12968,8 +12968,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           { const sk = await posed(container), d: number[] = [], room = g.mesh;
             room.updateMatrixWorld(true);
             const w = new THREE.Vector3();
-            if (sk) { sk.skeleton.update(); const count = Math.min(sk.geometry.getAttribute('position').count, room.geometry.getAttribute('position').count); for (let i = 0; i < count; i += 3) { sk.getVertexPosition(i, v).applyMatrix4(sk.matrixWorld); room.getVertexPosition(i, w).applyMatrix4(room.matrixWorld); d.push((v.distanceTo(w) / M) * 1000); } }
-            out.gameSkin = { offMm: mm(d) }; }
+            // (and where the worst of it is: centimetres from the middle of her hip joints, the room's place and the file's)
+            const worst: [number, number, number[], number[]][] = [], hip = new THREE.Vector3();
+            { const j = measure?.joints; if (j) hip.copy(her.skeleton.bones[j.hipL].getWorldPosition(new THREE.Vector3())).add(her.skeleton.bones[j.hipR].getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5); }
+            const cm = (x: THREE.Vector3) => [0, 1, 2].map((c) => +(((x.getComponent(c) - hip.getComponent(c)) / M) * 100).toFixed(1));
+            if (sk) { sk.skeleton.update(); const count = Math.min(sk.geometry.getAttribute('position').count, room.geometry.getAttribute('position').count); for (let i = 0; i < count; i += 3) { sk.getVertexPosition(i, v).applyMatrix4(sk.matrixWorld); room.getVertexPosition(i, w).applyMatrix4(room.matrixWorld); const e = (v.distanceTo(w) / M) * 1000; d.push(e); if (e > 5) { worst.push([i, +e.toFixed(1), cm(w), cm(v)]); if (worst.length > 400) { worst.sort((a, b) => b[1] - a[1]); worst.length = 200; } } } }
+            worst.sort((a, b) => b[1] - a[1]);
+            out.gameSkin = { offMm: mm(d), over5: d.filter((x) => x > 5).length, of: d.length, worst: worst.slice(0, 16) }; }
           return out;
         },
         gameSkinExport: async () => { const r = await dressedGameFiles(); if (!r) return null; const b64 = (u: Uint8Array) => { let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(t); }; return { name: r.name, said: r.said, files: Object.fromEntries(Object.entries(r.files).map(([k, v]) => [k, b64(v)])) }; },
