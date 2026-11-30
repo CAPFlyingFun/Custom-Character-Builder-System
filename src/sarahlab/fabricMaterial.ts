@@ -462,7 +462,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
             fpd = fabricLowNearTo(fpl, 1.0);
             fcw = fabricEdge(clamp(0.5 + fws / (2.0 * fabricLowAxis.w), 0.0, 1.0));
           }
-          // (a leg opening shaped round the thigh is cut where it lies on the skin, out of a birth pose: \`bottomCut.legSides\`, \`setFabricLowOnSkin\`)
+          // (a leg opening shaped round the thigh is cut where it lies on the skin, but squatting: \`bottomCut.legSides\`, \`setFabricLowOnSkin\`)
           float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - (fabricLowOpen${i} == vec4(0.0) ? vFabricLow.w : mix(vFabricLow.w, fabricLowRestAlong(fabricLowPlace), fabricLowOnSkin)), fls = vFabricLow.w - fabricLowLeg${i}.y;
           float flg = fabricEdge(clamp(0.5 + fle / (2.0 * fabricLowAxis.w), 0.0, 1.0)) * fabricEdge(clamp(0.5 + fls / (2.0 * fabricLowAxis.w), 0.0, 1.0));
           // (a CUT beside it -- the catsuit, \`topCut.isCatsuit\`: its cut is all of it but its legs' ends, which are these)
@@ -794,11 +794,11 @@ export function setFabricLowLegs(material: THREE.Material, legL: readonly [V4, V
 /**
  * HOW MUCH A LEG OPENING SHAPED ROUND THE THIGH IS CUT WHERE IT LIES ON THE SKIN (1, `bottomCut.legSides`), and how much
  * by the measure down the thigh as posed, as a flat ring's hem (0): laid once a frame from the room's pose
- * (`FabricHooks.legOnSkin`). On the skin it stays where it was drawn seated (as posed, his thigh turned 90 degrees forward
- * read all of the front of his briefs past the leg's end: a fault found 2026-11-30). In a birth pose her groin's smoothing
- * moves the skin round his crotch by 20 cm and more, each point its own way, and on the skin the opening rode it: torn,
- * and squatting cut far into his groin (MEASURED in the room); as posed it is the posed thigh's own plane through his
- * skin, whatever the smoothing slides along it.
+ * (`FabricHooks.legOnSkin`; the room's `LEG_ON_SKIN_NOT`). On the skin it stays where it was drawn seated (as posed, his
+ * thigh turned 90 degrees forward read all of the front of his briefs past the leg's end: a fault found 2026-11-30), and
+ * in RECLINE (as posed, the sides of his lower belly bare). SQUATTING her groin's smoothing moves the skin round his
+ * crotch by 20 cm and more, and on the skin the opening rode it: torn at his crotch (pictured); as posed it is the posed
+ * thigh's own plane through his skin, whatever the smoothing moves along it -- clean, and down his thighs.
  */
 export function setFabricLowOnSkin(material: THREE.Material, share: number): void {
   const p = patched.get(material);

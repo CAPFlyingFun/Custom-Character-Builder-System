@@ -518,26 +518,30 @@ const POSE_SHAPE_FIELDS: readonly string[] = Object.freeze([BIRTH_THIGHS_FIELD, 
  */
 const GROIN_RIDE = Object.freeze({ from: 0.03, to: 0.08 });
 /**
- * ON HIM HER GROIN'S SMOOTHING IS RIDDEN BY A DRAWN GARMENT ONLY UNDER HIS HIP JOINTS (a fault found 2026-11-30, his drawn
- * bottoms with his legs apart and squatting: the top edge of the waistband in teeth, about a centimetre). Her smoothing is
- * laid on him in those poses and seated (birthNormals.ts: it irons the folds of his groin and thighs -- off, MEASURED in
- * the room, his inner thighs stood in folds and dark creases), and on the front of his lower belly, which is smooth skin
- * already, it moves his points by up to 13 mm with his legs apart and 38 squatting, each its own way: along his
- * waistband's lines on his rest skin, that move strays from its own running mean over 3 cm by 2.1, 1.6 and 0.8 mm (p50) at
- * 2, 4 and 6 cm over his hip joints with his legs apart, and 3.1, 3.7 and 1.8 squatting (MEASURED, his points read out of
- * the room with it and without it). Ridden, a garment's edge drew those strays. So over his hip joints its slide is taken
- * off the look-up as his own shapes' is (`skinSlip.ts`, `pulledSlip.ts`): the garment keeps the smooth part of the move
- * and none of the rest. NOT UNDER THEM: taken off all round, the slip round his crotch, where it irons his folds by 20 cm
- * and more, read 23 mm with his legs apart and 117 squatting, and his briefs' leg openings stood torn and cut far into
- * his groin (pictured). All of it ridden `from` over his hip joints and under, none of it `to` over them and higher
- * (metres; GAME TUNING: his briefs' leg openings reach 0.5 cm over his hip joints at his sides, the band of his drawn
- * bottoms' waistband begins 2 cm over them in front). The probe's `maleNormalsRide('all' | 'none' | 'low')`.
+ * ON HIM HER GROIN'S SMOOTHING'S MOVE ALONG HIS SKIN IS EVENED (fieldEven.ts; a fault found 2026-11-30, his drawn bottoms
+ * with his legs apart, squatting and seated: the top edge of the waistband in teeth, about a centimetre, and his briefs'
+ * leg openings wavy). Her smoothing is laid on him in those poses and seated (birthNormals.ts: it irons the folds of his
+ * groin and thighs -- off, MEASURED in the room, his inner thighs stood in folds and dark creases), and on the front of
+ * his lower belly, which is smooth skin already, it moved his points along his skin by up to 13 mm with his legs apart
+ * and 38 squatting, each its own way: along his waistband's lines on his rest skin, that move strayed from its own
+ * running mean over 3 cm by 2.1, 1.6 and 0.8 mm (p50) at 2, 4 and 6 cm over his hip joints with his legs apart, and 3.1,
+ * 3.7 and 1.8 squatting (MEASURED, his points read out of the room with it and without it). A garment rides it, and drew
+ * those strays. Evened `MALE_NORMALS_EVEN` rounds (its move out of his skin as it was): his waistband one line in every
+ * pose, his briefs' leg openings clean with his legs apart (pictured, 12 and 30 rounds: 30 the cleaner at his crotch).
+ * TRIED FIRST, the same day, and taken out: its slide taken off his garments' look-up (`skinSlip.ts`) -- the waistband
+ * clean, but round his crotch, where it irons his folds by 20 cm and more, the slip read 23 mm with his legs apart and
+ * 117 squatting, and his briefs' leg openings stood torn and cut far into his groin; and taken off only over his hip
+ * joints -- the waistband clean, the leg openings as torn. GAME TUNING. The probe's `maleNormalsEven(rounds)`.
  */
-const MALE_NORMALS_RIDE = Object.freeze({ from: 0.0075, to: 0.02 });
-let maleNormalsRide: 'all' | 'none' | 'low' = 'low';
-/** HOW MANY ROUNDS HER GROIN'S SMOOTHING'S MOVE ALONG HIS SKIN IS EVENED (fieldEven.ts; GAME TUNING; 0 none) */
-let maleNormalsEven = 0;
-/** (a probe's: how much a leg opening shaped round the thigh is cut on the skin, over what the pose says; null, the pose's) */
+const MALE_NORMALS_EVEN = 30;
+let maleNormalsEven = MALE_NORMALS_EVEN;
+/**
+ * WHERE HIS BRIEFS' LEG OPENINGS ARE CUT ON HIS SKIN (`fabricMaterial.setFabricLowOnSkin`): in every pose but SQUAT. In
+ * SQUAT her groin's smoothing irons his crotch by 20 cm and more, which no evening undoes: cut on his skin there the
+ * briefs stood torn at his crotch (pictured 2026-11-30); cut as posed (v0.9.87's) their edges are clean and reach down
+ * his thighs. NOT RIGHT YET: his crotch squatting wants a smoothing of his own. The probe's `legOnSkin(share)` sets it.
+ */
+const LEG_ON_SKIN_NOT: ReadonlySet<string> = new Set(['squat']);
 let legOnSkinSet: number | null = null;
 /**
  * SEATED, HER HIPS' TURN EASED IN BY HER THIGH'S SHARE OF A POINT (hipTurn.ts `compute`'s `ease`): turned from a twentieth
@@ -5328,22 +5332,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     fields[SARAH_LAB_FIELD.bodyNote] = note;
     right.appendChild(note);
     const scaleOf = new THREE.Vector3();
-    let groinRideOf: { rest: unknown; share: Float32Array } | null = null, maleRideOf: { rest: unknown; key: string; share: Float32Array } | null = null;
-    /** How much of her groin's smoothing a drawn garment rides at each of HIS points: under his hip joints all, over them none (`MALE_NORMALS_RIDE`). */
-    const maleRide = (): Float32Array | null => {
-      if (maleNormalsRide === 'all') return null;
-      const rest = bodyOf()?.mesh.geometry.getAttribute('fabricRest') as THREE.BufferAttribute | undefined, f = fabric?.lowState()?.frame;
-      if (!rest || (!f && maleNormalsRide === 'low')) return null;
-      const key = `${maleNormalsRide}|${f?.hipY ?? 0}|${f?.unitsPerMetre ?? 1}`;
-      if (maleRideOf?.rest === rest.array && maleRideOf.key === key) return maleRideOf.share;
-      const n = rest.count, share = new Float32Array(n), a = rest.array as ArrayLike<number>;
-      if (maleNormalsRide === 'low' && f) {
-        const lo = f.hipY + MALE_NORMALS_RIDE.from * f.unitsPerMetre, hi = f.hipY + MALE_NORMALS_RIDE.to * f.unitsPerMetre;
-        for (let v = 0; v < n; v++) { const t = Math.min(1, Math.max(0, (a[v * 3 + 1] - lo) / (hi - lo))); share[v] = 1 - t * t * (3 - 2 * t); }
-      }
-      maleRideOf = { rest: rest.array, key, share };
-      return share;
-    };
+    let groinRideOf: { rest: unknown; share: Float32Array } | null = null;
     const groinRide = (): Float32Array | null => {
       const b = bodyOf(); const rest = b?.mesh.geometry.getAttribute('fabricRest') as THREE.BufferAttribute | undefined;
       if (!rest) return null;
@@ -5395,10 +5384,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       clothOver: () => (clothWorn() ? { name: 'shirtSpandexLite', label: 'cloth tee' } : fittedTee() ? { name: 'shirtSpandexLite', label: 'spandex tee' } : null),
       // what of her shape is her pose's: a designed garment rides it (fabricPanel.ts)
       poseFields: () => POSE_SHAPE_FIELDS,
-      // (her groin's smoothing ridden in front of her and not behind: `GROIN_RIDE`; on HIM not ridden at all: `MALE_NORMALS_RIDE`)
-      poseRide: (name) => (name !== BIRTH_NORMALS_FIELD ? null : !isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? groinRide() : maleRide()),
-      // (a leg opening shaped round the thigh: on the skin, but as posed in a birth pose -- `fabricMaterial.setFabricLowOnSkin`)
-      legOnSkin: () => legOnSkinSet ?? (isBirthPose(pose) ? 0 : 1),
+      // (her groin's smoothing ridden in front of her and not behind: `GROIN_RIDE`; HIS all round, evened: `MALE_NORMALS_EVEN`
+      // -- her opening's middle, from which hers is taken off behind, is hers)
+      poseRide: (name) => (name === BIRTH_NORMALS_FIELD && !isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? groinRide() : null),
+      // (a leg opening shaped round the thigh: on the skin, but as posed in SQUAT -- `LEG_ON_SKIN_NOT`)
+      legOnSkin: () => legOnSkinSet ?? (LEG_ON_SKIN_NOT.has(pose) ? 0 : 1),
       // all of her skin's triangles, each once: her opening's area is drawn by its own patch, its triangles hers all the
       // same (her own list has them again when the patch is not shown)
       skinTriangles: (mesh) => skinTrianglesOf(mesh),
@@ -13163,7 +13153,6 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         },
         legOnSkin: (share?: number | null) => { if (share !== undefined) legOnSkinSet = share; return legOnSkinSet; },
         maleNormalsEven: (passes?: number) => { if (passes !== undefined && passes !== maleNormalsEven) { maleNormalsEven = passes; birthRoomFor = ''; applyLook(); } return maleNormalsEven; },
-        maleNormalsRide: (how?: 'all' | 'none' | 'low') => { if (how !== undefined && how !== maleNormalsRide) { maleNormalsRide = how; birthRoomFor = ''; applyLook(); } return { ride: maleNormalsRide, slip: fabric?.lowState()?.slip ?? null }; },
         maleGroin: (on?: boolean) => { if (on !== undefined && on !== maleGroinOn) { maleGroinOn = on; maleGroinFor = '-'; } return { on: maleGroinOn, laid: !!maleGroin, watched: maleGroin?.watched ?? 0, folded: maleGroin?.folded ?? null }; },
         hairDepth: (patch: { strength?: number; groove?: number }) => { if (patch.strength != null) hairStrength = patch.strength; if (patch.groove != null) hairGroove = patch.groove; deepenHair(hairMeshes); return { strength: hairStrength, groove: hairGroove, meshes: hairMeshes.length }; },
         maleNormalMap: (on: boolean) => { const sm = model ? findSkinnedMesh(model) : null, m = sm && (Array.isArray(sm.material) ? sm.material[0] : sm.material) as THREE.MeshStandardMaterial; if (!m) return null; m.userData.ownNormal ??= m.normalMap; m.normalMap = on ? m.userData.ownNormal : null; m.needsUpdate = true; return !!m.normalMap; },
