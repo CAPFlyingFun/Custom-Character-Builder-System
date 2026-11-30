@@ -499,8 +499,10 @@ import { spriteExportPanel, type SpriteExportPanel } from './spriteExportPanel';
 /** The poses a skirt has ridden up her thighs in (`syncSkirt`). */
 const SKIRT_RIDES_UP: ReadonlySet<string> = new Set(['squat', 'recline']);
 // (HIS groin's smoothing in SQUAT and his belly's hold are his pose's as well: a fault found 2026-11-30 -- left off this list,
-// their slide was taken for his shape's, his drawn bottoms' waistband looked up as far as 15 cm from where it lies, and in
-// SQUAT his seat was bare from behind; MEASURED, the waistband's slip 149 mm squatting, 2.2 standing)
+// their slide was taken for his shape's, and his drawn bottoms were looked up as far as 15 cm from where they lie; MEASURED,
+// the waistband's slip 149 mm squatting, 14.5 with his legs apart, 2.2 standing. Most of it round his crotch, under the
+// cloth: nothing of it was to be seen in the room's pictures -- a bare back seen in SQUAT from behind, first taken for it,
+// is his lower back over his waistband, his seat facing the floor)
 const POSE_SHAPE_FIELDS: readonly string[] = Object.freeze([BIRTH_THIGHS_FIELD, BIRTH_GAP_FIELD, BIRTH_SEAT_FIELD, BIRTH_ROOM_FIELD, BIRTH_NORMALS_FIELD, BIRTH_KNEES_FIELD, KNEE_TURN_FIELD, HIP_TURN_FIELD, BIRTH_CONTACT_FIELD, SIT_BELLY_FIELD, BELLY_CONTACT_FIELD, ARMPIT_RELAX_FIELD, MALE_GROIN_FIELD, MALE_HOLD_FIELD]);
 /**
  * WHAT OF HER GROIN'S SMOOTHING A DRAWN GARMENT RIDES (`birthNormals.ts`): in front of her it rides it, as all of her

@@ -3,10 +3,11 @@
  * smoothing in SQUAT (`shape:maleGroin`) and his belly's hold (`shape:maleHold`) were left off the fields a drawn garment
  * rides (`POSE_SHAPE_FIELDS`), and her birth poses' smoothing of the groin was taken off his garments behind a point found
  * on HER opening (`GROIN_RIDE`). Their slide was read as his shape's: his waistband's slip 149 mm squatting and 14.5 mm
- * with his legs apart, where standing it is 2.2 (MEASURED in the room), and from behind in SQUAT his seat was bare.
+ * with his legs apart, where standing it is 2.2 (MEASURED in the room) -- most of it round his crotch, under the cloth, so
+ * nothing of it showed in the pictures (a bare back seen in SQUAT from behind, first taken for it, is his lower back).
  *
  * SarahLabScene.ts is the room itself and no test loads it: this reads its source, as the shader's tests read a program's
- * text. The room's own check: his boxer briefs and his briefs in SQUAT from behind and with his legs apart from his front.
+ * text. The room's own check: the slip (`paintLowState().slip.longest`) squatting and with his legs apart, as standing.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
