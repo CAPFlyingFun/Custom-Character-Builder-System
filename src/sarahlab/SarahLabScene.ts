@@ -34,7 +34,8 @@ import { SkinPainter, standingSourceOf, tilePattern, type SkinImage, type SkinPa
 import { ACTIVITY, ACTIVITIES, HEART_KEYS, HEART_RANGE, LUNG_KEYS, LUNG_RANGE, breathDepth, breathFlare, chestShare, diaphragmRise, heartDefault, lungsDefault, readHeart, readLungs, restingVitals, sameHeart, sameLungs, stepVitals, vitalsFor, type Activity, type Heart, type Lungs, type VitalsNow } from '../actor/vitals';
 import { BREATH_SLICES, BREATH_SPAN, breathAt, breathVolumes, layBreathTable, type BreathMarks } from './breathSkin';
 import { MOTION_SHAPES, LEVEL_LINE_OFFERED, lineModeLine, lineModeNote, nextLineMode, standingShape, type LineMode } from './levelLine';
-import { ensureRest, ensureSkinFabric, fabricFieldState, setFabricFieldLevels, fabricLookKey } from './fabricMaterial';
+import { ensureRest, ensureSkinFabric, fabricFieldState, setFabricFieldLevels, fabricLookKey, setFabricLowGusset } from './fabricMaterial';
+import { GUSSET, gussetUniform } from './bottomCut';
 import { BodyCrease, CREASE_SETTLE_MS, unitBefore } from './bodyCrease';
 import { FACE_REST_OFFSET, FACE_REST_SCALE, HER_FACE, faceHasDetails, faceNeedsDetails, faceSpecOf, patchFaceRig, restFromWorld, setFaceRig, type FaceRigState } from './faceRig';
 import { MALE_FACE } from './maleFace';
@@ -13207,6 +13208,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         paintCutState: (detail?: boolean) => fabric?.cutState(!!detail) ?? null,
         // (a probe's) the drawn bottoms she wears (bottomCut.ts): her measures, each layer's waistband and legs, her skin's slip about her hips
         paintLowState: () => fabric?.lowState() ?? null,
+        // a gusset's numbers tried (bottomCut.GUSSET, GAME TUNING), laid on her skin's material at once
+        lowGusset: (patch?: Partial<typeof GUSSET>) => { if (patch) Object.assign(GUSSET, patch); const f = fabric?.lowState()?.frame, b = bodyOf(); if (f && b) setFabricLowGusset(b.material, gussetUniform({ hipY: f.hipY, unitsPerMetre: f.unitsPerMetre })); return { ...GUSSET }; },
         // (a probe's) painted layers put on by hand, bottom first -- a template in a fabric each, as an outfit's are (`FabricPanel.wearOutfit`)
         paintWear: (layers: { template: string; fabric: { family: string; colour: number; tint?: string }; edging?: { family: string; colour: number; tint?: string }; dials?: Record<string, number> }[] | null) => fabric?.wearOutfit(layers as Parameters<NonNullable<typeof fabric>['wearOutfit']>[0]) ?? false,
         // (a probe's) a garment taken off her, as the outfit editor's REMOVE PIECE does; her seated correctives on or off

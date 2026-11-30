@@ -401,7 +401,7 @@ export function legSides(leg: LowLeg, frame: Pick<LowFrame, 'facing'>): readonly
  * pulls the two legs' openings apart where they meet there (MEASURED in the room 2026-11-30, his briefs walking: a ragged
  * notch of his skin at the front of his crotch).
  */
-export const GUSSET = Object.freeze({ ease: 0.012, below: 0.12, belowEase: 0.03, add: 0.3 });
+export const GUSSET: { ease: number; below: number; belowEase: number; add: number } = { ease: 0.012, below: 0.12, belowEase: 0.03, add: 0.3 };
 /** How much further down the leg its end is told at a place for a bottom's gusset (her units; 0 with none): `GUSSET`. */
 export function gussetAt(frame: Pick<LowFrame, 'mid' | 'hipY' | 'unitsPerMetre'>, gusset: number, place: V3): number {
   if (!(gusset > 0)) return 0;

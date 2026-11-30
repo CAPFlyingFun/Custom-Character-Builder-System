@@ -790,6 +790,12 @@ export function setFabricLowLegs(material: THREE.Material, legL: readonly [V4, V
   const L = p.uniforms.fabricLowLegL.value as THREE.Vector4[], R = p.uniforms.fabricLowLegR.value as THREE.Vector4[];
   L[0].fromArray(legL[0]); L[1].fromArray(legL[1]); R[0].fromArray(legR[0]); R[1].fromArray(legR[1]);
 }
+/** A gusset's numbers laid on a material afresh (`bottomCut.gussetUniform`; the probe tries them). */
+export function setFabricLowGusset(material: THREE.Material, gusset: V4): void {
+  const p = patched.get(material);
+  if (!p?.low) return;
+  (p.uniforms.fabricLowGusset.value as THREE.Vector4).fromArray(gusset);
+}
 /**
  * Each leg's two planes round its thigh at rest (`bottomCut.legSides`; her leg on the side of x over her middle, then her
  * other): a leg opening shaped round the thigh is told by them at a pixel's rest place (`LowSpec.open`). Laid with her
