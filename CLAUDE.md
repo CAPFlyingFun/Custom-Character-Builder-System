@@ -2889,9 +2889,16 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   (`CoverageParams.legOpen`: at the outside of his hip, his front, the inside of his thigh and his back, shares of his leg
   past `legEnd`), and its edge is the one smooth curve round his thigh through them (`bottomCut.legOpenOf`: `c0 + c1 cos t +
   s1 sin t + c2 cos 2t`, t his way round his thigh from its outside -- exact at the four). The way round is READ AT A PIXEL'S
-  REST PLACE against each thigh's two sides at rest (`legSides`, the shader's `fabricLowOpenAt`): it is the skin's own; its
-  measure down his leg is the posed one, as a ring's. (A first build carried the sides by the thigh's bone and read them at
-  the place before his bones posed it: right standing, not posed.) A template with none is as it was to the letter.
+  REST PLACE against each thigh's two sides at rest (`legSides`, the shader's `fabricLowOpenAt`): it is the skin's own. (A
+  first build carried the sides by the thigh's bone and read them at the place before his bones posed it: right standing,
+  not posed.) A template with none is as it was to the letter.
+  - HOW FAR DOWN HIS THIGH IS READ ON HIS SKIN TOO (`legSides`' third plane, `legRestAlong`, the shader's
+    `fabricLowRestAlong` at the waistband's place) -- BUT SQUATTING (`fabricMaterial.setFabricLowOnSkin`, the room's
+    `LEG_ON_SKIN_NOT`). A FAULT FOUND IN v0.9.87, fixed: SEATED his briefs were gone but for the gusset's strip -- read down
+    his thigh as posed, as a ring's hem is, an edge 1 to 5 cm from his hip joint turns with a thigh turned 90 degrees forward,
+    and all of their front read past the leg's end (MEASURED in the room; his boxer briefs, a ring 6 cm down his thigh, whole).
+    Squatting her groin's smoothing irons his crotch by 20 cm and more (below), and read on his skin the briefs stood torn
+    there: squatting they are read as posed, clean, and reach down his thighs (as v0.9.87's). The probe's `legOnSkin(share)`.
   - HIS HEIGHTS (`BRIEF_AT`, GAME TUNING by eye in the room): outside -0.0125 (a centimetre over his hip joint), front 0.03,
     inside 0.13, back 0.12; its LEG LENGTH their mean. The inside at 0.0625 and 0.105 left a strip of his skin bare under his
     crotch (from below, and from behind a wedge between his cheeks); at 0.13 they run under it, front to back.
@@ -2902,9 +2909,31 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     and its corners ragged with his legs apart. The probe's `lowGusset(patch)` tries its numbers.
   - MEASURED in the room 2026-11-30 (light skin; 1x, 2x for his pictures): standing from his front, three-quarter, side, back,
     back three-quarter and below; SQUAT, LEGS APART, seated and three moments of a stride: one smooth line from his hip down
-    the crease of his groin, under his crotch and under his seat. NOT RIGHT YET: in SQUAT its edge along the crease of his
-    groin is a little wavy (a centimetre), as his waistband's is ("FOUND", below).
-  - `tests/bottomCut.test.ts` ("a leg opening shaped round the thigh").
+    the crease of his groin, under his crotch and under his seat. And after the two below, the same evening: standing,
+    walking, seated (front and side), with his legs apart, squatting (front and three-quarter) and reclining (front and
+    three-quarter), his briefs and his boxer briefs -- no error on the page.
+  - NOT RIGHT YET: squatting the briefs reach down his thighs like short shorts, their edges a little wavy; RECLINING a small
+    notch at the top of his crotch, on his briefs and his boxer briefs alike (the skin there, not the cut).
+  - `tests/bottomCut.test.ts` ("a leg opening shaped round the thigh", "is cut where it lies on the skin").
+- **HER GROIN'S SMOOTHING ON HIM, AS HIS DRAWN BOTTOMS WEAR IT** (a fault found 2026-11-30, fixed: the top edge of his drawn
+  bottoms' waistband in teeth, about a centimetre, with his legs apart and squatting, and his briefs' leg openings wavy;
+  Joshua: "go ahead and fix the issue that you saw"). Her birth poses' groin smoothing (birthNormals.ts) is laid on him in
+  LEGS APART, SQUAT and RECLINE and seated: it irons the folds of his groin and thighs (off, his inner thighs stood in
+  folds and dark creases -- pictured), and on the front of his lower belly, smooth skin already, it moved his points ALONG
+  his skin by up to 13 mm with his legs apart and 38 squatting, each its own way (MEASURED: along his waistband's lines on
+  his rest skin, 2.1, 1.6 and 0.8 mm off their own 3 cm running mean (p50) at 2, 4 and 6 cm over his hip joints with his
+  legs apart, 3.1, 3.7 and 1.8 squatting; off, 0.1 to 0.2). His garments rode it. The room's `MALE_NORMALS_EVEN` has all of it:
+  - OUT OF SQUAT ITS MOVE ALONG HIS SKIN IS EVENED (`fieldEven.ts` `evenAlongSkin`: 30 rounds, its move out of his skin as it
+    was, a seam's copies one point) and his garments ride it: one line, and his briefs' leg openings, read on his skin, clean.
+  - SQUATTING NOT: there it irons the fold at his crotch by sliding his skin 20 cm and more, and evened his crotch crumpled
+    (pictured, his boxer briefs; its moves under 1.2 cm alone evened, dark slivers hung under it). Squatting his garments ride
+    it under his hip joints, and over them its slide is taken off their look-up as his shapes' is (`MALE_NORMALS_RIDE`:
+    all ridden 0.75 cm over his hip joints and under, none 2 cm over and higher).
+  - TRIED FIRST AND TAKEN OUT: its slide taken off all round (the slip round his crotch 23 mm with his legs apart and 117
+    squatting; the briefs' leg openings torn and cut far into his groin); taken off over his hip joints alone in every pose
+    (the leg openings as torn); her smoothing off on him (his creases).
+  - Her own is as it was (`GROIN_RIDE`). The probe's `maleNormalsEven(rounds)`. `tests/fieldEven.test.ts`,
+    `tests/maleGroinEven.test.ts`. NOT RIGHT YET: his crotch squatting wants a smoothing of his own.
 - **HIS GROIN'S FIELDS ARE HIS POSE'S, AS HIS DRAWN BOTTOMS READ THEM** (a fault found 2026-11-30 putting his briefs on him,
   fixed: `POSE_SHAPE_FIELDS` has `shape:maleGroin` and `shape:maleHold`, and her birth poses' groin smoothing is ridden all
   round him -- `GROIN_RIDE` is hers). Their slide was read as his shape's: the waistband's slip 149 mm squatting and 14.5 mm
@@ -2912,8 +2941,6 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   crotch, under the cloth: nothing of it was seen in the pictures. A WRONG READING OF MINE FIRST, told to him and taken back:
   a bare back seen in SQUAT from behind and above is his lower back over his waistband, his seat facing the floor.
   `tests/poseFieldsMale.test.ts`.
-- FOUND, NOT FIXED: in SQUAT and with his legs apart the top edge of his drawn bottoms' waistband in front is wavy, about a
-  centimetre (his boxer briefs, his briefs; straight standing and walking; there before the fault above, and after it).
 - **HIS CLOTH TEE** (Joshua, 2026-11-20: "we should focus on his cloth tee now"). The procedural tee (`garment/`) DRAFTED ON
   HIM: `bodyInput.ts` `rigOf` (his joints by role, his arm bones every bone from a shoulder down, his geometry's metres as
   they are: `bindScale` 1, no offset) in place of her `SARAH_V2_RIG`; `RoomGarment`'s `rig`, `detailPoints: null` (her
