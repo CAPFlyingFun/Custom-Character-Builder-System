@@ -2101,6 +2101,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     finally { gameHoleU.gameHoleOn.value = holeWas; }
     d.ms = performance.now() - t0;
   }
+  /** (a probe's) the game files drawn beside her (`gameFilesShow`) */
+  let gameFilesShown: THREE.Group | null = null;
   /** (a probe's) what she wears drawn onto the game skin, or not */
   let gameDressOn = true;
   /** (a probe's) a fabric's weave drawn into a game picture as its average over each pixel (`BAKE_WEAVE`), or at the pixel's middle as before */
@@ -12938,6 +12940,28 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // THE CLOTH TEE'S GAME FILE READ BACK AS A GAME READS IT: the file, and the game skin's, loaded by GLTFLoader on
         // their own, their joints put as her bones stand now (by name), under her skeleton's place; each point skinned on
         // the CPU against where the room draws it (millimetres: p50, p95, the most)
+        // THE GAME FILES DRAWN BESIDE HER AS A GAME DRAWS THEM: each .glb (base64) loaded by GLTFLoader with its own
+        // materials and pictures, its joints put as her bones stand now (by name), `shiftM` metres to her side (null: taken away)
+        gameFilesShow: async (files: string[] | null, shiftM = 0.9) => {
+          if (gameFilesShown) { three.remove(gameFilesShown); gameFilesShown.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const x of [m.material].flat()) x.dispose(); } }); gameFilesShown = null; }
+          const b = bodyOf();
+          if (!files || !b) return null;
+          const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+          const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+          const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), her = b.mesh, byName = new Map(her.skeleton.bones.map((x) => [x.name, x] as const));
+          let top: THREE.Object3D = her.skeleton.bones[0]; while (top.parent && (top.parent as THREE.Bone).isBone) top = top.parent;
+          const armature = top.parent!, group = new THREE.Group(), said: string[] = [];
+          group.matrixAutoUpdate = false;
+          group.matrix.copy(armature.parent?.matrixWorld ?? new THREE.Matrix4()).premultiply(new THREE.Matrix4().makeTranslation(shiftM * M, 0, 0));
+          for (const f of files) {
+            const gl = await loader.parseAsync(Uint8Array.from(atob(f), (c) => c.charCodeAt(0)).buffer, '');
+            gl.scene.traverse((o) => { const r = byName.get(o.name) ?? (o.name === armature.name ? armature : null); if (r) { o.position.copy(r.position); o.quaternion.copy(r.quaternion); o.scale.copy(r.scale); } if ((o as THREE.Mesh).isMesh) { o.frustumCulled = false; said.push(o.name); } });
+            group.add(gl.scene);
+          }
+          three.add(group); group.updateMatrixWorld(true);
+          gameFilesShown = group;
+          return said;
+        },
         // (`skinB64`: a game skin file to read back in place of the bare one on the site -- a dressed file, base64)
         gameClothCheck: async (skinB64?: string) => {
           const g = gameSkin, b = bodyOf();
