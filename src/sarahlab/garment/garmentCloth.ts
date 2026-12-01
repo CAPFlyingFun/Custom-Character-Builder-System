@@ -43,6 +43,7 @@ import { DOME_MARGIN, GarmentDetail } from './garmentDetail';
 import { NavelPatch } from './navelPatch';
 import { CUT_EDGE_ATTRIBUTE } from './cutEdge';
 import type { GarmentCuts } from './cuts';
+import { carryCloth, clothWeights, type ClothWeights, type PoseMatrices } from './clothCarry';
 
 /** The neckline band held: fully within PIN_IN of the opening, easing to nothing at PIN_OUT (metres along the cloth). */
 const PIN_IN = 0.012, PIN_OUT = 0.03;
@@ -59,6 +60,14 @@ export const NECK_HOLD = 1;
 const EDGE_MASS = 3;
 /** After a (re)start: this long at no less than this damping, so the cloth settles instead of whipping. */
 const WARM_SECONDS = 0.4, WARM_DAMPING = 25;
+/**
+ * A pose switch carries the cloth by its own bone weights, each point's evened this many rounds over the cloth (half way
+ * to its neighbours' mean a round: some 5 cm round a point at 1 to 1.2 cm a particle); below 0, it is laid where it is
+ * bound, as before (clothCarry.ts). GAME TUNING. Its own variable, so a probe may set it (`garmentCarry`).
+ */
+export let CARRY_PASSES = 60;
+/** The rounds a pose switch's carry evens the cloth's bone weights (below 0: laid where it is bound): a probe's. */
+export function setCarryPasses(passes: number): void { CARRY_PASSES = Math.round(passes); }
 const SMOOTHING = 20;
 /** Metres either side of a cut line other than the neckline: the particles there weigh EDGE_MASS, as a hem's do. */
 export const CUT_EDGE_BAND = 0.012;
@@ -765,8 +774,38 @@ export class GarmentCloth {
     this.sim = this.build(this.sim);
   }
 
-  /** Lay the cloth on her again where it is bound (a pose switch: otherwise it would be flung). */
-  restart(): void { this.layOut(); this.sim = this.build(null); }
+  /**
+   * Lay the cloth on her again where it is bound (LAY CLOTH AGAIN: a fresh start). `carry` (a pose switch): the cloth as
+   * it lay in the pose before, carried to the pose now by a smooth blend of bones (clothCarry.ts) -- laid where it is
+   * bound, a sleeve was torn from its gusset into SQUAT (the gusset bound to her side, the sleeve to her arm, the seam
+   * between laid at 50 times its length). Laid where it is bound when there is no pose before to carry it from, or what is
+   * worn has changed since.
+   */
+  restart(carry = false): void {
+    const from = carry ? this.lastPose : null, was = this.sim, wasSlots = from ? this.slotOf.slice() : null, wasActive = this.active;
+    this.layOut();
+    this.sim = this.build(null);
+    if (!from || !wasSlots || this.active !== wasActive || was.count !== this.active || CARRY_PASSES < 0) return;
+    for (let p = 0; p < wasSlots.length; p++) if (wasSlots[p] !== this.slotOf[p]) return;
+    const to = this.skin.poseMatrices();
+    if (!to) return;
+    const t0 = performance.now();
+    const key = `${this.bindingVersion}|${CARRY_PASSES}`;
+    if (this.carryWeights?.key !== key) {
+      const w = this.skin.vertexWeights();
+      if (!w) return;
+      this.carryWeights = { key, weights: clothWeights(this.binding.tri, this.binding.bary, this.sewn.count, w.index, w.weight, neighboursOf(this.sewn), CARRY_PASSES) };
+    }
+    const x = carryCloth(was.positions, this.order, this.active, this.carryWeights.weights, from, to, new Float32Array(this.active * 3));
+    this.sim.reset(x);
+    this.carryMs = performance.now() - t0;
+  }
+
+  /** The pose her skin was read in at the last frame (clothCarry.ts), and the cloth's own bone weights for a carry. */
+  private lastPose: PoseMatrices | null = null;
+  private carryWeights: { key: string; weights: ClothWeights } | null = null;
+  /** How long the last carry took (ms; its weights worked out with it the first time): for a probe. */
+  carryMs = 0;
 
   /**
    * Bind every worn particle where it lies on her now and hold the neckline there (after the garment has settled,
@@ -994,6 +1033,8 @@ export class GarmentCloth {
     if (this.fitSet !== this.setVersion && this.layoutAge >= REFIT_SETTLE && this.options.tailoredShape) this.refit();
     const n = this.active, x = this.sim.positions;
     const skinMs = this.skin.update(x.subarray(0, n * 3), this.after);
+    // her pose as this frame read it: a pose switch next frame carries the cloth from it (`restart`)
+    this.lastPose = this.skin.poseMatrices();
     // her navel and nipples: domes over them stand in for her skin (garmentDetail.ts, the cloth tee's method)
     this.detail?.follow(this.skin, x, this.after, this.before, n, !this.primed);
     // another cloth worn under this one raises its floors (`clothLayers.ts`)

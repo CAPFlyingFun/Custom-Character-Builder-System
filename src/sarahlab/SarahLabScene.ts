@@ -47,7 +47,7 @@ import { SkirtPanel } from './skirtPanel';
 import { bodyInputOf, rigOf } from './garment/bodyInput';
 import type { BodyInput } from './garment/types';
 import { pickHex, type FabricPick } from './fabricLibrary';
-import { BEND_COMPLIANCE } from './garment/garmentCloth';
+import { BEND_COMPLIANCE, CARRY_PASSES, setCarryPasses } from './garment/garmentCloth';
 import { NavelSurface } from './garment/navelSurface';
 import { NavelPatch } from './garment/navelPatch';
 import { DRAPE_PROBE, setDrapeLead } from './tunicDrape';
@@ -11487,7 +11487,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       }
       if (garmentRoom && model?.visible) {
         // a pose switch lays it on her afresh; STAND to SIT and back is a move, and it is worn all the way through it
-        if (clothPoseNow() !== garmentPoseKey) { garmentPoseKey = clothPoseNow(); if (!sitMoving) garmentRoom.cloth.restart(); }
+        // (carried as it hung in the pose before, by its own bone weights: laid where it is bound, a sleeve was torn from its
+        // gusset into SQUAT -- garment/clothCarry.ts)
+        if (clothPoseNow() !== garmentPoseKey) { garmentPoseKey = clothPoseNow(); if (!sitMoving) garmentRoom.cloth.restart(true); }
         if (garmentRoom.capsules.stool !== null || sitAmount > 0) garmentRoom.capsules = { ...garmentRoom.capsules, stool: sitAmount > 0 && stool.visible ? { x: stool.position.x, z: stool.position.z, radius: 0.21 * M, top: stool.scale.y } : null };
         model.updateMatrixWorld(true);
         // BREAST and NAVEL DETAIL, exactly as on the cloth tee: the domes under it, her details drawn through it, and
@@ -13555,6 +13557,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         garmentProfile: (i = 0) => garmentRoom?.cloth.detailProfile(i) ?? null,
         garmentDetailShade: (patch?: { spread?: number; widen?: number; slope?: number; grow?: number }) => garmentRoom?.cloth.detailShade(patch) ?? null,
         garmentStats: () => garmentRoom?.cloth.stats() ?? null,
+        // a pose switch's carry (garment/clothCarry.ts): its rounds of evening the cloth's bone weights set (below 0: laid where
+        // it is bound, as before), and how long the last carry took
+        garmentCarry: (passes?: number) => { if (passes !== undefined) setCarryPasses(passes); return { passes: CARRY_PASSES, ms: garmentRoom ? +garmentRoom.cloth.carryMs.toFixed(1) : null }; },
         // Stage 3: the new tee's settings, as its panel moves them (`final` true: let go, so a re-tailor one tailors),
         // its landmarks, and what of it is worn
         garmentSettings: (patch?: Record<string, unknown>, final = true) => { if (patch) garmentChanged(clampGarmentSettings({ ...garmentSettings, ...patch }, garmentSettings), final); return garmentSettings; },
