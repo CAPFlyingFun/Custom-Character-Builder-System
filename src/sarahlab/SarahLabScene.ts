@@ -172,6 +172,7 @@ import { BIRTH_THIGHS_FIELD, birthThighsField } from './birthThighs';
 import { BIRTH_SEAT_FIELD, birthSeatField } from './birthSeat';
 import { BIRTH_GAP_FIELD, birthGapField, birthGapInfo, birthGapUnderMask } from './birthGap';
 import { BIRTH_WEIGHTS, SIT_KEEP, createBirthWeights, type BirthWeights } from './birthWeights';
+import { followedWeights, skinWeightsUnder } from './modelledWeights';
 import { createAnkleWeights, type AnkleWeights } from './ankleWeights';
 import { createFingerWeights, type FingerWeights } from './fingerWeights';
 import { splitFingers, type FingerSplit, type V3 as SplitV3 } from '../actor/fingerSplit';
@@ -478,7 +479,7 @@ import { UNITS_PER_METRE } from './units';
 import { LIGHT_BODY_TRIANGLES,
   SARAH_V2_HAIR_MODEL, BELLY_MOTION, BELLY_TARGET, trimShown, BREAST_TARGETS, BUMP_MAX_PERCENT, GARMENTS, RECOVERED_SHIRTS, followingGarment, OUTFITS, outfitLine, modelLine, nextModel, openingLine, refineLine, refineWeight, nextOutfit, wornGarments, coverMask, bodyNeverHidden, uncoveredSkinIndices, UNDER_TOP_GARMENT, BELLY_REFINE_TARGET, SEAT_TARGET, seatCorrectiveWeight, SARAH_LAB_MODELS, SARAH_LAB_DEFAULT_MODEL, SARAH_SKELETON_MODEL, levelArmsModel, fleshlessModel, SARAH_LAB_ACTION, SARAH_LAB_FIELD, birthOpenLine, foldBackLine, xrayLine, birthBulgeLine, SARAH_LAB_HUD_ROLE, SARAH_LAB_SCENE_ID, shirtLengthLine, sarahModelPath, BODY_RANDOM_SPECS, CLOTH_SHIRT_PATH, teeLengthLine, teeLengthParts, sleevesLine, necklineLine, neckShapeLine, CLOTH_NECKLINE_DEFAULT, clothLine, CLOTH_DIALS, CLOTH_TUNE_DEFAULT, CLOTH_TEE_LENGTH_DEFAULT, clothTuning, clothRestScale, type ClothTune,
   labTitle, CLOTH_SEATED_LINE, bellyMotionWeights, bellyWeights, breastWeightsForShape, bodyShapeFieldWeights, SIZE_TILT_PRESETS_DEG, effectiveTiltDeg, stepSeated, bustVolume, BREAST_GROW_TARGET, settledSitFor, bellyUpperWeight, BELLY_UPPER_TARGET, navelWeights, NAVEL_FLAT_TARGET, NAVEL_INNIE_EXTRA, NAVEL_OUTIE_EXTRA, tPoseTurns, ARM_SIDES, armsLine, ARM_RAISE_TARGETS, armRaiseWeight, SEAT_V2_TARGET, seatCorrectiveV2Weight, fingerBend, THUMB_TO_PALM, bumpLine, fingersLine, restingBellySpring, statusLine, walkBounceAccel, walkSwayAccel,
-  offeredOutfits, outfitThumbPath, HIS_DEFAULT_OUTFIT,
+  offeredOutfits, outfitThumbPath, HIS_DEFAULT_OUTFIT, MODELLED_SETS, type ModelledSet,
   type Garment, type SarahLabPose, isBirthPose, recoveredPartsFor, recoveredPartPath, isShirtPart, shirtOfPart, type RecoveredPart, SARAH_DEFAULT_OUTFIT, SIM_TEE_OUTFIT, RECOVERED_GARMENTS, outfitWorn, outfitNamed, modelName, modelsOnMenu, isMaleModel, isNewFemale, NEW_FEMALE_OUTFITS, NEW_FEMALE_OUTFIT_PARTS,
   BIKINI_BOTTOM_FROM_SKIN, BIKINI_BOTTOM_SOURCE, SKIRT_UNDER_BAND,
 } from './sarahLabTool';
@@ -1265,7 +1266,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // does her painted one, as it did while it wore its cords)
     if (bottomShell?.mesh.visible || clothBrief?.mesh.visible || paintedBottomOn) return true;
     if (view !== 'all') return false;
-    return lowerCovered() || skinned.some((m) => m.visible && m.userData.recoveredLeggings);
+    return lowerCovered() || skinned.some((m) => m.visible && (m.userData.recoveredLeggings || m.userData.modelledLower));
   }
   /**
    * Her bottoms are off only while a birth is under way in a birth position (Joshua, 2026-11-03: "don't hide her bottom
@@ -1584,8 +1585,21 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   /** Her steps on a tile floor in her sneakers (footsteps.ts): which heel came down when, and the sound of it. */
   const stepWatch = new StepWatch(), tileSteps = new TileSteps();
   let stepsHeard = 0;
-  /** Her sneakers shown now: on, and not in a birth position. */
-  const sneakersShown = () => sneakersOn && !!sneakers && !isBirthPose(pose) && pose !== 'library';
+  /**
+   * A MODELLED SET she wears (sarahLabTool.ts `MODELLED_SETS`: the new female model's clothes refitted to her,
+   * `scripts/newFemale/fitGarment.mts`): its meshes once fetched, bound to her skeleton, taking her morphs by name and her
+   * fields from the skin under them (`followMissingGarmentFields`); shown while her outfit is the one that wears it.
+   */
+  const modelled = new Map<string, THREE.SkinnedMesh[]>(), modelledLoading = new Set<string>();
+  /** (a probe's: a modelled set put on her whatever her outfit, while it is a pilot and on no outfit's card) */
+  let probeModelled: ModelledSet | null = null;
+  /** (a probe's: a modelled piece's weights its file's and her skin's change, or her skin's under it alone, to compare) */
+  let modelledWeightsFrom: 'file' | 'skin' = 'file';
+  const modelledNow = (): ModelledSet | null => probeModelled ?? OUTFITS[outfit]?.modelled ?? null;
+  /** Its shoes on her now (her own sneakers stand aside for them, and her feet keep the shape they were fitted to). */
+  const modelledShoesOn = () => { const m = modelledNow(); return !!m && MODELLED_SETS[m].shoes && modelled.has(m) && !isBirthPose(pose); };
+  /** Her sneakers shown now: on, and not in a birth position, nor under a modelled set's own shoes. */
+  const sneakersShown = () => sneakersOn && !!sneakers && !isBirthPose(pose) && pose !== 'library' && !modelledShoesOn();
   function setSneakers(on: boolean): void {
     sneakersOn = on;
     // (barefoot, her feet are fitted over her foot bones: her skeleton laid if it is not yet)
@@ -2474,6 +2488,43 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   }
   /** An attribute's version, interleaved or not. */
   const versionOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined): number => (a ? ((a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data.version : (a as THREE.BufferAttribute).version) : -1);
+  /**
+   * EACH MODELLED PIECE'S BONES AND WEIGHTS FOLLOW HERS AS THEY CHANGE (modelledWeights.ts): its own -- its file's, evened
+   * over the piece (fitGarment.mts) -- and what her skin under it has gained and lost against her own weights. In SQUAT,
+   * RECLINE and seated the room hands her skin to other bones (birthWeights.ts), and a piece left on its file's weights stood
+   * through her there; standing and walking her weights are her own and it wears its file's as they are.
+   */
+  function followModelledWeights(): void {
+    if (!modelled.size) return;
+    const her = bodyOf()?.mesh, hj = her?.geometry.getAttribute('skinIndex') as THREE.BufferAttribute | undefined, hw = her?.geometry.getAttribute('skinWeight') as THREE.BufferAttribute | undefined;
+    if (!her || !hj || !hw) return;
+    const seen = `${versionOf(hj)}:${versionOf(hw)}:${hj.count}:${birthWeights ? 1 : 0}:${modelledWeightsFrom}`;
+    let now: { joints: ArrayLike<number>; weights: ArrayLike<number> } | null = null;
+    const own = birthWeights ? { joints: birthWeights.ownIndex, weights: birthWeights.ownWeight } : null;
+    for (const meshes of modelled.values()) for (const m of meshes) {
+      const g = m.geometry;
+      if (!g.getAttribute('_hertri') || !g.getAttribute('_herbary') || m.userData.weightsSeen === seen) continue;
+      m.userData.weightsSeen = seen;
+      const n = g.getAttribute('position').count;
+      // what its file gives it, read once and kept: the set's file INTERLEAVES a point's numbers (80 bytes a point), read
+      // through each attribute
+      const file = (m.userData.modelledWeights ??= (() => {
+        const read = (name: string, k: number, T: typeof Float32Array | typeof Uint16Array) => { const a = g.getAttribute(name), o = new T(n * k); for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) o[i * k + c] = a.getComponent(i, c); return o; };
+        return { joints: read('skinIndex', 4, Uint16Array), weights: read('skinWeight', 4, Float32Array), tri: read('_hertri', 3, Float32Array), bary: read('_herbary', 3, Float32Array) };
+      })()) as { joints: Uint16Array; weights: Float32Array; tri: Float32Array; bary: Float32Array };
+      // (written into attributes of its own: an interleaved one's array is the whole buffer, and written into as if packed
+      // its places were overwritten with bone numbers -- a fault found 2026-12-01, the room throwing as it bounded the pieces)
+      const plain = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, T: typeof Float32Array | typeof Uint16Array) => !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && a.array instanceof T && a.array.length === n * 4 && !a.normalized;
+      let gj = g.getAttribute('skinIndex') as THREE.BufferAttribute, gw = g.getAttribute('skinWeight') as THREE.BufferAttribute;
+      if (!plain(gw, Float32Array)) { gw = new THREE.BufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('skinWeight', gw); }
+      if (!plain(gj, Uint16Array)) { gj = new THREE.BufferAttribute(new Uint16Array(n * 4), 4); g.setAttribute('skinIndex', gj); }
+      now ??= { joints: packedOf(hj), weights: packedOf(hw) };
+      const into = { joints: gj.array as Uint16Array, weights: gw.array as Float32Array };
+      if (modelledWeightsFrom === 'skin') skinWeightsUnder(file.tri, file.bary, now, her.skeleton.bones.length, into);
+      else followedWeights(file, file.tri, file.bary, now, own, her.skeleton.bones.length, into);
+      gj.needsUpdate = true; gw.needsUpdate = true;
+    }
+  }
   function followGameWeights(g: NonNullable<typeof gameSkin>): void {
     const hg = g.her.geometry, hj = hg.getAttribute('skinIndex') as THREE.BufferAttribute | undefined, hw = hg.getAttribute('skinWeight') as THREE.BufferAttribute | undefined;
     if (!hj || !hw) return;
@@ -3162,6 +3213,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   // of the tee posed on the CPU each frame -- her navel and nipples, and the tee's own navel against its smooth surface
   /** Her navel as its own piece on her approved body (navelPiece.ts, zeroRefine.ts); null on any other body. */
   let navel: { mesh: THREE.SkinnedMesh; piece: NavelPiece } | null = null;
+  /** (a probe's) her navel's piece not laid: her shape as her fields and morphs alone have it (a garment's fit reads it) */
+  let navelPieceOff = false;
   let fitted: { body: THREE.SkinnedMesh; tee: THREE.SkinnedMesh; bodyPose: SkinPose; teePose: SkinPose; spots: DetailSpots; navel: TeeNavel; surface: NavelSurface } | null = null;
   let fittedLaid = false;
   /**
@@ -3793,7 +3846,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // and more room between her legs there (birthGap.ts)
     out[BIRTH_GAP_FIELD] = isBirthPose(pose) && birthGapOn ? 1 : 0;
     // her bare feet over her foot bones (footCover.ts): barefoot only, her sneakers are fitted to her foot as it was
-    out[FOOT_COVER_FIELD] = sneakersShown() ? 0 : 1;
+    out[FOOT_COVER_FIELD] = sneakersShown() || modelledShoesOn() ? 0 : 1;
     // (only with her hips bent up: standing with her legs apart her buttocks hang as they are)
     out[BIRTH_SEAT_FIELD] = !birthSeatOn ? 0 : pose === 'recline' ? 1 : pose === 'squat' ? birthSeatSquat : 0;
     out[BIRTH_ROOM_FIELD] = isBirthPose(pose) && birthRoomOn ? 1 : sitRoomOn ? sitShare() : 0;
@@ -3831,6 +3884,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // her skin's smoothings (her cleavage's, her sides', her 0% refined): her body file's own garments have none of those
     // either, and are lifted where one brings her skin out under them
     const smoothings = new Set(laid.filter(smoothsHerSkin));
+    // a modelled set takes ALL of her fields from the skin under it: it carries her morphs, none of her fields (fitGarment.mts)
+    const sets = shaped.filter((s) => s.mesh.userData.modelledSet);
+    if (sets.length) {
+      let t = garmentTransfers.get(b.mesh);
+      if (!t) { t = new GarmentShapeTransfer(b.mesh, source.fields); garmentTransfers.set(b.mesh, t); }
+      for (const s of sets) s.fields = t.sync(s.mesh, s.fields, source.fields, () => true).fields;
+    }
     if (!wanted.size && !smoothings.size) return;
     const targets = wanted.size ? shaped.filter((s) => s.mesh !== b.mesh && (s.mesh.userData.recoveredShirt || s.mesh.userData.recoveredLeggings)) : [];
     // her body file's own garments that have none of these (her bikini top, `FOLLOWS_HER_SHAPES`), while worn: all of a
@@ -3895,6 +3955,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       const name = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material).name as Garment;
       if (([...GARMENTS, ...RECOVERED_SHIRTS] as readonly string[]).includes(name)) mesh.visible = shownNow(name);
       { const t = trimShown(name, wornNow()); if (t !== null) mesh.visible = t; }
+      // a modelled set's pieces: while her outfit wears it (its leggings off in a birth, as her bottoms are; its shoes too)
+      if (mesh.userData.modelledSet) mesh.visible = modelledNow() === mesh.userData.modelledSet && !(bottomsOff() && mesh.userData.modelledLower) && !((bottomsOff() || isBirthPose(pose)) && mesh.userData.modelledShoes);
       if (mesh.userData.replacedByRecovered) mesh.visible = false;
       // while a birth is under way her bottoms are off (leggings, the bikini, a swimsuit): bottomsOff()
       if (bottomsOff() && (LOWER_GARMENTS.includes(name.endsWith('Trim') ? name.slice(0, -4) : name) || mesh.userData.recoveredLeggings)) mesh.visible = false;
@@ -4019,7 +4081,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   function navelX(_b: number): number { return navelXAt(navelSoft ? navelSpring.x : navelPress); }
   /** Lay her navel (navelPiece.ts) on her body as shaped for bump `b`: in, and all the way out for the shaders to blend. */
   function layNavel(b: number): void {
-    if (!navel) return;
+    if (!navel || navelPieceOff) return;
     const lw = lookWeights(navel.mesh, b);
     // HER NAVEL IS LAID ON HER WITHOUT HER HIPS' FIELD, WHICH IS PUT BACK OVER IT. The piece lays the skin inside its ring
     // on one smooth surface fitted to the ring, in her REST shape. The hips' field (hipTurn.ts: her hips' turn, her
@@ -4197,6 +4259,30 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     partMeshes.set(part, meshes);
   }
 
+  /** Fetch the modelled set her outfit wears (once), and put its pieces on her: bound to her skeleton, her springs on them. */
+  function wearModelled(): void {
+    const id = modelledNow(), body = model;
+    if (!id || !recovered || !body || modelled.has(id) || modelledLoading.has(id)) return;
+    modelledLoading.add(id);
+    void assets.loadModel(MODELLED_SETS[id].path, () => new THREE.Object3D(), {}).then((scene) => {
+      modelledLoading.delete(id);
+      const skin = herSkinned();
+      if (disposed || model !== body || !skin || scene.userData.isPlaceholder) { release(scene); return; }
+      const meshes = attachRecoveredMeshes(scene, skin);
+      for (const mesh of meshes) {
+        mesh.userData.modelledSet = id;
+        const own = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material).name;
+        mesh.userData.modelledLower = /Leggings|Pants/.test(own); mesh.userData.modelledShoes = /Sneakers|Boots/.test(own);
+        skinned.push(mesh);
+        shaped.push({ mesh, fields: baseShapeFields(mesh) });
+        dropIdleMorphs(mesh);
+        attachJiggle(mesh, jiggle, legBonesOf());
+      }
+      modelled.set(id, meshes);
+      applyLook(); applyMotion(); refresh();
+    }, (error) => { modelledLoading.delete(id); console.error('[sarahlab] a modelled set could not be fetched', error); });
+  }
+
   /**
    * PUT ON OUTFIT `next`. With all its clothes on hand it is immediate; otherwise she keeps what she has on while the
    * missing files download (the card at the top says how far), and changes when they are all in. `opening` is the
@@ -4212,6 +4298,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     fabric?.wearOutfit(dressable ? own?.paint ?? null : null, dressable ? { ...(own?.fabrics ?? {}), ...skirtFabric } : undefined, dressable ? own?.trims : undefined);
     // the new tee's settings: the save's, or the outfit's own
     adoptGarment(pendingClothes?.garment ?? null);
+    // ...and a modelled set's own file, fetched the first time an outfit wears it
+    wearModelled();
     // ...and her skirt's numbers the same
     adoptSkirt(pendingClothes?.skirt ?? null);
     // saved clothes put on with this outfit go on over its defaults
@@ -10679,7 +10767,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     buildRig = null; bonesBuilt = ''; standLift = 0;
     sneakers?.dispose(); sneakers = null;
     crease.reset(); if (creaseTimer) { clearTimeout(creaseTimer); creaseTimer = 0; }
-    recovered = false; partMeshes.clear(); wantedOutfit = null; outfitRequest++;
+    recovered = false; partMeshes.clear(); wantedOutfit = null; outfitRequest++; modelled.clear(); modelledLoading.clear();
     for (const run of inflight.values()) run.abort.abort();
     inflight.clear();
     settleMasses(); loaded = false; failed = false;
@@ -13289,6 +13377,39 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           let low = Infinity; for (let i = 0; i < n; i++) low = Math.min(low, pos[i * 3 + 1]);
           return { id: libraryNow()?.id ?? null, bump, lowest: low, ms: Math.round(performance.now() - t0), through: through.map((t) => ({ a: PART_NAMES[t.a], b: PART_NAMES[t.b], count: t.count, deepestMm: +(t.deepest * 1000).toFixed(1), at: [pos[t.at * 3], pos[t.at * 3 + 1], pos[t.at * 3 + 2]].map((x) => +x.toFixed(3)) })) };
         },
+        // (a probe's) the modelled set's pieces as drawn now: each piece's name, its points (base64 Float32, metres in the
+        // room's frame as `bodyPoints('posed')`) and its triangles; and whether it is shown
+        navelPiece: (on: boolean) => { navelPieceOff = !on; const s = shaped.find((x) => x.mesh === navel?.mesh); if (s) s.fields.last = ''; applyLook(); return !navelPieceOff; },
+        modelledSet: (id: ModelledSet | null) => { probeModelled = id; wearModelled(); applyLook(); refresh(); return { set: modelledNow(), loaded: [...modelled.keys()], loading: [...modelledLoading] }; },
+        // (a probe's) a modelled piece's weights: its file's and her skin's change ('file', as the room has it), or her
+        // skin's under it alone ('skin'), to compare in her poses
+        modelledWeightsFrom: (from: 'file' | 'skin') => { modelledWeightsFrom = from; followModelledWeights(); return modelledWeightsFrom; },
+        // (a probe's) her opening's area as drawn now: its points (base64 Float32, metres in the room's frame, as
+        // `bodyPoints('posed')`), its triangles, and whether it is shown
+        vulvaPoints: () => {
+          const m = vulva?.mesh; if (!m) return null;
+          m.updateMatrixWorld(true); (m as THREE.SkinnedMesh).skeleton?.update();
+          const n = m.geometry.getAttribute('position').count, p = new Float32Array(n * 3), v = new THREE.Vector3();
+          for (let i = 0; i < n; i++) { m.getVertexPosition(i, v); m.localToWorld(v); p[i * 3] = v.x / M; p[i * 3 + 1] = v.y / M; p[i * 3 + 2] = v.z / M; }
+          const bytes = new Uint8Array(p.buffer); let str = ''; for (let i = 0; i < bytes.length; i += 0x8000) str += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          const r = m.geometry.drawRange, idx = Array.from(m.geometry.index?.array ?? []);
+          // (and her own points it is drawn in place of: the points of her triangles under it)
+          const zone = vulva ? [...new Set(Array.from(vulva.bake.area))].sort((a, b) => a - b) : [];
+          return { shown: m.visible, points: str ? btoa(str) : '', index: idx.slice(r.start, Number.isFinite(r.count) ? r.start + r.count : undefined), zone };
+        },
+        // (a probe's) an outfit put on by its name, as its card does ('none' too: her body bare)
+        wearOutfitNamed: (name: string) => { const i = outfitNamed(name); if (i >= 0) { wornFrom = null; pendingClothes = null; nextSource = null; dress(i); } return OUTFITS[outfit].name; },
+        modelledPoints: () => {
+          const out: { name: string; shown: boolean; points: string; index: number[] }[] = [], v = new THREE.Vector3();
+          for (const meshes of modelled.values()) for (const m of meshes) {
+            m.updateMatrixWorld(true); m.skeleton?.update();
+            const n = m.geometry.getAttribute('position').count, p = new Float32Array(n * 3);
+            for (let i = 0; i < n; i++) { m.getVertexPosition(i, v); m.localToWorld(v); p[i * 3] = v.x / M; p[i * 3 + 1] = v.y / M; p[i * 3 + 2] = v.z / M; }
+            const bytes = new Uint8Array(p.buffer); let str = ''; for (let i = 0; i < bytes.length; i += 0x8000) str += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            out.push({ name: (Array.isArray(m.material) ? m.material[0] : m.material).name, shown: m.visible, points: btoa(str), index: Array.from(m.geometry.index?.array ?? []) });
+          }
+          return { loading: [...modelledLoading], sets: [...modelled.keys()], pieces: out };
+        },
         bodyPoints: (kind: 'local' | 'rest' | 'posed' | 'shaped' | 'slip') => {
           const b = bodyOf()?.mesh ?? (isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? herSkinned() : null); if (!b) return null;
           const g = b.geometry, n = g.getAttribute('position').count, out = new Float32Array(n * 3), v = new THREE.Vector3();
@@ -13891,6 +14012,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       frameMs += (frame.rawDt * 1000 - frameMs) / 20;
       advance(dt);
       stepGameSkin();
+      followModelledWeights();
       if (gameSkin) stepGameDress(gameSkin);
     },
 

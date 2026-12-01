@@ -826,7 +826,19 @@ export interface BuiltInOutfit { readonly name: string; readonly garments: reado
   /** Its skirt's colour (a tint of the pack's ATHLETIC knit, as its painted part was dyed): a skirt has no paint of its own to take one from. */
   readonly skirtTint?: string;
   /** HIS (the male base model's): offered on him and only on him (`offeredOutfits`); every other outfit is hers. */
-  readonly his?: true }
+  readonly his?: true;
+  /** A MODELLED SET it wears (`MODELLED_SETS`): one file of modelled pieces refitted to her, fetched as it is first worn. */
+  readonly modelled?: ModelledSet }
+/**
+ * THE MODELLED SETS: the new female model's clothes refitted to the female base model (Joshua, 2026-12-01: "use the work
+ * they did, but maybe trying to apply the clothing and some of the methods to our model"; her tee, leggings and sneakers
+ * first: `scripts/newFemale/fitGarment.mts`). Each one file of pieces skinned to her skeleton, carrying her morphs by name;
+ * `shoes`: it has shoes of its own (her sneakers stand aside for them).
+ */
+export const MODELLED_SETS = Object.freeze({
+  'new-female-tee': Object.freeze({ path: 'models/garments/new-female-tee.glb', shoes: true }),
+});
+export type ModelledSet = keyof typeof MODELLED_SETS;
 export const OUTFITS: readonly BuiltInOutfit[] = [
   { name: 'tee + leggings', garments: ['shirtAthletic', 'leggings'] },
   { name: 'top + low leggings', garments: ['shirtAthletic', 'leggingsLow'] },
