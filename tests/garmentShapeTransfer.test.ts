@@ -47,6 +47,49 @@ describe('missing body fields on existing fitted clothing',()=>{
   });
 });
 
+/**
+ * A GARMENT THAT SAYS WHERE ON HER SKIN IT LIES (a modelled set's `_hertri`, `_herbary`: `bindAt`). Her skin here is two
+ * triangles; the garment's point lies nearest the first and was fitted over the second: it takes the second's field, as
+ * the fit made its rest from that place -- bound by the nearest, a point of her tee set's tee over her navel stood 8 to 10
+ * mm into her skin at 0% (MEASURED in the room 2026-12-01).
+ */
+describe('a garment bound where it was fitted', () => {
+  function two() {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2]);
+    const body = new THREE.SkinnedMesh(g), fields = baseShapeFields(body);
+    const cloth = new THREE.Mesh(new THREE.BufferGeometry()); cloth.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0.2, 0.2, 0.01], 3));
+    (fields.fields as Map<string, ReturnType<typeof field>>).set('shape:zeroRefine', { index: new Uint32Array([0, 1, 2, 3]), pos: new Float32Array([0, 0, 0.1, 0, 0, 0.2, 0, 0, 0.3, 0, 0, 0.4]), nrm: null });
+    return { body, fields, cloth, garment: baseShapeFields(cloth) };
+  }
+  it('takes the field of the place its file names, not of the nearest', () => {
+    const { body, fields, cloth, garment } = two();
+    const transfer = new GarmentShapeTransfer(body, fields);
+    transfer.bindAt(cloth, [1, 3, 2], [0.5, 0.25, 0.25]);
+    Object.assign(garment, transfer.sync(cloth, garment, fields, () => true).fields);
+    applyShapeFields(cloth, garment, { 'shape:zeroRefine': 1 });
+    expect(cloth.geometry.getAttribute('position').getZ(0)).toBeCloseTo(0.01 + 0.5 * 0.2 + 0.25 * 0.4 + 0.25 * 0.3, 6);
+  });
+  it('by the nearest when its file names none, and once bound a later binding changes nothing', () => {
+    const near = two();
+    const t1 = new GarmentShapeTransfer(near.body, near.fields);
+    Object.assign(near.garment, t1.sync(near.cloth, near.garment, near.fields, () => true).fields);
+    applyShapeFields(near.cloth, near.garment, { 'shape:zeroRefine': 1 });
+    expect(near.cloth.geometry.getAttribute('position').getZ(0)).toBeCloseTo(0.01 + 0.6 * 0.1 + 0.2 * 0.2 + 0.2 * 0.3, 6);
+    const late = two(), t2 = new GarmentShapeTransfer(late.body, late.fields);
+    t2.bindAt(late.cloth, [0, 1, 2], [0.6, 0.2, 0.2]); t2.bindAt(late.cloth, [1, 3, 2], [0.5, 0.25, 0.25]);
+    Object.assign(late.garment, t2.sync(late.cloth, late.garment, late.fields, () => true).fields);
+    applyShapeFields(late.cloth, late.garment, { 'shape:zeroRefine': 1 });
+    expect(late.cloth.geometry.getAttribute('position').getZ(0)).toBeCloseTo(0.01 + 0.6 * 0.1 + 0.2 * 0.2 + 0.2 * 0.3, 6);
+  });
+  it('a point whose place is not on her skin is left out', () => {
+    const { body, fields, cloth, garment } = two();
+    const transfer = new GarmentShapeTransfer(body, fields);
+    transfer.bindAt(cloth, [1, 3, 99], [0.5, 0.25, 0.25]);
+    const out = transfer.sync(cloth, garment, fields, () => true).fields;
+    expect(out.fields.get('shape:zeroRefine')?.index.length ?? 0).toBe(0);
+  });
+});
+
 it('prepares only requested nonzero fields so untouched presets do not allocate every field',()=>{
  const {body,fields,cloth,garment}=setup();
  const map=new Map([['shape:milk:1:100',field(.1)],['shape:baby:1:100',field(.2)]]), source={...fields,fields:map};

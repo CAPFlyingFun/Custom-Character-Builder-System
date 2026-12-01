@@ -47,8 +47,14 @@ const NAVEL_MORE = 0.005;
 const SET_MATERIAL = { tee: 'Dress2', coat: 'Dress1' } as const;
 /** GAME TUNING: how far off our skin a garment point is held (metres): as far as it lay off hers, between these. */
 export const CLEAR = Object.freeze({ least: 0.0025, most: 0.005, keep: 0.8 });
-/** GAME TUNING: rounds the moves of our skin from hers are evened over her skin; rounds a push is evened over the garment. */
-export const EVEN = Object.freeze({ field: 20, push: 6, pushRounds: 4, weights: 3 });
+/**
+ * GAME TUNING: rounds the moves of our skin from hers are evened over her skin; rounds a push is evened over the garment.
+ * Its WEIGHTS are not evened: each point's are our skin's under it, exactly. Evened over the garment (3 rounds), its points
+ * stood under her skin more than with her skin's own weights under them, read in the room (2026-12-01, the tee set at 0%,
+ * points of the tee under her skin by more than a millimetre): in her T-pose 78 against 65, squatting 181 against 105 (its
+ * leggings 230 against 167), seated its leggings 58 against 43 -- and the same standing (79 and 84).
+ */
+export const EVEN = Object.freeze({ field: 20, push: 6, pushRounds: 4, weights: 0 });
 /**
  * GAME TUNING: no point is pushed out of our skin further than this in all (metres), and NONE BACK THE WAY IT CAME. A
  * point caught where our arm hangs against our side was pushed out of the one into the other, round after round: pushed

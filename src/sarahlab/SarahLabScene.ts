@@ -2496,6 +2496,18 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * RECLINE and seated the room hands her skin to other bones (birthWeights.ts), and a piece left on its file's weights stood
    * through her there; standing and walking her weights are her own and it wears its file's as they are.
    */
+  /** Where on her skin each point of a modelled set's piece was fitted (its file's `_hertri`, `_herbary`: three of her points and its share of each), read once. */
+  function modelledFootprint(m: THREE.SkinnedMesh): { tri: Float32Array; bary: Float32Array } | null {
+    const g = m.geometry;
+    if (!g.getAttribute('_hertri') || !g.getAttribute('_herbary')) return null;
+    return (m.userData.modelledFootprint ??= { tri: componentsOf(g, '_hertri', 3, Float32Array), bary: componentsOf(g, '_herbary', 3, Float32Array) }) as { tri: Float32Array; bary: Float32Array };
+  }
+  /** An attribute's numbers read point by point (the set's file INTERLEAVES a point's numbers, 80 bytes a point). */
+  function componentsOf<A extends Float32Array | Uint16Array>(g: THREE.BufferGeometry, name: string, k: number, T: { new (n: number): A }): A {
+    const a = g.getAttribute(name), n = g.getAttribute('position').count, o = new T(n * k);
+    for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) o[i * k + c] = a.getComponent(i, c);
+    return o;
+  }
   function followModelledWeights(): void {
     if (!modelled.size) return;
     const her = bodyOf()?.mesh, hj = her?.geometry.getAttribute('skinIndex') as THREE.BufferAttribute | undefined, hw = her?.geometry.getAttribute('skinWeight') as THREE.BufferAttribute | undefined;
@@ -2510,10 +2522,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       const n = g.getAttribute('position').count;
       // what its file gives it, read once and kept: the set's file INTERLEAVES a point's numbers (80 bytes a point), read
       // through each attribute
-      const file = (m.userData.modelledWeights ??= (() => {
-        const read = (name: string, k: number, T: typeof Float32Array | typeof Uint16Array) => { const a = g.getAttribute(name), o = new T(n * k); for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) o[i * k + c] = a.getComponent(i, c); return o; };
-        return { joints: read('skinIndex', 4, Uint16Array), weights: read('skinWeight', 4, Float32Array), tri: read('_hertri', 3, Float32Array), bary: read('_herbary', 3, Float32Array) };
-      })()) as { joints: Uint16Array; weights: Float32Array; tri: Float32Array; bary: Float32Array };
+      const file = (m.userData.modelledWeights ??= { joints: componentsOf(g, 'skinIndex', 4, Uint16Array), weights: componentsOf(g, 'skinWeight', 4, Float32Array), ...modelledFootprint(m)! }) as { joints: Uint16Array; weights: Float32Array; tri: Float32Array; bary: Float32Array };
       // (written into attributes of its own: an interleaved one's array is the whole buffer, and written into as if packed
       // its places were overwritten with bone numbers -- a fault found 2026-12-01, the room throwing as it bounded the pieces)
       const plain = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, T: typeof Float32Array | typeof Uint16Array) => !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && a.array instanceof T && a.array.length === n * 4 && !a.normalized;
@@ -3891,7 +3900,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     if (sets.length) {
       let t = garmentTransfers.get(b.mesh);
       if (!t) { t = new GarmentShapeTransfer(b.mesh, source.fields); garmentTransfers.set(b.mesh, t); }
-      for (const s of sets) s.fields = t.sync(s.mesh, s.fields, source.fields, () => true).fields;
+      for (const s of sets) {
+        // (bound where on her skin it was fitted, as its file says: `GarmentShapeTransfer.bindAt`)
+        const at = modelledFootprint(s.mesh); if (at) t.bindAt(s.mesh, at.tri, at.bary);
+        s.fields = t.sync(s.mesh, s.fields, source.fields, () => true).fields;
+      }
     }
     if (!wanted.size && !smoothings.size) return;
     const targets = wanted.size ? shaped.filter((s) => s.mesh !== b.mesh && (s.mesh.userData.recoveredShirt || s.mesh.userData.recoveredLeggings)) : [];
