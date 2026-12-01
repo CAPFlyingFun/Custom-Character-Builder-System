@@ -414,7 +414,8 @@ asOne();
   console.log(`over her navel: ${n} of its points laid smooth`);
 }
 const pushStats: number[] = [];
-for (let round = 0; round < EVEN.pushRounds; round++) {
+function pushOut(rounds: number): void {
+for (let round = 0; round < rounds; round++) {
   const push = new Float32Array(gN * 3), need = new Float32Array(gN); let pushed = 0, most = 0;
   // (asked at each point and at each triangle's middle: a triangle of hers spans our skin's curve and dips into it between its corners)
   const ask = (q: V3, facing: V3, wanted: number, corners: number[]) => {
@@ -442,6 +443,45 @@ for (let round = 0; round < EVEN.pushRounds; round++) {
   for (let i = 0; i < gN; i++) { const a = need[i] > 0; let l = 0; for (let k = 0; k < 3; k++) { const d = a ? asked[i * 3 + k] : push[i * 3 + k]; g1[i * 3 + k] += d; l += d * d; if (a) pushedWay[i * 3 + k] += d; } pushedAll[i] += Math.sqrt(l); }
   asOne();
 }
+}
+pushOut(EVEN.pushRounds);
+
+/**
+ * NOTHING OF IT FOLDED OVER: its triangles turned more than 120 degrees from their neighbours' facing (the mean of theirs)
+ * are laid smooth with the points round them (`UNFOLD`: their points and two rings more, evened, the rest held) and pushed
+ * out of our skin again, until none is left. Moved by our skin's place and pushed out along our facing, a garment folded
+ * where our skin turns sharply under it -- under her bust, over her navel, at her crotch, at its ankle cuffs (MEASURED
+ * 2026-12-01: 112 of its triangles, none in it before the fit) -- and a folded triangle shows its back: drawn one side, a
+ * hole in it, her skin through it in pale shapes (pictured at her navel).
+ */
+export const UNFOLD = Object.freeze({ rounds: 12, rings: 2, even: 8, push: 2, turned: -0.5 });
+function foldedOver(): number[] {
+  const n = gIndex.length / 3, N = new Float32Array(n * 3), edge = new Map<string, number[]>(), ek = (a: number, b: number) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+  for (let t = 0; t < n; t++) {
+    const a = gIndex[t * 3], b = gIndex[t * 3 + 1], c = gIndex[t * 3 + 2];
+    const u: V3 = [g1[b * 3] - g1[a * 3], g1[b * 3 + 1] - g1[a * 3 + 1], g1[b * 3 + 2] - g1[a * 3 + 2]], v: V3 = [g1[c * 3] - g1[a * 3], g1[c * 3 + 1] - g1[a * 3 + 1], g1[c * 3 + 2] - g1[a * 3 + 2]];
+    const m: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...m) || 1;
+    N[t * 3] = m[0] / l; N[t * 3 + 1] = m[1] / l; N[t * 3 + 2] = m[2] / l;
+    for (let k = 0; k < 3; k++) { const e = ek(gG.weld[gIndex[t * 3 + k]], gG.weld[gIndex[t * 3 + ((k + 1) % 3)]]); let list = edge.get(e); if (!list) edge.set(e, (list = [])); list.push(t); }
+  }
+  const mean = new Float32Array(n * 3);
+  for (const list of edge.values()) for (const t of list) for (const u of list) if (u !== t) for (let k = 0; k < 3; k++) mean[t * 3 + k] += N[u * 3 + k];
+  const out: number[] = [];
+  for (let t = 0; t < n; t++) { const l = Math.hypot(mean[t * 3], mean[t * 3 + 1], mean[t * 3 + 2]); if (l > 0 && (N[t * 3] * mean[t * 3] + N[t * 3 + 1] * mean[t * 3 + 1] + N[t * 3 + 2] * mean[t * 3 + 2]) / l < UNFOLD.turned) out.push(t); }
+  return out;
+}
+const foldedFirst = foldedOver().length;
+let unfoldRounds = 0;
+for (; unfoldRounds < UNFOLD.rounds; unfoldRounds++) {
+  const folded = foldedOver(); if (!folded.length) break;
+  const mark = new Uint8Array(gN);
+  for (const t of folded) for (let k = 0; k < 3; k++) mark[gG.weld[gIndex[t * 3 + k]]] = 1;
+  for (let r = 0; r < UNFOLD.rings; r++) { const add: number[] = []; for (let i = 0; i < gN; i++) if (mark[i]) for (const j of gG.adj[i]) if (!mark[j]) add.push(j); for (const j of add) mark[j] = 1; }
+  even(g1, 3, gG, UNFOLD.even, (i) => !mark[i]);
+  asOne();
+  pushOut(UNFOLD.push);
+}
+console.log(`folded over: ${foldedFirst} after the push, ${foldedOver().length} left after ${unfoldRounds} rounds laid smooth`);
 
 // ---------------------------------------------------------------- 4. ours: the skin under each point, its bones and weights, our morphs
 const under = new Int32Array(gN * 3), share = new Float32Array(gN * 3), off: number[] = [];
