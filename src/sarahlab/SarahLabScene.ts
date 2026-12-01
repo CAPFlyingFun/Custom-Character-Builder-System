@@ -12796,7 +12796,25 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             }
           }
           d.sort((u, w) => u - w);
-          return { n: d.length, p50: +d[Math.floor(d.length * 0.5)].toFixed(2), p95: +d[Math.floor(d.length * 0.95)].toFixed(2), over5: d.filter((x) => x > 5).length, over10: d.filter((x) => x > 10).length, worst: out };
+          // and its edges as laid: each pin to pin against the edge's pattern length -- the cloth's own tear, before a step
+          const raw = garmentRoom.cloth as unknown as { restLengths: Map<number, number>; fit: Map<number, number>; sim: { settings: { restScale: number } } };
+          const sc = raw.sim.settings.restScale, tear: { a: number; b: number; ratio: number; pieces: string; corners: string[] }[] = [], ratios: number[] = [];
+          for (const [key, L] of raw.restLengths) {
+            const a = Math.floor(key / n), c = key % n;
+            if (cloth.worn && (!cloth.worn[a] || !cloth.worn[c])) continue;
+            const rest = L * (raw.fit.get(key) ?? 1) * sc;
+            if (!(rest > 0)) continue;
+            const r = Math.hypot(pins[a * 3] - pins[c * 3], pins[a * 3 + 1] - pins[c * 3 + 1], pins[a * 3 + 2] - pins[c * 3 + 2]) / rest;
+            ratios.push(r);
+            if (tear.length < k || r > tear[tear.length - 1].ratio) {
+              const piece = (p: number) => names[garmentRoom!.tailored.sewn.particlePiece[p]] ?? '?';
+              tear.push({ a, b: c, ratio: +r.toFixed(1), pieces: `${piece(a)}/${piece(c)}`, corners: [hangs(b.tri[a * 3]), hangs(b.tri[c * 3])] });
+              tear.sort((u, w) => w.ratio - u.ratio); if (tear.length > k) tear.pop();
+            }
+          }
+          ratios.sort((u, w) => u - w);
+          return { n: d.length, p50: +d[Math.floor(d.length * 0.5)].toFixed(2), p95: +d[Math.floor(d.length * 0.95)].toFixed(2), over5: d.filter((x) => x > 5).length, over10: d.filter((x) => x > 10).length, worst: out,
+            edges: { n: ratios.length, p95: +ratios[Math.floor(ratios.length * 0.95)].toFixed(2), over2: ratios.filter((x) => x > 2).length, over4: ratios.filter((x) => x > 4).length, worst: tear } };
         },
         teeInside: (k = 6) => {
           const body = clothBody(), sheet = teeSheetNow();
