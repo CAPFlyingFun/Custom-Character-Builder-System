@@ -831,14 +831,15 @@ export interface BuiltInOutfit { readonly name: string; readonly garments: reado
   readonly modelled?: ModelledSet }
 /**
  * THE MODELLED SETS: the new female model's clothes refitted to the female base model (Joshua, 2026-12-01: "use the work
- * they did, but maybe trying to apply the clothing and some of the methods to our model"; her tee, leggings and sneakers
- * first: `scripts/newFemale/fitGarment.mts`). Each one file of pieces skinned to her skeleton, carrying her morphs by name;
- * `shoes`: it has shoes of its own (her sneakers stand aside for them).
+ * they did, but maybe trying to apply the clothing and some of the methods to our model"; `scripts/newFemale/fitGarment.mts`).
+ * Each one file of pieces skinned to her skeleton, carrying her morphs by name; `shoes`: it has shoes of its own (her
+ * sneakers stand aside for them). NONE YET: her tee, leggings and sneakers, the pilot, were passed on (Joshua, 2026-12-01:
+ * "Let's pass on this shirt as we have the cloth and painted one that looks good… The bellybutton looks too big and we
+ * already have something that works"); her coat set is to come ("I think the coat is fine though as we don't have one yet").
  */
-export const MODELLED_SETS = Object.freeze({
-  'new-female-tee': Object.freeze({ path: 'models/garments/new-female-tee.glb', shoes: true }),
-});
-export type ModelledSet = keyof typeof MODELLED_SETS;
+export interface ModelledSetFile { readonly path: string; readonly shoes: boolean }
+export const MODELLED_SETS: Readonly<Record<string, ModelledSetFile>> = Object.freeze({});
+export type ModelledSet = string;
 export const OUTFITS: readonly BuiltInOutfit[] = [
   { name: 'tee + leggings', garments: ['shirtAthletic', 'leggings'] },
   { name: 'top + low leggings', garments: ['shirtAthletic', 'leggingsLow'] },

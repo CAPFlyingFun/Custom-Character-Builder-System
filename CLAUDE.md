@@ -1754,6 +1754,13 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   her underwear one at a time (`NEW_FEMALE_OUTFITS`: both are drawn on her one body and clashed worn together: "there are two
   custom made outfits on the same model and why it is clashing"). Fetched when chosen, never ahead (`keepList.ts`).
   `tests/newFemale.test.ts`.
+- **HER TEE SET IS PASSED ON; HER COAT SET IS TO COME** (Joshua, 2026-12-01, of the tee set refitted, pictured: "Let's pass on
+  this shirt as we have the cloth and painted one that looks good… The bellybutton looks too big and we already have something
+  that works. I think the coat is fine though as we don't have one yet"). Its file is off the work branch (git has it:
+  `public/models/garments/new-female-tee.glb` at 7576a2a); `MODELLED_SETS` is empty; the fit, the room's sets, their binding
+  and their weights stay for the coat set. Of her clothes, the room HAS a tee, leggings, sneakers, a tank and underwear; it
+  has NOT a coat (no jacket of any kind), loose trousers (her cargo pants: the first; jeans, wide-leg and joggers wait on
+  them), boots, a belt or a watch (no accessory). What the tee set taught, below, is written for the coat.
 - **OURS IS KEPT, AND HER CLOTHES ARE MOVED ONTO OURS** (Joshua, 2026-12-01: "would it be smarter to use the work they did,
   but maybe trying to apply the clothing and some of the methods to our model? I like it, but it's not very customizable like
   ours and seems more fixed"; of the plan put to him -- her tee, leggings and sneakers first, then her coat set -- "Yes, it

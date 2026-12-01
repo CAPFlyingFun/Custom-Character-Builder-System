@@ -168,25 +168,35 @@ await MeshoptSimplifier.ready;
  * the very length the size's own skin has: its points are the size's and the hands' more (GAME TUNING).
  */
 const HANDS_FINER: Readonly<Record<number, number>> = Object.freeze({ 8000: 0.3 });
+/**
+ * THE CROWD SKIN FINER ALONG THE CREASE HER BUMP MAKES, THE REST OF HER AS IT WAS (the work on the 9K and 20K, Joshua,
+ * 2026-12-01: "The order sounds good and good to start"; its fifth: "the 9K's outline along the crease under her bump at
+ * 100-200%, which is a little uneven"). For a size named here, her bigger bellies' curvature (`bellyRadius`) is taken this
+ * much tighter, so its edges along the crease her bump makes with her breasts and round her bump's foot are that much
+ * shorter; the rest of her is sized at the very length the size's own skin has, as its hands are (GAME TUNING). Her own:
+ * none (his belly has no crease: `bellyRadius` is none on him).
+ */
+const BELLY_FINER: Readonly<Record<number, number>> = Object.freeze({ 8000: 0.6 });
 for (const asked of sizes) {
   const t1 = Date.now();
   // (the closing laid round a finger's side is cut fine and its facing is the room's straight closing's, worked out again:
   // its curvature read off it is a few millimetres -- MEASURED 2026-11-28, the 8k skin gave its hands 3,031 of its 8,000
   // points -- so each of its points is sized as the point of hers it stands for)
   let bellyTighter = 0;
-  const radiusOf = (radius: Float64Array) => {
+  const radiusOf = (finer: number) => (radius: Float64Array) => {
+    bellyTighter = 0;
     for (let p = 0; p < radius.length; p++) if (w.pointAt[p] >= body.rest.length / 3) radius[p] = radius[repPlace[p]];
-    for (let p = 0; p < radius.length; p++) if (bellyRadius[p] < radius[p]) { if (bellyRadius[p] < 0.6 * radius[p]) bellyTighter++; radius[p] = bellyRadius[p]; }
+    for (let p = 0; p < radius.length; p++) { const b = bellyRadius[p] * finer; if (b < radius[p]) { if (b < 0.6 * radius[p]) bellyTighter++; radius[p] = b; } }
   };
-  let sized = sizedFor({ pos: w.pos, index: w.index, normal: w.normal, region: region.share, floor: region.floor }, asked, {}, radiusOf);
+  let sized = sizedFor({ pos: w.pos, index: w.index, normal: w.normal, region: region.share, floor: region.floor }, asked, {}, radiusOf(1));
   console.log(`  her curvature at her bigger bellies the tighter at ${bellyTighter} places (by 40% and more)`);
-  const hands = HANDS_FINER[asked];
-  if (hands !== undefined) {
+  const hands = HANDS_FINER[asked], crease = BELLY_FINER[asked] ?? 1;
+  if (hands !== undefined || crease !== 1) {
     const share = Float64Array.from(region.share), floor = Float64Array.from(region.floor);
-    for (let p = 0; p < part.length; p++) if (part[p] === PART.hand) { share[p] = Math.min(share[p], hands); floor[p] = 0.5 * share[p]; }
+    if (hands !== undefined) for (let p = 0; p < part.length; p++) if (part[p] === PART.hand) { share[p] = Math.min(share[p], hands); floor[p] = 0.5 * share[p]; }
     const was = sized.predicted;
-    sized = sizedAt({ pos: w.pos, index: w.index, normal: w.normal, region: share, floor }, sized.length, {}, radiusOf);
-    console.log(`  her hands at ${hands} of the rest: ${Math.round(sized.predicted - was)} points more, the rest of her as at ${asked}`);
+    sized = sizedAt({ pos: w.pos, index: w.index, normal: w.normal, region: share, floor }, sized.length, {}, radiusOf(crease));
+    console.log(`  ${hands !== undefined ? `her hands at ${hands} of the rest` : ''}${hands !== undefined && crease !== 1 ? ', ' : ''}${crease !== 1 ? `her bump's crease at ${crease} of its curvature (${bellyTighter} places tighter by 40% and more)` : ''}: ${Math.round(sized.predicted - was)} points more, the rest of her as at ${asked}`);
   }
   const points = Math.round(sized.predicted);
   console.log(`\n== ${asked} (${points} points): base edge ${(sized.length * 1000).toFixed(1)} mm, predicted ${Math.round(sized.predicted)}`);

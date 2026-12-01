@@ -1599,7 +1599,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   let modelledWeightsFrom: 'file' | 'skin' = 'file';
   const modelledNow = (): ModelledSet | null => probeModelled ?? OUTFITS[outfit]?.modelled ?? null;
   /** Its shoes on her now (her own sneakers stand aside for them, and her feet keep the shape they were fitted to). */
-  const modelledShoesOn = () => { const m = modelledNow(); return !!m && MODELLED_SETS[m].shoes && modelled.has(m) && !isBirthPose(pose); };
+  const modelledShoesOn = () => { const m = modelledNow(); return !!m && !!MODELLED_SETS[m]?.shoes && modelled.has(m) && !isBirthPose(pose); };
   /** Her sneakers shown now: on, and not in a birth position, nor under a modelled set's own shoes. */
   const sneakersShown = () => sneakersOn && !!sneakers && !isBirthPose(pose) && pose !== 'library' && !modelledShoesOn();
   function setSneakers(on: boolean): void {
@@ -4312,10 +4312,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
 
   /** Fetch the modelled set her outfit wears (once), and put its pieces on her: bound to her skeleton, her springs on them. */
   function wearModelled(): void {
-    const id = modelledNow(), body = model;
-    if (!id || !recovered || !body || modelled.has(id) || modelledLoading.has(id)) return;
+    const id = modelledNow(), body = model, file = id ? MODELLED_SETS[id] : undefined;
+    if (!id || !file || !recovered || !body || modelled.has(id) || modelledLoading.has(id)) return;
     modelledLoading.add(id);
-    void assets.loadModel(MODELLED_SETS[id].path, () => new THREE.Object3D(), {}).then((scene) => {
+    void assets.loadModel(file.path, () => new THREE.Object3D(), {}).then((scene) => {
       modelledLoading.delete(id);
       const skin = herSkinned();
       if (disposed || model !== body || !skin || scene.userData.isPlaceholder) { release(scene); return; }
