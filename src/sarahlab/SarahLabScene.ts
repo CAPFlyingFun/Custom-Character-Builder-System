@@ -12746,6 +12746,30 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // the new tee INSIDE her: each of its drawn points behind her skin nearest it (along her skin's normal there, her
         // posed surface), more than 3 mm -- cloth her skin hides, through which a gap between her arm and her side shows
         // as a hole. How many, the deepest (cm) and where (cm from her pelvis, turned as she is: y up, z her front)
+        // the new tee's points by piece, and how much of the skin each is bound to her arm carries (the mean of its bound
+        // triangle's corners' arm share, by its barycentrics): as tailored, and as it is bound now (a settle binds every
+        // point where it lies) -- a sleeve's point bound to her side stays at her side when her arm lifts
+        teeBound: (k = 8) => {
+          const body = clothBody();
+          if (!garmentRoom || !body || !measure) return null;
+          const bones = body.skeleton.bones, arm = new Set<number>();
+          for (const j of [measure.joints.shoulderL, measure.joints.shoulderR]) bones[j]?.traverse((b) => { const i = bones.indexOf(b as THREE.Bone); if (i >= 0) arm.add(i); });
+          const si = body.geometry.getAttribute('skinIndex'), sw = body.geometry.getAttribute('skinWeight');
+          const armOf = (v: number) => { let s = 0; for (let c = 0; c < 4; c++) if (arm.has(si.getComponent(v, c))) s += sw.getComponent(v, c); return s; };
+          const t = garmentRoom.tailored, now = (garmentRoom.cloth as unknown as { binding: { tri: Uint32Array; bary: Float32Array } }).binding;
+          const worn = (garmentRoom.cloth as unknown as { worn: Uint8Array }).worn;
+          const names = t.draft.pattern.pieces.map((p) => p.id), out: Record<string, { n: number; tailoredOnArm: number; nowOnArm: number; moved: number }> = {};
+          const share = (b: { tri: Uint32Array; bary: Float32Array }, p: number) => b.bary[p * 3] * armOf(b.tri[p * 3]) + b.bary[p * 3 + 1] * armOf(b.tri[p * 3 + 1]) + b.bary[p * 3 + 2] * armOf(b.tri[p * 3 + 2]);
+          const off: { p: number; piece: string; tailored: number; now: number }[] = [];
+          for (let p = 0; p < t.sewn.count; p++) {
+            if (worn && !worn[p]) continue;
+            const name = names[t.sewn.particlePiece[p]] ?? String(t.sewn.particlePiece[p]), r = (out[name] ??= { n: 0, tailoredOnArm: 0, nowOnArm: 0, moved: 0 });
+            const a = share(t.binding, p), b = share(now, p);
+            r.n++; if (a >= 0.5) r.tailoredOnArm++; if (b >= 0.5) r.nowOnArm++; if ((a >= 0.5) !== (b >= 0.5)) { r.moved++; off.push({ p, piece: name, tailored: +a.toFixed(2), now: +b.toFixed(2) }); }
+          }
+          off.sort((x, y) => Math.abs(y.tailored - y.now) - Math.abs(x.tailored - x.now));
+          return { pieces: out, changed: off.length, most: off.slice(0, k) };
+        },
         teeInside: (k = 6) => {
           const body = clothBody(), sheet = teeSheetNow();
           if (!body || !sheet || !measure) return null;
