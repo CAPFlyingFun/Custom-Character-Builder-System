@@ -18,6 +18,9 @@
  *     carry it to where it hangs now;
  *   - `cutMask`: which pixels of its picture lie in a triangle the garment's cut leaves out (`garment/cutEdge.ts`, a
  *     signed distance a point, dropped below 0), for the picture's alpha;
+ *   - `clothShapes`: HER SHAPES CARRIED BY THE GARMENT (a fault found 2026-12-01: the files carried none, so a game that
+ *     changed her belly or bust left the tee where it was). Each of her morph targets laid on each drawn point through
+ *     the spot of her skin it is bound to, as a morph target of the garment's own, named as hers is;
  *   - `writeClothGlb`: the file -- her skeleton's nodes copied from another file of hers (the game skin's), the mesh, its
  *     skin, its picture -- as glTF 2.0 binary, nothing compressed.
  */
@@ -86,6 +89,62 @@ export function weightsFromBinding(tri: ArrayLike<number>, bary: ArrayLike<numbe
   const n = particleOf.length, joints = new Uint16Array(n * 4), weights = new Float32Array(n * 4);
   for (let v = 0; v < n; v++) { const p = particleOf[v]; for (let k = 0; k < 4; k++) { joints[v * 4 + k] = PJ[p * 4 + k]; weights[v * 4 + k] = PW[p * 4 + k]; } }
   return { joints, weights };
+}
+
+/**
+ * A shape of hers, as the room's body mesh holds it: its name (`morphTargetDictionary`), and its change at each of her
+ * points (`geometry.morphAttributes.position`, her vertex count x 3, RELATIVE deltas -- if her geometry's morphs are not
+ * relative the caller subtracts her base position first -- in her geometry's units, her bind pose: the frame `unskin`
+ * writes the garment's points in), and its change of her facing the same way where she has it.
+ */
+export interface HerShape { readonly name: string; readonly position: ArrayLike<number>; readonly normal?: ArrayLike<number> | null }
+
+/**
+ * THE SMALLEST MOVE A SHAPE IS KEPT FOR: 0.1 mm at the most of any point (GAME TUNING), which is 1e-4 metres, or
+ * 1.11142e-4 of her geometry's units (her geometry is 1 / 0.89974678 = 1.11142 units a metre, `softBody.UNITS_PER_METRE`).
+ * Her face's, hands' and feet's shapes move a tee nowhere near that, and a morph target costs 12 bytes a point.
+ */
+export const CLOTH_SHAPE_LEAST_UNITS = 1e-4 * (1 / 0.89974678);
+
+/**
+ * Her shapes as the garment's own morph targets. Each drawn point is bound to her skin through its particle (`tri`: three
+ * of her points a particle, `bary`: their shares, `particleOf`: each drawn point's particle -- as `weightsFromBinding`
+ * takes them), so its move under a shape is the shares' mix of her three points' moves. `at` is each shape's weight when
+ * the garment was drawn (a name not given is 0). `base` is the garment's `position` less what the shapes at `at` make of
+ * it, so the file with its weights set to `at` is exactly the garment as it hangs; `baseNormal` the same for its facing
+ * (kept a unit length; null when no shape of hers has a facing to give). A shape that moves no point further than
+ * `least` (her units; `CLOTH_SHAPE_LEAST_UNITS`) is left out.
+ */
+export function clothShapes(
+  tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>,
+  position: ArrayLike<number>, normal: ArrayLike<number>,
+  shapes: readonly HerShape[], at: Readonly<Record<string, number>>, least = CLOTH_SHAPE_LEAST_UNITS,
+): { targets: { name: string; position: Float32Array; normal: Float32Array | null }[]; base: Float32Array; baseNormal: Float32Array | null } {
+  const n = particleOf.length, targets: { name: string; position: Float32Array; normal: Float32Array | null }[] = [];
+  const mix = (src: ArrayLike<number>, out: Float32Array) => {
+    for (let i = 0; i < n; i++) {
+      const p = particleOf[i];
+      for (let c = 0; c < 3; c++) { const v = tri[p * 3 + c], b = bary[p * 3 + c]; if (!(b > 0)) continue; out[i * 3] += b * src[v * 3]; out[i * 3 + 1] += b * src[v * 3 + 1]; out[i * 3 + 2] += b * src[v * 3 + 2]; }
+    }
+  };
+  for (const sh of shapes) {
+    const d = new Float32Array(n * 3);
+    mix(sh.position, d);
+    let most = 0; for (let i = 0; i < n; i++) most = Math.max(most, Math.hypot(d[i * 3], d[i * 3 + 1], d[i * 3 + 2]));
+    if (!(most > least)) continue;
+    let dn: Float32Array | null = null;
+    if (sh.normal) { dn = new Float32Array(n * 3); mix(sh.normal, dn); }
+    targets.push({ name: sh.name, position: d, normal: dn });
+  }
+  const base = Float32Array.from(position as ArrayLike<number>);
+  let baseNormal: Float32Array | null = null;
+  for (const t of targets) {
+    const w = at[t.name] ?? 0; if (!w) continue;
+    for (let i = 0; i < base.length; i++) base[i] -= w * t.position[i];
+    if (t.normal) { baseNormal ??= Float32Array.from(normal as ArrayLike<number>); for (let i = 0; i < baseNormal.length; i++) baseNormal[i] -= w * t.normal[i]; }
+  }
+  if (baseNormal) for (let i = 0; i < n; i++) { const l = Math.hypot(baseNormal[i * 3], baseNormal[i * 3 + 1], baseNormal[i * 3 + 2]) || 1; baseNormal[i * 3] /= l; baseNormal[i * 3 + 1] /= l; baseNormal[i * 3 + 2] /= l; }
+  return { targets, base, baseNormal };
 }
 
 /** A column-major 4x4's inverse (`out`), or false where it has none. */
@@ -226,8 +285,11 @@ const pad4 = (n: number) => (n + 3) & ~3;
  * joints are her skeleton's (the game skin's): its nodes, scene and joints are kept, everything else of it left out; the
  * skin's inverse binds are `inverseBinds` (16 a joint, column-major, the joints' order). One material, `name`, its colour
  * `picture` (its alpha the cut: MASK at 0.5), both sides drawn, `roughness`, no metal. `extras` go to `asset.extras`.
+ * `targets` (`clothShapes`) are written as glTF morph targets (POSITION with its min and max, NORMAL where given), their
+ * `opts.weights` (0 each if not given) as the mesh's default weights and their names as `mesh.extras.targetNames`, as the
+ * game skins name theirs; without them the file is as it always was, byte for byte.
  */
-export function writeClothGlb(container: Uint8Array, mesh: ClothMesh, inverseBinds: Float32Array, picture: { bytes: Uint8Array; mimeType: ImageMime }, opts: { name: string; roughness: number; extras?: Record<string, unknown> }): Uint8Array {
+export function writeClothGlb(container: Uint8Array, mesh: ClothMesh, inverseBinds: Float32Array, picture: { bytes: Uint8Array; mimeType: ImageMime }, opts: { name: string; roughness: number; extras?: Record<string, unknown>; targets?: readonly { name: string; position: Float32Array; normal?: Float32Array | null }[]; weights?: readonly number[] }): Uint8Array {
   const { json: from } = parseGlb(container);
   const skin0 = from.skins?.[0];
   if (!skin0) throw new Error('the file to take her skeleton from has no skin');
@@ -265,6 +327,13 @@ export function writeClothGlb(container: Uint8Array, mesh: ClothMesh, inverseBin
   const binds = accessor(inverseBinds, 'MAT4', FLOAT);
   const imageView = view(picture.bytes);
   const webp = picture.mimeType === 'image/webp';
+  const morphs = opts.targets ?? [];
+  for (const t of morphs) if (t.position.length !== n * 3 || (t.normal && t.normal.length !== n * 3)) throw new Error(`the shape "${t.name}" has ${t.position.length / 3} points; the garment's places ${n}`);
+  const targets = morphs.map((t) => {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let v = 0; v < n; v++) for (let c = 0; c < 3; c++) { const x = t.position[v * 3 + c]; if (x < lo[c]) lo[c] = x; if (x > hi[c]) hi[c] = x; }
+    return { POSITION: accessor(t.position, 'VEC3', FLOAT, ARRAY, { min: lo, max: hi }), ...(t.normal ? { NORMAL: accessor(t.normal, 'VEC3', FLOAT, ARRAY) } : {}) };
+  });
 
   // her skeleton's nodes as they are; the first node that drew a mesh draws the garment, any other draws nothing
   const nodes = JSON.parse(JSON.stringify(from.nodes ?? []));
@@ -280,7 +349,7 @@ export function writeClothGlb(container: Uint8Array, mesh: ClothMesh, inverseBin
     scenes: JSON.parse(JSON.stringify(from.scenes)),
     nodes,
     skins: [{ ...(skin0.name ? { name: skin0.name } : {}), joints: skin0.joints.slice(), ...(skin0.skeleton !== undefined ? { skeleton: skin0.skeleton } : {}), inverseBindMatrices: binds }],
-    meshes: [{ name: opts.name, primitives: [{ attributes, indices, material: 0, mode: 4 }] }],
+    meshes: [{ name: opts.name, primitives: [{ attributes, indices, material: 0, mode: 4, ...(targets.length ? { targets } : {}) }], ...(targets.length ? { weights: morphs.map((_, k) => opts.weights?.[k] ?? 0), extras: { targetNames: morphs.map((t) => t.name) } } : {}) }],
     materials: [{ name: opts.name, doubleSided: true, alphaMode: 'MASK', alphaCutoff: 0.5, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: Math.min(1, Math.max(0, opts.roughness)) } }],
     samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }],
     images: [{ name: `${opts.name}Colour`, bufferView: imageView, mimeType: picture.mimeType }],

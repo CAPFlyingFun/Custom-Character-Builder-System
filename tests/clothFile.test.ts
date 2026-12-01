@@ -4,8 +4,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cutMask, easeToTop, gridLayout, packPieces, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
+import { createHash } from 'node:crypto';
+import { clothShapes, cutMask, easeToTop, gridLayout, packPieces, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
 import { parseGlb } from '../src/sarahlab/gameSkin/dressedFile';
+
+const OLD_HASH = '63be8d0511c2f8e0937486cd38290e212dc3987f4cf81ae2115bd740aa968b99';
 
 describe('a cloth garment\'s game file', () => {
   it('lays its pieces side by side at one scale, a margin round each, inside the picture', () => {
@@ -128,5 +131,63 @@ describe('a cloth garment\'s game file', () => {
     expect([...e.joints.slice(0, 4)]).toEqual([1, 0, 0, 0]); expect(e.weights[0]).toBeCloseTo(1);
     const w = new Map<number, number>(); for (let k = 0; k < 4; k++) if (e.weights[4 + k]) w.set(e.joints[4 + k], e.weights[4 + k]);
     expect(w.get(1)).toBeCloseTo(0.6); expect(w.get(7)).toBeCloseTo(0.4);
+  });
+
+  // a tiny skin of four points and a garment of three drawn points, each bound through a particle
+  const tri = Uint32Array.from([0, 1, 2, 1, 2, 3]), bary = Float32Array.from([0.5, 0.5, 0, 0.2, 0.3, 0.5]), particleOf = Uint32Array.from([0, 1, 1]);
+  const gp = Float32Array.from([0, 1, 0, 0.1, 1, 0, 0, 1.1, 0.02]), gn = Float32Array.from([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  const belly = { name: 'belly', position: Float32Array.from([0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4]), normal: Float32Array.from([0, 0.1, 0, 0, 0.1, 0, 0, 0.1, 0, 0, 0.1, 0]) };
+  const tiny = { name: 'tiny', position: Float32Array.from([1e-7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) };
+
+  it('carries her shapes through the spot of her skin each point is bound to', () => {
+    const { targets, base } = clothShapes(tri, bary, particleOf, gp, gn, [belly, tiny], { belly: 0.5 });
+    expect(targets.map((t) => t.name)).toEqual(['belly']); // the shape that moves nothing is left out
+    // particle 0: 0.5 x 1 + 0.5 x 2 = 1.5; particle 1: 0.2 x 2 + 0.3 x 3 + 0.5 x 4 = 3.3
+    expect([...targets[0].position].filter((_, i) => i % 3 === 2).map((x) => +x.toFixed(5))).toEqual([1.5, 3.3, 3.3]);
+    expect(targets[0].normal![1]).toBeCloseTo(0.1 * 1, 6);
+    // the file with its weights at `at` is the garment as drawn
+    for (let i = 0; i < gp.length; i++) expect(base[i] + 0.5 * targets[0].position[i]).toBeCloseTo(gp[i], 6);
+  });
+
+  it('keeps a shape only where it moves a point further than the least', () => {
+    const big = { name: 'big', position: Float32Array.from([0, 0, 0.0002, 0, 0, 0.0002, 0, 0, 0, 0, 0, 0]) };
+    expect(clothShapes(tri, bary, particleOf, gp, gn, [big], {}).targets.length).toBe(1);
+    expect(clothShapes(tri, bary, particleOf, gp, gn, [big], {}, 0.001).targets.length).toBe(0);
+    // no shape at a weight: the base is the garment, and its facing is not given
+    const r = clothShapes(tri, bary, particleOf, gp, gn, [belly], {});
+    expect([...r.base]).toEqual([...gp]); expect(r.baseNormal).toBeNull();
+  });
+
+  const container = () => new Uint8Array(readFileSync('public/models/game/sarah-game-8k.glb'));
+  const small = () => {
+    const joints = parseGlb(container()).json.skins[0].joints.length, ibm = new Float32Array(joints * 16); for (let j = 0; j < joints; j++) ibm.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, j, 0, 0, 1], j * 16);
+    const mesh = { position: gp, normal: gn, uv: Float32Array.from([0, 0, 1, 0, 0, 1]), joints: Uint16Array.from([3, 0, 0, 0, 3, 4, 0, 0, 4, 0, 0, 0]), weights: Float32Array.from([1, 0, 0, 0, 0.5, 0.5, 0, 0, 1, 0, 0, 0]), index: Uint32Array.from([0, 1, 2]) };
+    return { mesh, ibm, picture: { bytes: Uint8Array.from([1, 2, 3, 4, 5]), mimeType: 'image/webp' as const } };
+  };
+
+  it('writes no morph targets, and the same bytes as before, without any', () => {
+    const { mesh, ibm, picture } = small(), o = { name: 'clothTee', roughness: 0.8 };
+    const a = writeClothGlb(container(), mesh, ibm, picture, o), b = writeClothGlb(container(), mesh, ibm, picture, { ...o, targets: [], weights: [] });
+    expect(Buffer.from(b).equals(Buffer.from(a))).toBe(true);
+    // (the hash is of what the function wrote before targets existed, on these inputs)
+    expect(createHash('sha256').update(a).digest('hex')).toBe(OLD_HASH);
+  });
+
+  it('writes her shapes as named morph targets with their weights, and reads back', () => {
+    const { mesh, ibm, picture } = small(), r = clothShapes(tri, bary, particleOf, gp, gn, [belly], { belly: 0.5 });
+    const glb = writeClothGlb(container(), { ...mesh, position: r.base, normal: r.baseNormal! }, ibm, picture, { name: 'clothTee', roughness: 0.8, targets: r.targets, weights: [0.5] });
+    expect(glb.length % 4).toBe(0);
+    const { json, bin } = parseGlb(glb), m = json.meshes[0], prim = m.primitives[0];
+    expect(m.extras.targetNames).toEqual(['belly']); expect(m.weights).toEqual([0.5]);
+    expect(prim.targets.length).toBe(1);
+    const acc = json.accessors[prim.targets[0].POSITION], view = json.bufferViews[acc.bufferView];
+    expect(acc.count).toBe(3); expect(acc.type).toBe('VEC3'); expect(acc.componentType).toBe(5126);
+    expect(view.byteOffset % 4).toBe(0); expect(view.byteLength).toBe(36);
+    const d = new Float32Array(bin.slice(view.byteOffset, view.byteOffset + view.byteLength).buffer);
+    expect([...d]).toEqual([...r.targets[0].position]);
+    expect(acc.min[2]).toBeCloseTo(1.5); expect(acc.max[2]).toBeCloseTo(3.3);
+    expect(json.accessors[prim.targets[0].NORMAL].count).toBe(3);
+    // the base position's own min and max are the base's
+    expect(json.accessors[prim.attributes.POSITION].count).toBe(3);
   });
 });
