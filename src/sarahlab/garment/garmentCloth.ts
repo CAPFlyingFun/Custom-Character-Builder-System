@@ -66,6 +66,8 @@ const WARM_SECONDS = 0.4, WARM_DAMPING = 25;
  * bound, as before (clothCarry.ts). GAME TUNING. Its own variable, so a probe may set it (`garmentCarry`).
  */
 export let CARRY_PASSES = 60;
+/** The cloth's own bone weights kept for this many weightings of her skin (a pose switch into SQUAT and back is two). */
+const CARRY_KEPT = 4;
 /** The rounds a pose switch's carry evens the cloth's bone weights (below 0: laid where it is bound): a probe's. */
 export function setCarryPasses(passes: number): void { CARRY_PASSES = Math.round(passes); }
 const SMOOTHING = 20;
@@ -783,27 +785,45 @@ export class GarmentCloth {
    */
   restart(carry = false): void {
     const from = carry ? this.lastPose : null, was = this.sim, wasSlots = from ? this.slotOf.slice() : null, wasActive = this.active;
+    // the cloth's own bone weights, from her skin weights AS THEY WERE in the pose it lay in: `build` reads her skin again,
+    // and her weights may have changed with her pose (SQUAT hands her lower trunk to her pelvis and thighs). Taken from
+    // the pose now, the cloth over the small of his back was carried by his thighs' turn: 20 to 35 cm off him (MEASURED)
+    const t0 = performance.now(), weights = from && CARRY_PASSES >= 0 ? this.carryWeightsNow() : null;
     this.layOut();
     this.sim = this.build(null);
-    if (!from || !wasSlots || this.active !== wasActive || was.count !== this.active || CARRY_PASSES < 0) return;
+    if (!from || !weights || !wasSlots || this.active !== wasActive || was.count !== this.active) return;
     for (let p = 0; p < wasSlots.length; p++) if (wasSlots[p] !== this.slotOf[p]) return;
     const to = this.skin.poseMatrices();
     if (!to) return;
-    const t0 = performance.now();
-    const key = `${this.bindingVersion}|${CARRY_PASSES}`;
-    if (this.carryWeights?.key !== key) {
-      const w = this.skin.vertexWeights();
-      if (!w) return;
-      this.carryWeights = { key, weights: clothWeights(this.binding.tri, this.binding.bary, this.sewn.count, w.index, w.weight, neighboursOf(this.sewn), CARRY_PASSES) };
-    }
-    const x = carryCloth(was.positions, this.order, this.active, this.carryWeights.weights, from, to, new Float32Array(this.active * 3));
+    const x = carryCloth(was.positions, this.order, this.active, weights, from, to, new Float32Array(this.active * 3));
     this.sim.reset(x);
     this.carryMs = performance.now() - t0;
   }
 
-  /** The pose her skin was read in at the last frame (clothCarry.ts), and the cloth's own bone weights for a carry. */
+  /**
+   * The cloth's own bone weights for a carry as her skin is weighted now (clothCarry.ts `clothWeights`, over what is
+   * worn), kept for the last few weightings of her skin under it (a pose switch into SQUAT and back is two, and
+   * worked out again each time would be a third of a second and more a switch): known by a hash of the weights under
+   * its bound spots, its binding and the rounds evened.
+   */
+  private carryWeightsNow(): ClothWeights | null {
+    const w = this.skin.vertexWeights();
+    if (!w) return null;
+    const T = this.binding.tri, I = w.index, W = w.weight;
+    let h = 2166136261 >>> 0;
+    const mix = (x: number) => { h = Math.imul(h ^ (x & 0xffff), 16777619) >>> 0; h = Math.imul(h ^ (x >>> 16), 16777619) >>> 0; };
+    for (let k = 0; k < T.length; k++) { const v = T[k] * 4; for (let j = 0; j < 4; j++) { mix(I[v + j]); mix(Math.round(W[v + j] * 1e4)); } }
+    const key = `${this.bindingVersion}|${CARRY_PASSES}|${h}`, kept = this.carryWeightsKept.get(key);
+    if (kept) return kept;
+    const weights = clothWeights(T, this.binding.bary, this.sewn.count, I, W, neighboursOf(this.sewn, this.worn), CARRY_PASSES, this.worn);
+    this.carryWeightsKept.set(key, weights);
+    while (this.carryWeightsKept.size > CARRY_KEPT) this.carryWeightsKept.delete(this.carryWeightsKept.keys().next().value!);
+    return weights;
+  }
+
+  /** The pose her skin was read in at the last frame (clothCarry.ts), and the cloth's own bone weights kept for a carry. */
   private lastPose: PoseMatrices | null = null;
-  private carryWeights: { key: string; weights: ClothWeights } | null = null;
+  private readonly carryWeightsKept = new Map<string, ClothWeights>();
   /** How long the last carry took (ms; its weights worked out with it the first time): for a probe. */
   carryMs = 0;
 

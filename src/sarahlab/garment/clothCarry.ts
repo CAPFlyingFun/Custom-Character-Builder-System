@@ -41,37 +41,45 @@ export interface ClothGraph {
 /**
  * Each particle's four bones: its bound spot's (the corners of `tri` by `bary`, three a particle, their `skinIndex` and
  * `skinWeight`, four a vertex), evened over the cloth `graph` `passes` times, the four heaviest kept and summed to 1.
+ * `only`: the particles worked out (1; the rest are given none and read none -- what a cut leaves off); all when absent.
  */
-export function clothWeights(tri: ArrayLike<number>, bary: ArrayLike<number>, count: number, skinIndex: ArrayLike<number>, skinWeight: ArrayLike<number>, graph: ClothGraph, passes: number): ClothWeights {
+export function clothWeights(tri: ArrayLike<number>, bary: ArrayLike<number>, count: number, skinIndex: ArrayLike<number>, skinWeight: ArrayLike<number>, graph: ClothGraph, passes: number, only?: ArrayLike<number>): ClothWeights {
+  const on = (p: number) => !only || only[p] === 1;
   // the bones any bound spot hangs from, each a column
   const column = new Map<number, number>();
-  for (let p = 0; p < count; p++) for (let c = 0; c < 3; c++) {
+  for (let p = 0; p < count; p++) if (on(p)) for (let c = 0; c < 3; c++) {
     const v = tri[p * 3 + c];
     for (let k = 0; k < 4; k++) if (skinWeight[v * 4 + k] > 0 && !column.has(skinIndex[v * 4 + k])) column.set(skinIndex[v * 4 + k], column.size);
   }
   const K = Math.max(1, column.size), boneOf = new Uint16Array(K);
   for (const [b, j] of column) boneOf[j] = b;
   let W = new Float32Array(count * K), next = new Float32Array(count * K);
-  for (let p = 0; p < count; p++) for (let c = 0; c < 3; c++) {
+  const list: number[] = [];
+  for (let p = 0; p < count; p++) if (on(p)) list.push(p);
+  for (const p of list) for (let c = 0; c < 3; c++) {
     const v = tri[p * 3 + c], s = bary[p * 3 + c];
     if (!(s > 0)) continue;
     for (let k = 0; k < 4; k++) { const w = skinWeight[v * 4 + k]; if (w > 0) W[p * K + column.get(skinIndex[v * 4 + k])!] += s * w; }
   }
-  // evened over the cloth: half way to the mean of its neighbours, `passes` times (a point with none keeps its own)
-  const S = graph.start, L = graph.list;
+  // evened over the cloth: half way to the mean of its neighbours (those worked out), `passes` times (a point with none
+  // keeps its own)
+  const S = graph.start, L = graph.list, nb = new Uint32Array(list.length + 1), nbList: number[] = [];
+  list.forEach((p, i) => { nb[i] = nbList.length; for (let q = S[p]; q < S[p + 1]; q++) if (on(L[q])) nbList.push(L[q]); });
+  nb[list.length] = nbList.length;
+  const NB = Uint32Array.from(nbList);
   for (let pass = 0; pass < passes; pass++) {
-    for (let p = 0; p < count; p++) {
-      const a = S[p], e = S[p + 1], o = p * K;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i], a = nb[i], e = nb[i + 1], o = p * K;
       if (e === a) { for (let j = 0; j < K; j++) next[o + j] = W[o + j]; continue; }
       const h = 0.5 / (e - a);
       for (let j = 0; j < K; j++) next[o + j] = 0.5 * W[o + j];
-      for (let q = a; q < e; q++) { const r = L[q] * K; for (let j = 0; j < K; j++) next[o + j] += h * W[r + j]; }
+      for (let q = a; q < e; q++) { const r = NB[q] * K; for (let j = 0; j < K; j++) next[o + j] += h * W[r + j]; }
     }
     const t = W; W = next; next = t;
   }
   // the four heaviest, summed to 1
   const bone = new Uint16Array(count * 4), weight = new Float32Array(count * 4), top = [0, 0, 0, 0], at = [0, 0, 0, 0];
-  for (let p = 0; p < count; p++) {
+  for (const p of list) {
     const o = p * K;
     let n = 0;
     for (let j = 0; j < K; j++) {
