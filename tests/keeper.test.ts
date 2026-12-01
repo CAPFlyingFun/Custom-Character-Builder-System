@@ -269,8 +269,9 @@ describe('the site\'s own files', () => {
     expect(fetchedAhead('models/sarah-v2-body-slim-ktx2.glb')).toBe(false);
     // (the bodies hers was built from are gone from the site: Joshua, 2026-11-19, "delete all the other female models")
     for (const f of ['models/sarah-base.glb', 'models/sarah-v2.glb', 'models/sarah-v2-arms.glb', 'models/sarah.glb']) expect(files).not.toContain(f);
-    // ...and every model MODEL can step to is
-    for (const m of SARAH_LAB_MODELS) expect(fetchedAhead(m.path), m.id).toBe(!SARAH_LAB_MODELS_OFF_MENU.has(m.id) || m.id === 'skeleton');
+    // ...and every model MODEL can step to is, but the new female model: a second version kept to compare and to take
+    // clothes from (Joshua, 2026-12-01, "a second version for now"), fetched when she is chosen (keepList.ts)
+    for (const m of SARAH_LAB_MODELS) expect(fetchedAhead(m.path), m.id).toBe(m.id !== 'new-female' && (!SARAH_LAB_MODELS_OFF_MENU.has(m.id) || m.id === 'skeleton'));
     // a file nobody has thought about is held by default
     expect(fetchedAhead('models/some-new-dress.glb')).toBe(true);
   });

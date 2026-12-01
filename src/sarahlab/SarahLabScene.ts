@@ -479,7 +479,7 @@ import { LIGHT_BODY_TRIANGLES,
   SARAH_V2_HAIR_MODEL, BELLY_MOTION, BELLY_TARGET, trimShown, BREAST_TARGETS, BUMP_MAX_PERCENT, GARMENTS, RECOVERED_SHIRTS, followingGarment, OUTFITS, outfitLine, modelLine, nextModel, openingLine, refineLine, refineWeight, nextOutfit, wornGarments, coverMask, bodyNeverHidden, uncoveredSkinIndices, UNDER_TOP_GARMENT, BELLY_REFINE_TARGET, SEAT_TARGET, seatCorrectiveWeight, SARAH_LAB_MODELS, SARAH_LAB_DEFAULT_MODEL, SARAH_SKELETON_MODEL, levelArmsModel, fleshlessModel, SARAH_LAB_ACTION, SARAH_LAB_FIELD, birthOpenLine, foldBackLine, xrayLine, birthBulgeLine, SARAH_LAB_HUD_ROLE, SARAH_LAB_SCENE_ID, shirtLengthLine, sarahModelPath, BODY_RANDOM_SPECS, CLOTH_SHIRT_PATH, teeLengthLine, teeLengthParts, sleevesLine, necklineLine, neckShapeLine, CLOTH_NECKLINE_DEFAULT, clothLine, CLOTH_DIALS, CLOTH_TUNE_DEFAULT, CLOTH_TEE_LENGTH_DEFAULT, clothTuning, clothRestScale, type ClothTune,
   labTitle, CLOTH_SEATED_LINE, bellyMotionWeights, bellyWeights, breastWeightsForShape, bodyShapeFieldWeights, SIZE_TILT_PRESETS_DEG, effectiveTiltDeg, stepSeated, bustVolume, BREAST_GROW_TARGET, settledSitFor, bellyUpperWeight, BELLY_UPPER_TARGET, navelWeights, NAVEL_FLAT_TARGET, NAVEL_INNIE_EXTRA, NAVEL_OUTIE_EXTRA, tPoseTurns, ARM_SIDES, armsLine, ARM_RAISE_TARGETS, armRaiseWeight, SEAT_V2_TARGET, seatCorrectiveV2Weight, fingerBend, THUMB_TO_PALM, bumpLine, fingersLine, restingBellySpring, statusLine, walkBounceAccel, walkSwayAccel,
   offeredOutfits, outfitThumbPath, HIS_DEFAULT_OUTFIT,
-  type Garment, type SarahLabPose, isBirthPose, recoveredPartsFor, recoveredPartPath, isShirtPart, shirtOfPart, type RecoveredPart, SARAH_DEFAULT_OUTFIT, SIM_TEE_OUTFIT, RECOVERED_GARMENTS, outfitWorn, outfitNamed, modelName, modelsOnMenu, isMaleModel,
+  type Garment, type SarahLabPose, isBirthPose, recoveredPartsFor, recoveredPartPath, isShirtPart, shirtOfPart, type RecoveredPart, SARAH_DEFAULT_OUTFIT, SIM_TEE_OUTFIT, RECOVERED_GARMENTS, outfitWorn, outfitNamed, modelName, modelsOnMenu, isMaleModel, isNewFemale, NEW_FEMALE_OUTFITS, NEW_FEMALE_OUTFIT_PARTS,
   BIKINI_BOTTOM_FROM_SKIN, BIKINI_BOTTOM_SOURCE, SKIRT_UNDER_BAND,
 } from './sarahLabTool';
 import { blendJointTurns, sitEase, stepSit } from './poseBlend';
@@ -3578,6 +3578,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       buttons.model.style.display = new URLSearchParams(globalThis.location?.search ?? '').get('probe') === 'cloth' ? '' : 'none';
     }
     if (buttons.maleNavel) buttons.maleNavel.style.display = isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? '' : 'none';
+    if (buttons.newFemaleOutfit) buttons.newFemaleOutfit.style.display = isNewFemale(SARAH_LAB_MODELS[modelIndex].id) ? '' : 'none';
     // (FACE's SKIN and UPLOAD SKIN are pictures of HER body: not offered on his -- `wearHisSkin`)
     for (const b of [buttons.skin, buttons.skinUpload]) if (b) b.style.display = isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'none' : '';
     for (const sex of BASE_BUTTONS) {
@@ -5083,6 +5084,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // HIS NAVEL (Joshua, 2026-11-19: "probably not [an outie] but maybe in some rare occasions"): an innie unless chosen
     const outieLine = () => `NAVEL · ${maleOutie === 0 ? 'INNIE' : maleOutie < 1 ? 'HALF OUT' : 'OUTIE'}`;
     buttons.maleNavel = btn(outieLine(), SARAH_LAB_ACTION.maleNavel, () => { maleOutie = maleOutie === 0 ? 0.5 : maleOutie < 1 ? 1 : 0; buttons.maleNavel.textContent = outieLine(); applyLook(); refresh(); });
+    // HER OWN OUTFITS on the new female model, one at a time (sarahLabTool.ts `NEW_FEMALE_OUTFITS`)
+    const herOutfitLine = () => `HER OUTFIT · ${NEW_FEMALE_OUTFITS[newFemaleOutfit].label}`;
+    buttons.newFemaleOutfit = btn(herOutfitLine(), SARAH_LAB_ACTION.newFemaleOutfit, () => { newFemaleOutfit = (newFemaleOutfit + 1) % NEW_FEMALE_OUTFITS.length; buttons.newFemaleOutfit.textContent = herOutfitLine(); wearNewFemaleOutfit(); refresh(); });
     buttons.refine = btn(refineLine(refine), SARAH_LAB_ACTION.refine, () => { refine = !refine; applyLook(); refresh(); });
     // the belly curve experiment (Joshua, 2026-10-22): CURRENT is the approved slider; the others are for comparing
     const curveLabel = () => `BELLY CURVE · ${BELLY_CURVE_NAMES[bellyCurve]}${bellyCurve === DEFAULT_BELLY_CURVE ? '' : bellyCurve === 'approved' ? ' (backup)' : ' (experiment)'}`;
@@ -5106,8 +5110,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     buttons.babyLie = btn('LIE · AUTO', SARAH_LAB_ACTION.babyLie, () => { babyLie = LIE_MODES[(LIE_MODES.indexOf(babyLie) + 1) % LIE_MODES.length]; if (babyLie === 'random') babyLieSeed = Math.floor(Math.random() * 1e6) + 1; babyDirty = true; babyFitAt = -Infinity; refresh(); });
     // KICK: one of them kicks now (as BABY KICKS makes them on their own)
     buttons.babyKick = btn('KICK', SARAH_LAB_ACTION.babyKick, () => { const roots = babyRoots(); if (!roots.length) return; const i = Math.floor(Math.random() * roots.length); startMove(babyMoveOf(i, roots[i]), 'kick'); });
-    for (const b of [buttons['base-female'], buttons['base-newfemale'], buttons['base-male'], buttons.maleNavel, buttons.model, buttons.refine, buttons.bellyCurve, buttons.outfit, buttons.armSide, buttons.bounce, buttons.pregnant, buttons.baby, buttons.babies, buttons.babyLie, buttons.babyKick]) { b.style.padding = '8px 10px'; b.style.fontSize = '12px'; row.appendChild(b); }
-    for (const [b, tab] of [[buttons['base-female'], 'body'], [buttons['base-newfemale'], 'body'], [buttons['base-male'], 'body'], [buttons.maleNavel, 'body'], [buttons.model, 'body'], [buttons.refine, 'body'], [buttons.bellyCurve, 'body'], [buttons.outfit, 'outfit'], [buttons.armSide, 'pose'], [buttons.bounce, 'pose'], [buttons.pregnant, 'body'], [buttons.baby, 'body'], [buttons.babies, 'body'], [buttons.babyLie, 'body'], [buttons.babyKick, 'body']] as const) b.dataset.tab = tab;
+    for (const b of [buttons['base-female'], buttons['base-newfemale'], buttons['base-male'], buttons.maleNavel, buttons.newFemaleOutfit, buttons.model, buttons.refine, buttons.bellyCurve, buttons.outfit, buttons.armSide, buttons.bounce, buttons.pregnant, buttons.baby, buttons.babies, buttons.babyLie, buttons.babyKick]) { b.style.padding = '8px 10px'; b.style.fontSize = '12px'; row.appendChild(b); }
+    for (const [b, tab] of [[buttons['base-female'], 'body'], [buttons['base-newfemale'], 'body'], [buttons['base-male'], 'body'], [buttons.newFemaleOutfit, 'outfit'], [buttons.maleNavel, 'body'], [buttons.model, 'body'], [buttons.refine, 'body'], [buttons.bellyCurve, 'body'], [buttons.outfit, 'outfit'], [buttons.armSide, 'pose'], [buttons.bounce, 'pose'], [buttons.pregnant, 'body'], [buttons.baby, 'body'], [buttons.babies, 'body'], [buttons.babyLie, 'body'], [buttons.babyKick, 'body']] as const) b.dataset.tab = tab;
     right.appendChild(row);
     // the baby's week, length and weight, while it is shown
     babyNote = document.createElement('div');
@@ -10645,6 +10649,14 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   const qMesh = new THREE.Quaternion(), qBone = new THREE.Quaternion(), qBind = new THREE.Quaternion(), toBody = new THREE.Quaternion();
   const accel = new THREE.Vector3(), vel = new THREE.Vector3(), felt = new THREE.Vector3(), side = new THREE.Vector3(), qSide = new THREE.Quaternion();
 
+  /** Which of the new female model's own outfits she wears (`NEW_FEMALE_OUTFITS`): kept across a change of body. */
+  let newFemaleOutfit = 0;
+  /** The new female model's own outfits shown as chosen: each part of hers by its name, the one chosen on, the other off. */
+  function wearNewFemaleOutfit(): void {
+    if (!model || !isNewFemale(SARAH_LAB_MODELS[modelIndex].id)) return;
+    const on = NEW_FEMALE_OUTFITS[newFemaleOutfit].parts;
+    model.traverse((o) => { if (NEW_FEMALE_OUTFIT_PARTS.includes(o.name)) o.visible = on.includes(o.name); });
+  }
   /** Load the chosen model, putting away the one shown (MODEL switches v1 and v2). */
   function loadSarah(): void {
     dropCloth();
@@ -10874,6 +10886,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       // she stays out of sight until what she has on is on: never undressed, then dressed a moment later
       loadedModel.visible = !recovered;
       three.add(loadedModel);
+      if (isNewFemale(entry.id)) wearNewFemaleOutfit();
       // the masses' anchors: the belly in front of her spine, each breast on her chest (rest metres, x her left)
       const skinMesh = findSkinnedMesh(loadedModel);
       if (skinMesh && measure) {

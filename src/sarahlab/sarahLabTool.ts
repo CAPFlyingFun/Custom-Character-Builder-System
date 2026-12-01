@@ -131,6 +131,20 @@ export const MODEL_NAMES: Readonly<Record<string, string>> = Object.freeze({ 'v2
 export const isMaleModel = (id: string): boolean => id === 'male-base';
 /** The new female model (`NEW_FEMALE_MODEL`): her own file as delivered, none of our female base model's data laid on her. */
 export const isNewFemale = (id: string): boolean => id === 'new-female';
+/**
+ * HER OWN TWO OUTFITS, ONE AT A TIME (Joshua, 2026-12-01: "Ahh, there are two custom made outfits on the same model and why
+ * it is clashing, lol"). Her file has two whole outfits, each one part from her shoulders to her feet, both shown as
+ * delivered: `Dress` (a long blue coat over a navy tank, a belt, khaki cargo pants, brown lace-up boots, a watch) and
+ * `Dress2` (a red tee, navy leggings, blue sneakers) -- MEASURED by each shown alone. Neither: her underwear, a dark
+ * bandeau and briefs, which are in her body's own picture. Her parts by name (three names them as her file does:
+ * `tests/newFemale.test.ts`); the first opens.
+ */
+export const NEW_FEMALE_OUTFIT_PARTS: readonly string[] = Object.freeze(['Dress', 'Dress2']);
+export const NEW_FEMALE_OUTFITS: readonly { readonly label: string; readonly parts: readonly string[] }[] = Object.freeze([
+  Object.freeze({ label: 'COAT & CARGO PANTS', parts: Object.freeze(['Dress']) }),
+  Object.freeze({ label: 'RED TEE & LEGGINGS', parts: Object.freeze(['Dress2']) }),
+  Object.freeze({ label: 'UNDERWEAR', parts: Object.freeze([]) }),
+]);
 export const modelName = (id: string): string => MODEL_NAMES[id] ?? id;
 /** The model MODEL steps to from `index`: the next one on the menu (`all`: the next one, on it or not). */
 export function nextModel(index: number, all = false): number {
@@ -227,6 +241,8 @@ export const SARAH_LAB_ACTION = Object.freeze({
   baseModel: 'sarahlab:base:',
   /** HIS NAVEL: innie, half out, outie (the male base model's) */
   maleNavel: 'sarahlab:male-navel',
+  /** the new female model's own outfits, one at a time (`NEW_FEMALE_OUTFITS`) */
+  newFemaleOutfit: 'sarahlab:new-female-outfit',
   refine: 'sarahlab:refine',
   bellyCurve: 'sarahlab:belly-curve',
   armSide: 'sarahlab:armside',

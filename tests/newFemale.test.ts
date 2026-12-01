@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { statSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { PropertyBinding } from 'three';
+import { NEW_FEMALE_OUTFITS, NEW_FEMALE_OUTFIT_PARTS, isNewFemale } from '../src/sarahlab/sarahLabTool';
 
 const FILE = 'public/models/new-female.glb';
 
@@ -38,5 +40,16 @@ describe('the new female model as the room loads it', () => {
     for (const t of root.listTextures()) { expect(t.getMimeType()).toBe('image/webp'); for (const s of t.getSize()!) expect(s).toBeLessThanOrEqual(2048); }
     // and a file the site holds (GitHub takes none over 100 MB)
     expect(statSync(FILE).size).toBeLessThan(20e6);
+  }, 120_000);
+
+  it('her two outfits are parts of her file by the names three gives them, one at a time, the first alone as she opens', async () => {
+    // (Joshua, 2026-12-01: "there are two custom made outfits on the same model and why it is clashing")
+    const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(FILE);
+    const meshNodes = doc.getRoot().listNodes().filter((n) => n.getMesh()).map((n) => PropertyBinding.sanitizeNodeName(n.getName()));
+    for (const part of NEW_FEMALE_OUTFIT_PARTS) expect(meshNodes.filter((n) => n === part)).toHaveLength(1);
+    for (const o of NEW_FEMALE_OUTFITS) { expect(o.parts.length).toBeLessThanOrEqual(1); for (const p of o.parts) expect(NEW_FEMALE_OUTFIT_PARTS).toContain(p); }
+    expect(NEW_FEMALE_OUTFITS[0].parts).toHaveLength(1);
+    expect(new Set(NEW_FEMALE_OUTFITS.map((o) => o.parts.join()))).toHaveProperty('size', NEW_FEMALE_OUTFITS.length);
+    expect(isNewFemale('new-female') && !isNewFemale('v2-body') && !isNewFemale('male-base')).toBe(true);
   }, 120_000);
 });

@@ -51,7 +51,8 @@ export const NOT_AHEAD: readonly RegExp[] = Object.freeze([
   // a file no part of the room asks for (a badge). (The bodies her approved one was built from were here until
   // 2026-11-19, when they were taken out of the site: "delete all the other female models".)
   /^models\/badge\.glb$/,
-  // the new female model (Joshua, 2026-12-01, "a second version for now"): fetched when she is chosen, not ahead
+  // the new female model (Joshua, 2026-12-01, "a second version for now"): fetched when she is chosen, not ahead -- a
+  // version kept to compare and to take clothes from, 9.8 MB more on every device's first visit if fetched ahead
   /^models\/new-female\.glb$/,
   // each hairstyle's LIGHT twin, hers and his (`models/hair/male/`), for a game with many characters: the room wears the
   // full file. And the file her first hairstyle was baked from, which only the story's bake reads now (`hairStyles.ts`:
