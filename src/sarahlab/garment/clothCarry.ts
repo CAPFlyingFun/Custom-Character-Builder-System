@@ -154,3 +154,32 @@ export function carryCloth(x: ArrayLike<number>, order: ArrayLike<number>, count
   }
   return out;
 }
+
+/** The 3 x 3 part of `inv(a) * b` (3 x 4 rows each) into `out` (9, rows); false when `a` has no inverse. */
+function relative(a: ArrayLike<number>, b: ArrayLike<number>, out: Float64Array): boolean {
+  const inv = new Float64Array(12);
+  if (!invertAffine(a, inv)) return false;
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) out[r * 3 + c] = inv[r * 4] * b[c] + inv[r * 4 + 1] * b[4 + c] + inv[r * 4 + 2] * b[8 + c];
+  return true;
+}
+
+/**
+ * How far pose `b` has turned from pose `a` where a cloth hangs: for each pair (a bone, and the bone it is read
+ * against -- her upper arm against her chest, her chest against her pelvis), the turn of the one against the other
+ * from `a` to `b`, degrees; the largest. A turn of her whole body, or a move of it across the floor, is none.
+ */
+export function poseTurn(a: PoseMatrices, b: PoseMatrices, pairs: readonly (readonly [number, number])[]): number {
+  const ma = new Float64Array(9), mb = new Float64Array(9);
+  let most = 0;
+  for (const [bone, ref] of pairs) {
+    if ((Math.max(bone, ref) + 1) * 12 > Math.min(a.bones.length, b.bones.length)) continue;
+    if (!relative(a.bones.subarray(ref * 12, ref * 12 + 12), a.bones.subarray(bone * 12, bone * 12 + 12), ma)) continue;
+    if (!relative(b.bones.subarray(ref * 12, ref * 12 + 12), b.bones.subarray(bone * 12, bone * 12 + 12), mb)) continue;
+    // each column to unit length (a bone's own scale is no turn), then the turn taking a's to b's: tr(mb * ma^T)
+    for (const m of [ma, mb]) for (let c = 0; c < 3; c++) { const l = Math.hypot(m[c], m[3 + c], m[6 + c]) || 1; m[c] /= l; m[3 + c] /= l; m[6 + c] /= l; }
+    let tr = 0;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) tr += mb[r * 3 + c] * ma[r * 3 + c];
+    most = Math.max(most, (Math.acos(Math.max(-1, Math.min(1, (tr - 1) / 2))) * 180) / Math.PI);
+  }
+  return most;
+}

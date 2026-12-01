@@ -13559,7 +13559,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         garmentStats: () => garmentRoom?.cloth.stats() ?? null,
         // a pose switch's carry (garment/clothCarry.ts): its rounds of evening the cloth's bone weights set (below 0: laid where
         // it is bound, as before), and how long the last carry took
-        garmentCarry: (passes?: number) => { if (passes !== undefined) setCarryPasses(passes); return { passes: CARRY_PASSES, ms: garmentRoom ? +garmentRoom.cloth.carryMs.toFixed(1) : null }; },
+        garmentCarry: (passes?: number) => { if (passes !== undefined) setCarryPasses(passes); return { passes: CARRY_PASSES, ms: garmentRoom ? +garmentRoom.cloth.carryMs.toFixed(1) : null, turned: garmentRoom ? +garmentRoom.cloth.turned.toFixed(1) : null, carried: garmentRoom?.cloth.carried ?? null }; },
         // Stage 3: the new tee's settings, as its panel moves them (`final` true: let go, so a re-tailor one tailors),
         // its landmarks, and what of it is worn
         garmentSettings: (patch?: Record<string, unknown>, final = true) => { if (patch) garmentChanged(clampGarmentSettings({ ...garmentSettings, ...patch }, garmentSettings), final); return garmentSettings; },

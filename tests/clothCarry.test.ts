@@ -3,7 +3,7 @@
  * SQUAT, laid where it was bound, had its sleeves torn from their gussets -- the seam laid at 50 times its length).
  */
 import { describe, expect, it } from 'vitest';
-import { carryCloth, clothWeights, invertAffine, type PoseMatrices } from '../src/sarahlab/garment/clothCarry';
+import { carryCloth, clothWeights, invertAffine, poseTurn, type PoseMatrices } from '../src/sarahlab/garment/clothCarry';
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 /** A turn of `deg` about z through (px, py), as 3 x 4 rows. */
@@ -69,6 +69,17 @@ describe('the cloth carried to a new pose as it hangs', () => {
     for (let i = 0; i < n; i++) { expect(w.bone[i * 4]).toBe(0); expect(w.weight[i * 4]).toBeCloseTo(1, 6); }
     const out = carryCloth(s.x, s.order, n, w, pose(IDENTITY, IDENTITY), pose(IDENTITY, turnZ(90, 0.5, 0)), new Float32Array(n * 3));
     for (let k = 0; k < n * 3; k++) expect(out[k]).toBeCloseTo(s.x[k], 6);
+  });
+
+  it('tells how far a pose has turned where the cloth hangs: an arm against her chest, not her whole body', () => {
+    const rest = pose(IDENTITY, IDENTITY), arm = pose(IDENTITY, turnZ(45, 0.3, 0.2));
+    expect(poseTurn(rest, arm, [[1, 0]])).toBeCloseTo(45, 4);
+    expect(poseTurn(rest, rest, [[1, 0]])).toBeCloseTo(0, 4);
+    // her whole body turned 70 degrees and moved: no turn of her arm against her chest
+    const all = pose(turnZ(70, -1, 2), turnZ(70, -1, 2));
+    expect(poseTurn(rest, all, [[1, 0]])).toBeCloseTo(0, 4);
+    // and the largest of the pairs
+    expect(poseTurn(rest, pose(turnZ(10), turnZ(-20)), [[1, 0], [0, 1]])).toBeCloseTo(30, 4);
   });
 
   it('carries a point on one bone with that bone', () => {

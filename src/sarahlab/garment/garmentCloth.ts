@@ -43,7 +43,7 @@ import { DOME_MARGIN, GarmentDetail } from './garmentDetail';
 import { NavelPatch } from './navelPatch';
 import { CUT_EDGE_ATTRIBUTE } from './cutEdge';
 import type { GarmentCuts } from './cuts';
-import { carryCloth, clothWeights, type ClothWeights, type PoseMatrices } from './clothCarry';
+import { carryCloth, clothWeights, poseTurn, type ClothWeights, type PoseMatrices } from './clothCarry';
 
 /** The neckline band held: fully within PIN_IN of the opening, easing to nothing at PIN_OUT (metres along the cloth). */
 const PIN_IN = 0.012, PIN_OUT = 0.03;
@@ -66,6 +66,13 @@ const WARM_SECONDS = 0.4, WARM_DAMPING = 25;
  * bound, as before (clothCarry.ts). GAME TUNING. Its own variable, so a probe may set it (`garmentCarry`).
  */
 export let CARRY_PASSES = 60;
+/**
+ * A pose switch lays the cloth where it is bound while her arms and chest are within this of the pose it settled in
+ * (`carryPairs`), and carries it as it hung past it (degrees). Laid where it is bound, it is exact in that pose: carried
+ * back into it from SQUAT it stood bunched up over his belly a moment (pictured); carried into SQUAT it is whole where
+ * laid it was torn. GAME TUNING (his walk swings his arms some 20 degrees: laid, as it always was).
+ */
+export const CARRY_FROM_DEG = 30;
 /** The cloth's own bone weights kept for this many weightings of her skin (a pose switch into SQUAT and back is two). */
 const CARRY_KEPT = 4;
 /** The rounds a pose switch's carry evens the cloth's bone weights (below 0: laid where it is bound): a probe's. */
@@ -225,6 +232,12 @@ export interface GarmentClothOptions {
    * pose by fields of its own (her hips' turn), which a carry has not got. Absent: every bone as it is.
    */
   readonly carryRemap?: ReadonlyMap<number, number>;
+  /**
+   * A pose switch lays it where it is bound -- exact in the pose it settled in -- unless each of these bones (a bone, the
+   * bone it is read against: her upper arms against her chest, her chest against her pelvis) has turned more than
+   * CARRY_FROM_DEG from that pose; then it is carried as it hung (clothCarry.ts). Absent: always carried.
+   */
+  readonly carryPairs?: readonly (readonly [number, number])[];
   /** Her navel and nipples on her body (`detailSpots.ts`): domed over so they never come through it. Absent: none. */
   readonly detail?: DetailPoints;
   /** False: `detail` is followed (for `detailGap`) but not domed over -- a probe's before picture. Default true. */
@@ -798,8 +811,13 @@ export class GarmentCloth {
     const t0 = performance.now(), weights = from && CARRY_PASSES >= 0 ? this.carryWeightsNow() : null;
     this.layOut();
     this.sim = this.build(null);
+    this.carried = false;
     if (!from || !weights || !wasSlots || this.active !== wasActive || was.count !== this.active) return;
     for (let p = 0; p < wasSlots.length; p++) if (wasSlots[p] !== this.slotOf[p]) return;
+    // near the pose it settled in, where it is bound is where it lies (`CARRY_FROM_DEG`)
+    const now = this.skin.poseMatrices(), pairs = this.options.carryPairs;
+    this.turned = now && this.settlePose && pairs ? poseTurn(this.settlePose, now, pairs) : Infinity;
+    if (this.turned <= CARRY_FROM_DEG) return;
     // and into the pose now by her weights now (read again by `build`): each point goes as her skin under it goes. Out by
     // her weights in SQUAT and in by them, the small of his back was carried by his thighs' turn; out and in by her
     // standing weights, the cloth over his seat was carried by the share of his thighs it had standing, while his skin
@@ -808,6 +826,7 @@ export class GarmentCloth {
     if (!to || !toWeights) return;
     const x = carryCloth(was.positions, this.order, this.active, weights, from, to, new Float32Array(this.active * 3), toWeights);
     this.sim.reset(x);
+    this.carried = true;
     this.carryMs = performance.now() - t0;
   }
 
@@ -834,6 +853,11 @@ export class GarmentCloth {
 
   /** The pose her skin was read in at the last frame (clothCarry.ts), and the cloth's own bone weights kept for a carry. */
   private lastPose: PoseMatrices | null = null;
+  /** The pose it settled in (`settle`): it is bound there, and laid where it is bound near it. */
+  private settlePose: PoseMatrices | null = null;
+  /** The last pose switch: how far her arms and chest had turned from the pose it settled in (degrees), and whether it was carried. For a probe. */
+  turned = 0;
+  carried = false;
   private readonly carryWeightsKept = new Map<string, ClothWeights>();
   /** How long the last carry took (ms; its weights worked out with it the first time): for a probe. */
   carryMs = 0;
@@ -850,6 +874,7 @@ export class GarmentCloth {
     this.evenNeck(x);
     // her skin under every particle as it lies NOW (the frame's own reading was taken before its step moved them)
     this.skin.update(x, this.after);
+    this.settlePose = this.skin.poseMatrices();
     const now = this.skin.contactBinding(x, 0.0005 / 0.9), was = this.binding, n = this.sewn.count;
     const tri = was.tri.slice(0, n * 3), bary = was.bary.slice(0, n * 3), offset = was.offset.slice(0, n);
     for (let i = 0; i < m; i++) {
