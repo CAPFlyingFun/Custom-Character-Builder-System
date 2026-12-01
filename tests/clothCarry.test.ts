@@ -71,6 +71,21 @@ describe('the cloth carried to a new pose as it hangs', () => {
     expect(out[(n - 1) * 3 + 1]).toBeCloseTo(0.5, 5);
   });
 
+  it('goes out of the old pose by the old weights and into the new by the new, as her skin does when her pose re-weights it', () => {
+    // her skin under a point hangs from bone 0 in the pose before and from bone 1 in the pose now (SQUAT gives her lower
+    // trunk to her pelvis): a vertex there is skinned by bone 0 before and by bone 1 now, and the point goes with it
+    const n = 1, tri = new Uint32Array([0, 0, 0]), bary = new Float32Array([1, 0, 0]), graph = { start: new Uint32Array([0, 0]), list: new Uint32Array(0) };
+    const was = clothWeights(tri, bary, n, new Uint16Array([0, 0, 0, 0]), new Float32Array([1, 0, 0, 0]), graph, 0);
+    const now = clothWeights(tri, bary, n, new Uint16Array([1, 0, 0, 0]), new Float32Array([1, 0, 0, 0]), graph, 0);
+    const from = pose(turnZ(30), turnZ(-50)), to = pose(turnZ(10), turnZ(80, 0.1, 0.1));
+    // where it lay: its rest point skinned by bone 0 in the pose before
+    const rest = [0.3, -0.2, 0.05], b0 = turnZ(30), b1 = turnZ(80, 0.1, 0.1);
+    const lay = [0, 1, 2].map((k) => b0[k * 4] * rest[0] + b0[k * 4 + 1] * rest[1] + b0[k * 4 + 2] * rest[2] + b0[k * 4 + 3]);
+    const want = [0, 1, 2].map((k) => b1[k * 4] * rest[0] + b1[k * 4 + 1] * rest[1] + b1[k * 4 + 2] * rest[2] + b1[k * 4 + 3]);
+    const out = carryCloth(Float32Array.from(lay), [0], n, was, from, to, new Float32Array(3), now);
+    for (let k = 0; k < 3; k++) expect(out[k]).toBeCloseTo(want[k], 5);
+  });
+
   it('an arm lifted 90 degrees: laid by its binding the seam between side and arm tears; carried evened it stretches a little everywhere', () => {
     const n = 41, s = strip(n), from = pose(IDENTITY, IDENTITY), to = pose(IDENTITY, turnZ(90, 0.45, 0));
     const bound = carryCloth(s.x, s.order, n, clothWeights(s.tri, s.bary, n, s.skinIndex, s.skinWeight, s.graph, 0), from, to, new Float32Array(n * 3));

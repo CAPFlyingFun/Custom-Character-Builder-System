@@ -131,10 +131,11 @@ function apply(m: ArrayLike<number>, x: number, y: number, z: number, out: Float
 
 /**
  * The cloth `x` (world, three a slot, `count` slots; slot i is particle `order[i]`) as it lay in pose `from`, carried to
- * pose `to`: each point out of `from` by its blend of bones and into `to` by the same blend. Into `out`; a point whose
- * blend has no inverse stays where it was.
+ * pose `to`: each point out of `from` by its blend of bones (`weights`) and into `to` by its blend there (`toWeights`,
+ * the same when absent: her skin's weights can change with her pose, and a point then goes as the skin under it goes).
+ * Into `out`; a point whose blend has no inverse stays where it was.
  */
-export function carryCloth(x: ArrayLike<number>, order: ArrayLike<number>, count: number, weights: ClothWeights, from: PoseMatrices, to: PoseMatrices, out: Float32Array): Float32Array {
+export function carryCloth(x: ArrayLike<number>, order: ArrayLike<number>, count: number, weights: ClothWeights, from: PoseMatrices, to: PoseMatrices, out: Float32Array, toWeights: ClothWeights = weights): Float32Array {
   const fromWorld = new Float64Array(12), S = new Float64Array(12), Sinv = new Float64Array(12), y = new Float64Array(3), r = new Float64Array(3), z = new Float64Array(3);
   const world = invertAffine(from.world, fromWorld);
   for (let i = 0; i < count; i++) {
@@ -145,7 +146,7 @@ export function carryCloth(x: ArrayLike<number>, order: ArrayLike<number>, count
     blend(from.bones, weights, p, S);
     if (!invertAffine(S, Sinv)) continue;
     apply(Sinv, y[0], y[1], y[2], r, 0);
-    blend(to.bones, weights, p, S);
+    blend(to.bones, toWeights, p, S);
     apply(S, r[0], r[1], r[2], z, 0);
     apply(to.world, z[0], z[1], z[2], out, o);
   }

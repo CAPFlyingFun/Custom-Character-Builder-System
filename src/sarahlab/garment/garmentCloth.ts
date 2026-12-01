@@ -793,9 +793,13 @@ export class GarmentCloth {
     this.sim = this.build(null);
     if (!from || !weights || !wasSlots || this.active !== wasActive || was.count !== this.active) return;
     for (let p = 0; p < wasSlots.length; p++) if (wasSlots[p] !== this.slotOf[p]) return;
-    const to = this.skin.poseMatrices();
-    if (!to) return;
-    const x = carryCloth(was.positions, this.order, this.active, weights, from, to, new Float32Array(this.active * 3));
+    // and into the pose now by her weights now (read again by `build`): each point goes as her skin under it goes. Out by
+    // her weights in SQUAT and in by them, the small of his back was carried by his thighs' turn; out and in by her
+    // standing weights, the cloth over his seat was carried by the share of his thighs it had standing, while his skin
+    // there is his pelvis's in SQUAT -- torn sheets at the small of his back as laid (MEASURED, pictured)
+    const to = this.skin.poseMatrices(), toWeights = this.carryWeightsNow();
+    if (!to || !toWeights) return;
+    const x = carryCloth(was.positions, this.order, this.active, weights, from, to, new Float32Array(this.active * 3), toWeights);
     this.sim.reset(x);
     this.carryMs = performance.now() - t0;
   }
