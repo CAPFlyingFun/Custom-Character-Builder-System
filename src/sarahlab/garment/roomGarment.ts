@@ -109,8 +109,11 @@ export class RoomGarment {
     this.tailorKey = g ? tailorKey(g) : '';
     this.tailored = tailor(input, params, { scale: options.scale, offset: options.offset });
     const t = this.tailored;
+    // a pose switch carries it by her pelvis where her skin under it hangs from a thigh (garmentCloth.ts `carryRemap`)
+    const bones = options.body.skeleton.bones, carryRemap = new Map<number, number>();
+    for (const h of rig.joints.hip) bones[h]?.traverse((b) => { const i = bones.indexOf(b as THREE.Bone); if (i >= 0) carryRemap.set(i, rig.joints.pelvis); });
     this.cloth = new GarmentCloth({
-      body: options.body, sewn: t.sewn, binding: t.binding, trunkOnly: t.placed.trunkOnly, armBones: rig.armBones,
+      body: options.body, sewn: t.sewn, binding: t.binding, trunkOnly: t.placed.trunkOnly, armBones: rig.armBones, carryRemap,
       settings: { ...options.settings, restScale: REST_SCALE * (options.fitScale ?? 1) }, standOff: options.standOff, material: options.material, unitsPerMetre: options.unitsPerMetre,
       // her design at 0% belly, as `bodyInputOf` read her to tailor it: every cut is measured from there
       tailoredShape: (measure) => design(() => tailoredShape(options.body, measure)),

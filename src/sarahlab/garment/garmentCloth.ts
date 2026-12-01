@@ -218,6 +218,13 @@ export interface GarmentClothOptions {
    * armpit when her arms go up (follow-up review, 2026-10-27).
    */
   readonly armpitRule?: boolean;
+  /**
+   * A pose switch's carry (clothCarry.ts) reads each of these bones as the bone given: a top's cloth is carried by her
+   * pelvis where her skin under it hangs from a thigh (her seat; the creases at the tops of her thighs). Carried by her
+   * thighs, the small of his back was thrown 20 to 35 cm off him into SQUAT (MEASURED): her skin there is held in that
+   * pose by fields of its own (her hips' turn), which a carry has not got. Absent: every bone as it is.
+   */
+  readonly carryRemap?: ReadonlyMap<number, number>;
   /** Her navel and nipples on her body (`detailSpots.ts`): domed over so they never come through it. Absent: none. */
   readonly detail?: DetailPoints;
   /** False: `detail` is followed (for `detailGap`) but not domed over -- a probe's before picture. Default true. */
@@ -819,7 +826,7 @@ export class GarmentCloth {
     for (let k = 0; k < T.length; k++) { const v = T[k] * 4; for (let j = 0; j < 4; j++) { mix(I[v + j]); mix(Math.round(W[v + j] * 1e4)); } }
     const key = `${this.bindingVersion}|${CARRY_PASSES}|${h}`, kept = this.carryWeightsKept.get(key);
     if (kept) return kept;
-    const weights = clothWeights(T, this.binding.bary, this.sewn.count, I, W, neighboursOf(this.sewn, this.worn), CARRY_PASSES, this.worn);
+    const weights = clothWeights(T, this.binding.bary, this.sewn.count, I, W, neighboursOf(this.sewn, this.worn), CARRY_PASSES, this.worn, this.options.carryRemap);
     this.carryWeightsKept.set(key, weights);
     while (this.carryWeightsKept.size > CARRY_KEPT) this.carryWeightsKept.delete(this.carryWeightsKept.keys().next().value!);
     return weights;

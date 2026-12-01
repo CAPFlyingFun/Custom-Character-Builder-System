@@ -42,14 +42,16 @@ export interface ClothGraph {
  * Each particle's four bones: its bound spot's (the corners of `tri` by `bary`, three a particle, their `skinIndex` and
  * `skinWeight`, four a vertex), evened over the cloth `graph` `passes` times, the four heaviest kept and summed to 1.
  * `only`: the particles worked out (1; the rest are given none and read none -- what a cut leaves off); all when absent.
+ * `remap`: a bone read as another (a top's cloth carried by her pelvis where her skin under it hangs from a thigh).
  */
-export function clothWeights(tri: ArrayLike<number>, bary: ArrayLike<number>, count: number, skinIndex: ArrayLike<number>, skinWeight: ArrayLike<number>, graph: ClothGraph, passes: number, only?: ArrayLike<number>): ClothWeights {
+export function clothWeights(tri: ArrayLike<number>, bary: ArrayLike<number>, count: number, skinIndex: ArrayLike<number>, skinWeight: ArrayLike<number>, graph: ClothGraph, passes: number, only?: ArrayLike<number>, remap?: ReadonlyMap<number, number>): ClothWeights {
   const on = (p: number) => !only || only[p] === 1;
+  const boneAt = (i: number) => { const b = skinIndex[i]; return remap?.get(b) ?? b; };
   // the bones any bound spot hangs from, each a column
   const column = new Map<number, number>();
   for (let p = 0; p < count; p++) if (on(p)) for (let c = 0; c < 3; c++) {
     const v = tri[p * 3 + c];
-    for (let k = 0; k < 4; k++) if (skinWeight[v * 4 + k] > 0 && !column.has(skinIndex[v * 4 + k])) column.set(skinIndex[v * 4 + k], column.size);
+    for (let k = 0; k < 4; k++) if (skinWeight[v * 4 + k] > 0 && !column.has(boneAt(v * 4 + k))) column.set(boneAt(v * 4 + k), column.size);
   }
   const K = Math.max(1, column.size), boneOf = new Uint16Array(K);
   for (const [b, j] of column) boneOf[j] = b;
@@ -59,7 +61,7 @@ export function clothWeights(tri: ArrayLike<number>, bary: ArrayLike<number>, co
   for (const p of list) for (let c = 0; c < 3; c++) {
     const v = tri[p * 3 + c], s = bary[p * 3 + c];
     if (!(s > 0)) continue;
-    for (let k = 0; k < 4; k++) { const w = skinWeight[v * 4 + k]; if (w > 0) W[p * K + column.get(skinIndex[v * 4 + k])!] += s * w; }
+    for (let k = 0; k < 4; k++) { const w = skinWeight[v * 4 + k]; if (w > 0) W[p * K + column.get(boneAt(v * 4 + k))!] += s * w; }
   }
   // evened over the cloth: half way to the mean of its neighbours (those worked out), `passes` times (a point with none
   // keeps its own)

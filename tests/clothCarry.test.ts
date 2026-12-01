@@ -63,6 +63,14 @@ describe('the cloth carried to a new pose as it hangs', () => {
     for (let k = 0; k < n * 3; k++) expect(out[k]).toBeCloseTo(s.x[k], 5);
   });
 
+  it('reads a bone as another where asked (a top carried by her pelvis where her skin hangs from a thigh)', () => {
+    const n = 21, s = strip(n);
+    const w = clothWeights(s.tri, s.bary, n, s.skinIndex, s.skinWeight, s.graph, 0, undefined, new Map([[1, 0]]));
+    for (let i = 0; i < n; i++) { expect(w.bone[i * 4]).toBe(0); expect(w.weight[i * 4]).toBeCloseTo(1, 6); }
+    const out = carryCloth(s.x, s.order, n, w, pose(IDENTITY, IDENTITY), pose(IDENTITY, turnZ(90, 0.5, 0)), new Float32Array(n * 3));
+    for (let k = 0; k < n * 3; k++) expect(out[k]).toBeCloseTo(s.x[k], 6);
+  });
+
   it('carries a point on one bone with that bone', () => {
     const n = 21, s = strip(n), w = clothWeights(s.tri, s.bary, n, s.skinIndex, s.skinWeight, s.graph, 0);
     const from = pose(IDENTITY, IDENTITY), to = pose(IDENTITY, turnZ(90, 0.5, 0)), out = carryCloth(s.x, s.order, n, w, from, to, new Float32Array(n * 3));
