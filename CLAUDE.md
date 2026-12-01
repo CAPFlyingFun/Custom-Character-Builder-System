@@ -1769,12 +1769,27 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   the probe's `bodyPoints('shaped')`: bare, NAVEL 0, not pregnant, no smoothing under paint) with HER NAVEL BRIDGED
   (`NAVEL_BRIDGE`: cloth spans it; fitted into it, the tee dented the size of her navel -- MEASURED in the room) and 5 mm
   more room over it (`NAVEL_MORE`: her navel's piece is laid afresh at every size, and no garment is given it).
+  - ITS WEIGHTS ARE OUR SKIN'S UNDER IT, EXACTLY (`EVEN.weights` 0). Evened over it (3 rounds), more of it stood under her
+    skin in the room (2026-12-01, points of the tee under her skin by more than a millimetre): in her T-pose 78 against 65,
+    squatting 181 against 105 (its leggings 230 against 167), seated its leggings 58 against 43; standing the same.
+  - NOTHING OF ITS CLOTH FOLDED OVER (`UNFOLD`): moved by our skin's place and pushed out along our facing, it folded where
+    our skin turns sharply under it (MEASURED: 103 to 112 of the tee set's triangles turned more than 120 degrees against
+    their neighbours, none before the fit). Its cloth's folded triangles, two rings round them, are laid smooth and pushed
+    out again, 12 rounds; a point the smoothing takes deeper into our skin is slid back out along our facing to the depth it
+    had. Not its shoes: laid smooth, a sneaker's tongue went 4.5 cm into her ankle (its tongue, laces and collar are layers
+    over one another). Left after it: 15, at the back of its armpits (put back where they were instead of slid: 60).
 - **THE ROOM WEARS A SET** (`sarahLabTool.ts` `MODELLED_SETS`: its file and whether it has shoes; `SarahLabScene.ts`
   `wearModelled`): its pieces bound to her skeleton, her morphs by name, all of her CPU fields from the skin under them
   (`followMissingGarmentFields`), her springs; its leggings close her opening's area as her leggings do (`vulvaDressed`),
   with none of her lips' shape under them (`vulvaKeepNow`: at the panel's 55% her area stood out of her skin by up to 8 mm
   and through their crotch by up to 3.4, a pale speck -- MEASURED standing at 0%, gone with the area undrawn), and come off
-  in a birth; its shoes stand her sneakers aside and keep her feet the shape they were fitted on. ITS WEIGHTS FOLLOW
+  in a birth; its shoes stand her sneakers aside and keep her feet the shape they were fitted on. BOUND WHERE IT WAS FITTED
+  (`GarmentShapeTransfer.bindAt`): its points take her CPU fields from the spot of her skin its file names (`_hertri`,
+  `_herbary`), not from the nearest of her rest skin -- bound by the nearest, three points of the tee over her navel were
+  given the field of the side of her navel's hollow at her file's rest and stood 8 to 10 mm into her skin at 0%, her skin
+  through them in pale shapes, and squatting her skin stood through its leggings at her seat (MEASURED in the room
+  2026-12-01: its leggings' points under her skin squatting 230, 12.8 mm at the most; after, 110 and 4.7). At 0% it is
+  where it was fitted, by construction. ITS WEIGHTS FOLLOW
   HERS (`modelledWeights.ts`, `followModelledWeights`): each point its file's and what her skin under it (`_hertri`,
   `_herbary`) has gained and lost against her own (birthWeights.ts `ownIndex`, `ownWeight`) -- seated, in SQUAT and RECLINE
   the room hands her skin to other bones; standing and walking it wears its file's as they are.
@@ -1783,6 +1798,13 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     pieces. Written into attributes of their own now.
   - WHILE A PILOT IT IS ON NO OUTFIT'S CARD: the probe's `modelledSet('new-female-tee')`, `modelledPoints()`,
     `modelledWeightsFrom('file' | 'skin')`, `vulvaPoints()`, `wearOutfitNamed(name)`, `navelPiece(on)`.
+  - NOT RIGHT YET, AND NAMED (pictured 2026-12-01, light skin, 1x): its ARMPITS -- in her T-pose a web of cloth from each
+    sleeve's underside to her side, seated and squatting a small flap at a sleeve's underarm; all its points under her skin
+    are there (74 standing, 70 in her T-pose). Fitted with her arms turned down to ours (14 degrees out, hers 25), its
+    underarm is squeezed between our arm and our side and pushed out of both: PLANNED, fitted with our arms raised to
+    hers and taken back to our rest through our own bones. Over her navel a mound 4 to 5 mm high (`NAVEL_MORE`, a step);
+    squatting a small dark flap under its leggings' crotch; seated, ridges across the small of its back; under her bust the
+    gathers of their own tee, which our bigger bust stands out in ridges.
 - **OUR BASE MODELS FOR AN ARTIST** (Joshua, 2026-12-01: the artist to make clothes and hair on OUR models, "basically
   everything else except for the body and skin"): `npx tsx scripts/exportForArtist.mts --body female|male --shaped <dir>
   --out <file.glb>` -- each body as the room opens it (0%), rest pose, metres, facing +Z with Y up, its skin's picture, and
