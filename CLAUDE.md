@@ -1745,6 +1745,50 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `tests/bikiniTopSmoothings.test.ts`; then the room: her top as the room opens her, at MILK 50 and 100, at SIZE +100,
   and with both, from her front and her side and close on her strings; and at her 100% and 200% bellies.
 
+## The new female model, and her clothes refitted to ours
+
+- **A SECOND VERSION OF HER, KEPT TO COMPARE AND TO TAKE CLOTHES FROM** (Joshua, 2026-12-01, of an artist's
+  `PregnantMom.glb`: "Add as a second version for now…"). `node scripts/newFemale/make.mjs` makes
+  `public/models/new-female.glb`: 1.70 m to the top of her head, as ours is (MEASURED: ours at rest; her hair above), her
+  pictures WebP at 2048 (196 MB to 9.8 MB). NEW FEMALE beside FEMALE and MALE; HER OUTFIT steps her two modelled outfits and
+  her underwear one at a time (`NEW_FEMALE_OUTFITS`: both are drawn on her one body and clashed worn together: "there are two
+  custom made outfits on the same model and why it is clashing"). Fetched when chosen, never ahead (`keepList.ts`).
+  `tests/newFemale.test.ts`.
+- **OURS IS KEPT, AND HER CLOTHES ARE MOVED ONTO OURS** (Joshua, 2026-12-01: "would it be smarter to use the work they did,
+  but maybe trying to apply the clothing and some of the methods to our model? I like it, but it's not very customizable like
+  ours and seems more fixed"; of the plan put to him -- her tee, leggings and sneakers first, then her coat set -- "Yes, it
+  sounds like a plan… that way it's not a waste"). Her body against ours (MEASURED, both 1.70 m): her bust 10 cm smaller round,
+  her waist 7, her hips 12, her calves 8; her joints within 2 cm of ours. So her clothes are MOVED, not just re-rigged:
+  `npx tsx scripts/newFemale/fitGarment.mts --set tee|coat [--report <dir>]` writes `public/models/garments/new-female-<set>.glb`
+  (its header has each step): her pose turned to ours bone by bone (her rest is an A-pose); our skin's place against hers
+  carried over her skin and evened; the garment moved by it, cut finer first (each triangle in four: at 200% her belly's folds
+  drew stripes on the coarse one), pushed out of our skin to as far as it lay off hers (`CLEAR`, 2.5 to 5 mm; `PUSH_MOST`
+  6 cm in all, never back the way it came), its seams' copies welded; its bones and weights our skin's under it, evened over
+  it; our morphs carried (not her navel's, nor `shape:*`); its rest written at our file's rest (her 100% belly) as her rest
+  under it and its place off her 0% skin. Fitted on our 0% skin as the room draws her (`scripts/data/sarah-v2-shaped-0.bin`,
+  the probe's `bodyPoints('shaped')`: bare, NAVEL 0, not pregnant, no smoothing under paint) with HER NAVEL BRIDGED
+  (`NAVEL_BRIDGE`: cloth spans it; fitted into it, the tee dented the size of her navel -- MEASURED in the room) and 5 mm
+  more room over it (`NAVEL_MORE`: her navel's piece is laid afresh at every size, and no garment is given it).
+- **THE ROOM WEARS A SET** (`sarahLabTool.ts` `MODELLED_SETS`: its file and whether it has shoes; `SarahLabScene.ts`
+  `wearModelled`): its pieces bound to her skeleton, her morphs by name, all of her CPU fields from the skin under them
+  (`followMissingGarmentFields`), her springs; its leggings close her opening's area as her leggings do (`vulvaDressed`),
+  with none of her lips' shape under them (`vulvaKeepNow`: at the panel's 55% her area stood out of her skin by up to 8 mm
+  and through their crotch by up to 3.4, a pale speck -- MEASURED standing at 0%, gone with the area undrawn), and come off
+  in a birth; its shoes stand her sneakers aside and keep her feet the shape they were fitted on. ITS WEIGHTS FOLLOW
+  HERS (`modelledWeights.ts`, `followModelledWeights`): each point its file's and what her skin under it (`_hertri`,
+  `_herbary`) has gained and lost against her own (birthWeights.ts `ownIndex`, `ownWeight`) -- seated, in SQUAT and RECLINE
+  the room hands her skin to other bones; standing and walking it wears its file's as they are.
+  - A FAULT FOUND ON THE WAY, fixed: the set's file INTERLEAVES a point's numbers (80 bytes a point), and the weights were
+    written into its buffer as if packed -- its places overwritten with bone numbers, the room throwing as it bounded the
+    pieces. Written into attributes of their own now.
+  - WHILE A PILOT IT IS ON NO OUTFIT'S CARD: the probe's `modelledSet('new-female-tee')`, `modelledPoints()`,
+    `modelledWeightsFrom('file' | 'skin')`, `vulvaPoints()`, `wearOutfitNamed(name)`, `navelPiece(on)`.
+- **OUR BASE MODELS FOR AN ARTIST** (Joshua, 2026-12-01: the artist to make clothes and hair on OUR models, "basically
+  everything else except for the body and skin"): `npx tsx scripts/exportForArtist.mts --body female|male --shaped <dir>
+  --out <file.glb>` -- each body as the room opens it (0%), rest pose, metres, facing +Z with Y up, its skin's picture, and
+  `belly100` / `belly200` shape keys; its joints, names, order and weights the file's, so what is skinned to it is skinned to
+  the room's skeleton.
+
 ## Her head
 
 - **One record, and `null` is HER OWN** (Joshua, 2026-11-14: "making the eye color adjustable and more hairstyles and

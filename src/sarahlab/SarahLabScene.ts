@@ -1257,9 +1257,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   /**
    * How much of her lips' shape shows through what she wears (VULVA DETAIL): under her bikini bottom made from her skin,
    * none -- it stands off her skin as her skin is, and her lips' own shape, through it, stood out through its gusset
-   * (2026-11-11, seen from under her) -- otherwise the fabric panel's.
+   * (2026-11-11, seen from under her) -- otherwise the fabric panel's. And none under a modelled set's leggings, which stand
+   * off her skin as her skin is too (fitGarment.mts): at the panel's 55% her area stood out of her skin by up to 8 mm and
+   * through their crotch by up to 3.4 (MEASURED 2026-12-01, standing at 0%: 232 of its points).
    */
-  function vulvaKeepNow(): number { return bottomShell?.mesh.visible || clothBrief?.mesh.visible || paintedBottomOn ? 0 : fabric?.vulvaKeep() ?? DEFAULT_VULVA_KEEP; }
+  function vulvaKeepNow(): number { return bottomShell?.mesh.visible || clothBrief?.mesh.visible || paintedBottomOn || skinned.some((m) => m.visible && m.userData.modelledLower) ? 0 : fabric?.vulvaKeep() ?? DEFAULT_VULVA_KEEP; }
   function vulvaDressed(view: string): boolean {
     if (bottomsOff()) return false;
     // (her bikini bottom made from her skin drawn over her -- the editor's bikini view too -- clears her skin shut; so
