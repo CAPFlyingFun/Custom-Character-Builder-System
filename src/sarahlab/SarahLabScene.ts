@@ -551,6 +551,9 @@ const MALE_NORMALS_NOT_EVEN: ReadonlySet<string> = new Set(['squat']);
  * (v0.9.87's) their edges are clean and reach down his thighs. The probe's `legOnSkin(share)` sets it.
  */
 const LEG_ON_SKIN_NOT: ReadonlySet<string> = new Set(['squat']);
+/** The Body tab's base model buttons, in their order, and the model each puts on. */
+const BASE_BUTTONS = ['female', 'newfemale', 'male'] as const;
+const BASE_MODEL_OF: Readonly<Record<(typeof BASE_BUTTONS)[number], string>> = Object.freeze({ female: 'v2-body', newfemale: 'new-female', male: 'male-base' });
 let legOnSkinSet: number | null = null;
 /**
  * SEATED, HER HIPS' TURN EASED IN BY HER THIGH'S SHARE OF A POINT (hipTurn.ts `compute`'s `ease`): turned from a twentieth
@@ -3577,11 +3580,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     if (buttons.maleNavel) buttons.maleNavel.style.display = isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? '' : 'none';
     // (FACE's SKIN and UPLOAD SKIN are pictures of HER body: not offered on his -- `wearHisSkin`)
     for (const b of [buttons.skin, buttons.skinUpload]) if (b) b.style.display = isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'none' : '';
-    for (const sex of ['female', 'male'] as const) {
+    for (const sex of BASE_BUTTONS) {
       const b = buttons[`base-${sex}`];
       if (!b) continue;
       b.style.display = modelsOnMenu() > 1 ? '' : 'none';
-      lit(b, isMaleModel(SARAH_LAB_MODELS[modelIndex].id) === (sex === 'male'));
+      lit(b, SARAH_LAB_MODELS[modelIndex].id === BASE_MODEL_OF[sex]);
     }
     if (buttons.pregnant) { buttons.pregnant.textContent = pregnantLine(pregnancy); lit(buttons.pregnant, pregnant()); }
     // (the male base model: nothing of a pregnancy offered -- PREGNANT, her babies, KICK)
@@ -5065,10 +5068,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       armsOverride = pose === 'tpose';
       loadSarah();
     });
-    // FEMALE · MALE (Joshua, 2026-11-13: "once we add in the Male model, can just add two buttons (Male/Female) model")
-    for (const sex of ['female', 'male'] as const) {
-      buttons[`base-${sex}`] = btn(sex === 'male' ? 'MALE' : 'FEMALE', `${SARAH_LAB_ACTION.baseModel}${sex}`, () => {
-        const k = SARAH_LAB_MODELS.findIndex((m) => m.id === (sex === 'male' ? 'male-base' : 'v2-body'));
+    // FEMALE · NEW FEMALE · MALE (Joshua, 2026-11-13: "once we add in the Male model, can just add two buttons (Male/Female)
+    // model"; 2026-12-01, of the new female model: "Add as a second version for now…")
+    for (const sex of BASE_BUTTONS) {
+      buttons[`base-${sex}`] = btn(sex === 'male' ? 'MALE' : sex === 'newfemale' ? 'NEW FEMALE' : 'FEMALE', `${SARAH_LAB_ACTION.baseModel}${sex}`, () => {
+        const k = SARAH_LAB_MODELS.findIndex((m) => m.id === BASE_MODEL_OF[sex]);
         if (k < 0 || k === modelIndex) return;
         modelIndex = k;
         armsDeg = levelArmsModel(SARAH_LAB_MODELS[modelIndex].id) || pose === 'tpose' ? 90 : 0;
@@ -5102,8 +5106,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     buttons.babyLie = btn('LIE · AUTO', SARAH_LAB_ACTION.babyLie, () => { babyLie = LIE_MODES[(LIE_MODES.indexOf(babyLie) + 1) % LIE_MODES.length]; if (babyLie === 'random') babyLieSeed = Math.floor(Math.random() * 1e6) + 1; babyDirty = true; babyFitAt = -Infinity; refresh(); });
     // KICK: one of them kicks now (as BABY KICKS makes them on their own)
     buttons.babyKick = btn('KICK', SARAH_LAB_ACTION.babyKick, () => { const roots = babyRoots(); if (!roots.length) return; const i = Math.floor(Math.random() * roots.length); startMove(babyMoveOf(i, roots[i]), 'kick'); });
-    for (const b of [buttons['base-female'], buttons['base-male'], buttons.maleNavel, buttons.model, buttons.refine, buttons.bellyCurve, buttons.outfit, buttons.armSide, buttons.bounce, buttons.pregnant, buttons.baby, buttons.babies, buttons.babyLie, buttons.babyKick]) { b.style.padding = '8px 10px'; b.style.fontSize = '12px'; row.appendChild(b); }
-    for (const [b, tab] of [[buttons['base-female'], 'body'], [buttons['base-male'], 'body'], [buttons.maleNavel, 'body'], [buttons.model, 'body'], [buttons.refine, 'body'], [buttons.bellyCurve, 'body'], [buttons.outfit, 'outfit'], [buttons.armSide, 'pose'], [buttons.bounce, 'pose'], [buttons.pregnant, 'body'], [buttons.baby, 'body'], [buttons.babies, 'body'], [buttons.babyLie, 'body'], [buttons.babyKick, 'body']] as const) b.dataset.tab = tab;
+    for (const b of [buttons['base-female'], buttons['base-newfemale'], buttons['base-male'], buttons.maleNavel, buttons.model, buttons.refine, buttons.bellyCurve, buttons.outfit, buttons.armSide, buttons.bounce, buttons.pregnant, buttons.baby, buttons.babies, buttons.babyLie, buttons.babyKick]) { b.style.padding = '8px 10px'; b.style.fontSize = '12px'; row.appendChild(b); }
+    for (const [b, tab] of [[buttons['base-female'], 'body'], [buttons['base-newfemale'], 'body'], [buttons['base-male'], 'body'], [buttons.maleNavel, 'body'], [buttons.model, 'body'], [buttons.refine, 'body'], [buttons.bellyCurve, 'body'], [buttons.outfit, 'outfit'], [buttons.armSide, 'pose'], [buttons.bounce, 'pose'], [buttons.pregnant, 'body'], [buttons.baby, 'body'], [buttons.babies, 'body'], [buttons.babyLie, 'body'], [buttons.babyKick, 'body']] as const) b.dataset.tab = tab;
     right.appendChild(row);
     // the baby's week, length and weight, while it is shown
     babyNote = document.createElement('div');
