@@ -9,7 +9,9 @@
  * copy from it, and changes nothing of her but these two:
  *
  * - HER SIZE: she stands 1.163 m in the file (MEASURED: the top of her hair 1.163 m, of her head 1.149 m; her soles at the
- *   floor), ours 1.68 (`HEIGHT_M`, GAME TUNING to our female base model's). Every place of her scaled by one number about
+ *   floor), ours 1.70 to the top of her head (`HEIGHT_M`: MEASURED, `sarah-v2-body-slim.glb` at rest). Her HEAD is set to
+ *   it, her hair above (it was her hair, at 1.68, until 2026-12-01 -- our model's height mistaken: her head 4 cm under
+ *   ours). Every place of her scaled by one number about
  *   her feet -- each joint's translation, every point of every mesh and of every shape (morph) of it, and the translation
  *   of every inverse bind matrix -- so her bones, her weights, her shapes and her rest pose are hers, larger. No node is
  *   given a scale: the room reads her in metres as it reads ours.
@@ -29,8 +31,10 @@ const { ALL_EXTENSIONS } = await import(req.resolve('@gltf-transform/extensions'
 const { textureCompress } = await import(req.resolve('@gltf-transform/functions'));
 const sharp = (await import(req.resolve('sharp'))).default;
 
-/** Her height in the room, metres: our female base model's. GAME TUNING. */
-export const HEIGHT_M = 1.68;
+/** The top of her head in the room, metres: our female base model's (MEASURED: `sarah-v2-body-slim.glb` at rest, 1.7000). */
+export const HEIGHT_M = 1.70;
+/** The part of her that is her head's skin (its top is her height; her hair stands above it). */
+const HEAD_MATERIAL = 'Head';
 /** Her pictures no larger than this a side (our skin's), and their WebP quality. GAME TUNING. */
 export const PICTURE_PX = 2048, QUALITY = 88;
 
@@ -46,10 +50,15 @@ for (const n of root.listNodes()) {
   const s = n.getScale(), r = n.getRotation();
   if (n.getMesh() && (s.some((v) => v !== 1) || r[3] !== 1 || n.getTranslation().some((v) => v !== 0))) throw new Error(`mesh node ${n.getName()} carries a transform`);
 }
-let top = -Infinity, bottom = Infinity;
-for (const m of root.listMeshes()) for (const p of m.listPrimitives()) { const a = p.getAttribute('POSITION'); top = Math.max(top, a.getMax([])[1]); bottom = Math.min(bottom, a.getMin([])[1]); }
+let top = -Infinity, bottom = Infinity, hair = -Infinity;
+for (const m of root.listMeshes()) for (const p of m.listPrimitives()) {
+  const a = p.getAttribute('POSITION');
+  if (p.getMaterial()?.getName() === HEAD_MATERIAL) top = Math.max(top, a.getMax([])[1]);
+  hair = Math.max(hair, a.getMax([])[1]); bottom = Math.min(bottom, a.getMin([])[1]);
+}
+if (!Number.isFinite(top)) throw new Error(`no part with the material ${HEAD_MATERIAL}`);
 const k = HEIGHT_M / top;
-console.log(`delivered: ${top.toFixed(4)} m tall (soles at ${bottom.toFixed(4)}); scaled by ${k.toFixed(5)}`);
+console.log(`delivered: her head ${top.toFixed(4)} m, her hair ${hair.toFixed(4)} m (soles at ${bottom.toFixed(4)}); scaled by ${k.toFixed(5)}`);
 
 // every joint's translation (the skeleton's root's children down), every point and shape of every mesh
 const scaled = new Set();

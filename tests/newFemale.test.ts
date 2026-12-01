@@ -14,12 +14,17 @@ import { NEW_FEMALE_OUTFITS, NEW_FEMALE_OUTFIT_PARTS, isNewFemale } from '../src
 const FILE = 'public/models/new-female.glb';
 
 describe('the new female model as the room loads it', () => {
-  it('is 1.68 m tall, her 63-bone metarig, her eleven parts with her four shapes, her pictures WebP at 2048 and under', async () => {
+  it('is 1.70 m to the top of her head as ours is, her 63-bone metarig, her eleven parts with her four shapes, her pictures WebP at 2048 and under', async () => {
     const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(FILE), root = doc.getRoot();
-    // her height: the highest point of any part at rest
-    let top = -Infinity, bottom = Infinity;
-    for (const m of root.listMeshes()) for (const p of m.listPrimitives()) { const a = p.getAttribute('POSITION')!; top = Math.max(top, a.getMax([])[1]); bottom = Math.min(bottom, a.getMin([])[1]); }
-    expect(top).toBeCloseTo(1.68, 3);
+    // her height: the top of her head's skin at rest (our female base model's, MEASURED 1.7000), her hair above it
+    let top = -Infinity, hair = -Infinity, bottom = Infinity;
+    for (const m of root.listMeshes()) for (const p of m.listPrimitives()) {
+      const a = p.getAttribute('POSITION')!;
+      if (p.getMaterial()?.getName() === 'Head') top = Math.max(top, a.getMax([])[1]);
+      hair = Math.max(hair, a.getMax([])[1]); bottom = Math.min(bottom, a.getMin([])[1]);
+    }
+    expect(top).toBeCloseTo(1.70, 3);
+    expect(hair).toBeGreaterThan(top);
     expect(Math.abs(bottom)).toBeLessThan(0.002);
     // her skeleton as delivered: one skin, 63 joints, the metarig's names
     const skins = root.listSkins();
