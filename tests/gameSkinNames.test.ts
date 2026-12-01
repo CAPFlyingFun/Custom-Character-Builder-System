@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { FACE_TARGET_NAMES } from '../src/sarahlab/gameSkin/faceTargets';
 
 const jsonOf = (p: string) => { const b = readFileSync(p), n = b.readUInt32LE(12); return JSON.parse(b.subarray(20, 20 + n).toString()); };
 
@@ -17,5 +18,7 @@ describe('the game skins\' morphs are named', () => {
     expect(m.weights.length).toBe(names.length);
     expect(names).toContain(who === 'male' ? 'shape:belly' : 'shape:nipples');
     if (who === 'sarah') for (const n of ['belly', 'belly200', 'breast100', 'navelOut', 'shape:bellyWidth']) expect(names).toContain(n);
+    // her face's 22 sliders (gameSkin/faceTargets.ts, 2026-12-01), each at 0 in the bare file
+    for (const n of FACE_TARGET_NAMES) { expect(names).toContain(n); expect(m.weights[names.indexOf(n)]).toBe(0); }
   });
 });
