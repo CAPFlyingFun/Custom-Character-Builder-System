@@ -452,7 +452,8 @@ pushOut(EVEN.pushRounds);
  * out of our skin again, until none is left. Moved by our skin's place and pushed out along our facing, a garment folded
  * where our skin turns sharply under it -- under her bust, over her navel, at her crotch, at its ankle cuffs (MEASURED
  * 2026-12-01: 112 of its triangles, none in it before the fit) -- and a folded triangle shows its back: drawn one side, a
- * hole in it, her skin through it in pale shapes (pictured at her navel).
+ * hole in it, her skin through it in pale shapes (pictured at her navel). Cloth only (`FINER`): a shoe's tongue, laces and
+ * collar are layers over one another, and laid smooth its tongue was pulled 4.5 cm into her ankle (MEASURED 2026-12-01).
  */
 export const UNFOLD = Object.freeze({ rounds: 12, rings: 2, even: 8, push: 2, turned: -0.5 });
 function foldedOver(): number[] {
@@ -467,7 +468,7 @@ function foldedOver(): number[] {
   const mean = new Float32Array(n * 3);
   for (const list of edge.values()) for (const t of list) for (const u of list) if (u !== t) for (let k = 0; k < 3; k++) mean[t * 3 + k] += N[u * 3 + k];
   const out: number[] = [];
-  for (let t = 0; t < n; t++) { const l = Math.hypot(mean[t * 3], mean[t * 3 + 1], mean[t * 3 + 2]); if (l > 0 && (N[t * 3] * mean[t * 3] + N[t * 3 + 1] * mean[t * 3 + 1] + N[t * 3 + 2] * mean[t * 3 + 2]) / l < UNFOLD.turned) out.push(t); }
+  for (let t = 0; t < n; t++) { if (!FINER.has(gPiece[gIndex[t * 3]])) continue; const l = Math.hypot(mean[t * 3], mean[t * 3 + 1], mean[t * 3 + 2]); if (l > 0 && (N[t * 3] * mean[t * 3] + N[t * 3 + 1] * mean[t * 3 + 1] + N[t * 3 + 2] * mean[t * 3 + 2]) / l < UNFOLD.turned) out.push(t); }
   return out;
 }
 const foldedFirst = foldedOver().length;
@@ -477,7 +478,11 @@ for (; unfoldRounds < UNFOLD.rounds; unfoldRounds++) {
   const mark = new Uint8Array(gN);
   for (const t of folded) for (let k = 0; k < 3; k++) mark[gG.weld[gIndex[t * 3 + k]]] = 1;
   for (let r = 0; r < UNFOLD.rings; r++) { const add: number[] = []; for (let i = 0; i < gN; i++) if (mark[i]) for (const j of gG.adj[i]) if (!mark[j]) add.push(j); for (const j of add) mark[j] = 1; }
+  // (never deeper into our skin than it was: a point the smoothing took further in is put back where it was)
+  const before = new Map<number, { p: V3; d: number }>();
+  for (let i = 0; i < gN; i++) if (mark[i]) { const p: V3 = [g1[i * 3], g1[i * 3 + 1], g1[i * 3 + 2]], f = ours.nearest(p, ALLOWED[gPart[i]], 0.1, nAt(gNrm, i)); before.set(i, { p, d: f ? f.d : 0 }); }
   even(g1, 3, gG, UNFOLD.even, (i) => !mark[i]);
+  for (const [i, b] of before) { const f = ours.nearest([g1[i * 3], g1[i * 3 + 1], g1[i * 3 + 2]], ALLOWED[gPart[i]], 0.1, nAt(gNrm, i)); if (f && f.d < Math.min(b.d, 0)) g1.set(b.p, i * 3); }
   asOne();
   pushOut(UNFOLD.push);
 }
