@@ -17,7 +17,7 @@
  * Not in it: her eyes, brows and lips (the room draws them on her skin), her hair, her clothes.
  */
 import { readFileSync, statSync } from 'node:fs';
-import { Document, NodeIO, type Node as GNode } from '@gltf-transform/core';
+import { Document, NodeIO, type Node as GNode, type Primitive } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
@@ -63,7 +63,7 @@ await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 const src = await io.read(FILES[which]), root = src.getRoot();
 // the body: the skinned primitive with the most points
-let body: { node: GNode; prim: ReturnType<ReturnType<GNode['getMesh']> & object['listPrimitives']>[number] } | null = null;
+let body: { node: GNode; prim: Primitive } | null = null;
 for (const node of root.listNodes()) {
   const mesh = node.getMesh(); if (!mesh || !node.getSkin()) continue;
   for (const prim of mesh.listPrimitives()) if (!body || prim.getAttribute('POSITION')!.getCount() > body.prim.getAttribute('POSITION')!.getCount()) body = { node, prim };
