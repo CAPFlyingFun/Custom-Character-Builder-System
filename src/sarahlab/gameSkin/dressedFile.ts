@@ -128,6 +128,31 @@ export function setDefaultWeights(json: any, weights: Record<string, number>): {
   return { set: [...set], missing: Object.keys(weights).filter((n) => !set.has(n)) };
 }
 
+/**
+ * HER BUILD ON A FILE'S OWN JOINTS (HEIGHT & PROPORTIONS): each joint node named in `joints` takes that translation and
+ * scale (its local ones, as her live bones hold them: `bodyBuild.ts` `buildBoneTransforms`); its rotation is the file's
+ * own. A file's inverse binds stay the bind pose's, so a game skinning it stands her built, as the room does with her
+ * bones and the build's field in her shape (the game skin carries that field in `shape:asExported`). A node held as a
+ * `matrix` is left as it is and named. Says which joints were moved (by more than `least`, the file's units: GAME
+ * TUNING, a millionth) and which of `joints` the file has not got.
+ */
+export function setJointTransforms(json: any, joints: Readonly<Record<string, { translation: readonly number[]; scale: readonly number[] }>>, least = 1e-6): { moved: string[]; missing: string[]; matrix: string[] } {
+  const moved: string[] = [], matrix: string[] = [], seen = new Set<string>();
+  for (const node of json.nodes ?? []) {
+    const j = node.name === undefined ? undefined : joints[node.name];
+    if (!j) continue;
+    seen.add(node.name);
+    if (node.matrix) { matrix.push(node.name); continue; }
+    const t0: number[] = node.translation ?? [0, 0, 0], s0: number[] = node.scale ?? [1, 1, 1];
+    const off = Math.max(...[0, 1, 2].map((c) => Math.abs(j.translation[c] - t0[c])), ...[0, 1, 2].map((c) => Math.abs(j.scale[c] - s0[c])));
+    if (!(off > least)) continue;
+    node.translation = [j.translation[0], j.translation[1], j.translation[2]];
+    if ([0, 1, 2].some((c) => j.scale[c] !== 1)) node.scale = [j.scale[0], j.scale[1], j.scale[2]]; else delete node.scale;
+    moved.push(node.name);
+  }
+  return { moved, missing: Object.keys(joints).filter((n) => !seen.has(n)), matrix };
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // The .glb
 

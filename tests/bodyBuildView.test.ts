@@ -18,7 +18,7 @@ import type { HumanJoints } from '../src/actor/humanRig';
 import { measureHuman } from '../src/actor/humanSkeleton';
 import { findSkinnedMesh, readBindJoints } from '../src/view/HumanRig';
 import {
-  applyBuildToBones, applyBuildToMesh, buildBoneOffsets, buildMeshFields, prepareBuildRig, standingLift,
+  applyBuildToBones, applyBuildToMesh, buildBoneOffsets, buildBoneTransforms, buildMeshFields, prepareBuildRig, standingLift,
   type BuildMeshFields, type BuildRig,
 } from '../src/view/bodyBuild';
 
@@ -276,6 +276,21 @@ beforeAll(async () => {
 }, 120000);
 
 afterEach(() => { applyBuildToBones(rig, APPROVED); scene.updateMatrixWorld(true); });
+
+/** What a file of her skeleton is given (EXPORT DRESSED): exactly what her live bones are, and her rest for the base model. */
+it('her build\'s bone transforms are what her bones are set to, and her rest at the approved build', () => {
+  const built = amounts({ add: { upperLeg: 0.2, torso: -0.1, upperArm: 0.1 }, shoulders: 0.05, head: 1.2, hands: 0.8, feet: 1.1 });
+  applyBuildToBones(rig, built);
+  const t = buildBoneTransforms(rig, built);
+  rig.bones.forEach((b, k) => {
+    expect([t.position[3 * k], t.position[3 * k + 1], t.position[3 * k + 2]]).toEqual([b.position.x, b.position.y, b.position.z]);
+    expect([t.scale[3 * k], t.scale[3 * k + 1], t.scale[3 * k + 2]]).toEqual([b.scale.x, b.scale.y, b.scale.z]);
+  });
+  const rest = buildBoneTransforms(rig, APPROVED);
+  expect(Array.from(rest.position)).toEqual(Array.from(rig.restPosition));
+  expect(Array.from(rest.scale)).toEqual(Array.from(rig.restScale));
+  applyBuildToBones(rig, APPROVED);
+});
 
 describe('her build on her real body', () => {
   it('approved amounts change nothing, bit for bit', () => {

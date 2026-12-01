@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights } from '../src/sarahlab/gameSkin/dressedFile';
+import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights, setJointTransforms } from '../src/sarahlab/gameSkin/dressedFile';
 import { copperAt, hairColourAt, hairRamp, hairTone } from '../src/sarahlab/hairColours';
 
 const lin = (b: number) => { const c = b / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -162,6 +162,33 @@ describe('her hair and her shapes, written into the files', () => {
     expect(json.meshes[0].weights).toEqual([0.25, 0, 0.4]);
     expect(r.set.sort()).toEqual(['belly', 'shape:nipples']);
     expect(r.missing).toEqual(['face:jaw']);
+  });
+
+  it('lays her build on a file\'s own joints by name: translation and size, rotation the file\'s, a matrix node left and named', () => {
+    const json = { nodes: [
+      { name: 'Bone_001', translation: [0, 1, 0], rotation: [0, 0, 0.1, 0.995] },
+      { name: 'Bone_002', translation: [0, 0.5, 0], scale: [1, 1, 1] },
+      { name: 'Bone_003', matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.2, 0, 1] },
+      { name: 'Bone_004', translation: [0, 0.3, 0] },
+      { name: 'mesh' },
+    ] };
+    const r = setJointTransforms(json, {
+      Bone_001: { translation: [0, 1.02, 0], scale: [1, 1, 1] },
+      Bone_002: { translation: [0, 0.5, 0], scale: [1.1, 1.1, 1.1] },
+      Bone_003: { translation: [0, 0.25, 0], scale: [1, 1, 1] },
+      Bone_004: { translation: [0, 0.3 + 1e-9, 0], scale: [1, 1, 1] },
+      Bone_099: { translation: [0, 0, 0], scale: [1, 1, 1] },
+    });
+    expect(r.moved).toEqual(['Bone_001', 'Bone_002']);
+    expect(r.matrix).toEqual(['Bone_003']);
+    expect(r.missing).toEqual(['Bone_099']);
+    expect(json.nodes[0]).toEqual({ name: 'Bone_001', translation: [0, 1.02, 0], rotation: [0, 0, 0.1, 0.995] });
+    expect(json.nodes[1]).toEqual({ name: 'Bone_002', translation: [0, 0.5, 0], scale: [1.1, 1.1, 1.1] });
+    expect(json.nodes[3]).toEqual({ name: 'Bone_004', translation: [0, 0.3, 0] });
+    // the base model's build moves nothing: the file as it was
+    const same = { nodes: [{ name: 'Bone_001', translation: [0, 1, 0] }] };
+    expect(setJointTransforms(same, { Bone_001: { translation: [0, 1, 0], scale: [1, 1, 1] } }).moved).toEqual([]);
+    expect(same.nodes[0]).toEqual({ name: 'Bone_001', translation: [0, 1, 0] });
   });
 
   it('writes a file with its JSON edited as it is written (the weights land in the file)', () => {
