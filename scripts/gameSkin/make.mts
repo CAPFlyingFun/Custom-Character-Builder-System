@@ -37,6 +37,9 @@ import { BELLY_TARGET } from '../../src/sarahlab/sarahLabTool';
 import { encodeLink, gameLinkOf, linkValues, linkWeights, TURN_OWN, turnedFacing, vertexNormals, type LinkPoint } from '../../src/sarahlab/gameSkin/link';
 import { bake, sample, tangents, type FillSkin, type Picture } from '../../src/sarahlab/gameSkin/bake';
 import { FILL_LOOK } from '../../src/sarahlab/fingerFills';
+import { faceTargets } from '../../src/sarahlab/gameSkin/faceTargets';
+import { HER_FACE } from '../../src/sarahlab/faceRig';
+import { MALE_FACE } from '../../src/sarahlab/maleFace';
 
 /**
  * Under her breasts (her rest metres at her 0% belly; MEASURED off her file, the underside of her breast 10 cm from her
@@ -538,6 +541,22 @@ async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32A
   } else { const f = nippleField(body.rest, body.index, body.normal), n = body.rest.length / 3, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
     f.index.forEach((v, k) => { for (let c = 0; c < 3; c++) { pos[v * 3 + c] = f.move[k * 3 + c] / drawn.scale; nrm[v * 3 + c] = f.normal[k * 3 + c]; } });
     shapes.push({ name: 'shape:nipples', pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) }); }
+  // THE SHAPE OF THE FACE (gameSkin/faceTargets.ts): one shape a face slider, `face:<slider>`, the room's own field at +1
+  // read at her file's own points through her face's frame (his through his, maleFace.ts) and carried to its places as her
+  // other shapes are -- weighed in a game by the slider's own number, -1 to 1, as the room weighs it (`faceFieldWeights`).
+  // (Her file's every other number is the same to the bit with them. HIS points and his other shapes are rounded again,
+  // within 0.2 mm -- two steps of their 14 bits -- of his file without them, MEASURED 2026-12-01: the packing's quantize,
+  // run twice, sizes its grid by the points and by every shape's moves doubled with the origin among them, and his feet
+  // stand at his file's origin, so the face's downward moves widen his first grid.)
+  { const base = floats(prim.getAttribute('POSITION')!, 3), baseN = floats(prim.getAttribute('NORMAL')!, 3), said: string[] = [];
+    for (const t of faceTargets(base, baseN, MALE ? MALE_FACE.frame : HER_FACE.frame)) {
+      const pos = linkValues(link, herIndex, t.pos, 3);
+      let moved = 0, most = 0;
+      for (let p = 0; p < m; p++) { const d = Math.hypot(pos[p * 3], pos[p * 3 + 1], pos[p * 3 + 2]); if (d > 0) moved++; most = Math.max(most, d); }
+      shapes.push({ name: t.name, pos, nrm: t.nrm ? linkValues(link, herIndex, t.nrm, 3) : null });
+      said.push(`${t.id} ${moved} (${(most * drawn.scale * 1000).toFixed(1)} mm)`);
+    }
+    console.log(`  the face's shapes, ${said.length} (places each moves, and its most): ${said.join(', ')}`); }
   // its picture's layout (xatlas: the tool Godot lays its lightmaps by), larger pieces than its own default
   const XA = Api(createXAtlasModule);
   const wasm = createRequire(import.meta.url).resolve('xatlasjs/dist/node/xatlas.wasm');
