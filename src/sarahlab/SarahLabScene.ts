@@ -13297,8 +13297,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // their own, their joints put as her bones stand now (by name), under her skeleton's place; each point skinned on
         // the CPU against where the room draws it (millimetres: p50, p95, the most)
         // THE GAME FILES DRAWN BESIDE HER AS A GAME DRAWS THEM: each .glb (base64) loaded by GLTFLoader with its own
-        // materials and pictures, its joints put as her bones stand now (by name), `shiftM` metres to her side (null: taken away)
-        gameFilesShow: async (files: string[] | null, shiftM = 0.9) => {
+        // materials and pictures, its joints put as her bones stand now (by name), `shiftM` metres to her side (null: taken away);
+        // `rotationsOnly`: only her bones' turns put on the files' joints (their own translations and sizes: her build); `shapes`:
+        // each file's morph weights set from hers now by name (what a game that changes her shapes does), the rest as written
+        gameFilesShow: async (files: string[] | null, shiftM = 0.9, rotationsOnly = false, shapes = false) => {
           if (gameFilesShown) { three.remove(gameFilesShown); gameFilesShown.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const x of [m.material].flat()) x.dispose(); } }); gameFilesShown = null; }
           const b = bodyOf();
           if (!files || !b) return null;
@@ -13311,21 +13313,30 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           group.matrix.copy(armature.parent?.matrixWorld ?? new THREE.Matrix4()).premultiply(new THREE.Matrix4().makeTranslation(shiftM * M, 0, 0));
           for (const f of files) {
             const gl = await loader.parseAsync(Uint8Array.from(atob(f), (c) => c.charCodeAt(0)).buffer, '');
-            gl.scene.traverse((o) => { const r = byName.get(o.name) ?? (o.name === armature.name ? armature : null); if (r) { o.position.copy(r.position); o.quaternion.copy(r.quaternion); o.scale.copy(r.scale); } if ((o as THREE.Mesh).isMesh) { o.frustumCulled = false; said.push(o.name); } });
+            const herW = new Map(Object.entries(her.morphTargetDictionary ?? {}).map(([nm, k]) => [nm, her.morphTargetInfluences?.[k] ?? 0] as const));
+            gl.scene.traverse((o) => {
+              const bone = byName.get(o.name), r = bone ?? (o.name === armature.name ? armature : null);
+              if (r) { if (!(rotationsOnly && bone)) { o.position.copy(r.position); o.scale.copy(r.scale); } o.quaternion.copy(r.quaternion); }
+              const mesh = o as THREE.Mesh;
+              if (mesh.isMesh) { o.frustumCulled = false; said.push(o.name); if (shapes && mesh.morphTargetDictionary && mesh.morphTargetInfluences) for (const [nm, k] of Object.entries(mesh.morphTargetDictionary)) { const w = herW.get(nm); if (w !== undefined) mesh.morphTargetInfluences[k] = w; } }
+            });
             group.add(gl.scene);
           }
           three.add(group); group.updateMatrixWorld(true);
           gameFilesShown = group;
           return said;
         },
-        // (`skinB64`: a game skin file to read back in place of the bare one on the site -- a dressed file, base64)
-        gameClothCheck: async (skinB64?: string) => {
+        // (`skinB64`: a game skin file to read back in place of the bare one on the site -- a dressed file, base64, the cloth
+        // files' skeleton then taken from it as EXPORT DRESSED takes it; `rotationsOnly`: her bones' turns put on the files'
+        // joints and nothing else, as a game's animation does -- their translations and sizes the files' own: her build)
+        gameClothCheck: async (skinB64?: string, rotationsOnly = false) => {
           const g = gameSkin, b = bodyOf();
           if (!g || !b) return null;
           const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id), base = `models/game/${male ? 'male' : 'sarah'}-game-${g.size}`;
           const container = new Uint8Array(await (await fetch(assets.assetUrl(`${base}.glb`))).arrayBuffer());
           const skinFile = skinB64 ? Uint8Array.from(atob(skinB64), (c) => c.charCodeAt(0)) : container;
-          const tee = await teeGameFile(container, g.dress?.size ?? 1024, {});
+          const clothFrom = skinB64 ? skinFile : container;
+          const tee = await teeGameFile(clothFrom, g.dress?.size ?? 1024, {});
           const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
           const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
           const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -13335,14 +13346,14 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           const posed = async (bytes: Uint8Array) => {
             const gl = await loader.parseAsync(bytes.slice().buffer, '');
             let sk: THREE.SkinnedMesh | null = null;
-            gl.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !sk) sk = o as THREE.SkinnedMesh; const r = byName.get(o.name) ?? (o.name === armature.name ? armature : null); if (r) { o.position.copy(r.position); o.quaternion.copy(r.quaternion); o.scale.copy(r.scale); } });
+            gl.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !sk) sk = o as THREE.SkinnedMesh; const bone = byName.get(o.name), r = bone ?? (o.name === armature.name ? armature : null); if (r) { if (!(rotationsOnly && bone)) { o.position.copy(r.position); o.scale.copy(r.scale); } o.quaternion.copy(r.quaternion); } });
             gl.scene.matrixAutoUpdate = false; gl.scene.matrix.copy(armature.parent?.matrixWorld ?? new THREE.Matrix4());
             gl.scene.updateMatrixWorld(true);
             return sk as THREE.SkinnedMesh | null;
           };
           const mm = (a: number[]) => { a.sort((x, y) => x - y); const q = (f: number) => +a[Math.floor(f * (a.length - 1))].toFixed(2); return a.length ? { p50: q(0.5), p95: q(0.95), most: q(1) } : null; };
           const v = new THREE.Vector3(), out: Record<string, unknown> = {};
-          const skirt = await skirtGameFile(container, g.dress?.size ?? 1024, {});
+          const skirt = await skirtGameFile(clothFrom, g.dress?.size ?? 1024, {});
           for (const [name, f] of [['tee', tee], ['skirt', skirt]] as const) {
             if (!f) continue;
             const sk = await posed(f.bytes), d: number[] = [];
