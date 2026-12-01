@@ -12770,6 +12770,34 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           off.sort((x, y) => Math.abs(y.tailored - y.now) - Math.abs(x.tailored - x.now));
           return { pieces: out, changed: off.length, most: off.slice(0, k) };
         },
+        // where the new tee is laid afresh as she is posed now (each point's pin: its bound skin point out by its offset,
+        // skinned as a garment's vertex is) against its bound skin point as posed: the points laid furthest from their skin
+        // (cm), their piece, their offset (cm) and the bones their triangle's corners hang from
+        teePins: (k = 12) => {
+          const body = clothBody();
+          if (!garmentRoom || !body) return null;
+          model?.updateMatrixWorld(true); body.skeleton.update();
+          const cloth = garmentRoom.cloth as unknown as { skin: { pinTargets(p: ArrayLike<number>, o: Float32Array, out: Float32Array): Float32Array; posedVertex(v: number, out: Float32Array, o?: number): void; scale: number }; binding: { count: number; tri: Uint32Array; bary: Float32Array; offset: Float32Array }; worn: Uint8Array };
+          const b = cloth.binding, n = b.count, all = Uint32Array.from({ length: n }, (_, i) => i), pins = cloth.skin.pinTargets(all, b.offset, new Float32Array(n * 3));
+          const q = new Float32Array(3), names = garmentRoom.tailored.draft.pattern.pieces.map((p) => p.id), bones = body.skeleton.bones;
+          const si = body.geometry.getAttribute('skinIndex'), sw = body.geometry.getAttribute('skinWeight');
+          const hangs = (v: number) => { const r: string[] = []; for (let c = 0; c < 4; c++) { const w = sw.getComponent(v, c); if (w > 0.05) r.push(`${bones[si.getComponent(v, c)]?.name ?? '?'}:${w.toFixed(2)}`); } return r.join(' '); };
+          const out: { p: number; piece: string; cm: number; offsetCm: number; corners: string[] }[] = [];
+          const d: number[] = [];
+          for (let p = 0; p < n; p++) {
+            if (cloth.worn && !cloth.worn[p]) continue;
+            let x = 0, y = 0, z = 0;
+            for (let c = 0; c < 3; c++) { cloth.skin.posedVertex(b.tri[p * 3 + c], q); const w = b.bary[p * 3 + c]; x += w * q[0]; y += w * q[1]; z += w * q[2]; }
+            const cm = Math.hypot(pins[p * 3] - x, pins[p * 3 + 1] - y, pins[p * 3 + 2] - z) / M * 100;
+            d.push(cm);
+            if (out.length < k || cm > out[out.length - 1].cm) {
+              out.push({ p, piece: names[garmentRoom.tailored.sewn.particlePiece[p]] ?? '?', cm: +cm.toFixed(1), offsetCm: +(b.offset[p] * cloth.skin.scale / M * 100).toFixed(1), corners: [0, 1, 2].map((c) => hangs(b.tri[p * 3 + c])) });
+              out.sort((u, w) => w.cm - u.cm); if (out.length > k) out.pop();
+            }
+          }
+          d.sort((u, w) => u - w);
+          return { n: d.length, p50: +d[Math.floor(d.length * 0.5)].toFixed(2), p95: +d[Math.floor(d.length * 0.95)].toFixed(2), over5: d.filter((x) => x > 5).length, over10: d.filter((x) => x > 10).length, worst: out };
+        },
         teeInside: (k = 6) => {
           const body = clothBody(), sheet = teeSheetNow();
           if (!body || !sheet || !measure) return null;
