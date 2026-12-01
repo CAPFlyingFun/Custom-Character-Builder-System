@@ -478,11 +478,16 @@ for (; unfoldRounds < UNFOLD.rounds; unfoldRounds++) {
   const mark = new Uint8Array(gN);
   for (const t of folded) for (let k = 0; k < 3; k++) mark[gG.weld[gIndex[t * 3 + k]]] = 1;
   for (let r = 0; r < UNFOLD.rings; r++) { const add: number[] = []; for (let i = 0; i < gN; i++) if (mark[i]) for (const j of gG.adj[i]) if (!mark[j]) add.push(j); for (const j of add) mark[j] = 1; }
-  // (never deeper into our skin than it was: a point the smoothing took further in is put back where it was)
-  const before = new Map<number, { p: V3; d: number }>();
-  for (let i = 0; i < gN; i++) if (mark[i]) { const p: V3 = [g1[i * 3], g1[i * 3 + 1], g1[i * 3 + 2]], f = ours.nearest(p, ALLOWED[gPart[i]], 0.1, nAt(gNrm, i)); before.set(i, { p, d: f ? f.d : 0 }); }
+  // (never deeper into our skin than it was: a point the smoothing took further in is slid back out along our facing to
+  // the depth it had -- its move along our skin kept, which is what lays a fold flat; put back where it was instead, the
+  // folds at the back of its armpits stayed, 59 of them)
+  const before = new Map<number, number>();
+  for (let i = 0; i < gN; i++) if (mark[i]) { const f = ours.nearest([g1[i * 3], g1[i * 3 + 1], g1[i * 3 + 2]], ALLOWED[gPart[i]], 0.1, nAt(gNrm, i)); before.set(i, f ? f.d : 0); }
   even(g1, 3, gG, UNFOLD.even, (i) => !mark[i]);
-  for (const [i, b] of before) { const f = ours.nearest([g1[i * 3], g1[i * 3 + 1], g1[i * 3 + 2]], ALLOWED[gPart[i]], 0.1, nAt(gNrm, i)); if (f && f.d < Math.min(b.d, 0)) g1.set(b.p, i * 3); }
+  for (const [i, d0] of before) {
+    const f = ours.nearest([g1[i * 3], g1[i * 3 + 1], g1[i * 3 + 2]], ALLOWED[gPart[i]], 0.1, nAt(gNrm, i)), floor = Math.min(d0, 0);
+    if (f && f.d < floor) for (let k = 0; k < 3; k++) g1[i * 3 + k] += ours.N[f.t * 3 + k] * (floor - f.d);
+  }
   asOne();
   pushOut(UNFOLD.push);
 }
