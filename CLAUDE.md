@@ -528,7 +528,23 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - READ THE FILES WITH THE ROOM'S CLOCK HELD (`hold(true)` before EXPORT, until the pictures are taken): between EXPORT and a
     picture her bones go on moving, and a tee read back after showed her shoulder through it (MEASURED: the tee 1.5 mm off
     where it was drawn at p50, 2.5 at most, with the clock running; 0.00 held, 2026-11-30).
-- NOT DONE: a cloth garment's file does not swing.
+- **THE 9K AND 20K POSTPONED** (Joshua, 2026-12-02: "Let's stop and postpone the 9K and 20 K models"), part-way through
+  finishing four parts of the dressed files ("finishing up the shoes, poses, cloth swing, and opening"). ON `claude-work`,
+  NOT ON `main`, NOT YET SHOWN TO HIM:
+  - HER SHOES: `<stem>-shoes.glb` (`shoesGameFile`, `gameSkin/meshesFile.ts`, `shoeCut.ts`), simplified to some 2,470 points
+    a shoe (`GAME_SHOES`); their lift in `asset.extras.ccbs.shoes`; the game skin's triangles under them left out (1,616 on
+    the 9K). MEASURED 2026-12-02 (her 0%, the crew tee over the A-line): read back 0.00 mm at full size; pictured beside her.
+  - HER POSES: one-frame clips in the body's file (`poseClipsNow`, `gameSkin/poseClips.ts`), `pose:<id>` and `@200` where
+    her bump changes the pose. MEASURED: STAND played by GLTFLoader, p50 0.87 mm (her breath), 12 mm at her fingers; the
+    other poses NOT READ (the batch was stopped).
+  - THE SWING: VRMC_springBone chains on the tee and the skirt (`gameSkin/swingBones.ts`, `swingSim.ts`, `swingGarment`).
+    Walking beside her, a slit of her thigh up the skirt's front and her seat through the tee's hem: fixed in the code
+    (the skirt at 24 chains; a tee's points that lie on her kept on her skin's bones, `SWING_FREE`) and NOT YET SEEN IN THE
+    ROOM.
+  - HER OPENING OPEN: `opening:<key>` shapes in her opening's file, none under clothes (drawn closed there); NOT YET READ
+    BACK bare (`gameOpeningCheck`).
+  - FOR POCKETFORGE: her shape weights by belly size (`gameShapes.ts`, the table in `docs/GAME_EXPORT.md`,
+    `docs/game-shape-weights.json`). Asked of him, not answered: `shape:zeroRefine` exported as its own shape.
   MEASURED, NOT NEEDED: his facing turned over his belly (his 0, 100 and 200% on the 20k and 8k from his side and
   three-quarter, lit as his full skin is: he has no crease, as she has).
 - FOUND, NOT LOOKED INTO: on his full skin at 200% a wet-looking streaky shine on his upper belly under his chest (pictured;
