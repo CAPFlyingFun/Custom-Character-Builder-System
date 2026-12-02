@@ -588,6 +588,49 @@ export function cutMask(uv: ArrayLike<number>, index: ArrayLike<number>, cut: Ar
 }
 
 /**
+ * THE PICTURE'S ALPHA, GROWN PAST ITS TRIANGLES (a fault found 2026-12-02 in the 9K's dressed file, the tee drawn beside her
+ * by GLTFLoader alone: white and dark specks along its hem, about 2 cm apart, where the room draws a clean line; the 20K's
+ * picture the same). The tee's mesh keeps the triangles its cut crosses whole (`garmentCloth.ts`), so in its picture its
+ * hem is a row of triangles poking past the cut line, see-through (`cutMask` 2), with gaps between them that are in no
+ * triangle -- and a pixel in no triangle was opaque. A game's filtering at a poking triangle's sides reads those opaque
+ * gaps, and draws a sliver of cloth there. Here each pixel in no triangle takes the kind of the triangle pixels nearest
+ * it, ring by ring over all of the picture (8 neighbours; more kept than cut, kept), so a gap among see-through triangles
+ * is see-through and the margin round a kept edge opaque. 255 or 0 a pixel; all 255 where no pixel is in a triangle.
+ */
+export function maskAlpha(mask: ArrayLike<number>, size: number): Uint8Array {
+  const n = size * size, kind = Uint8Array.from(mask as ArrayLike<number>);
+  if (kind.length !== n) throw new Error(`maskAlpha: ${kind.length} pixels is not ${size}x${size}`);
+  const near = (q: number, visit: (j: number) => void) => {
+    const x = q % size, y = (q - x) / size;
+    for (let dy = -1; dy <= 1; dy++) {
+      const yy = y + dy;
+      if (yy < 0 || yy >= size) continue;
+      for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if ((dx || dy) && xx >= 0 && xx < size) visit(yy * size + xx); }
+    }
+  };
+  const queued = new Uint8Array(n);
+  let edge: number[] = [];
+  for (let q = 0; q < n; q++) {
+    if (kind[q]) continue;
+    let by = false;
+    near(q, (j) => { if (kind[j]) by = true; });
+    if (by) { edge.push(q); queued[q] = 1; }
+  }
+  while (edge.length) {
+    // every pixel of this ring from its neighbours as the last ring left them, and only then written
+    const made = edge.map((q) => { let kept = 0, cut = 0; near(q, (j) => { if (kind[j] === 1) kept++; else if (kind[j] === 2) cut++; }); return kept > cut ? 1 : 2; });
+    edge.forEach((q, k) => { kind[q] = made[k]; });
+    const next: number[] = [];
+    for (const q of edge) near(q, (j) => { if (!kind[j] && !queued[j]) { queued[j] = 1; next.push(j); } });
+    next.sort((a, b) => a - b);
+    edge = next;
+  }
+  const out = new Uint8Array(n);
+  for (let q = 0; q < n; q++) out[q] = kind[q] === 2 ? 0 : 255;
+  return out;
+}
+
+/**
  * A SKIRT'S PICTURE LAYOUT: its sheet is rows round her (`cols` points a row, the last column joined to the first), so u
  * is round her and v down it (0 its ring, 1 its hem), laid out within `margin` of the picture's edges. The join is put at
  * the BACK of her (`seamAt`, a column: half-way round from her front, where its columns begin) and the points of the

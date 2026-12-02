@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { bellyStates, clothClear, clothShapes, cutMask, easeToTop, evenTargets, gridLayout, packPieces, skinBehind, skinDistances, spotsMixed, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
+import { bellyStates, clothClear, clothShapes, cutMask, easeToTop, maskAlpha, evenTargets, gridLayout, packPieces, skinBehind, skinDistances, spotsMixed, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
 import { parseGlb } from '../src/sarahlab/gameSkin/dressedFile';
 
 const OLD_HASH = '63be8d0511c2f8e0937486cd38290e212dc3987f4cf81ae2115bd740aa968b99';
@@ -70,6 +70,27 @@ describe('a cloth garment\'s game file', () => {
     expect(m[14 * size + 14]).toBe(0); // in no triangle
     const whole = cutMask(uv, index, null, size);
     expect(whole[1 * size + 12]).toBe(1);
+  });
+
+  it('grows its alpha past its triangles: a gap among see-through triangles is see-through, a kept edge opaque', () => {
+    // a hem as the tee's is: the kept cloth (rows 11 to 15), the row of triangles its cut line crosses see-through over it
+    // (rows 8 to 10), and two of them poking further, see-through, with a gap between them in no triangle
+    const size = 16, mask = new Uint8Array(size * size);
+    for (let y = 8; y < size; y++) for (let x = 0; x < size; x++) mask[y * size + x] = y >= 11 ? 1 : 2;
+    for (let y = 2; y < 8; y++) for (let x = 0; x < size; x++) {
+      const inA = Math.abs(x - 3.5) <= (y - 2) * 0.6, inB = Math.abs(x - 12.5) <= (y - 2) * 0.6;
+      if (inA || inB) mask[y * size + x] = 2;
+    }
+    const alpha = maskAlpha(mask, size);
+    expect(mask[6 * size + 8]).toBe(0); // the gap between the two see-through triangles: in no triangle...
+    expect(alpha[6 * size + 8]).toBe(0); // ...and see-through, as the triangles round it
+    expect(alpha[0]).toBe(0); // the picture's corner over a see-through triangle
+    expect(alpha[3 * size + 3]).toBe(0); // a see-through triangle
+    expect(alpha[12 * size + 5]).toBe(255); // the kept band
+    // a picture with a kept triangle alone: its margin opaque, everywhere
+    const kept = new Uint8Array(size * size); kept[5 * size + 5] = 1;
+    expect(maskAlpha(kept, size).every((a) => a === 255)).toBe(true);
+    expect(maskAlpha(new Uint8Array(size * size), size).every((a) => a === 255)).toBe(true);
   });
 
   it('writes a .glb on her skeleton that reads back whole', () => {

@@ -109,7 +109,7 @@ import { cutInside, patchLayout, patchOf, restFrame, sinkBand } from './gameSkin
 import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
 import { coverageOf, fillByPiece, herPieces, mergePatch, mergeSeams, patchPasses, piecePixels, seamPasses, trianglesDrawn, type GameLayout, type PatchPass, type SeamPass } from './gameSkin/seams';
 import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from './gameSkin/dressedFile';
-import { CLOTH_BEHIND, CLOTH_SHAPE_LEAST_UNITS, bellyStates, clothClear, clothShapes, cutMask, easeToTop, gridLayout, packPieces, skinBehind, spotsMixed, unskin, weightsFromBinding, writeClothGlb, type ClothClearStats, type HerShape } from './gameSkin/clothFile';
+import { CLOTH_BEHIND, CLOTH_SHAPE_LEAST_UNITS, bellyStates, clothClear, clothShapes, cutMask, easeToTop, gridLayout, maskAlpha, packPieces, skinBehind, spotsMixed, unskin, weightsFromBinding, writeClothGlb, type ClothClearStats, type HerShape } from './gameSkin/clothFile';
 import { fileStem } from './gameExport';
 import { strToU8, zipSync } from 'fflate';
 import { nippleField, NIPPLES, NIPPLES_FIELD } from './nippleShape';
@@ -2582,9 +2582,14 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     } finally { geo.deleteAttribute(GAME_CLOTH_UV); }
     const cutAt = geo.getAttribute(CUT_EDGE_ATTRIBUTE) as THREE.BufferAttribute | undefined;
     const mask = cutMask(laid.uv, sheet.index, cutAt ? (cutAt.array as Float32Array) : null, size);
+    // its colour grown over all of the picture (a game's filtering and its smaller mipmaps read past a piece's edge: black
+    // there drew dark at its seams), and what is see-through grown past its triangles with it (`maskAlpha`: the gaps
+    // between the triangles its hem's cut crosses were opaque, and drew as specks along its hem -- MEASURED 2026-12-02)
+    colour = dilate(colour, size, size, 2 * size);
+    const alpha = maskAlpha(mask, size);
     let rough = 0, kept = 0, away = 0;
     for (let q = 0; q < mask.length; q++) {
-      colour[q * 4 + 3] = mask[q] === 2 ? 0 : 255;
+      colour[q * 4 + 3] = alpha[q];
       if (mask[q] === 1 && surface[q * 4 + 3]) { rough += surface[q * 4 + 1]; kept++; } else if (mask[q] === 2) away++;
     }
     const picture = await encodePicture(colour, size, size, 'alpha');
@@ -2650,19 +2655,28 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     copy.setAttribute(GAME_CLOTH_UV, new THREE.BufferAttribute(lay.uv, 2));
     copy.setIndex(new THREE.BufferAttribute(lay.index, 1));
     const flat = new THREE.Mesh(copy, m.material);
-    let colour: Uint8Array, surface: Uint8Array;
+    let colour: Uint8Array, surface: Uint8Array, covered: Uint8Array;
     try {
       const gl = ctx.renderer.gl, at = { uvName: GAME_CLOTH_UV, triangles: lay.index, matrix: m.matrixWorld.clone(), dilate: Math.round((8 * size) / 1024) };
-      colour = bakeUV(gl, flat, size, camera, { channel: 'albedo', ...at, weave: gameWeaveOn }).rgba;
+      const baked = bakeUV(gl, flat, size, camera, { channel: 'albedo', ...at, weave: gameWeaveOn });
+      colour = baked.rgba; covered = baked.covered;
       surface = bakeUV(gl, flat, size, camera, { channel: 'surface', ...at, dilate: 0 }).rgba;
     } finally { copy.dispose(); }
+    // WHAT THE ROOM DOES NOT DRAW OF IT IS SEE-THROUGH IN ITS PICTURE: its points under the tee's hem (`ClothSkirt.hide`,
+    // its program's `hiddenEdge`), which may stand up to 3 cm out past the tee -- in the file they were drawn, a band of
+    // black and white over the tee's hem at her hips (MEASURED 2026-12-02, the 9K's file beside her: no picture had been
+    // drawn there). A pixel in its triangles its program left undrawn is see-through, grown past them (`maskAlpha`)
     const mask = cutMask(lay.uv, lay.index, null, size);
+    let hidden = 0;
+    for (let q = 0; q < mask.length; q++) if (mask[q] === 1 && !covered[q]) { mask[q] = 2; hidden++; }
+    colour = dilate(colour, size, size, 2 * size); // (its colour over all of the picture, as the tee's)
+    const alpha = maskAlpha(mask, size);
     let rough = 0, kept = 0;
-    for (let q = 0; q < mask.length; q++) { colour[q * 4 + 3] = 255; if (mask[q] === 1 && surface[q * 4 + 3]) { rough += surface[q * 4 + 1]; kept++; } }
+    for (let q = 0; q < mask.length; q++) { colour[q * 4 + 3] = alpha[q]; if (mask[q] === 1 && surface[q * 4 + 3]) { rough += surface[q * 4 + 1]; kept++; } }
     const picture = await encodePicture(colour, size, size, 'alpha');
     const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
     const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv: lay.uv, joints, weights, index: lay.index }, ibm, picture, { name: 'clothSkirt', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
-    const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px, ${carried.targets.length} of her shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
+    const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px${hidden ? ` (${hidden} of its pixels under the tee's hem see-through)` : ''}, ${carried.targets.length} of her shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(lay.source) };
   }
   /** A picture's bytes as RGBA, top row first (as the file's own image is laid out), with no colour conversion. */
