@@ -108,7 +108,8 @@ import { GAME_REST_ATTRIBUTE, openingHole, openingHoleUniforms, patchOpeningHole
 import { cutInside, patchLayout, patchOf, restFrame, sinkBand } from './gameSkin/openingFile';
 import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
 import { coverageOf, fillByPiece, herPieces, mergePatch, mergeSeams, patchPasses, piecePixels, seamPasses, trianglesDrawn, type GameLayout, type PatchPass, type SeamPass } from './gameSkin/seams';
-import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from './gameSkin/dressedFile';
+import { encodePng, growUnder } from './gameSkin/png';
+import { addMorphTarget, bothSidesLit, composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from './gameSkin/dressedFile';
 import { CLOTH_BEHIND, CLOTH_SHAPE_LEAST_UNITS, bellyStates, clothClear, clothShapes, cutMask, easeToTop, gridLayout, maskAlpha, packPieces, skinBehind, spotsMixed, unskin, weightsFromBinding, writeClothGlb, type ClothClearStats, type HerShape } from './gameSkin/clothFile';
 import { fileStem } from './gameExport';
 import { strToU8, zipSync } from 'fflate';
@@ -2210,7 +2211,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // her shapes as she is set: her morphs' weights and the shape fields laid on her, by name
     const her = g.her, weights: Record<string, number> = {};
     for (const [nm, k] of Object.entries(her.morphTargetDictionary ?? {})) weights[nm] = her.morphTargetInfluences?.[k] ?? 0;
-    for (const [nm, w] of shaped.find((x) => x.mesh === her)?.fields.laid ?? []) weights[nm] = w;
+    for (const [nm, w] of shaped.find((x) => x.mesh === her)?.fields.laid ?? []) weights[GAME_FIELD_NAME[nm] ?? nm] = w;
     let shapes: { set: string[]; missing: string[] } = { set: [], missing: [] };
     const who = characters?.name().trim() || modelName(SARAH_LAB_MODELS[modelIndex].id), stem = fileStem(who);
     const extras = { ccbs: { builder: BUILD_INFO.version, commit: BUILD_INFO.commit, character: who, body: male ? 'male' : 'female', size: g.size, dressed: true } };
@@ -2230,9 +2231,14 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       const hb = new Uint8Array(await (await fetch(assets.assetUrl(style.file))).arrayBuffer());
       const names = (() => { try { const dv = new DataView(hb.buffer, hb.byteOffset); return JSON.parse(new TextDecoder().decode(hb.subarray(20, 20 + dv.getUint32(12, true)))).images?.map((im: { name?: string }) => im.name) ?? []; } catch { return []; } })() as string[];
       const by: Record<string, { bytes: Uint8Array; mimeType: 'image/png' | 'image/jpeg' | 'image/webp' }> = {};
-      if (head.hair.colour) for (const nm of names) { const im = readGlbImage(hb, nm), p = await decodePicture(im.bytes, im.mimeType); by[nm] = await encodePicture(recolourHair(p.rgba, head.hair.colour), p.width, p.height, 'lossless'); }
+      if (head.hair.colour) for (const nm of names) { const im = readGlbImage(hb, nm), p = await decodePicture(im.bytes, im.mimeType); by[nm] = await encodePicture(growUnder(recolourHair(p.rgba, head.hair.colour), p.width, p.height), p.width, p.height, 'lossless'); }
       files[`${stem}-hair.glb`] = replaceGlbImages(hb, by, { ccbs: { ...extras.ccbs, hair: style.id, length: head.hair.length, colour: head.hair.colour } }, (json) => { setDefaultWeights(json, { [HAIR_LENGTH_MORPH]: 1 - head.hair.length }); setJointTransforms(json, joints); });
       hairSaid = `${style.name.toLowerCase()}${head.hair.colour ? ` in ${head.hair.colour}` : ''}`;
+      // its strands lit from both sides as the room lights them (`bothSidesLit`): its triangles read off the hair worn, this file's
+      const worn = hairWorn === style.id && hairMeshes.length === 1 ? hairMeshes[0].geometry : null;
+      const points = (() => { try { const { json } = parseGlb(files[`${stem}-hair.glb`]); return json.accessors[json.meshes[0].primitives[0].attributes.POSITION].count as number; } catch { return -1; } })();
+      if (worn?.index && worn.getAttribute('position').count === points) files[`${stem}-hair.glb`] = bothSidesLit(files[`${stem}-hair.glb`], worn.index.array);
+      else hairSaid += ' (its strands double-sided as in its file: the room was not wearing it)';
     }
     // the cloth tee, as it hangs on her now (gameSkin/clothFile.ts)
     // (its skeleton's nodes copied from the game skin's file as written: her build on them)
@@ -2318,8 +2324,26 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       shapes.push({ name, position: read(p), normal: Nn[k] ? read(Nn[k]) : null });
       at[name] = her.morphTargetInfluences?.[k] ?? 0;
     }
+    // (and the room's shape fields a game file has as a shape of its own, under its name there: his belly, `GAME_FIELD_NAME`)
+    const fields = shaped.find((x) => x.mesh === her)?.fields;
+    if (fields) for (const [name, game] of Object.entries(GAME_FIELD_NAME)) {
+      const f = fields.fields.get(name);
+      if (!f) continue;
+      const position = new Float32Array(used.size * 3), normal = f.nrm ? new Float32Array(used.size * 3) : null;
+      for (let k = 0; k < f.index.length; k++) { const c = used.get(f.index[k]); if (c === undefined) continue; for (let d = 0; d < 3; d++) { position[c * 3 + d] = f.pos[k * 3 + d]; if (normal) normal[c * 3 + d] = f.nrm![k * 3 + d]; } }
+      shapes.push({ name: game, position, normal });
+      at[game] = fields.laid?.get(name) ?? 0;
+    }
     return { shapes, at, tri: compact };
   }
+  /**
+   * THE ROOM'S SHAPE FIELDS A GAME FILE NAMES OTHERWISE: his belly is a field the room lays on him (`shape:maleBelly`,
+   * maleBelly.ts) and a shape of his game skin's file named `shape:belly`, the same move at the same weight (his belly's %
+   * / 100; scripts/gameSkin/make.mts). A fault found 2026-12-02, reading his dressed 20K back as a game holds it: the
+   * dressed file left `shape:belly` at 0 and put his belly in `shape:asExported`, and his cloth tee carried no belly at all
+   * -- set to his 100% in a game, 818 of the tee's points stood inside the game skin, 57.5 mm at the deepest (MEASURED).
+   */
+  const GAME_FIELD_NAME: Readonly<Record<string, string>> = Object.freeze({ [MALE_BELLY_FIELD]: 'shape:belly' });
   /**
    * THE SPOT OF HER SKIN EACH OF A GARMENT'S DRAWN POINTS FOLLOWS UNDER HER SHAPES (CLOTH_BEHIND; a fault found 2026-12-01:
    * a tee hanging from her bust is bound to the underside of her breasts, which her belly's shapes do not move, and in the
@@ -2360,7 +2384,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const behind = skinBehind(gWorld, facing, at, skin, CLOTH_BEHIND.reachM * UNITS_PER_METRE);
     const mixed = spotsMixed(aTri, aBary, behind.tri, behind.bary, share);
     let loose = 0, found = 0; for (let g = 0; g < m; g++) { if (share[g] > 0) loose++; if (Number.isFinite(behind.dist[g]) && share[g] > 0) found++; }
-    return { tri: mixed.tri, bary: mixed.bary, particleOf: weld, weld, said: `${loose} of its ${m} particles off her by over ${CLOTH_BEHIND.nearM * 1000} mm, ${found} of them following the skin behind them` };
+    return { tri: mixed.tri, bary: mixed.bary, particleOf: weld, weld, said: `${loose} of its ${m} particles off ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'him' : 'her'} by over ${CLOTH_BEHIND.nearM * 1000} mm, ${found} of them following the skin behind them` };
   }
   /**
    * A GARMENT'S SHAPES KEPT OUT OF HER AT HER OTHER BELLY SIZES (`clothClear`, CLOTH_CLEAR; a fault found 2026-12-01: the
@@ -2376,7 +2400,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const hg = her.geometry, dict = her.morphTargetDictionary ?? {}, HP = hg.morphAttributes.position ?? [];
     if (!hg.morphTargetsRelative) return 'not kept out of her at her other belly sizes (her shapes are not relative)';
     const keys = BELLY_KEYS.map(([, k]) => k).filter((k): k is string => !!k && dict[k] !== undefined && !!HP[dict[k]]);
-    if (!keys.length) return 'no belly sizes of hers to keep it out of her at';
+    if (!keys.length) return isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'his belly carried by its one shape, not kept out of him at its sizes' : 'no belly sizes of hers to keep it out of her at';
     const t0 = performance.now(), v = new THREE.Vector3();
     // THE SIZES: her look at each key's size as the room sets it (`lookWeights`, her bump's resting tilt), less her weights now
     const sizeOf = (label: string) => (label === '100%' ? 100 : (BELLY_KEYS.find(([, k]) => k === label)?.[0] ?? 1) * 100);
@@ -2600,7 +2624,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const off = names.findIndex((nm, k) => THREE.PropertyBinding.sanitizeNodeName(nm) !== skel.bones[k]?.name);
     if (names.length !== bones || off >= 0) throw new Error(`her skeleton's bones are not the file's joints (${bones} and ${names.length}; at ${off}: ${skel.bones[off]?.name} and ${names[off]})`);
     const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv, joints, weights, index }, ibm, picture, { name: 'clothTee', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
-    const said = `${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}, ${carried.targets.length} of her shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
+    const said = `${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}, ${carried.targets.length} of ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'his' : 'her'} shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(vertices) };
   }
   /**
@@ -2676,7 +2700,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const picture = await encodePicture(colour, size, size, 'alpha');
     const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
     const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv: lay.uv, joints, weights, index: lay.index }, ibm, picture, { name: 'clothSkirt', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
-    const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px${hidden ? ` (${hidden} of its pixels under the tee's hem see-through)` : ''}, ${carried.targets.length} of her shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
+    const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px${hidden ? ` (${hidden} of its pixels under the tee's hem see-through)` : ''}, ${carried.targets.length} of ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'his' : 'her'} shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(lay.source) };
   }
   /** A picture's bytes as RGBA, top row first (as the file's own image is laid out), with no colour conversion. */
@@ -2688,16 +2712,18 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     return { rgba: x.getImageData(0, 0, cv.width, cv.height).data, width: cv.width, height: cv.height };
   }
   /**
-   * RGBA as a picture's bytes: 'lossy' as WebP (JPEG where a browser can not write WebP -- Safari), 'lossless' as PNG,
-   * 'alpha' as WebP keeping its alpha (PNG where a browser can not write WebP: a JPEG has none).
+   * RGBA as a picture's bytes: 'lossy' as WebP (JPEG where a browser can not write WebP -- Safari); 'lossless' and 'alpha'
+   * as PNG written straight from its bytes (gameSkin/png.ts: a canvas multiplies the alpha in, and a texel with alpha 0
+   * came out black -- the colour grown under a garment's or a hairstyle's see-through texels lost, and its edges drawn dark
+   * in a game: a fault found 2026-12-02).
    */
   async function encodePicture(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, how: 'lossy' | 'lossless' | 'alpha'): Promise<{ bytes: Uint8Array; mimeType: 'image/png' | 'image/jpeg' | 'image/webp' }> {
+    if (how !== 'lossy') return { bytes: encodePng(rgba, width, height), mimeType: 'image/png' };
     const cv = document.createElement('canvas'); cv.width = width; cv.height = height;
     cv.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.length), width, height), 0, 0);
     const blob = async (type: string, q?: number) => new Promise<Blob | null>((ok) => cv.toBlob(ok, type, q));
-    let b = how === 'lossless' ? await blob('image/png') : await blob('image/webp', 0.95);
-    if (how === 'lossy' && b?.type !== 'image/webp') b = await blob('image/jpeg', 0.95);
-    if (how === 'alpha' && b?.type !== 'image/webp') b = await blob('image/png');
+    let b = await blob('image/webp', 0.95);
+    if (b?.type !== 'image/webp') b = await blob('image/jpeg', 0.95);
     if (!b) throw new Error('a picture could not be written');
     const mimeType = b.type === 'image/webp' ? 'image/webp' : b.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
     return { bytes: new Uint8Array(await b.arrayBuffer()), mimeType };

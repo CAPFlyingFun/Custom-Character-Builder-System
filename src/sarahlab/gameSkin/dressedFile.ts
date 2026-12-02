@@ -313,7 +313,7 @@ export function replaceGlbImages(
  * appended to the file; the old one is left unused, its bytes as they were). For her opening in a dressed file: the game
  * skin's triangles wholly inside the region round it left out (`openingFile.ts` `cutInside`), the patch beneath drawn there.
  */
-export function replaceIndices(glb: Uint8Array, index: Uint32Array): Uint8Array {
+export function replaceIndices(glb: Uint8Array, index: Uint32Array, edit?: (json: any) => void): Uint8Array {
   const { json, bin } = parseGlb(glb);
   const mesh = json.meshes?.[0];
   if (!mesh) throw new Error('the GLB has no mesh');
@@ -325,6 +325,7 @@ export function replaceIndices(glb: Uint8Array, index: Uint32Array): Uint8Array 
   json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType: 5125, count: index.length, type: 'SCALAR' });
   for (const prim of mesh.primitives) prim.indices = json.accessors.length - 1;
   json.buffers[0].byteLength = binLen;
+  edit?.(json);
   const jsonBytes = new TextEncoder().encode(JSON.stringify(json)), jsonLen = pad(jsonBytes.length);
   const total = 12 + 8 + jsonLen + 8 + binLen, out = new Uint8Array(total).fill(0x20, 20, 20 + jsonLen), dv = new DataView(out.buffer);
   dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
@@ -334,6 +335,22 @@ export function replaceIndices(glb: Uint8Array, index: Uint32Array): Uint8Array 
   dv.setUint32(b, binLen, true); dv.setUint32(b + 4, 0x004e4942, true);
   out.set(binOut, b + 8);
   return out;
+}
+
+/**
+ * A HAIRSTYLE'S FILE DRAWN FROM BOTH SIDES AS THE ROOM LIGHTS IT. Its strands are single sheets, drawn double-sided; glTF
+ * has a double-sided face's facing turned round where its back is seen, and the room does not (hairMaterial.ts
+ * `HAIR_NORMAL_LINE`: a strand's back is lit as its front). A fault found 2026-12-02: his crew cut in the dressed 20K, drawn
+ * beside the room as a game draws it, had the tips over his crown black where the room has them lit. So each triangle is
+ * written a second time turned round (its points' facings as they are) and the material is drawn one side at a time: seen
+ * from either side, the side drawn is lit by the facing the room gives it. `index` the file's triangles, in its own order.
+ */
+export function bothSidesLit(glb: Uint8Array, index: ArrayLike<number>): Uint8Array {
+  const n = index.length;
+  if (n % 3) throw new Error(`bothSidesLit: ${n} indices are not whole triangles`);
+  const doubled = new Uint32Array(n * 2);
+  for (let t = 0; t < n; t += 3) { doubled[t] = index[t]; doubled[t + 1] = index[t + 1]; doubled[t + 2] = index[t + 2]; doubled[n + t] = index[t]; doubled[n + t + 1] = index[t + 2]; doubled[n + t + 2] = index[t + 1]; }
+  return replaceIndices(glb, doubled, (json) => { for (const m of json.materials ?? []) m.doubleSided = false; });
 }
 
 /**

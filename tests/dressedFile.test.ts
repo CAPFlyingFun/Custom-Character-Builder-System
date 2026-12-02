@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from '../src/sarahlab/gameSkin/dressedFile';
+import { addMorphTarget, bothSidesLit, composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from '../src/sarahlab/gameSkin/dressedFile';
 import { copperAt, hairColourAt, hairRamp, hairTone } from '../src/sarahlab/hairColours';
 
 const lin = (b: number) => { const c = b / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -240,4 +240,25 @@ describe('one more morph target on a game skin file (shape:asExported)', () => {
     const a: number[] = [], b: number[] = []; before.getElement(100, a); prim.getAttribute('POSITION')!.getElement(100, b);
     expect(b).toEqual(a);
   }, 60000);
+});
+
+describe('a hairstyle drawn from both sides as the room lights it', () => {
+  it('writes each triangle twice, the second turned round, and draws one side at a time; its points and picture as they were', async () => {
+    const glb = new Uint8Array(readFileSync('public/models/hair/male/crew.glb'));
+    await MeshoptDecoder.ready;
+    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+    const doc0 = await io.readBinary(glb), before = doc0.getRoot().listMeshes()[0].listPrimitives()[0];
+    expect(before.getMaterial()!.getDoubleSided()).toBe(true);
+    const idx = Uint32Array.from(before.getIndices()!.getArray()!), n = idx.length;
+    const out = bothSidesLit(glb, idx);
+    const after = (await io.readBinary(out)).getRoot().listMeshes()[0].listPrimitives()[0];
+    const got = after.getIndices()!.getArray()!;
+    expect(got.length).toBe(2 * n);
+    expect(Array.from(got.subarray(0, n))).toEqual(Array.from(idx));
+    for (const t of [0, 3, n - 3]) expect([got[n + t], got[n + t + 1], got[n + t + 2]]).toEqual([idx[t], idx[t + 2], idx[t + 1]]);
+    expect(after.getMaterial()!.getDoubleSided()).toBe(false);
+    expect(after.getAttribute('POSITION')!.getCount()).toBe(before.getAttribute('POSITION')!.getCount());
+    expect(after.listTargets().length).toBe(before.listTargets().length);
+    expect(() => bothSidesLit(glb, Uint32Array.of(0, 1))).toThrow();
+  });
 });

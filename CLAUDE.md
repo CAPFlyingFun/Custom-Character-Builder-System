@@ -510,6 +510,12 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   three-quarter, lit as his full skin is: he has no crease, as she has).
 - FOUND, NOT LOOKED INTO: on his full skin at 200% a wet-looking streaky shine on his upper belly under his chest (pictured;
   not on the game skins, not at 100%).
+- FOUND, NOT FIXED: in her T-pose the 9K shows a band of white-blue glints along the crease where her raised arm meets her
+  side (pictured 2026-12-02 from her side, a little under her arm; her full skin has none). MEASURED, WHAT IT IS NOT: its
+  facing turned or its own (`gameSkinTurns`), its normal map (`gameSkinMaps`), what she wears drawn on it (`gameSkinDress`
+  off) and its colour picture (off: the glints white on white) -- the same in each; its roughness picture is not low there
+  (its lowest texels, 78 to 94 of 255 against 106 over her, all on her fingers). Most likely its own coarse triangles at
+  the crease, seen at a grazing angle, their facing away from the eye, with her skin's relief tile on them: not measured.
 - After anything changes it: `tests/gameSkin.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`,
   `tests/clothFile.test.ts`, `tests/dressedFile.test.ts`, `tests/bakeWeave.test.ts`; then the generator, and the room: the
   three skins side by side, under her breast at 0 and 100%, her opening's region from in front and behind, a birth on both,
@@ -3257,6 +3263,16 @@ costs by the pixel and the page answers between frames: read and measure at 1x,
 and draw at a phone's 2x only for the pictures a person will see. (A preview
 left running in the background is stopped by the session after two hours: past
 that, open it for a bounded batch of readings and close it.)
+
+**The room's frame on the build machine is seconds, not milliseconds** (MEASURED
+2026-12-02, 900 x 900 at 1x, each draw waited for by reading a pixel: her skin's
+one draw 8.7 s, his 14.6 s; everything else in the frame under half a second).
+A script's call into the page waits up to a frame, so a polling loop of 300
+calls is an hour. Keep what a batch reads on disk as it reads it (`save`), and
+check what `press` returns: a built-in outfit is pressed by its FULL name (his
+tee is `his cloth tee + athletic shorts`), and a name the panel does not list
+presses nothing -- on 2026-12-02 a wrong name was read for an hour as the room
+freezing on him.
 
 ## Several agents, one lead
 
