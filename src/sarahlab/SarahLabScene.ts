@@ -2182,8 +2182,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * it -- her painted clothes, her face, her freckles, her skin's colour -- written into its own three pictures, her shapes
    * as she is set as its default morph weights (by name: what the file has not got is said), and her hairstyle's file beside
    * it in her hair's colour and at her hair's length. A game loads the two on her one skeleton and draws them as any .glb,
-   * with none of the room's code. NOT IN IT: her cloth tee and skirts, her opening, her build (HEIGHT & PROPORTIONS), her
-   * face's shapes, her pose.
+   * with none of the room's code. Her cloth tee and her skirt each a file of its own on the same skeleton, carrying her
+   * shapes (`clothShapes`); her build on every file's joints (`setJointTransforms`); her face's sliders among the game
+   * skin's own shapes (`face:<slider>`, gameSkin/faceTargets.ts), set by name with the rest. NOT IN IT: her opening, her
+   * pose, her shoes.
    */
   async function dressedGameFiles(): Promise<{ name: string; files: Record<string, Uint8Array>; said: string } | null> {
     const g = gameSkin;
@@ -2248,7 +2250,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       skirt ? `${stem}-skirt.glb: the skirt as it hangs when this was exported (${skirt.said}), on the same skeleton: carried by the bones of the skin under it, eased toward ${male ? 'his' : 'her'} hips' down its length (its hem half and half), and by ${male ? 'his' : 'her'} shapes as the tee is, so it does not swing as cloth and ${male ? 'his' : 'her'} legs may pass through a long one in a stride.` : 'No skirt.',
       '',
       built.moved.length ? `${male ? 'His' : 'Her'} build (HEIGHT & PROPORTIONS) is on every file's joints: ${built.moved.length} of them moved (their rest translation and size, the files' inverse binds as they were). A game that sets those joints' translations itself (an animation that moves more than the hips) undoes it.` : `${male ? 'His' : 'Her'} build is the base model's: no joint moved.`,
-      'Not in these files: the shoes, the opening, the face\'s shapes as shapes of their own (they are in "shape:asExported" as set), the pose.',
+      `${male ? 'His' : 'Her'} face's sliders are shapes of the game skin's own, "face:<slider>", set to ${male ? 'his' : 'her'} numbers (-1 to 1: a game may set any of them, negative too).`,
+      'Not in these files: the shoes, the opening, the pose.',
       asExported ? `Its shape "${AS_EXPORTED}" (on, at 1) is ${male ? 'his' : 'her'} shape as the room had ${male ? 'him' : 'her'}, less what the file's own shapes make of ${male ? 'him' : 'her'} at their weights here: the room's smoothings the file has no shape for${missing.length ? ` (${missing.join(', ')})` : ''}, ${(asExported.mostMm).toFixed(1)} mm at the most. Change ${male ? 'his' : 'her'} shapes in the game and turn it down as they move away from these, or it carries this export's into the new.` : missing.length ? `Shapes the room laid that the file has not got: ${missing.join(', ')}.` : 'Every shape the room laid is in the file.',
       '',
     ].join('\n'));

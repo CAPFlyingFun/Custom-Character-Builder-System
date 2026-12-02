@@ -99,19 +99,25 @@ Settings › GAME BODY › **20K** or **8K**, then **EXPORT DRESSED** hands over
 |---|---|
 | `<name>-20k.glb` (or `-8k`) | The game skin with what she wears drawn into its own pictures: painted clothes, face (eyes, brows, lips), freckles, skin colour. Its roughness and normal pictures carry the paint's too (smooth and flat under paint). On the builder's one skeleton. |
 | `<name>-hair.glb` | Her hairstyle on the same skeleton, its picture in her hair's colour. Its morph `shorter` is set to her length (0 its longest, 1 its shortest). |
-| `<name>-tee.glb` | The cloth tee, when she wears one: its shape as it hangs on her when EXPORT is pressed, skinned to the same skeleton (each point carried by the bones of the skin under it), its fabric baked into its own picture, the edges its cut leaves see-through in that picture's alpha (alpha mask, cutoff 0.5). Both sides drawn. Plain glTF: nothing compressed. |
-| `<name>-skirt.glb` | The cloth skirt, when she wears one: as the tee, its bones eased toward her hips' down its length (its hem half its own, half her hips'). |
+| `<name>-tee.glb` | The cloth tee, when she wears one: its shape as it hangs on her when EXPORT is pressed, skinned to the same skeleton (each point carried by the bones of the skin under it), its fabric baked into its own picture, the edges its cut leaves see-through in that picture's alpha (alpha mask, cutoff 0.5). Both sides drawn. Plain glTF: nothing compressed. It carries her shapes (below). |
+| `<name>-skirt.glb` | The cloth skirt, when she wears one: as the tee, its bones eased toward her hips' down its length (its hem half its own, half her hips'). It carries her shapes too. |
 | `README.txt` | What each file is, and the shape `shape:asExported` (below). |
 
-Load the .glb files and bind them to one skeleton (they share its bone names). The tee and the skirt do not swing as cloth, and fit her as she was when exported: change her shapes in the game and they stay as they were. Nothing of the builder's code or shaders is needed: they are ordinary glTF 2.0 with `EXT_meshopt_compression`, `KHR_mesh_quantization` and (where a picture is WebP) `EXT_texture_webp`. A browser that cannot write WebP (Safari) writes JPEG pictures.
+Load the .glb files and bind them to one skeleton (they share its bone names). The tee and the skirt do not swing as cloth. Nothing of the builder's code or shaders is needed: they are ordinary glTF 2.0 with `EXT_meshopt_compression`, `KHR_mesh_quantization` and (where a picture is WebP) `EXT_texture_webp`. A browser that cannot write WebP (Safari) writes JPEG pictures.
 
 **Her shapes.** The game skin's morphs are named (`mesh.extras.targetNames`: `belly`, `belly200`, `breast100`, `navelOut`, `shape:bellyWidth`, … `shape:nipples`; his: `armRaiseL`, `armRaiseR`, `shape:belly`). The dressed file sets `mesh.weights` to her shapes as she was set, so it opens shaped. The bare files on the site (`models/game/*.glb`) have the same names with every weight 0.
+
+**Her face.** The game skins carry the builder's 22 face sliders as shapes of their own, `face:<slider>` (`face:faceWidth`, `face:jawWidth`, `face:noseLength`, … `face:eyeDepth`, `face:earSize`), each the slider's move at +1. A slider runs -1 to 1 and its shape is linear in it: set the weight to the slider's number, negative too (glTF allows any weight; an engine that clamps weights to 0..1 needs each split in two). The dressed file sets them to her face as she was set. They cost memory: in three.js a morph is a picture of the mesh's points, about 0.4 MB each on the 9K and 0.8 MB on the 20K, for each distinct geometry.
+
+**The tee's and the skirt's shapes.** Each carries her shapes by the same names (the ones that move it more than 0.1 mm: her face's do not), each point moved as the spot of her skin it is bound to, and opens with them set as she was. Set the same weights on the game skin and on them, and they follow her belly and her bust together.
+
+**Her build (HEIGHT & PROPORTIONS).** Written on every file's joints: their translation and size as her build sets them (their rotation and the inverse binds are the base skeleton's). Skinned by the files' own nodes she stands as tall and as long-limbed as she was built; the field her build lays in her skin is in `shape:asExported`. An animation that sets joints' translations (more than the hips') undoes it; one that turns them keeps it.
 
 **`shape:asExported`.** The dressed file has one more morph, last, on at 1: her shape as the builder drew her, less what the file's own shapes make of her at their weights -- the builder's smoothings the file has no shape for (at her 0% belly, up to 2.7 cm on her lower belly). With it the file is her as the builder drew her to 2 mm. Moving her own shapes far from those exported, turn it down.
 
 **Its fabrics.** A fabric's weave (a knit's loops) is finer than a pixel of the game skin's picture: in the dressed pictures it is its even colour.
 
-**Not in it yet:** her shoes, her opening, her build (HEIGHT & PROPORTIONS), her face's shapes and her pose. `asset.extras.ccbs` names the builder, its commit, the character and the size.
+**Not in it yet:** her shoes, her opening and her pose. Her hair takes none of her face's shapes (the builder moves her hairline with her forehead). `asset.extras.ccbs` names the builder, its commit, the character and the size.
 
 ## Versions
 
