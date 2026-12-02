@@ -123,7 +123,7 @@ export function clothShapes(
   /** her points a particle in `tri` and `bary` (3: one triangle of hers; 6: two spots mixed, `spotsMixed`) */
   corners = 3,
   /** each target evened over the garment's own triangles before `base` is taken (`evenTargets`) */
-  even?: { readonly index: ArrayLike<number>; readonly rounds: number; readonly amount: number },
+  even?: { readonly index: ArrayLike<number>; readonly rounds: number; readonly amount: number; readonly weld?: ArrayLike<number> },
 ): { targets: { name: string; position: Float32Array; normal: Float32Array | null }[]; base: Float32Array; baseNormal: Float32Array | null } {
   const n = particleOf.length, targets: { name: string; position: Float32Array; normal: Float32Array | null }[] = [];
   const mix = (src: ArrayLike<number>, out: Float32Array) => {
@@ -141,7 +141,7 @@ export function clothShapes(
     if (sh.normal) { dn = new Float32Array(n * 3); mix(sh.normal, dn); }
     targets.push({ name: sh.name, position: d, normal: dn });
   }
-  if (even) evenTargets(targets, even.index, n, even.rounds, even.amount);
+  if (even) evenTargets(targets, even.index, n, even.rounds, even.amount, even.weld);
   const base = Float32Array.from(position as ArrayLike<number>);
   let baseNormal: Float32Array | null = null;
   for (const t of targets) {
@@ -251,25 +251,35 @@ export function spotsMixed(aTri: ArrayLike<number>, aBary: ArrayLike<number>, bT
   return { tri, bary };
 }
 
-/** Each target's moves (and facings) evened over the garment's triangles (`index` on its `n` points): `rounds` times, each point `amount` of the way to its neighbours' mean. */
-export function evenTargets(targets: readonly { position: Float32Array; normal: Float32Array | null }[], index: ArrayLike<number>, n: number, rounds: number, amount: number): void {
+/**
+ * Each target's moves (and facings) evened over the garment's triangles (`index` on its `n` points): `rounds` times, each
+ * point `amount` of the way to its neighbours' mean. `weld` (each point's copy group: a pattern seam's two copies, a
+ * skirt's join) evens the groups as one point -- their mean, its neighbours all of theirs -- and gives each copy the same.
+ */
+export function evenTargets(targets: readonly { position: Float32Array; normal: Float32Array | null }[], index: ArrayLike<number>, n: number, rounds: number, amount: number, weld?: ArrayLike<number>): void {
   if (!(rounds > 0) || !targets.length) return;
-  const sets: Set<number>[] = Array.from({ length: n }, () => new Set<number>());
-  for (let t = 0; t + 2 < index.length; t += 3) for (let e = 0; e < 3; e++) { const a = index[t + e], b = index[t + (e + 1) % 3]; if (a !== b) { sets[a].add(b); sets[b].add(a); } }
-  const start = new Uint32Array(n + 1); for (let i = 0; i < n; i++) start[i + 1] = start[i] + sets[i].size;
-  const list = new Uint32Array(start[n]); for (let i = 0; i < n; i++) { let k = start[i]; for (const j of sets[i]) list[k++] = j; }
-  const tmp = new Float32Array(n * 3);
+  const id = weld ?? Uint32Array.from({ length: n }, (_, i) => i);
+  let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, id[i] + 1);
+  const members = new Uint32Array(m); for (let i = 0; i < n; i++) members[id[i]]++;
+  const sets: Set<number>[] = Array.from({ length: m }, () => new Set<number>());
+  for (let t = 0; t + 2 < index.length; t += 3) for (let e = 0; e < 3; e++) { const a = id[index[t + e]], b = id[index[t + (e + 1) % 3]]; if (a !== b) { sets[a].add(b); sets[b].add(a); } }
+  const start = new Uint32Array(m + 1); for (let g = 0; g < m; g++) start[g + 1] = start[g] + sets[g].size;
+  const list = new Uint32Array(start[m]); for (let g = 0; g < m; g++) { let k = start[g]; for (const j of sets[g]) list[k++] = j; }
+  const val = new Float32Array(m * 3), tmp = new Float32Array(m * 3);
   const even = (a: Float32Array) => {
+    val.fill(0);
+    for (let i = 0; i < n; i++) { const g = id[i], w = 1 / members[g]; val[g * 3] += a[i * 3] * w; val[g * 3 + 1] += a[i * 3 + 1] * w; val[g * 3 + 2] += a[i * 3 + 2] * w; }
     for (let r = 0; r < rounds; r++) {
-      for (let i = 0; i < n; i++) {
-        const k0 = start[i], k1 = start[i + 1];
-        if (k1 === k0) { tmp[i * 3] = a[i * 3]; tmp[i * 3 + 1] = a[i * 3 + 1]; tmp[i * 3 + 2] = a[i * 3 + 2]; continue; }
-        let x = 0, y = 0, z = 0; for (let k = k0; k < k1; k++) { const j = list[k]; x += a[j * 3]; y += a[j * 3 + 1]; z += a[j * 3 + 2]; }
-        const m = 1 / (k1 - k0);
-        tmp[i * 3] = a[i * 3] + amount * (x * m - a[i * 3]); tmp[i * 3 + 1] = a[i * 3 + 1] + amount * (y * m - a[i * 3 + 1]); tmp[i * 3 + 2] = a[i * 3 + 2] + amount * (z * m - a[i * 3 + 2]);
+      for (let g = 0; g < m; g++) {
+        const k0 = start[g], k1 = start[g + 1];
+        if (k1 === k0) { tmp[g * 3] = val[g * 3]; tmp[g * 3 + 1] = val[g * 3 + 1]; tmp[g * 3 + 2] = val[g * 3 + 2]; continue; }
+        let x = 0, y = 0, z = 0; for (let k = k0; k < k1; k++) { const j = list[k]; x += val[j * 3]; y += val[j * 3 + 1]; z += val[j * 3 + 2]; }
+        const f = 1 / (k1 - k0);
+        tmp[g * 3] = val[g * 3] + amount * (x * f - val[g * 3]); tmp[g * 3 + 1] = val[g * 3 + 1] + amount * (y * f - val[g * 3 + 1]); tmp[g * 3 + 2] = val[g * 3 + 2] + amount * (z * f - val[g * 3 + 2]);
       }
-      a.set(tmp);
+      val.set(tmp);
     }
+    for (let i = 0; i < n; i++) { const g = id[i]; a[i * 3] = val[g * 3]; a[i * 3 + 1] = val[g * 3 + 1]; a[i * 3 + 2] = val[g * 3 + 2]; }
   };
   for (const t of targets) { even(t.position); if (t.normal) even(t.normal); }
 }

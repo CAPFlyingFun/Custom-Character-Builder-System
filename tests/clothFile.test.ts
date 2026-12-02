@@ -237,5 +237,16 @@ describe('a cloth garment\'s game file', () => {
       expect(t.position[0]).toBeGreaterThan(t.position[3]); expect(t.position[3]).toBeGreaterThan(t.position[6]);
       expect(evenTargets([], [], 0, 3, 0.5)).toBeUndefined();
     });
+    it('evens a seam\'s two copies as one point: no split along the seam', () => {
+      // two pieces of two triangles each, sewn along points 1/4 and 2/5 (copies); the first piece moved 1, the second 0
+      const t = { position: Float32Array.from([1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), normal: null };
+      const index = Uint32Array.from([0, 1, 2, 3, 4, 5, 6, 4, 5]), weld = Uint32Array.from([0, 1, 2, 3, 1, 2, 4]);
+      // (the copies come in differing: 1 and 0; welded they are evened from their mean and handed back the same)
+      evenTargets([t], index, 7, 4, 0.5, weld);
+      expect(t.position[3]).toBeCloseTo(t.position[12], 6); expect(t.position[6]).toBeCloseTo(t.position[15], 6);
+      const loose = { position: Float32Array.from([1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), normal: null };
+      evenTargets([loose], index, 7, 4, 0.5);
+      expect(Math.abs(loose.position[3] - loose.position[12])).toBeGreaterThan(0.1);
+    });
   });
 });

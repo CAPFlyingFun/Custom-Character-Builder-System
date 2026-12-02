@@ -2330,24 +2330,37 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * (`skinBehind`); the two mixed by how far it stands off its bound spot (`spotsMixed`), six of her points a point.
    * `world` and `normal` are the drawn points (world), `tri`/`bary` the binding a particle, `particleOf` each point's.
    */
-  function garmentSpots(her: THREE.SkinnedMesh, world: Float32Array, normal: Float32Array, tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>): { tri: Uint32Array; bary: Float32Array; particleOf: Uint32Array; said: string } {
+  function garmentSpots(her: THREE.SkinnedMesh, world: Float32Array, normal: Float32Array, tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>): { tri: Uint32Array; bary: Float32Array; particleOf: Uint32Array; weld: Uint32Array; said: string } {
     const n = particleOf.length, count = her.geometry.getAttribute('position').count, at = new Float32Array(count * 3), v = new THREE.Vector3();
     her.updateMatrixWorld(true); her.skeleton.update();
     for (let i = 0; i < count; i++) { her.getVertexPosition(i, v).applyMatrix4(her.matrixWorld); at[i * 3] = v.x; at[i * 3 + 1] = v.y; at[i * 3 + 2] = v.z; }
-    const aTri = new Uint32Array(n * 3), aBary = new Float32Array(n * 3), share = new Float32Array(n), facing = Float32Array.from(normal);
+    // ONE SPOT A PARTICLE: the drawn points of one particle (a pattern's seam, a skirt's join) are its copies, and each is
+    // drawn with its own piece's facing -- a spot each, its shapes and bones split along the seam (MEASURED 2026-12-01, the
+    // tee's file at her 100%: a hairline of her skin down its side seams and over its shoulders). Its place the first copy's,
+    // its facing all its copies' summed.
+    const groupOf = new Map<number, number>(), weld = new Uint32Array(n), first: number[] = [];
+    for (let i = 0; i < n; i++) { const p = particleOf[i]; let g = groupOf.get(p); if (g === undefined) { g = first.length; groupOf.set(p, g); first.push(i); } weld[i] = g; }
+    const m = first.length, gWorld = new Float32Array(m * 3), facing = new Float32Array(m * 3);
+    for (let g = 0; g < m; g++) for (let k = 0; k < 3; k++) gWorld[g * 3 + k] = world[first[g] * 3 + k];
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) facing[weld[i] * 3 + k] += normal[i * 3 + k];
+    const aTri = new Uint32Array(m * 3), aBary = new Float32Array(m * 3), share = new Float32Array(m);
     const near = CLOTH_BEHIND.nearM * UNITS_PER_METRE, far = CLOTH_BEHIND.farM * UNITS_PER_METRE;
-    for (let i = 0; i < n; i++) {
-      const p = particleOf[i], s = [0, 0, 0];
-      for (let c = 0; c < 3; c++) { const t = tri[p * 3 + c], b = bary[p * 3 + c]; aTri[i * 3 + c] = t; aBary[i * 3 + c] = b; for (let k = 0; k < 3; k++) s[k] += b * at[t * 3 + k]; }
-      const ox = world[i * 3] - s[0], oy = world[i * 3 + 1] - s[1], oz = world[i * 3 + 2] - s[2], gap = Math.hypot(ox, oy, oz);
-      if (ox * facing[i * 3] + oy * facing[i * 3 + 1] + oz * facing[i * 3 + 2] < 0) for (let k = 0; k < 3; k++) facing[i * 3 + k] *= -1;
-      const x = Math.min(1, Math.max(0, (gap - near) / (far - near))); share[i] = x * x * (3 - 2 * x);
+    for (let g = 0; g < m; g++) {
+      const p = particleOf[first[g]], s = [0, 0, 0];
+      for (let c = 0; c < 3; c++) { const t = tri[p * 3 + c], b = bary[p * 3 + c]; aTri[g * 3 + c] = t; aBary[g * 3 + c] = b; for (let k = 0; k < 3; k++) s[k] += b * at[t * 3 + k]; }
+      const ox = gWorld[g * 3] - s[0], oy = gWorld[g * 3 + 1] - s[1], oz = gWorld[g * 3 + 2] - s[2], gap = Math.hypot(ox, oy, oz);
+      // (its facing turned away from the spot it is bound to; copies whose facings cancel take the way from that spot)
+      let fx = facing[g * 3], fy = facing[g * 3 + 1], fz = facing[g * 3 + 2];
+      if (Math.hypot(fx, fy, fz) < 1e-6) { fx = ox; fy = oy; fz = oz; }
+      if (ox * fx + oy * fy + oz * fz < 0) { fx = -fx; fy = -fy; fz = -fz; }
+      facing[g * 3] = fx; facing[g * 3 + 1] = fy; facing[g * 3 + 2] = fz;
+      const x = Math.min(1, Math.max(0, (gap - near) / (far - near))); share[g] = x * x * (3 - 2 * x);
     }
     const skin = skinTrianglesOf(her) ?? her.geometry.index!.array;
-    const behind = skinBehind(world, facing, at, skin, CLOTH_BEHIND.reachM * UNITS_PER_METRE);
+    const behind = skinBehind(gWorld, facing, at, skin, CLOTH_BEHIND.reachM * UNITS_PER_METRE);
     const mixed = spotsMixed(aTri, aBary, behind.tri, behind.bary, share);
-    let off = 0, found = 0; for (let i = 0; i < n; i++) { if (share[i] > 0) off++; if (Number.isFinite(behind.dist[i]) && share[i] > 0) found++; }
-    return { tri: mixed.tri, bary: mixed.bary, particleOf: Uint32Array.from({ length: n }, (_, i) => i), said: `${off} of its ${n} points off her by over ${CLOTH_BEHIND.nearM * 1000} mm, ${found} of them following the skin behind them` };
+    let off = 0, found = 0; for (let g = 0; g < m; g++) { if (share[g] > 0) off++; if (Number.isFinite(behind.dist[g]) && share[g] > 0) found++; }
+    return { tri: mixed.tri, bary: mixed.bary, particleOf: weld, weld, said: `${off} of its ${m} particles off her by over ${CLOTH_BEHIND.nearM * 1000} mm, ${found} of them following the skin behind them` };
   }
   /** An attribute's numbers at some of its points, denormalised (a normalised one's are its 8- or 16-bit numbers as stored), four a point. */
   function fourAt(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, at: ArrayLike<number>): Float32Array {
@@ -2493,7 +2506,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const back = unskin(world, wnrm, joints, weights, M);
     // HER SHAPES CARRIED (`clothShapes`): each of her morphs through that spot of her skin, as targets of its own named as
     // hers, on at her weights now: a game changing her belly or bust moves it with her
-    const hers = herShapesOf(her, spots.tri), carried = clothShapes(hers.tri, spots.bary, spots.particleOf, back.position, back.normal, hers.shapes, hers.at, undefined, 6, { index, rounds: CLOTH_BEHIND.rounds, amount: CLOTH_BEHIND.amount });
+    const hers = herShapesOf(her, spots.tri), carried = clothShapes(hers.tri, spots.bary, spots.particleOf, back.position, back.normal, hers.shapes, hers.at, undefined, 6, { index, rounds: CLOTH_BEHIND.rounds, amount: CLOTH_BEHIND.amount, weld: spots.weld });
     // its picture: its pieces laid out, its fabric drawn into them, what its cut leaves out see-through
     const laid = packPieces(sewn.uv, sewn.vertexPiece, sheet.index, size, Math.max(4, Math.round(size / 256)));
     const uvAttr = new THREE.BufferAttribute(laid.uv, 2);
@@ -2562,7 +2575,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // HER SHAPES CARRIED (`clothShapes`), through the spot of her skin each point of its sheet follows (not its eased bones):
     // the spot it is bound to where it lies on her, the skin behind it where it hangs off her (`garmentSpots`), as the tee's
     const spots = garmentSpots(her, world, wnrm, s.shownBinding.tri.subarray(0, d.count * 3), s.shownBinding.bary.subarray(0, d.count * 3), lay.source);
-    const hers = herShapesOf(her, spots.tri), carried = clothShapes(hers.tri, spots.bary, spots.particleOf, back.position, back.normal, hers.shapes, hers.at, undefined, 6, { index: lay.index, rounds: CLOTH_BEHIND.rounds, amount: CLOTH_BEHIND.amount });
+    const hers = herShapesOf(her, spots.tri), carried = clothShapes(hers.tri, spots.bary, spots.particleOf, back.position, back.normal, hers.shapes, hers.at, undefined, 6, { index: lay.index, rounds: CLOTH_BEHIND.rounds, amount: CLOTH_BEHIND.amount, weld: spots.weld });
     // its picture: its fabric drawn by its own program on a copy of its sheet laid out round her (the join's column twice)
     const copy = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(geo.attributes) as [string, THREE.BufferAttribute][]) {
