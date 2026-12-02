@@ -22,6 +22,9 @@ import { graphicsInForce, readGraphics, storeGraphics, type GraphicsSettings } f
 
 const MAX_STEP = 1 / 20;
 
+/** The work preview (the site's /work/, built from claude-work): never kept on the device, and says so in its title. */
+const PREVIEW = typeof __CCBS_PREVIEW__ !== 'undefined' && __CCBS_PREVIEW__;
+
 async function start(): Promise<void> {
   const host = document.getElementById('app');
   const ui = document.getElementById('ui');
@@ -50,7 +53,8 @@ async function start(): Promise<void> {
   const renderer = new Renderer(host, { antialias: drawn.smoothing, maxPixelRatio: drawn.sharpness });
   const device = startOnDevice({
     build: `${BUILD_INFO.version}+${BUILD_INFO.commit}`,
-    enabled: import.meta.env.PROD && !asked.has('probe') && !asked.has('bake'),
+    // (the work preview has no worker: the site's own, one folder up, keeps the site; a second would share its store)
+    enabled: import.meta.env.PROD && !asked.has('probe') && !asked.has('bake') && !PREVIEW,
     files: aheadFiles(table.revisions, table.sizes, (path) => new URL(assetUrl(path), document.baseURI).href),
     workerUrl: new URL('sw.js', document.baseURI).href,
   });
@@ -74,6 +78,10 @@ async function start(): Promise<void> {
     })(),
   }));
   const scene: AppScene = make({ renderer, uiLayer: ui });
+  if (PREVIEW) document.title = `WORK PREVIEW · ${document.title}`;
+  // THE BAKE ROOM (`?bakeroom`, sarahlab/bakeRoom.ts; Joshua, 2026-12-02): the room's checks run on this device, its
+  // pictures pinned with notes and handed back as a zip
+  if (asked.has('bakeroom')) void import('./sarahlab/bakeRoom').then((m) => m.mountBakeRoom({ host: document.body, build: BUILD_INFO, preview: PREVIEW }));
   const fit = () => { const { width, height } = renderer.size(); scene.resize(width, height); };
   renderer.onResize(fit);
   fit();

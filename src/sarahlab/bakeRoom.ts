@@ -1,0 +1,394 @@
+/**
+ * THE BAKE ROOM (`?bakeroom`; Joshua, 2026-12-02: "Add a test bake room, you do your work and I open the ?=bakeroom… and
+ * then can view it a lot faster, share issues, and speed up the process a lot faster. Could even comment issues in the
+ * file I share back with you… maybe the export could take a snapshot, comment and place in a ZIP?"; "Yeah, go ahead and
+ * set it up").
+ *
+ * The lead's room batches run on a build machine with no graphics card: a frame of her is 9 to 14 seconds there
+ * (CLAUDE.md "Verification"), on his phone or laptop a fraction of one. So the same checks the lead runs through the
+ * probe's hooks (`__sarahLabCloth`, which the room hands this page too) are run here, on his device, by a button each:
+ *
+ *   GAME FILES     the game skin worn, EXPORT DRESSED, every file read back against the room, the files drawn beside her
+ *   WALK + SWING   her walk, the files following her live with their cloth swinging as a game's spring bones swing it
+ *   POSES          each pose clip in the body's file played as a game plays it, against her in the same pose
+ *   OPENING        her clothes taken off, exported again, her opening's shapes read back (put back on after)
+ *
+ * Each takes its own pictures; SNAPSHOT takes one of whatever he is looking at. He taps a picture to pin a note on it.
+ * SAVE REPORT hands back one zip (bakeReport.ts): what was run on what device, what each check read and how long each
+ * step took (the phone's own numbers, which the lead's notes have as NOT MEASURED), and each picture with his pins.
+ *
+ * Plain DOM over the room, nothing of the room's own code but its hooks; on the site at `?bakeroom`, and in the work
+ * preview (the site's /work/, built from claude-work) at `work/?bakeroom`.
+ */
+import type { BuildInfo } from '../ui/buildInfo';
+import { dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
+import { parseGlb } from './gameSkin/dressedFile';
+
+type Hook = (...args: unknown[]) => unknown;
+type GameSize = '8k' | '20k';
+
+/** A picture as he has it: its JPEG as taken, his pins and note (kept as typed). */
+/** A pin as he edits it (BakePin, writable). */
+type Pin = { -readonly [K in keyof BakePin]: BakePin[K] };
+interface Shot { label: string; at: string; url: string; width: number; height: number; pins: Pin[]; note: string; view: Record<string, unknown> }
+
+/** What the last EXPORT DRESSED handed back (base64 files, as the hooks take them). */
+interface Exported { name: string; said: string; files: Record<string, string> }
+
+class Stopped extends Error { constructor() { super('stopped'); } }
+
+/** GAME TUNING: where the camera stands for a check's pictures (the lead's own batches' views: yaw, pitch, cm, m). */
+const VIEWS = Object.freeze({
+  filesFront: [0.3, 0.05, 380, 0.45, -0.05],
+  filesBack: [0.3 + Math.PI, 0.05, 380, 0.45, -0.05],
+  walkSide: [1.2, 0.05, 300, 0.45, -0.25],
+  walkBack: [2.7, 0.05, 300, 0.45, -0.25],
+  pose: [0.35, 0.08, 380, 0.45, -0.05],
+} as const);
+
+/** The room's own poses, by the button that puts each on (the rest of the clips are the library's). */
+const ROOM_POSES = new Set(['stand', 'tpose', 'sit', 'apart', 'squat', 'recline']);
+
+export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; preview: boolean }): void {
+  const started = new Date().toISOString();
+  const errors: string[] = [];
+  const noteError = (s: string) => { if (errors.length < 60) errors.push(`${new Date().toISOString()} ${s}`.slice(0, 600)); };
+  addEventListener('error', (e) => noteError(`error: ${(e as ErrorEvent).message}`));
+  addEventListener('unhandledrejection', (e) => noteError(`rejection: ${String((e as PromiseRejectionEvent).reason)}`));
+
+  // ---- the room's hooks ----------------------------------------------------------------------------------------
+  const hooks = (): Record<string, Hook> | null => ((globalThis as unknown as Record<string, unknown>).__sarahLabCloth as Record<string, Hook> | undefined) ?? null;
+  const call = async <T = unknown>(name: string, ...args: unknown[]): Promise<T> => {
+    const h = hooks();
+    if (!h || typeof h[name] !== 'function') throw new Error(`the room has no ${name} yet`);
+    return (await h[name](...args)) as T;
+  };
+  const press = (action: string): boolean => { const e = document.querySelector<HTMLElement>(`[data-action="${action}"]`); if (!e) return false; e.click(); return true; };
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  const statusLine = () => document.querySelector<HTMLElement>('[data-field="sarahlab-status"]');
+  const roomCanvas = () => document.querySelector<HTMLCanvasElement>('#app canvas');
+
+  // ---- what he has ---------------------------------------------------------------------------------------------
+  const shots: Shot[] = [];
+  const checks: BakeCheck[] = [];
+  let exported: Exported | null = null;
+  let size: GameSize = '8k';
+  let running: string | null = null;
+  let stopAsked = false;
+  let overall = '';
+  let withFiles = false;
+
+  // ---- the panel -----------------------------------------------------------------------------------------------
+  const css = document.createElement('style');
+  css.textContent = `
+    .bake-pill{position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:2147483000;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #ffffff40;background:#c0392bE6;color:#fff;font:600 13px system-ui,sans-serif;letter-spacing:.04em}
+    .bake-panel{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 56px);max-height:58vh;overflow:auto;-webkit-overflow-scrolling:touch;z-index:2147483000;background:#14161aF0;color:#eee;font:13px/1.35 system-ui,sans-serif;border:1px solid #ffffff30;border-radius:12px;padding:10px;max-width:560px}
+    .bake-panel h3{margin:10px 0 6px;font-size:12px;letter-spacing:.08em;color:#9fb3c8}
+    .bake-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .bake-panel button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid #ffffff40;background:#2a2f37;color:#fff;font:600 12px system-ui,sans-serif}
+    .bake-panel button.on{background:#2f6db5}
+    .bake-panel button:disabled{opacity:.4}
+    .bake-status{margin:6px 0;color:#ffd479;white-space:pre-wrap}
+    .bake-shot{margin:10px 0;padding:8px;border:1px solid #ffffff20;border-radius:8px}
+    .bake-pic{position:relative;touch-action:manipulation}
+    .bake-pic img{width:100%;display:block;border-radius:4px}
+    .bake-pin{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:13px;background:#e74c3c;border:2px solid #fff;color:#fff;font:700 12px/22px system-ui;text-align:center;pointer-events:none}
+    .bake-panel input[type=text],.bake-panel textarea{width:100%;box-sizing:border-box;background:#0d0f12;color:#eee;border:1px solid #ffffff30;border-radius:6px;padding:8px;font:14px system-ui}
+    .bake-pinrow{display:flex;gap:6px;align-items:center;margin-top:6px}
+    .bake-pinrow b{min-width:22px;color:#e74c3c}
+    .bake-small{color:#9aa;font-size:11px}
+  `;
+  document.head.appendChild(css);
+  const pill = document.createElement('button');
+  pill.className = 'bake-pill'; pill.textContent = 'BAKE ROOM ▾'; pill.dataset.action = 'bake:toggle';
+  const panel = document.createElement('div');
+  panel.className = 'bake-panel'; panel.dataset.role = 'bake-room';
+  opts.host.append(pill, panel);
+  pill.addEventListener('click', () => { const shown = panel.style.display !== 'none'; panel.style.display = shown ? 'none' : ''; pill.textContent = shown ? 'BAKE ROOM ▸' : 'BAKE ROOM ▾'; });
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { dataset?: Record<string, string> } = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
+    const e = document.createElement(tag);
+    const { dataset, ...rest } = props;
+    Object.assign(e, rest);
+    if (dataset) Object.assign(e.dataset, dataset);
+    e.append(...kids);
+    return e;
+  };
+  const button = (label: string, action: string, onClick: () => void, on = false) => { const b = el('button', { textContent: label, dataset: { action: `bake:${action}` } }); if (on) b.classList.add('on'); b.addEventListener('click', onClick); return b; };
+
+  const status = el('div', { className: 'bake-status', dataset: { field: 'bake-status' } }, 'Waiting for the room…');
+  const say = (s: string) => { status.textContent = s; };
+  const checkBox = el('div');
+  const liveBox = el('div', { className: 'bake-row' });
+  const shotBox = el('div');
+  const saveBox = el('div');
+
+  const header = el('div', {}, el('b', { textContent: 'BAKE ROOM' }), el('span', { className: 'bake-small', textContent: ` · v${opts.build.version} · ${opts.build.commit}${opts.preview ? ' · WORK PREVIEW' : ''}` }));
+  panel.append(header, status,
+    el('h3', { textContent: 'CHECKS' }), checkBox,
+    el('h3', { textContent: 'VIEW' }), liveBox,
+    el('h3', { textContent: 'PICTURES · tap one to pin a note' }), shotBox,
+    el('h3', { textContent: 'REPORT' }), saveBox);
+
+  // ---- checks --------------------------------------------------------------------------------------------------
+  const checkpoint = () => { if (stopAsked) throw new Stopped(); };
+  interface Run { step: <T>(what: string, fn: () => Promise<T> | T) => Promise<T>; readings: Record<string, unknown> }
+  async function runCheck(name: string, body: (r: Run) => Promise<void>): Promise<void> {
+    if (running) return;
+    running = name; stopAsked = false; renderChecks();
+    const t0 = performance.now(), steps: BakeStep[] = [], readings: Record<string, unknown> = {}, at = new Date().toISOString();
+    let error: string | undefined, stopped = false;
+    const step = async <T,>(what: string, fn: () => Promise<T> | T): Promise<T> => {
+      checkpoint(); say(`${name} · ${what}…`);
+      const t = performance.now(), out = await fn();
+      steps.push({ what, ms: Math.round(performance.now() - t) });
+      return out;
+    };
+    try { await body({ step, readings }); }
+    catch (e) { if (e instanceof Stopped) stopped = true; else error = e instanceof Error ? e.message : String(e); }
+    const ms = Math.round(performance.now() - t0);
+    checks.push({ name, started: at, ms, steps, readings, ...(error ? { error } : {}), ...(stopped ? { stopped } : {}) });
+    say(`${name}: ${error ? `went wrong (${error})` : stopped ? 'stopped' : 'done'} in ${(ms / 1000).toFixed(1)} s`);
+    running = null; renderChecks(); renderLive();
+  }
+
+  /** The view a picture is taken in: the lead's views, as far back as a tall screen needs to show as much across. */
+  async function aim(view: readonly number[]): Promise<void> {
+    const c = roomCanvas(), aspect = c && c.height ? c.width / c.height : 1;
+    const [yaw, pitch, cm, dx, dy] = view;
+    await call('aim', yaw, pitch, cm / Math.min(1, aspect), dx, dy, 0);
+    await call('frames', 3);
+  }
+  /** A picture of what the room's camera sees now, square, at most 1024 a side. */
+  async function snap(label: string): Promise<void> {
+    const c = roomCanvas(), side = Math.min(1024, c ? Math.min(c.width, c.height) : 1024);
+    const url = await call<string | null>('picture', side, side, 0.9);
+    if (!url) { noteError(`no picture for ${label}`); return; }
+    const sl = statusLine();
+    shots.push({ label, at: new Date().toISOString(), url, width: side, height: side, pins: [], note: '', view: { status: sl?.textContent?.trim().slice(0, 200) ?? null, model: sl?.dataset.model ?? null, skin: sl?.dataset.skin ?? null, gameBody: sl?.dataset.gameBody ?? null, belly: await call('bump').catch(() => null) } });
+    renderShots();
+  }
+  const fileOf = (ex: Exported, end: RegExp): string | null => { const k = Object.keys(ex.files).find((n) => end.test(n)); return k ? ex.files[k] : null; };
+  const glbsOf = (ex: Exported) => Object.entries(ex.files).filter(([k]) => k.endsWith('.glb')).map(([, v]) => v);
+  const kb = (ex: Exported) => Object.fromEntries(Object.entries(ex.files).map(([k, v]) => [k, Math.round((v.length * 0.75) / 1024)]));
+  async function waitDressed(r: Run): Promise<void> {
+    await r.step('what she wears drawn on the game skin', async () => {
+      for (let k = 0; k < 900; k++) { checkpoint(); const d = await call<{ drawn: boolean }>('gameSkinDress'); if (d?.drawn) { r.readings.dress = d; return; } await wait(1000); }
+      throw new Error('not drawn in 15 minutes');
+    });
+  }
+  async function exportNow(r: Run, what: string): Promise<Exported> {
+    await call('hold', true); await call('frames', 2);
+    const ex = await r.step(what, () => call<Exported | null>('gameSkinExport'));
+    if (!ex) throw new Error('EXPORT DRESSED handed back nothing (is a game skin worn?)');
+    return ex;
+  }
+  async function showFiles(live: boolean): Promise<void> {
+    if (!exported) return;
+    await call('gameFilesShow', glbsOf(exported), 0.9, true, false);
+    await call('gameFilesLive', live);
+  }
+
+  const gameFiles = () => runCheck(`Game files (${size === '8k' ? '9K' : '20K'})`, async (r) => {
+    await call('gameFilesLive', false); await call('gameFilesShow', null);
+    r.readings.wore = await r.step(`the ${size === '8k' ? '9K' : '20K'} game skin worn`, () => call('gameSkin', size));
+    await waitDressed(r);
+    try {
+      const ex = await exportNow(r, 'EXPORT DRESSED');
+      exported = ex; r.readings.said = ex.said; r.readings.fileKB = kb(ex);
+      const skin = fileOf(ex, /-(8k|20k)\.glb$/);
+      if (!skin) throw new Error('no game skin in the export');
+      r.readings.cloth = await r.step('the files read back against the room', () => call('gameClothCheck', skin, true));
+      r.readings.shoes = await r.step('her shoes read back', () => call('gameShoesCheck', skin));
+      r.readings.shown = await r.step('the files drawn beside her', () => call('gameFilesShow', glbsOf(ex), 0.9, true, false));
+      await aim(VIEWS.filesFront); await snap('Files beside her · front');
+      await aim(VIEWS.filesBack); await snap('Files beside her · back');
+    } finally { await call('hold', false); }
+    await call('gameFilesLive', true);
+  });
+
+  const walkSwing = () => runCheck('Walk + swing', async (r) => {
+    if (!exported) throw new Error('run GAME FILES first');
+    await showFiles(true);
+    await r.step('her walk', () => { press('sarahlab:walk'); return wait(1500); });
+    r.readings.fps = await r.step('frames a second, walking with the files', () => framesPerSecond(3000));
+    for (let k = 0; k < 3; k++) { checkpoint(); await wait(700); await aim(VIEWS.walkSide); await snap(`Walking ${k + 1} · side`); }
+    for (let k = 0; k < 2; k++) { checkpoint(); await wait(700); await aim(VIEWS.walkBack); await snap(`Walking ${k + 1} · back`); }
+    press('sarahlab:stand');
+  });
+
+  const poses = () => runCheck('Poses', async (r) => {
+    if (!exported) throw new Error('run GAME FILES first');
+    const skin = fileOf(exported, /-(8k|20k)\.glb$/)!;
+    const clips = ((parseGlb(base64Bytes(skin)).json.animations ?? []) as { name?: string }[]).map((a) => a.name ?? '').filter((n) => n.startsWith('pose:') && !n.includes('@'));
+    r.readings.clips = clips.length;
+    await call('gameFilesLive', false); await call('gameFilesShow', null);
+    const read: Record<string, unknown> = {};
+    r.readings.poses = read;
+    try {
+      for (const clip of clips) {
+        const id = clip.slice(5);
+        await r.step(`${id} put on`, async () => { if (ROOM_POSES.has(id)) press(`sarahlab:${id}`); else await call('library', id); await wait(ROOM_POSES.has(id) && id !== 'stand' ? 2500 : 1500); });
+        await call('hold', true); await call('frames', 2);
+        const got = await r.step(`${id} played from the file`, () => call<Record<string, unknown> | null>('gamePoseCheck', skin, clip));
+        read[clip] = got ? { offMm: got.offMm, over5: got.over5, of: got.of, liftedMm: got.liftedMm, worst: (got.worst as unknown[] | undefined)?.slice(0, 3) } : null;
+        await call('gameFilesShow', glbsOf(exported), 0.9, false, false, clip);
+        await aim(VIEWS.pose); await snap(`Pose · ${id}`);
+        await call('gameFilesShow', null); await call('hold', false);
+      }
+    } finally {
+      await call('hold', false);
+      press('sarahlab:stand'); await wait(1200);
+      await showFiles(true);
+    }
+  });
+
+  const opening = () => runCheck('Opening (bare)', async (r) => {
+    const was = await call<string>('wearOutfitNamed', '\u0000');
+    r.readings.wasWearing = was;
+    await call('gameFilesLive', false); await call('gameFilesShow', null);
+    try {
+      await r.step('her clothes off', async () => { await call('wearOutfitNamed', 'none'); await wait(4000); });
+      await waitDressed(r);
+      const ex = await exportNow(r, 'EXPORT DRESSED, bare');
+      r.readings.said = ex.said;
+      const op = fileOf(ex, /-opening\.glb$/);
+      if (!op) { r.readings.opening = 'no opening file (the male body has none)'; return; }
+      const keys: Record<string, unknown> = {};
+      r.readings.opening = keys;
+      for (const key of [12, 25, 50, 100]) keys[`${key}%`] = await r.step(`opening ${key}% read back`, () => call('gameOpeningCheck', op, key));
+    } finally {
+      await call('hold', false);
+      if (was && was !== 'none') { await call('wearOutfitNamed', was); say(`putting ${was} back on…`); }
+    }
+  });
+
+  function framesPerSecond(ms: number): Promise<number> {
+    return new Promise((done) => { let n = 0; const t0 = performance.now(); const tick = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(tick); else done(+(n / ((performance.now() - t0) / 1000)).toFixed(1)); }; requestAnimationFrame(tick); });
+  }
+
+  function renderChecks(): void {
+    const busy = running !== null;
+    const sizes = el('div', { className: 'bake-row' },
+      el('span', { className: 'bake-small', textContent: 'GAME SKIN' }),
+      button('9K', 'size-9k', () => { size = '8k'; renderChecks(); }, size === '8k'),
+      button('20K', 'size-20k', () => { size = '20k'; renderChecks(); }, size === '20k'));
+    const row = el('div', { className: 'bake-row' },
+      button('GAME FILES', 'game-files', () => void gameFiles()),
+      button('WALK + SWING', 'walk-swing', () => void walkSwing()),
+      button('POSES', 'poses', () => void poses()),
+      button('OPENING (bare)', 'opening', () => void opening()),
+      button('STOP', 'stop', () => { stopAsked = true; say('stopping after this step…'); }));
+    for (const b of row.querySelectorAll('button')) if (b.dataset.action !== 'bake:stop') b.disabled = busy || !hooks();
+    (row.querySelector('[data-action="bake:stop"]') as HTMLButtonElement).disabled = !busy;
+    for (const b of sizes.querySelectorAll('button')) b.disabled = busy;
+    const done = el('div', { className: 'bake-small', textContent: checks.length ? checks.map((c) => `${c.name}: ${c.error ? 'went wrong' : c.stopped ? 'stopped' : 'done'}, ${(c.ms / 1000).toFixed(1)} s`).join(' · ') : 'Set her up as you like in the room first (outfit, belly, body), then run a check.' });
+    checkBox.replaceChildren(sizes, row, done);
+  }
+
+  function renderLive(): void {
+    liveBox.replaceChildren(
+      button('SNAPSHOT', 'snapshot', () => void snap(`Snapshot ${shots.length + 1}`).catch((e) => say(String(e)))),
+      button('FILES LIVE', 'live', async () => { const l = await call<{ live: boolean; shown: boolean }>('gameFilesLive'); if (!l.shown) await showFiles(true); else await call('gameFilesLive', !l.live); renderLive(); }),
+      button('HIDE FILES', 'hide-files', async () => { await call('gameFilesLive', false); await call('gameFilesShow', null); renderLive(); }),
+    );
+    for (const b of liveBox.querySelectorAll('button')) b.disabled = running !== null || !hooks();
+    void (async () => { try { const l = await call<{ live: boolean; shown: boolean }>('gameFilesLive'); liveBox.querySelector('[data-action="bake:live"]')?.classList.toggle('on', l.live && l.shown); } catch { /* the room not in yet */ } })();
+  }
+
+  function renderShots(): void {
+    shotBox.replaceChildren(...(shots.length ? [] : [el('div', { className: 'bake-small', textContent: 'No pictures yet: a check takes its own, SNAPSHOT takes what you see.' })]));
+    shots.forEach((s, i) => {
+      const img = el('img', { src: s.url, alt: s.label });
+      const pic = el('div', { className: 'bake-pic' }, img);
+      for (const p of s.pins) { const dot = el('div', { className: 'bake-pin', textContent: String(p.n) }); dot.style.left = `${p.x * 100}%`; dot.style.top = `${p.y * 100}%`; pic.append(dot); }
+      img.addEventListener('click', (e) => {
+        const box = img.getBoundingClientRect();
+        s.pins.push({ n: s.pins.length + 1, x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height, note: '' });
+        renderShots();
+        (shotBox.querySelectorAll<HTMLInputElement>(`[data-shot="${i}"] input[type=text]`)[s.pins.length - 1])?.focus();
+      });
+      const pins = s.pins.map((p, k) => {
+        const input = el('input', { type: 'text', placeholder: `what is wrong at ${p.n}?`, value: p.note });
+        input.addEventListener('input', () => { p.note = input.value; });
+        return el('div', { className: 'bake-pinrow' }, el('b', { textContent: `${p.n}` }), input,
+          button('×', 'unpin', () => { s.pins.splice(k, 1); s.pins.forEach((q, m) => { q.n = m + 1; }); renderShots(); }));
+      });
+      const note = el('textarea', { rows: 2, placeholder: 'a note on the whole picture', value: s.note });
+      note.addEventListener('input', () => { s.note = note.value; });
+      const head = el('div', { className: 'bake-row' }, el('b', { textContent: `${i + 1}. ${s.label}` }), el('span', { className: 'bake-small', textContent: new Date(s.at).toLocaleTimeString() }),
+        button('DELETE', 'delete-shot', () => { shots.splice(i, 1); renderShots(); }));
+      shotBox.append(el('div', { className: 'bake-shot', dataset: { shot: String(i) } }, head, pic, ...pins, note));
+    });
+  }
+
+  function renderSave(): void {
+    const note = el('textarea', { rows: 3, placeholder: 'anything else to tell Claude', value: overall });
+    note.addEventListener('input', () => { overall = note.value; });
+    const files = el('input', { type: 'checkbox', checked: withFiles });
+    files.addEventListener('change', () => { withFiles = files.checked; });
+    const share = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+    saveBox.replaceChildren(note,
+      el('label', { className: 'bake-row bake-small' }, files, ' put the exported game files in it too (several MB)'),
+      el('div', { className: 'bake-row' },
+        button('SAVE REPORT', 'save', () => void save(false)),
+        ...(share ? [button('SHARE REPORT', 'share', () => void save(true))] : [])));
+  }
+
+  // ---- the report ----------------------------------------------------------------------------------------------
+  async function pinned(s: Shot): Promise<Uint8Array> {
+    if (!s.pins.length) return dataUrlBytes(s.url);
+    const img = new Image(); img.src = s.url; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d'); if (!g) return dataUrlBytes(s.url);
+    g.drawImage(img, 0, 0);
+    const r = Math.max(12, Math.round(c.width * 0.022));
+    for (const p of s.pins) {
+      const x = p.x * c.width, y = p.y * c.height;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = '#e74c3c'; g.fill(); g.lineWidth = Math.max(2, r / 6); g.strokeStyle = '#fff'; g.stroke();
+      g.fillStyle = '#fff'; g.font = `700 ${Math.round(r * 1.1)}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(p.n), x, y + 1);
+    }
+    return dataUrlBytes(c.toDataURL('image/jpeg', 0.9));
+  }
+  function device(): Record<string, unknown> {
+    let gpu: unknown = null;
+    try {
+      const c = document.createElement('canvas'), gl = c.getContext('webgl');
+      if (gl) { const x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = { vendor: gl.getParameter(x ? x.UNMASKED_VENDOR_WEBGL : gl.VENDOR), renderer: gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) }; gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+    } catch { /* none to say */ }
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    const sl = statusLine(), c = roomCanvas();
+    return { userAgent: nav.userAgent, platform: nav.platform, cores: nav.hardwareConcurrency ?? null, memoryGB: nav.deviceMemory ?? null, screen: { width: screen.width, height: screen.height, ratio: devicePixelRatio }, canvas: c ? { width: c.width, height: c.height } : null, gpu, skin: sl?.dataset.skin ?? null, model: sl?.dataset.model ?? null };
+  }
+  async function save(viaShare: boolean): Promise<void> {
+    if (running) { say('a check is running: save once it is done'); return; }
+    say('putting the report together…');
+    try {
+      const packed = await Promise.all(shots.map(async (s) => ({ shot: { label: s.label, at: s.at, width: s.width, height: s.height, pins: s.pins, note: s.note, view: s.view } as BakeShot, jpeg: await pinned(s) })));
+      const files: Record<string, Uint8Array> = {};
+      if (withFiles && exported) for (const [k, v] of Object.entries(exported.files)) files[k] = base64Bytes(v);
+      const z = packBakeReport({ builder: { ...opts.build, url: location.href, preview: opts.preview }, device: device(), started, saved: new Date().toISOString(), checks, note: overall, errors }, packed, files);
+      const file = new File([z.data], z.name, { type: 'application/zip' });
+      if (viaShare && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: z.name }); say(`shared ${z.name}`); return; }
+      const url = URL.createObjectURL(file), a = document.createElement('a');
+      a.href = url; a.download = z.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      say(`saved ${z.name} (${(z.data.length / 1024 / 1024).toFixed(1)} MB): send it to Claude`);
+    } catch (e) { if ((e as Error)?.name !== 'AbortError') say(`could not save: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+
+  renderChecks(); renderLive(); renderShots(); renderSave();
+  // the room's hooks are there once she is: look until they are
+  const ready = setInterval(() => {
+    if (!hooks() || !statusLine()?.dataset.model) return;
+    clearInterval(ready);
+    say('Ready. Set her up in the room, then run a check (GAME FILES first).');
+    renderChecks(); renderLive();
+  }, 500);
+}
+
+function base64Bytes(b64: string): Uint8Array {
+  const bin = atob(b64), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}

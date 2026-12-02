@@ -2182,6 +2182,30 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   /** (a probe's) the shown files' cloth swing bones, simulated (`gameSwingStep`), and her bones put on the files again */
   let gameSwing: { sim: SwingSim; nodes: THREE.Object3D[]; parent: THREE.Object3D; cols: { c: { offset: number[]; tail: number[]; radius: number }; joint: THREE.Object3D }[]; scene: THREE.Object3D; rest: Float32Array; restParentInv: THREE.Matrix4 }[] = [];
   let gameFilesFollow: (() => void) | null = null;
+  /** The files shown follow her each frame, their cloth swinging (the bake room's live view, `gameFilesLive`). */
+  let gameFilesLive = false;
+  /** The BAKE ROOM (`?bakeroom`, bakeRoom.ts): the probe's hooks on a person's own device. */
+  const BAKE_ROOM = new URLSearchParams(globalThis.location?.search ?? '').has('bakeroom');
+  /**
+   * The shown files' swing bones stepped once by `dt` as a game's spring-bone tool steps them, her bones put on the files
+   * first (`gameFilesFollow`); how far a swing bone stands from where her hips alone would carry it, at the most (metres).
+   */
+  function swingOnce(dt: number): number {
+    const inv = new THREE.Matrix4(), m = new THREE.Matrix4(), q = new THREE.Quaternion();
+    let most = 0;
+    for (const s of gameSwing) {
+      inv.copy(s.scene.matrixWorld).invert();
+      const local = (o: THREE.Object3D) => m.multiplyMatrices(inv, o.matrixWorld).elements.slice();
+      const pw = local(s.parent), cols = s.cols.map(({ c, joint }) => capsuleInWorld(c, local(joint)));
+      const at = s.sim.step(dt, pw, cols), rot = s.sim.localRotations();
+      s.nodes.forEach((o, i) => { o.quaternion.copy(q.fromArray(rot, i * 4)); });
+      s.scene.updateMatrixWorld(true);
+      // (against her hips' carry alone: where the rest would be, the parent's move on the rest)
+      const P = new THREE.Matrix4().fromArray(pw);
+      for (let i = 0; i < s.nodes.length; i++) { const r = new THREE.Vector3().fromArray(s.rest, i * 3).applyMatrix4(s.restParentInv).applyMatrix4(P); most = Math.max(most, r.distanceTo(new THREE.Vector3().fromArray(at, i * 3))); }
+    }
+    return most;
+  }
   /** (a probe's) what she wears drawn onto the game skin, or not */
   let gameDressOn = true;
   /** (a probe's) a fabric's weave drawn into a game picture as its average over each pixel (`BAKE_WEAVE`), or at the pixel's middle as before */
@@ -12293,7 +12317,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       // ?probe=cloth: run the cloth tee N frames at a fixed step between pictures (a software renderer draws ~1 a second)
       // (a probe's look inside her hands: her mesh and the finger parts, read only by a probe that asks)
       if (new URLSearchParams(globalThis.location?.search ?? '').get('probe') === 'cloth') (globalThis as unknown as Record<string, unknown>).__sarahLabHands = () => ({ mesh: bodyOf()?.mesh ?? null, fingerSplit, fingerWeights, fingerFills, babyFrame, measure, THREE });
-      if (new URLSearchParams(globalThis.location?.search ?? '').get('probe') === 'cloth') (globalThis as unknown as Record<string, unknown>).__sarahLabCloth = {
+      // (and for the BAKE ROOM, `?bakeroom`: a person's own device runs the same checks and takes the same pictures --
+      // bakeRoom.ts; nothing else of a probe's is done for it)
+      if (new URLSearchParams(globalThis.location?.search ?? '').get('probe') === 'cloth' || BAKE_ROOM) (globalThis as unknown as Record<string, unknown>).__sarahLabCloth = {
         // her breath and her heart (actor/vitals.ts, breathSkin.ts): what they are, and a breath held for a picture
         vitals: () => ({ now: vitalsNow, vitals: { ...vitals }, activity, chestShareSet, breathingOn, breathHeld, laid: breathLaid, move: jiggle.breath.value.toArray(), full: jiggle.breathFull.value, marks: jiggle.breathMarks.value.toArray(), slices: jiggle.breathSlices.value.map((x) => x.toArray().map((y) => +y.toFixed(4))), share: chestShare(softDown, pose === 'sit'), down: softDown.toArray() }),
         // her breath's move on her own skin now (breathSkin.ts `breathAt`, as the shader adds it): how far her points go
@@ -13918,24 +13944,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // says how far the swing bones stand from where her hips would carry them, at the most, cm)
         gameSwingStep: (seconds: number, dt = 1 / 30) => {
           if (!gameFilesShown || !gameFilesFollow || !gameSwing.length) return null;
-          const n = Math.max(1, Math.round(seconds / dt)), inv = new THREE.Matrix4(), m = new THREE.Matrix4(), q = new THREE.Quaternion();
+          const n = Math.max(1, Math.round(seconds / dt));
           let most = 0;
-          for (let k = 0; k < n; k++) {
-            advance(dt); gameFilesFollow();
-            for (const s of gameSwing) {
-              inv.copy(s.scene.matrixWorld).invert();
-              const local = (o: THREE.Object3D) => m.multiplyMatrices(inv, o.matrixWorld).elements.slice();
-              const pw = local(s.parent), cols = s.cols.map(({ c, joint }) => capsuleInWorld(c, local(joint)));
-              const at = s.sim.step(dt, pw, cols), rot = s.sim.localRotations();
-              s.nodes.forEach((o, i) => { o.quaternion.copy(q.fromArray(rot, i * 4)); });
-              s.scene.updateMatrixWorld(true);
-              // (against her hips' carry alone: where the rest would be, the parent's move on the rest)
-              const P = new THREE.Matrix4().fromArray(pw);
-              for (let i = 0; i < s.nodes.length; i++) { const r = new THREE.Vector3().fromArray(s.rest, i * 3).applyMatrix4(s.restParentInv).applyMatrix4(P); most = Math.max(most, r.distanceTo(new THREE.Vector3().fromArray(at, i * 3))); }
-            }
-          }
+          for (let k = 0; k < n; k++) { advance(dt); gameFilesFollow(); most = Math.max(most, swingOnce(dt)); }
           return { steps: n, mostCm: +(most * 100).toFixed(1), files: gameSwing.length };
         },
+        // (the files shown following her as the room draws her, each frame, their cloth swinging: the bake room's live view)
+        gameFilesLive: (on?: boolean) => { if (on !== undefined) gameFilesLive = on; return { live: gameFilesLive, shown: !!gameFilesShown, following: !!gameFilesFollow, swinging: gameSwing.length }; },
         // (`skinB64`: a game skin file to read back in place of the bare one on the site -- a dressed file, base64, the cloth
         // files' skeleton then taken from it as EXPORT DRESSED takes it; `rotationsOnly`: her bones' turns put on the files'
         // joints and nothing else, as a game's animation does -- their translations and sizes the files' own: her build)
@@ -14776,6 +14791,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       placeCamera();
       frameMs += (frame.rawDt * 1000 - frameMs) / 20;
       advance(dt);
+      if (gameFilesLive && gameFilesFollow && dt > 0) { gameFilesFollow(); if (gameSwing.length) swingOnce(Math.min(dt, 1 / 20)); }
       stepGameSkin();
       followModelledWeights();
       if (gameSkin) stepGameDress(gameSkin);
