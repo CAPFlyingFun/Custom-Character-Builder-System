@@ -109,7 +109,7 @@ import { cutInside, patchLayout, patchOf, restFrame, sinkBand } from './gameSkin
 import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
 import { coverageOf, fillByPiece, herPieces, mergePatch, mergeSeams, patchPasses, piecePixels, seamPasses, trianglesDrawn, type GameLayout, type PatchPass, type SeamPass } from './gameSkin/seams';
 import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from './gameSkin/dressedFile';
-import { clothShapes, cutMask, easeToTop, gridLayout, packPieces, unskin, weightsFromBinding, writeClothGlb, type HerShape } from './gameSkin/clothFile';
+import { CLOTH_BEHIND, clothShapes, cutMask, easeToTop, gridLayout, packPieces, skinBehind, spotsMixed, unskin, weightsFromBinding, writeClothGlb, type HerShape } from './gameSkin/clothFile';
 import { fileStem } from './gameExport';
 import { strToU8, zipSync } from 'fflate';
 import { nippleField, NIPPLES, NIPPLES_FIELD } from './nippleShape';
@@ -2171,6 +2171,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     finally { gameHoleU.gameHoleOn.value = holeWas; }
     d.ms = performance.now() - t0;
   }
+  /** (a probe's) what the cloth files' bones are read from: the skin each point follows (`garmentSpots`), or the spot it is bound to alone */
+  let clothBonesFrom: 'spots' | 'bound' = 'spots';
   /** (a probe's) the game files drawn beside her (`gameFilesShow`) */
   let gameFilesShown: THREE.Group | null = null;
   /** (a probe's) what she wears drawn onto the game skin, or not */
@@ -2320,6 +2322,33 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     }
     return { shapes, at, tri: compact };
   }
+  /**
+   * THE SPOT OF HER SKIN EACH OF A GARMENT'S DRAWN POINTS FOLLOWS UNDER HER SHAPES (CLOTH_BEHIND; a fault found 2026-12-01:
+   * a tee hanging from her bust is bound to the underside of her breasts, which her belly's shapes do not move, and in the
+   * 20K's dressed files her bump came through its middle at her 100%). Her skin as she is drawn now (world: her morphs and
+   * bones, `getVertexPosition`); each point's bound spot, its facing turned away from that spot, and the skin behind it
+   * (`skinBehind`); the two mixed by how far it stands off its bound spot (`spotsMixed`), six of her points a point.
+   * `world` and `normal` are the drawn points (world), `tri`/`bary` the binding a particle, `particleOf` each point's.
+   */
+  function garmentSpots(her: THREE.SkinnedMesh, world: Float32Array, normal: Float32Array, tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>): { tri: Uint32Array; bary: Float32Array; particleOf: Uint32Array; said: string } {
+    const n = particleOf.length, count = her.geometry.getAttribute('position').count, at = new Float32Array(count * 3), v = new THREE.Vector3();
+    her.updateMatrixWorld(true); her.skeleton.update();
+    for (let i = 0; i < count; i++) { her.getVertexPosition(i, v).applyMatrix4(her.matrixWorld); at[i * 3] = v.x; at[i * 3 + 1] = v.y; at[i * 3 + 2] = v.z; }
+    const aTri = new Uint32Array(n * 3), aBary = new Float32Array(n * 3), share = new Float32Array(n), facing = Float32Array.from(normal);
+    const near = CLOTH_BEHIND.nearM * UNITS_PER_METRE, far = CLOTH_BEHIND.farM * UNITS_PER_METRE;
+    for (let i = 0; i < n; i++) {
+      const p = particleOf[i], s = [0, 0, 0];
+      for (let c = 0; c < 3; c++) { const t = tri[p * 3 + c], b = bary[p * 3 + c]; aTri[i * 3 + c] = t; aBary[i * 3 + c] = b; for (let k = 0; k < 3; k++) s[k] += b * at[t * 3 + k]; }
+      const ox = world[i * 3] - s[0], oy = world[i * 3 + 1] - s[1], oz = world[i * 3 + 2] - s[2], gap = Math.hypot(ox, oy, oz);
+      if (ox * facing[i * 3] + oy * facing[i * 3 + 1] + oz * facing[i * 3 + 2] < 0) for (let k = 0; k < 3; k++) facing[i * 3 + k] *= -1;
+      const x = Math.min(1, Math.max(0, (gap - near) / (far - near))); share[i] = x * x * (3 - 2 * x);
+    }
+    const skin = skinTrianglesOf(her) ?? her.geometry.index!.array;
+    const behind = skinBehind(world, facing, at, skin, CLOTH_BEHIND.reachM * UNITS_PER_METRE);
+    const mixed = spotsMixed(aTri, aBary, behind.tri, behind.bary, share);
+    let off = 0, found = 0; for (let i = 0; i < n; i++) { if (share[i] > 0) off++; if (Number.isFinite(behind.dist[i]) && share[i] > 0) found++; }
+    return { tri: mixed.tri, bary: mixed.bary, particleOf: Uint32Array.from({ length: n }, (_, i) => i), said: `${off} of its ${n} points off her by over ${CLOTH_BEHIND.nearM * 1000} mm, ${found} of them following the skin behind them` };
+  }
   /** An attribute's numbers at some of its points, denormalised (a normalised one's are its 8- or 16-bit numbers as stored), four a point. */
   function fourAt(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, at: ArrayLike<number>): Float32Array {
     const out = new Float32Array(at.length * 4);
@@ -2448,19 +2477,23 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       const P = geo.getAttribute('position') as THREE.BufferAttribute, N = geo.getAttribute('normal') as THREE.BufferAttribute, nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), p = new THREE.Vector3();
       vertices.forEach((v, i) => { p.fromBufferAttribute(P, v).applyMatrix4(m.matrixWorld).toArray(world, i * 3); p.fromBufferAttribute(N, v).applyMatrix3(nm).normalize().toArray(wnrm, i * 3); }); }
     const sheet = { index: drawnTris };
-    // its bones: her skin's under each particle, weighed by where on her triangle it is bound
+    // the spot of her skin each of its points follows: the spot it is bound to where it lies on her, the skin behind it where
+    // it hangs off her (`garmentSpots`, CLOTH_BEHIND)
     const bound = cloth.boundNow, skel = her.skeleton, bones = skel.bones.length;
     const J = packedOf(her.geometry.getAttribute('skinIndex') as THREE.BufferAttribute), W = packedOf(her.geometry.getAttribute('skinWeight') as THREE.BufferAttribute);
     const particleOf = Uint32Array.from(vertices, (v) => sewn.vertexParticle[v]);
-    const { joints, weights } = weightsFromBinding(bound.tri, bound.bary, particleOf, J, W, bones);
+    const spots = garmentSpots(her, world, wnrm, bound.tri, bound.bary, particleOf);
+    // its bones: her skin's under each point there, weighed by where on her triangles (a probe's `gameClothBones('bound')`:
+    // the spot it is bound to alone, as before 2026-12-01)
+    const { joints, weights } = clothBonesFrom === 'bound' ? weightsFromBinding(bound.tri, bound.bary, particleOf, J, W, bones) : weightsFromBinding(spots.tri, spots.bary, spots.particleOf, J, W, bones, 6);
     // back to her bind pose: her bones as they stand now, each its world times its inverse bind
     her.updateMatrixWorld(true);
     const M = new Float32Array(bones * 16), mm = new THREE.Matrix4();
     for (let k = 0; k < bones; k++) M.set(mm.multiplyMatrices(skel.bones[k].matrixWorld, skel.boneInverses[k]).elements, k * 16);
     const back = unskin(world, wnrm, joints, weights, M);
-    // HER SHAPES CARRIED (`clothShapes`): each of her morphs through the spot of her skin each of its points is bound to, as
-    // targets of its own named as hers, on at her weights now: a game changing her belly or bust moves it with her
-    const hers = herShapesOf(her, bound.tri), carried = clothShapes(hers.tri, bound.bary, particleOf, back.position, back.normal, hers.shapes, hers.at);
+    // HER SHAPES CARRIED (`clothShapes`): each of her morphs through that spot of her skin, as targets of its own named as
+    // hers, on at her weights now: a game changing her belly or bust moves it with her
+    const hers = herShapesOf(her, spots.tri), carried = clothShapes(hers.tri, spots.bary, spots.particleOf, back.position, back.normal, hers.shapes, hers.at, undefined, 6, { index, rounds: CLOTH_BEHIND.rounds, amount: CLOTH_BEHIND.amount });
     // its picture: its pieces laid out, its fabric drawn into them, what its cut leaves out see-through
     const laid = packPieces(sewn.uv, sewn.vertexPiece, sheet.index, size, Math.max(4, Math.round(size / 256)));
     const uvAttr = new THREE.BufferAttribute(laid.uv, 2);
@@ -2486,7 +2519,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const off = names.findIndex((nm, k) => THREE.PropertyBinding.sanitizeNodeName(nm) !== skel.bones[k]?.name);
     if (names.length !== bones || off >= 0) throw new Error(`her skeleton's bones are not the file's joints (${bones} and ${names.length}; at ${off}: ${skel.bones[off]?.name} and ${names[off]})`);
     const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv, joints, weights, index }, ibm, picture, { name: 'clothTee', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
-    const said = `${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}, ${carried.targets.length} of her shapes carried; ${Math.round(performance.now() - t0)} ms`;
+    const said = `${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}, ${carried.targets.length} of her shapes carried (${spots.said}); ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(vertices) };
   }
   /**
@@ -2526,8 +2559,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const M = new Float32Array(bones * 16), mm = new THREE.Matrix4();
     for (let k = 0; k < bones; k++) M.set(mm.multiplyMatrices(skel.bones[k].matrixWorld, skel.boneInverses[k]).elements, k * 16);
     const back = unskin(world, wnrm, joints, weights, M);
-    // HER SHAPES CARRIED (`clothShapes`), through the spot of her skin each point of its sheet is bound to (not its eased bones)
-    const hers = herShapesOf(her, s.shownBinding.tri.subarray(0, d.count * 3)), carried = clothShapes(hers.tri, s.shownBinding.bary.subarray(0, d.count * 3), Uint32Array.from(lay.source), back.position, back.normal, hers.shapes, hers.at);
+    // HER SHAPES CARRIED (`clothShapes`), through the spot of her skin each point of its sheet follows (not its eased bones):
+    // the spot it is bound to where it lies on her, the skin behind it where it hangs off her (`garmentSpots`), as the tee's
+    const spots = garmentSpots(her, world, wnrm, s.shownBinding.tri.subarray(0, d.count * 3), s.shownBinding.bary.subarray(0, d.count * 3), lay.source);
+    const hers = herShapesOf(her, spots.tri), carried = clothShapes(hers.tri, spots.bary, spots.particleOf, back.position, back.normal, hers.shapes, hers.at, undefined, 6, { index: lay.index, rounds: CLOTH_BEHIND.rounds, amount: CLOTH_BEHIND.amount });
     // its picture: its fabric drawn by its own program on a copy of its sheet laid out round her (the join's column twice)
     const copy = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(geo.attributes) as [string, THREE.BufferAttribute][]) {
@@ -2550,7 +2585,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const picture = await encodePicture(colour, size, size, 'alpha');
     const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
     const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv: lay.uv, joints, weights, index: lay.index }, ibm, picture, { name: 'clothSkirt', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
-    const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px, ${carried.targets.length} of her shapes carried; ${Math.round(performance.now() - t0)} ms`;
+    const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px, ${carried.targets.length} of her shapes carried (${spots.said}); ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(lay.source) };
   }
   /** A picture's bytes as RGBA, top row first (as the file's own image is laid out), with no colour conversion. */
@@ -13435,6 +13470,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // (`skinB64`: a game skin file to read back in place of the bare one on the site -- a dressed file, base64, the cloth
         // files' skeleton then taken from it as EXPORT DRESSED takes it; `rotationsOnly`: her bones' turns put on the files'
         // joints and nothing else, as a game's animation does -- their translations and sizes the files' own: her build)
+        gameClothBones: (from?: 'spots' | 'bound') => { if (from === 'spots' || from === 'bound') clothBonesFrom = from; return clothBonesFrom; },
         gameClothCheck: async (skinB64?: string, rotationsOnly = false) => {
           const g = gameSkin, b = bodyOf();
           if (!g || !b) return null;

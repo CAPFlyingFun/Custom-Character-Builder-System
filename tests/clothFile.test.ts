@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { clothShapes, cutMask, easeToTop, gridLayout, packPieces, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
+import { clothShapes, cutMask, easeToTop, evenTargets, gridLayout, packPieces, skinBehind, spotsMixed, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
 import { parseGlb } from '../src/sarahlab/gameSkin/dressedFile';
 
 const OLD_HASH = '63be8d0511c2f8e0937486cd38290e212dc3987f4cf81ae2115bd740aa968b99';
@@ -189,5 +189,53 @@ describe('a cloth garment\'s game file', () => {
     expect(json.accessors[prim.targets[0].NORMAL].count).toBe(3);
     // the base position's own min and max are the base's
     expect(json.accessors[prim.attributes.POSITION].count).toBe(3);
+  });
+
+  // A loose garment under her shapes (a fault found 2026-12-01: the 20K's dressed tee, her belly set to 100% after EXPORT at
+  // her 0%, had her bump through its middle -- a point hanging from her bust is bound to her breast's underside)
+  describe('the skin behind a point that hangs off her', () => {
+    // her skin a flat sheet in z = 0 facing +z (two triangles, counter-clockwise seen from +z), 1 by 1 about the middle
+    const skinPos = Float32Array.from([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]);
+    const skinTri = Uint32Array.from([0, 1, 2, 0, 2, 3]);
+    it('finds where a line straight in from it meets her, and how far', () => {
+      const r = skinBehind(Float32Array.from([0.1, 0.2, 0.05]), Float32Array.from([0, 0, 1]), skinPos, skinTri, 0.15);
+      expect(r.dist[0]).toBeCloseTo(0.05, 6);
+      const at = [0, 1, 2].map((k) => [0, 1, 2].reduce((s, c) => s + r.bary[c] * skinPos[r.tri[c] * 3 + k], 0));
+      expect(at[0]).toBeCloseTo(0.1, 6); expect(at[1]).toBeCloseTo(0.2, 6); expect(at[2]).toBeCloseTo(0, 6);
+    });
+    it('finds none past its reach, behind her, or from inside her', () => {
+      const far = skinBehind(Float32Array.from([0, 0, 0.3]), Float32Array.from([0, 0, 1]), skinPos, skinTri, 0.15);
+      const outward = skinBehind(Float32Array.from([0, 0, 0.05]), Float32Array.from([0, 0, -1]), skinPos, skinTri, 0.15);
+      const inside = skinBehind(Float32Array.from([0, 0, -0.05]), Float32Array.from([0, 0, -1]), skinPos, skinTri, 0.15);
+      for (const r of [far, outward, inside]) { expect(r.dist[0]).toBe(Infinity); expect(r.bary[0] + r.bary[1] + r.bary[2]).toBe(0); }
+    });
+    it('takes the nearest of two layers of her (her bump before her back)', () => {
+      const two = Float32Array.from([...skinPos, ...[-0.5, -0.5, -0.2, 0.5, -0.5, -0.2, 0.5, 0.5, -0.2, -0.5, 0.5, -0.2]]);
+      const r = skinBehind(Float32Array.from([0, 0, 0.05]), Float32Array.from([0, 0, 1]), two, Uint32Array.from([4, 5, 6, 4, 6, 7, 0, 1, 2, 0, 2, 3]), 0.5);
+      expect(r.dist[0]).toBeCloseTo(0.05, 6);
+      expect(Math.max(...r.tri)).toBeLessThan(4);
+    });
+    it('mixes the spot it is bound to with the skin behind it, and keeps the first where there is none behind', () => {
+      const m = spotsMixed(Uint32Array.from([0, 1, 2, 0, 1, 2]), Float32Array.from([1, 0, 0, 1, 0, 0]), Uint32Array.from([3, 4, 5, 0, 0, 0]), Float32Array.from([0, 1, 0, 0, 0, 0]), Float32Array.from([0.25, 1]));
+      expect(Array.from(m.tri.subarray(0, 6))).toEqual([0, 1, 2, 3, 4, 5]);
+      expect(Array.from(m.bary.subarray(0, 6))).toEqual([0.75, 0, 0, 0, 0.25, 0]);
+      expect(Array.from(m.bary.subarray(6, 12))).toEqual([1, 0, 0, 0, 0, 0]);
+    });
+    it('carries her bump to a point hanging in front of it through the skin behind it, six of her points a point', () => {
+      // her points 0..3 her bust's underside (a shape moves none of them), 4..6 her belly in front (the shape moves 4 cm out)
+      const shape = { name: 'belly', position: Float32Array.from([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.04, 0, 0, 0.04, 0, 0, 0.04]) };
+      const bound = clothShapes(Uint32Array.from([0, 1, 2]), Float32Array.from([1, 0, 0]), Uint32Array.from([0]), Float32Array.from([0, 0, 0.1]), Float32Array.from([0, 0, 1]), [shape], { belly: 0 });
+      const behind = clothShapes(Uint32Array.from([0, 1, 2, 4, 5, 6]), Float32Array.from([0, 0, 0, 0.2, 0.3, 0.5]), Uint32Array.from([0]), Float32Array.from([0, 0, 0.1]), Float32Array.from([0, 0, 1]), [shape], { belly: 0 }, undefined, 6);
+      expect(bound.targets.length).toBe(0);
+      expect(behind.targets[0].position[2]).toBeCloseTo(0.04, 6);
+    });
+    it('evens a target over the garment\'s triangles, a step between two columns made a slope', () => {
+      // a strip of 6 points, two rows of 3: the left column moved 1, the rest 0
+      const t = { position: Float32Array.from([1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]), normal: null };
+      evenTargets([t], Uint32Array.from([0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4]), 6, 3, 0.5);
+      expect(t.position[0]).toBeLessThan(1); expect(t.position[3]).toBeGreaterThan(0); expect(t.position[6]).toBeGreaterThan(0);
+      expect(t.position[0]).toBeGreaterThan(t.position[3]); expect(t.position[3]).toBeGreaterThan(t.position[6]);
+      expect(evenTargets([], [], 0, 3, 0.5)).toBeUndefined();
+    });
   });
 });

@@ -73,13 +73,14 @@ export function packPieces(uv: ArrayLike<number>, piece: ArrayLike<number>, inde
  * Each point's four bones and their weights (summing to 1), from the spot of her skin it is bound to: the three points of
  * her triangle (`tri`, 3 a particle), weighed by where on it (`bary`), each with her own four bones and weights (`J`, `W`,
  * 4 a point of hers). `particleOf` gives each of the garment's points its particle. Bones at or past `bones` are left out.
+ * `corners`: her points a particle in `tri` and `bary` (6: two spots mixed, `spotsMixed`).
  */
-export function weightsFromBinding(tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>, J: ArrayLike<number>, W: ArrayLike<number>, bones: number): { joints: Uint16Array; weights: Float32Array } {
-  const particles = tri.length / 3, PJ = new Uint16Array(particles * 4), PW = new Float32Array(particles * 4), sum = new Map<number, number>();
+export function weightsFromBinding(tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>, J: ArrayLike<number>, W: ArrayLike<number>, bones: number, corners = 3): { joints: Uint16Array; weights: Float32Array } {
+  const particles = tri.length / corners, PJ = new Uint16Array(particles * 4), PW = new Float32Array(particles * 4), sum = new Map<number, number>();
   for (let p = 0; p < particles; p++) {
     sum.clear();
-    for (let c = 0; c < 3; c++) {
-      const v = tri[p * 3 + c], b = bary[p * 3 + c];
+    for (let c = 0; c < corners; c++) {
+      const v = tri[p * corners + c], b = bary[p * corners + c];
       if (!(b > 0)) continue;
       for (let k = 0; k < 4; k++) { const j = J[v * 4 + k], w = W[v * 4 + k]; if (w > 0 && j < bones) sum.set(j, (sum.get(j) ?? 0) + b * w); }
     }
@@ -119,12 +120,16 @@ export function clothShapes(
   tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>,
   position: ArrayLike<number>, normal: ArrayLike<number>,
   shapes: readonly HerShape[], at: Readonly<Record<string, number>>, least = CLOTH_SHAPE_LEAST_UNITS,
+  /** her points a particle in `tri` and `bary` (3: one triangle of hers; 6: two spots mixed, `spotsMixed`) */
+  corners = 3,
+  /** each target evened over the garment's own triangles before `base` is taken (`evenTargets`) */
+  even?: { readonly index: ArrayLike<number>; readonly rounds: number; readonly amount: number },
 ): { targets: { name: string; position: Float32Array; normal: Float32Array | null }[]; base: Float32Array; baseNormal: Float32Array | null } {
   const n = particleOf.length, targets: { name: string; position: Float32Array; normal: Float32Array | null }[] = [];
   const mix = (src: ArrayLike<number>, out: Float32Array) => {
     for (let i = 0; i < n; i++) {
       const p = particleOf[i];
-      for (let c = 0; c < 3; c++) { const v = tri[p * 3 + c], b = bary[p * 3 + c]; if (!(b > 0)) continue; out[i * 3] += b * src[v * 3]; out[i * 3 + 1] += b * src[v * 3 + 1]; out[i * 3 + 2] += b * src[v * 3 + 2]; }
+      for (let c = 0; c < corners; c++) { const v = tri[p * corners + c], b = bary[p * corners + c]; if (!(b > 0)) continue; out[i * 3] += b * src[v * 3]; out[i * 3 + 1] += b * src[v * 3 + 1]; out[i * 3 + 2] += b * src[v * 3 + 2]; }
     }
   };
   for (const sh of shapes) {
@@ -136,6 +141,7 @@ export function clothShapes(
     if (sh.normal) { dn = new Float32Array(n * 3); mix(sh.normal, dn); }
     targets.push({ name: sh.name, position: d, normal: dn });
   }
+  if (even) evenTargets(targets, even.index, n, even.rounds, even.amount);
   const base = Float32Array.from(position as ArrayLike<number>);
   let baseNormal: Float32Array | null = null;
   for (const t of targets) {
@@ -145,6 +151,127 @@ export function clothShapes(
   }
   if (baseNormal) for (let i = 0; i < n; i++) { const l = Math.hypot(baseNormal[i * 3], baseNormal[i * 3 + 1], baseNormal[i * 3 + 2]) || 1; baseNormal[i * 3] /= l; baseNormal[i * 3 + 1] /= l; baseNormal[i * 3 + 2] /= l; }
   return { targets, base, baseNormal };
+}
+
+/**
+ * WHICH SKIN OF HERS A LOOSE GARMENT'S POINT FOLLOWS UNDER HER SHAPES (GAME TUNING; a fault found 2026-12-01: the 20K's
+ * dressed tee, with her belly set to 100% in the files after EXPORT at her 0%, had her bump through its middle -- a tee
+ * hanging from her bust is bound to the nearest of her, the underside of her breasts, which her belly's shapes do not
+ * move). A point within `nearM` of the spot it is bound to follows that spot; one further off than `farM` follows the
+ * skin BEHIND it, where a line from it straight in (against its facing) first meets her, within `reachM`; between, the
+ * two mixed. Each shape's moves are then evened over the garment's own triangles, `rounds` times by `amount` of the way
+ * to its neighbours' mean, so it does not step where the skin behind a row changes from her breast to her belly.
+ */
+export const CLOTH_BEHIND = Object.freeze({ reachM: 0.15, nearM: 0.008, farM: 0.02, rounds: 6, amount: 0.5 });
+
+/**
+ * The spot of her skin behind each point: where the line from it along `-normal` first meets one of her triangles
+ * (`skinTri` on `skinPos`, the same frame and units as `points`), within `reach`. Only a triangle met from its front
+ * (its corners counter-clockwise seen from the point) is taken: a point inside her, or whose facing is turned in, meets
+ * her from behind and gets none. `tri` her three points, `bary` their shares; `dist` how far along (Infinity: none).
+ */
+export function skinBehind(points: ArrayLike<number>, normals: ArrayLike<number>, skinPos: ArrayLike<number>, skinTri: ArrayLike<number>, reach: number): { tri: Uint32Array; bary: Float32Array; dist: Float32Array } {
+  const n = points.length / 3, tri = new Uint32Array(n * 3), bary = new Float32Array(n * 3), dist = new Float32Array(n).fill(Infinity);
+  if (!n || !(reach > 0)) return { tri, bary, dist };
+  // her triangles near the points alone, binned in cells a quarter of the reach wide
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], points[i * 3 + a] - reach); hi[a] = Math.max(hi[a], points[i * 3 + a] + reach); }
+  const cell = reach / 4, dim = [0, 1, 2].map((a) => Math.max(1, Math.ceil((hi[a] - lo[a]) / cell)));
+  const near: number[] = [];
+  for (let t = 0; t + 2 < skinTri.length; t += 3) {
+    let inside = true;
+    for (let a = 0; a < 3 && inside; a++) {
+      const x0 = skinPos[skinTri[t] * 3 + a], x1 = skinPos[skinTri[t + 1] * 3 + a], x2 = skinPos[skinTri[t + 2] * 3 + a];
+      if (Math.max(x0, x1, x2) < lo[a] || Math.min(x0, x1, x2) > hi[a]) inside = false;
+    }
+    if (inside) near.push(t / 3);
+  }
+  const cellOf = (x: number, y: number, z: number) => {
+    const cx = Math.floor((x - lo[0]) / cell), cy = Math.floor((y - lo[1]) / cell), cz = Math.floor((z - lo[2]) / cell);
+    return cx < 0 || cy < 0 || cz < 0 || cx >= dim[0] || cy >= dim[1] || cz >= dim[2] ? -1 : (cz * dim[1] + cy) * dim[0] + cx;
+  };
+  const cells = new Map<number, number[]>();
+  for (const t of near) {
+    const b0 = [Infinity, Infinity, Infinity], b1 = [-Infinity, -Infinity, -Infinity];
+    for (let c = 0; c < 3; c++) for (let a = 0; a < 3; a++) { const v = skinPos[skinTri[t * 3 + c] * 3 + a]; b0[a] = Math.min(b0[a], v); b1[a] = Math.max(b1[a], v); }
+    const c0 = b0.map((v, a) => Math.max(0, Math.floor((v - lo[a]) / cell))), c1 = b1.map((v, a) => Math.min(dim[a] - 1, Math.floor((v - lo[a]) / cell)));
+    for (let x = c0[0]; x <= c1[0]; x++) for (let y = c0[1]; y <= c1[1]; y++) for (let z = c0[2]; z <= c1[2]; z++) { const k = (z * dim[1] + y) * dim[0] + x; const l = cells.get(k); if (l) l.push(t); else cells.set(k, [t]); }
+  }
+  const stamp = new Int32Array(skinTri.length / 3).fill(-1), step = cell / 2;
+  for (let i = 0; i < n; i++) {
+    const px = points[i * 3], py = points[i * 3 + 1], pz = points[i * 3 + 2];
+    let dx = -normals[i * 3], dy = -normals[i * 3 + 1], dz = -normals[i * 3 + 2];
+    const l = Math.hypot(dx, dy, dz); if (!(l > 0)) continue;
+    dx /= l; dy /= l; dz /= l;
+    let best = reach, bt = -1, bu = 0, bv = 0, facing = false;
+    for (let s = 0; s <= reach + step; s += step) {
+      if (s > best + step) break;
+      const k = cellOf(px + dx * s, py + dy * s, pz + dz * s); if (k < 0) continue;
+      const list = cells.get(k); if (!list) continue;
+      for (const t of list) {
+        if (stamp[t] === i) continue;
+        stamp[t] = i;
+        // (Möller-Trumbore)
+        const a = skinTri[t * 3] * 3, b = skinTri[t * 3 + 1] * 3, c = skinTri[t * 3 + 2] * 3;
+        const e1x = skinPos[b] - skinPos[a], e1y = skinPos[b + 1] - skinPos[a + 1], e1z = skinPos[b + 2] - skinPos[a + 2];
+        const e2x = skinPos[c] - skinPos[a], e2y = skinPos[c + 1] - skinPos[a + 1], e2z = skinPos[c + 2] - skinPos[a + 2];
+        const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x, det = e1x * hx + e1y * hy + e1z * hz;
+        if (Math.abs(det) < 1e-12) continue;
+        const f = 1 / det, sx = px - skinPos[a], sy = py - skinPos[a + 1], sz = pz - skinPos[a + 2];
+        const u = f * (sx * hx + sy * hy + sz * hz); if (u < 0 || u > 1) continue;
+        const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+        const v = f * (dx * qx + dy * qy + dz * qz); if (v < 0 || u + v > 1) continue;
+        const d = f * (e2x * qx + e2y * qy + e2z * qz);
+        if (d <= 0 || d >= best) continue;
+        // (met from its front: the line runs against its facing, e1 × e2, so det -- e1 · (d × e2) = -d · (e1 × e2) -- is above 0)
+        best = d; bt = t; bu = u; bv = v; facing = det > 0;
+      }
+    }
+    if (bt < 0 || !facing) continue;
+    dist[i] = best;
+    tri[i * 3] = skinTri[bt * 3]; tri[i * 3 + 1] = skinTri[bt * 3 + 1]; tri[i * 3 + 2] = skinTri[bt * 3 + 2];
+    bary[i * 3] = 1 - bu - bv; bary[i * 3 + 1] = bu; bary[i * 3 + 2] = bv;
+  }
+  return { tri, bary, dist };
+}
+
+/**
+ * Two spots of her skin a point mixed, six of her points a point: (1 - share) of the first (`aTri`, `aBary`) and `share`
+ * of the second; a point the second has none for (its `bary` all 0) keeps the first whole.
+ */
+export function spotsMixed(aTri: ArrayLike<number>, aBary: ArrayLike<number>, bTri: ArrayLike<number>, bBary: ArrayLike<number>, share: ArrayLike<number>): { tri: Uint32Array; bary: Float32Array } {
+  const n = share.length, tri = new Uint32Array(n * 6), bary = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const has = bBary[i * 3] + bBary[i * 3 + 1] + bBary[i * 3 + 2] > 0, s = has ? Math.min(1, Math.max(0, share[i])) : 0;
+    for (let c = 0; c < 3; c++) {
+      tri[i * 6 + c] = aTri[i * 3 + c]; bary[i * 6 + c] = (1 - s) * aBary[i * 3 + c];
+      tri[i * 6 + 3 + c] = bTri[i * 3 + c]; bary[i * 6 + 3 + c] = s * bBary[i * 3 + c];
+    }
+  }
+  return { tri, bary };
+}
+
+/** Each target's moves (and facings) evened over the garment's triangles (`index` on its `n` points): `rounds` times, each point `amount` of the way to its neighbours' mean. */
+export function evenTargets(targets: readonly { position: Float32Array; normal: Float32Array | null }[], index: ArrayLike<number>, n: number, rounds: number, amount: number): void {
+  if (!(rounds > 0) || !targets.length) return;
+  const sets: Set<number>[] = Array.from({ length: n }, () => new Set<number>());
+  for (let t = 0; t + 2 < index.length; t += 3) for (let e = 0; e < 3; e++) { const a = index[t + e], b = index[t + (e + 1) % 3]; if (a !== b) { sets[a].add(b); sets[b].add(a); } }
+  const start = new Uint32Array(n + 1); for (let i = 0; i < n; i++) start[i + 1] = start[i] + sets[i].size;
+  const list = new Uint32Array(start[n]); for (let i = 0; i < n; i++) { let k = start[i]; for (const j of sets[i]) list[k++] = j; }
+  const tmp = new Float32Array(n * 3);
+  const even = (a: Float32Array) => {
+    for (let r = 0; r < rounds; r++) {
+      for (let i = 0; i < n; i++) {
+        const k0 = start[i], k1 = start[i + 1];
+        if (k1 === k0) { tmp[i * 3] = a[i * 3]; tmp[i * 3 + 1] = a[i * 3 + 1]; tmp[i * 3 + 2] = a[i * 3 + 2]; continue; }
+        let x = 0, y = 0, z = 0; for (let k = k0; k < k1; k++) { const j = list[k]; x += a[j * 3]; y += a[j * 3 + 1]; z += a[j * 3 + 2]; }
+        const m = 1 / (k1 - k0);
+        tmp[i * 3] = a[i * 3] + amount * (x * m - a[i * 3]); tmp[i * 3 + 1] = a[i * 3 + 1] + amount * (y * m - a[i * 3 + 1]); tmp[i * 3 + 2] = a[i * 3 + 2] + amount * (z * m - a[i * 3 + 2]);
+      }
+      a.set(tmp);
+    }
+  };
+  for (const t of targets) { even(t.position); if (t.normal) even(t.normal); }
 }
 
 /** A column-major 4x4's inverse (`out`), or false where it has none. */
