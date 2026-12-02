@@ -7,7 +7,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { GRAPHICS_DEFAULT, graphicsInForce, type GraphicsSettings } from '../src/sarahlab/graphicsSettings';
-import { BY_MODE, SETTINGS_ACTION, SETTINGS_FIELD, settingsPanel } from '../src/sarahlab/settingsPanel';
+import { BY_MODE, SETTINGS_ACTION, SETTINGS_FIELD, devBakeRoomUrl, settingsPanel } from '../src/sarahlab/settingsPanel';
 import { STUDIO_ROLE, STUDIO_SECTIONS, isStudioSection, studioLayout } from '../src/sarahlab/studioLayout';
 import type { SkinDevice } from '../src/sarahlab/skinChoice';
 import type { StudioTheme } from '../src/sarahlab/studioTheme';
@@ -162,5 +162,25 @@ describe('the settings section', () => {
     expect(root.querySelector('[data-section="settings"]')!.hasAttribute('data-open')).toBe(true);
     // no rail button is pressed while it is open
     expect([...rail.querySelectorAll('button')].some((b) => b.getAttribute('aria-pressed') === 'true')).toBe(false);
+  });
+});
+
+describe('DEV BAKE ROOM', () => {
+  it('is the last thing in SETTINGS, a link to the work preview\'s bake room', () => {
+    const r = room(), cards = r.panel.element.querySelectorAll('.sl-card');
+    const last = cards[cards.length - 1], link = last.querySelector<HTMLAnchorElement>(`[data-action="${SETTINGS_ACTION.devBakeRoom}"]`)!;
+    expect(last.querySelector('h3')!.textContent).toBe('DEV');
+    expect(link.tagName).toBe('A');
+    expect(link.textContent).toBe('DEV BAKE ROOM');
+    expect(link.href).toMatch(/\/work\/\?bakeroom$/);
+  });
+
+  it('opens the preview beside the site, and stays in it from the preview itself', () => {
+    const site = 'https://capflyingfun.github.io/Custom-Character-Builder-System/';
+    expect(devBakeRoomUrl(site)).toBe(`${site}work/?bakeroom`);
+    expect(devBakeRoomUrl(`${site}index.html?skin=ktx2`)).toBe(`${site}work/?bakeroom`);
+    expect(devBakeRoomUrl(`${site}work/`)).toBe(`${site}work/?bakeroom`);
+    expect(devBakeRoomUrl(`${site}work/index.html`)).toBe(`${site}work/?bakeroom`);
+    expect(devBakeRoomUrl('not a url')).toBe('work/?bakeroom');
   });
 });

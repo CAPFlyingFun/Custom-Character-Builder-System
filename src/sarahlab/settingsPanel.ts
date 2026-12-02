@@ -21,6 +21,8 @@ import type { StudioTheme } from './studioTheme';
 import { updateLine, type UpdateAnswer } from '../pwa/onDevice';
 
 export const SETTINGS_ACTION = Object.freeze({
+  /** the DEV BAKE ROOM link at the foot of SETTINGS (`devBakeRoomUrl`) */
+  devBakeRoom: 'sarahlab:settings:dev-bake-room',
   /** the ⚙ on the stage */
   open: 'sarahlab:settings',
   mode: 'sarahlab:settings:mode:',
@@ -99,6 +101,17 @@ export const SETTINGS_CSS = `
 .sl-set .sl-set-apply{margin-top:8px;width:100%;min-height:44px;border-radius:10px;border:1px solid var(--sl-accent);background:var(--sl-on-soft);color:var(--sl-ink);font:700 12px system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}
 .sl-set .sl-set-theme{min-height:38px;padding:5px 14px;border-radius:10px;border:1px solid var(--sl-btn-line);background:var(--sl-btn);color:var(--sl-ink);font:700 11px system-ui,sans-serif;letter-spacing:.05em;cursor:pointer}
 .sl-set .sl-set-danger{color:var(--sl-danger,#d46a53);font-weight:700}`;
+
+/**
+ * The work preview's bake room from a page of the site: `work/?bakeroom` beside the page, or `?bakeroom` on a page already
+ * in /work/ (the preview's own Settings).
+ */
+export function devBakeRoomUrl(base: string): string {
+  let url: URL;
+  try { url = new URL(base); } catch { return 'work/?bakeroom'; }
+  const inWork = /\/work\/[^/]*$/.test(url.pathname);
+  return new URL(inWork ? './?bakeroom' : 'work/?bakeroom', url).href;
+}
 
 export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): SettingsPanel {
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -205,6 +218,16 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
     });
   });
   if (hooks.checkUpdate) about.append(updateButton, updateSays);
+
+  // ------------------------------------------------------------ dev
+  // DEV BAKE ROOM (Joshua, 2026-12-02: "adding a link in main to your branch so it can load your room from main… Add under
+  // settings at the way bottom like 'DEV Bake Room'"): the work preview -- claude-work built into the site's /work/ by the
+  // deploy workflow -- opened with its bake room, in this tab (BACK returns here)
+  const dev = card('DEV');
+  const devLink = el('a', 'sl-set-theme', 'DEV BAKE ROOM'); devLink.dataset.action = SETTINGS_ACTION.devBakeRoom;
+  devLink.href = devBakeRoomUrl(doc.baseURI ?? ''); devLink.style.display = 'inline-block'; devLink.style.textDecoration = 'none'; devLink.style.lineHeight = '26px';
+  devLink.addEventListener('click', (e) => e.stopPropagation());
+  dev.append(devLink, el('div', 'sl-set-note', "Claude's work in progress, with the bake room: run its checks on this device, pin notes on its pictures, save a report to send back."));
 
   const text = (node: HTMLElement, t: string) => { if (node.textContent !== t) node.textContent = t; };
   const pressed = (b: HTMLButtonElement, on: boolean) => { const v = String(on); if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); };
