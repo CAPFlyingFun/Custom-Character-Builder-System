@@ -73,14 +73,13 @@ export function packPieces(uv: ArrayLike<number>, piece: ArrayLike<number>, inde
  * Each point's four bones and their weights (summing to 1), from the spot of her skin it is bound to: the three points of
  * her triangle (`tri`, 3 a particle), weighed by where on it (`bary`), each with her own four bones and weights (`J`, `W`,
  * 4 a point of hers). `particleOf` gives each of the garment's points its particle. Bones at or past `bones` are left out.
- * `corners`: her points a particle in `tri` and `bary` (6: two spots mixed, `spotsMixed`).
  */
-export function weightsFromBinding(tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>, J: ArrayLike<number>, W: ArrayLike<number>, bones: number, corners = 3): { joints: Uint16Array; weights: Float32Array } {
-  const particles = tri.length / corners, PJ = new Uint16Array(particles * 4), PW = new Float32Array(particles * 4), sum = new Map<number, number>();
+export function weightsFromBinding(tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>, J: ArrayLike<number>, W: ArrayLike<number>, bones: number): { joints: Uint16Array; weights: Float32Array } {
+  const particles = tri.length / 3, PJ = new Uint16Array(particles * 4), PW = new Float32Array(particles * 4), sum = new Map<number, number>();
   for (let p = 0; p < particles; p++) {
     sum.clear();
-    for (let c = 0; c < corners; c++) {
-      const v = tri[p * corners + c], b = bary[p * corners + c];
+    for (let c = 0; c < 3; c++) {
+      const v = tri[p * 3 + c], b = bary[p * 3 + c];
       if (!(b > 0)) continue;
       for (let k = 0; k < 4; k++) { const j = J[v * 4 + k], w = W[v * 4 + k]; if (w > 0 && j < bones) sum.set(j, (sum.get(j) ?? 0) + b * w); }
     }

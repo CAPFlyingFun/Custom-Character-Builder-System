@@ -2171,8 +2171,6 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     finally { gameHoleU.gameHoleOn.value = holeWas; }
     d.ms = performance.now() - t0;
   }
-  /** (a probe's) what the cloth files' bones are read from: the skin each point follows (`garmentSpots`), or the spot it is bound to alone */
-  let clothBonesFrom: 'spots' | 'bound' = 'spots';
   /** (a probe's) the game files drawn beside her (`gameFilesShow`) */
   let gameFilesShown: THREE.Group | null = null;
   /** (a probe's) what she wears drawn onto the game skin, or not */
@@ -2492,15 +2490,16 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       const P = geo.getAttribute('position') as THREE.BufferAttribute, N = geo.getAttribute('normal') as THREE.BufferAttribute, nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), p = new THREE.Vector3();
       vertices.forEach((v, i) => { p.fromBufferAttribute(P, v).applyMatrix4(m.matrixWorld).toArray(world, i * 3); p.fromBufferAttribute(N, v).applyMatrix3(nm).normalize().toArray(wnrm, i * 3); }); }
     const sheet = { index: drawnTris };
-    // the spot of her skin each of its points follows: the spot it is bound to where it lies on her, the skin behind it where
-    // it hangs off her (`garmentSpots`, CLOTH_BEHIND)
+    // the spot of her skin each of its points follows under her shapes: the spot it is bound to where it lies on her, the
+    // skin behind it where it hangs off her (`garmentSpots`, CLOTH_BEHIND)
     const bound = cloth.boundNow, skel = her.skeleton, bones = skel.bones.length;
     const J = packedOf(her.geometry.getAttribute('skinIndex') as THREE.BufferAttribute), W = packedOf(her.geometry.getAttribute('skinWeight') as THREE.BufferAttribute);
     const particleOf = Uint32Array.from(vertices, (v) => sewn.vertexParticle[v]);
     const spots = garmentSpots(her, world, wnrm, bound.tri, bound.bary, particleOf);
-    // its bones: her skin's under each point there, weighed by where on her triangles (a probe's `gameClothBones('bound')`:
-    // the spot it is bound to alone, as before 2026-12-01)
-    const { joints, weights } = clothBonesFrom === 'bound' ? weightsFromBinding(bound.tri, bound.bary, particleOf, J, W, bones) : weightsFromBinding(spots.tri, spots.bary, spots.particleOf, J, W, bones, 6);
+    // its bones: her skin's under each particle, weighed by where on her triangle it is bound. NOT the skin behind it: tried
+    // 2026-12-01, the file in her T-pose and mid-stride drew long spikes from under her arms to her hips (a point following
+    // her arm beside one following her side); bound, a web under each arm as a loose tee has
+    const { joints, weights } = weightsFromBinding(bound.tri, bound.bary, particleOf, J, W, bones);
     // back to her bind pose: her bones as they stand now, each its world times its inverse bind
     her.updateMatrixWorld(true);
     const M = new Float32Array(bones * 16), mm = new THREE.Matrix4();
@@ -13485,7 +13484,6 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // (`skinB64`: a game skin file to read back in place of the bare one on the site -- a dressed file, base64, the cloth
         // files' skeleton then taken from it as EXPORT DRESSED takes it; `rotationsOnly`: her bones' turns put on the files'
         // joints and nothing else, as a game's animation does -- their translations and sizes the files' own: her build)
-        gameClothBones: (from?: 'spots' | 'bound') => { if (from === 'spots' || from === 'bound') clothBonesFrom = from; return clothBonesFrom; },
         gameClothCheck: async (skinB64?: string, rotationsOnly = false) => {
           const g = gameSkin, b = bodyOf();
           if (!g || !b) return null;
