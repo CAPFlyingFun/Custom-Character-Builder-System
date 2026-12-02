@@ -2499,7 +2499,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * edge is its triangles'. `container` her game skin's file as written (its skeleton's nodes, her build on them). Says the
    * game skin's triangles left after the cut (`kept`). Null without a region or an area.
    */
-  async function openingGameFile(container: Uint8Array, size: number, extras: Record<string, unknown>): Promise<{ bytes: Uint8Array; said: string; kept: Uint32Array; removed: number } | null> {
+  async function openingGameFile(container: Uint8Array, size: number, extras: Record<string, unknown>): Promise<{ bytes: Uint8Array; said: string; kept: Uint32Array; removed: number; keys: number } | null> {
     const g = gameSkin, b = bodyOf(), v = vulva, hole = g?.hole;
     if (!g || !b || !v || !hole || !babyFrame) return null;
     const her = b.mesh, area = v.mesh, bake = v.bake, t0 = performance.now(), toRest = babyFrame.meshToRest;
@@ -2605,7 +2605,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const opened = { ...extras, ccbs: { ...((extras as { ccbs?: object }).ccbs ?? {}), opening: { keys: opens.map((o) => +o.name.slice('opening:'.length)), exportedAt: +(exportedOpen * 100).toFixed(1), unit: 'BIRTH OPENING %: 100 a 10 cm circle (crowning)', legsOpen: { table: LEGS_OPEN.table.map(([deg, open]) => ({ spreadDeg: deg, openingPct: open * 100 })), legsApartPct: 12, squatPct: 20, reclinePct: 20 } } } };
     const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? normal, uv: laid.uv, joints, weights, index }, ibm, picture, { name: 'opening', roughness: drawn ? rough / drawn / 255 : 0.6, extras: opened, targets: [...carried.targets, ...opens], weights: [...carried.targets.map((t) => hers.at[t.name] ?? 0), ...opens.map(() => 0)] });
     const said = `${opens.length ? `its shapes for how open (${openSaid.join(', ')}); ` : openSaid.length ? `${openSaid.join(', ')}; ` : ''}${ns} of her points and ${na} of the area's, ${index.length / 3} triangles, sunk under the game skin at ${sunk.count} (${(sunk.deepest / GEOMETRY_PER_METRE * 1000).toFixed(1)} mm at the most), its picture ${size} px${laid.flipped ? `, ${laid.flipped} triangles flipped in it` : ''}; ${Math.round(performance.now() - t0)} ms`;
-    return { bytes, said: `the game skin's ${kept.removed} triangles inside its region left out; ${said}`, kept: kept.index, removed: kept.removed };
+    return { bytes, said: `the game skin's ${kept.removed} triangles inside its region left out; ${said}`, kept: kept.index, removed: kept.removed, keys: opens.length };
   }
   /**
    * THE KEYS OF HOW OPEN HER OPENING IS IN A GAME (BIRTH OPENING %, 100 a 10 cm circle; GAME TUNING but 12 and 20, his: her legs
