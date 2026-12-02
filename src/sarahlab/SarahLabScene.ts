@@ -468,7 +468,7 @@ const MALE_EVEN_SKIN = 'models/skins/male-base-skin-even-2048.webp';
  */
 const MALE_TRUNK_SHAPE_OF = (skip: ReadonlySet<string>) => ({ pivot: [MALE_BELLY.midX, 0, -0.13] as const, scale: [1.07, 1.35] as const, from: [1.02, 1.1] as const, to: [1.36, 1.44] as const, skip });
 import { BIRTH_NEEDS, birthAt, birthBeginsAt, birthLength, birthLine, birthNeeds, pregnantAt, REALISTIC_STRETCH, type BirthMoment, type BirthPace, type BirthTurn } from './birthSequence';
-import { easeLegsOpen, legSpreadDeg, legsOpen } from './legsOpen';
+import { LEGS_OPEN, easeLegsOpen, legSpreadDeg, legsOpen } from './legsOpen';
 /** GAME TUNING: all of it within `near` of a knee, none past `far` (metres); `passes` of `lambda` each */
 const KNEE_SMOOTH = Object.freeze({ near: 0.06, far: 0.12, passes: 60, lambda: 0.6, restore: 0 });
 import { DEFAULT_VULVA_KEEP } from './detailMaterials';
@@ -2269,7 +2269,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       '',
       built.moved.length ? `${male ? 'His' : 'Her'} build (HEIGHT & PROPORTIONS) is on every file's joints: ${built.moved.length} of them moved (their rest translation and size, the files' inverse binds as they were). A game that sets those joints' translations itself (an animation that moves more than the hips) undoes it.` : `${male ? 'His' : 'Her'} build is the base model's: no joint moved.`,
       `${male ? 'His' : 'Her'} face's sliders are shapes of the game skin's own, "face:<slider>", set to ${male ? 'his' : 'her'} numbers (-1 to 1: a game may set any of them, negative too).`,
-      opening ? `${stem}-opening.glb: ${male ? 'his' : 'her'} skin round ${male ? 'his' : 'her'} opening and ${male ? 'his' : 'her'} opening's area as the room drew it (${opening.said}), on the same skeleton, carrying ${male ? 'his' : 'her'} shapes; the game skin's triangles over it are left out of ${stem}-${g.size}.glb, and it lies a little under the game skin where the two meet, so draw both.` : '',
+      opening ? `${stem}-opening.glb: ${male ? 'his' : 'her'} skin round ${male ? 'his' : 'her'} opening and ${male ? 'his' : 'her'} opening's area as the room drew it (${opening.said}), on the same skeleton, carrying ${male ? 'his' : 'her'} shapes; the game skin's triangles over it are left out of ${stem}-${g.size}.glb, and it lies a little under the game skin where the two meet, so draw both. How open it is: its shapes "opening:<key>" (BIRTH OPENING %, 100 a 10 cm circle), each 0 as exported -- set one to 1, or blend the two either side of what you want; her legs apart open her 12%, squatting and reclining 20% (asset.extras.ccbs.opening has the keys and her legs' table). A birth's passing baby is the game's.` : '',
       shoes ? `${stem}-shoes.glb: ${male ? 'his' : 'her'} sneakers as the room has them on ${male ? 'him' : 'her'} (${shoes.said}), on the same skeleton. They stand ${male ? 'him' : 'her'} ${(shoes.liftM * 100).toFixed(1)} cm higher: lift the whole character by ${shoes.liftM.toFixed(4)} m (asset.extras.ccbs.liftM) so their soles are on the floor. The game skin's ${shoes.removed} triangles under them are left out of ${stem}-${g.size}.glb (its feet are inside the shoes): for bare feet, export again with SNEAKERS off.` : 'No shoes: the game skin\'s feet are bare.',
       'Not in these files: the pose.',
       asExported ? `Its shape "${AS_EXPORTED}" (on, at 1) is ${male ? 'his' : 'her'} shape as the room had ${male ? 'him' : 'her'}, less what the file's own shapes make of ${male ? 'him' : 'her'} at their weights here: the room's smoothings the file has no shape for${missing.length ? ` (${missing.join(', ')})` : ''}, ${(asExported.mostMm).toFixed(1)} mm at the most. Change ${male ? 'his' : 'her'} shapes in the game and turn it down as they move away from these, or it carries this export's into the new.` : missing.length ? `Shapes the room laid that the file has not got: ${missing.join(', ')}.` : 'Every shape the room laid is in the file.',
@@ -2518,12 +2518,42 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     for (let k = 0; k < bones; k++) M.set(mm.multiplyMatrices(skel.bones[k].matrixWorld, skel.boneInverses[k]).elements, k * 16);
     const back = unskin(world, new Float32Array(n * 3), joints, weights, M);
     // its facing worked out on it as it is in her bind pose, its points at one place as one (her picture's seams; the area's edge on her own points)
-    const normal = new Float32Array(n * 3);
-    { const key = new Map<string, number>(), at = new Int32Array(n);
-      for (let i = 0; i < n; i++) { const k = `${Math.round(back.position[i * 3] * 1e4)},${Math.round(back.position[i * 3 + 1] * 1e4)},${Math.round(back.position[i * 3 + 2] * 1e4)}`; let w = key.get(k); if (w === undefined) key.set(k, (w = i)); at[i] = w; }
-      const acc = new Float64Array(n * 3), P = back.position;
+    const weldAt = new Int32Array(n);
+    { const key = new Map<string, number>();
+      for (let i = 0; i < n; i++) { const k = `${Math.round(back.position[i * 3] * 1e4)},${Math.round(back.position[i * 3 + 1] * 1e4)},${Math.round(back.position[i * 3 + 2] * 1e4)}`; let w = key.get(k); if (w === undefined) key.set(k, (w = i)); weldAt[i] = w; } }
+    const facingOn = (P: Float32Array): Float32Array => {
+      const out = new Float32Array(n * 3), acc = new Float64Array(n * 3), at = weldAt;
       for (let t = 0; t < index.length; t += 3) { const [a, b2, c] = [index[t], index[t + 1], index[t + 2]]; const ux = P[b2 * 3] - P[a * 3], uy = P[b2 * 3 + 1] - P[a * 3 + 1], uz = P[b2 * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2]; const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const q of [a, b2, c]) { const w = at[q]; acc[w * 3] += nx; acc[w * 3 + 1] += ny; acc[w * 3 + 2] += nz; } }
-      for (let i = 0; i < n; i++) { const w = at[i], l = Math.hypot(acc[w * 3], acc[w * 3 + 1], acc[w * 3 + 2]) || 1; for (let c = 0; c < 3; c++) normal[i * 3 + c] = acc[w * 3 + c] / l; } }
+      for (let i = 0; i < n; i++) { const w = at[i], l = Math.hypot(acc[w * 3], acc[w * 3 + 1], acc[w * 3 + 2]) || 1; for (let c = 0; c < 3; c++) out[i * 3 + c] = acc[w * 3 + c] / l; }
+      return out;
+    };
+    const normal = facingOn(back.position);
+    // HER OPENING, OPEN (`OPENING_KEYS`; Joshua, 2026-12-02, of the plan put to him: shapes for how open she is, set by name as
+    // her belly's keys are): the area laid at each key of BIRTH OPENING -- her legs' share let go meanwhile, what was set put
+    // back after -- taken back to her bind pose through her bones as the rest of the file is; a shape of the file's own each,
+    // `opening:<key>`, its move from the area as exported. Its points, its weights and its triangles are the same at every key
+    // (checked: else none is written)
+    const opens: { name: string; position: Float32Array; normal: Float32Array }[] = [], openSaid: string[] = [];
+    const exportedOpen = v.drawnOpen;
+    { const wantWas = v.open, ai = area.geometry.index, aj = Float32Array.from(AJ), aw = Float32Array.from(AW);
+      const same = () => area.geometry.getAttribute('position').count === na && area.geometry.index === ai && v.bake === bake && fourAt(area.geometry.getAttribute('skinIndex'), areaAll).every((x, k) => x === aj[k]) && fourAt(area.geometry.getAttribute('skinWeight'), areaAll).every((x, k) => Math.abs(x - aw[k]) < 1e-6);
+      try {
+        v.setNatural(0, true);
+        for (const key of OPENING_KEYS) {
+          v.setOpen(key / 100); v.settle();
+          area.updateMatrixWorld(true);
+          if (!same()) { openSaid.push(`${key}%: its points or bones changed, no shape`); continue; }
+          const w = world.slice();
+          for (let a = 0; a < na; a++) area.getVertexPosition(a, w3).applyMatrix4(area.matrixWorld).toArray(w, (ns + a) * 3);
+          const kb = unskin(w, new Float32Array(n * 3), joints, weights, M).position, kn = facingOn(kb);
+          const position = new Float32Array(n * 3), nd = new Float32Array(n * 3);
+          let most = 0;
+          for (let i = 0; i < n * 3; i++) { position[i] = kb[i] - back.position[i]; nd[i] = kn[i] - normal[i]; }
+          for (let i = 0; i < n; i++) most = Math.max(most, Math.hypot(position[i * 3], position[i * 3 + 1], position[i * 3 + 2]));
+          const mm = (most / GEOMETRY_PER_METRE) * 1000;
+          if (mm >= 0.05) { opens.push({ name: `opening:${key}`, position, normal: nd }); openSaid.push(`${key}% ${mm.toFixed(1)} mm`); }
+        }
+      } finally { v.setOpen(wantWas); v.setNatural(legsOpenSet, true); v.settle(); } }
     // under the game skin where it is drawn over the patch: its kept triangles, its points as exported (her shape as the room has it, her bind pose)
     const sunk = sinkBand(back.position, normal, rest, index, hole, { grow: -kept.reach, unitsPerMetre: GEOMETRY_PER_METRE, over: { rest: gameRest, index: kept.index, position: g.pos } });
     // its picture: laid out in one piece, her skin and the area drawn into it by their own programs
@@ -2551,10 +2581,17 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     tri.set(bake.src.subarray(0, na * 3), ns * 3); bary.set(bake.bary.subarray(0, na * 3), ns * 3);
     const hers = herShapesOf(her, tri), carried = clothShapes(hers.tri, bary, Uint32Array.from({ length: n }, (_, i) => i), sunk.position, normal, hers.shapes, hers.at);
     const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
-    const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? normal, uv: laid.uv, joints, weights, index }, ibm, picture, { name: 'opening', roughness: drawn ? rough / drawn / 255 : 0.6, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
-    const said = `${ns} of her points and ${na} of the area's, ${index.length / 3} triangles, sunk under the game skin at ${sunk.count} (${(sunk.deepest / GEOMETRY_PER_METRE * 1000).toFixed(1)} mm at the most), its picture ${size} px${laid.flipped ? `, ${laid.flipped} triangles flipped in it` : ''}; ${Math.round(performance.now() - t0)} ms`;
+    const opened = { ...extras, ccbs: { ...((extras as { ccbs?: object }).ccbs ?? {}), opening: { keys: opens.map((o) => +o.name.slice('opening:'.length)), exportedAt: +(exportedOpen * 100).toFixed(1), unit: 'BIRTH OPENING %: 100 a 10 cm circle (crowning)', legsOpen: { table: LEGS_OPEN.table.map(([deg, open]) => ({ spreadDeg: deg, openingPct: open * 100 })), legsApartPct: 12, squatPct: 20, reclinePct: 20 } } } };
+    const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? normal, uv: laid.uv, joints, weights, index }, ibm, picture, { name: 'opening', roughness: drawn ? rough / drawn / 255 : 0.6, extras: opened, targets: [...carried.targets, ...opens], weights: [...carried.targets.map((t) => hers.at[t.name] ?? 0), ...opens.map(() => 0)] });
+    const said = `${opens.length ? `its shapes for how open (${openSaid.join(', ')}); ` : openSaid.length ? `${openSaid.join(', ')}; ` : ''}${ns} of her points and ${na} of the area's, ${index.length / 3} triangles, sunk under the game skin at ${sunk.count} (${(sunk.deepest / GEOMETRY_PER_METRE * 1000).toFixed(1)} mm at the most), its picture ${size} px${laid.flipped ? `, ${laid.flipped} triangles flipped in it` : ''}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said: `the game skin's ${kept.removed} triangles inside its region left out; ${said}`, kept: kept.index, removed: kept.removed };
   }
+  /**
+   * THE KEYS OF HOW OPEN HER OPENING IS IN A GAME (BIRTH OPENING %, 100 a 10 cm circle; GAME TUNING but 12 and 20, his: her legs
+   * apart open her 12%, squatting and reclining 20% -- legsOpen.ts). One shape of the opening's file each, `opening:<key>`; a
+   * game blends the two keys either side of what it wants, as her belly's are. 0 is written only when she was exported open.
+   */
+  const OPENING_KEYS = Object.freeze([0, 12, 20, 25, 50, 75, 100]);
   /** Where the tee's points went in its file's picture, laid on its geometry for its picture to be drawn (`bakeUV` by `uvName`). */
   const GAME_CLOTH_UV = 'gameClothUv';
   /**
