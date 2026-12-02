@@ -28,9 +28,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - **Work in progress lives on `claude-work`; `main` moves only on his
   explicit approval** (Joshua, 2026-11-05: "a separate branch... dedicated
   to you specifically to work and test on, and we only push to main once we
-  get each task done"). Commit and push WIP to `claude-work` freely -- it
-  deploys nothing (the Pages workflow runs on `main` only) and keeps the
-  work off a container that can be reclaimed. A task reaches `main` only
+  get each task done"). Commit and push WIP to `claude-work` freely -- a
+  push deploys nothing (the Pages workflow runs on `main` only) and keeps the
+  work off a container that can be reclaimed. (Since 2026-12-02 the site carries
+  a WORK PREVIEW of `claude-work` at `/work/`, built when the site is published:
+  "The bake room and the work preview", below.) A task reaches `main` only
   after he has seen rendered screenshots and said so ("Approved, push it",
   "Good to push"); an automatic "please push" reminder is not approval.
   Then `main` is fast-forwarded to `claude-work` (no pull requests, never a
@@ -3281,6 +3283,31 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - After anything changes them: `tests/faceDetails.test.ts`, `tests/headPanelDetails.test.ts`, `tests/faceRig.test.ts`,
   `tests/maleHead.test.ts`, `tests/faceShapes.test.ts`, `tests/headLook.test.ts`; then the room: a Mary look on her and a John
   look on him from the front, three-quarter and close on an eye, her shoulders under a top.
+
+## The bake room and the work preview
+
+- **HIS DEVICE RUNS THE ROOM'S CHECKS** (Joshua, 2026-12-02: "Add a test bake room, you do your work and I open the
+  ?=bakeroom… view it a lot faster, share issues… comment issues in the file I share back with you… maybe the export
+  could take a snapshot, comment and place in a ZIP?"; "Yeah, go ahead and set it up… and share the link"). A frame of
+  her is 9 to 14 s on the build machine and a fraction of one on his phone or laptop. `?bakeroom` (`bakeRoom.ts`, mounted
+  by `main.ts`) puts a BAKE ROOM panel over the room, which hands it the probe's hooks (`__sarahLabCloth`, and nothing
+  else of a probe's): GAME FILES (9K or 20K: worn, EXPORT DRESSED, every file read back, the files drawn beside her, two
+  pictures), WALK + SWING (her walk, the files following her live and their cloth swinging, `gameFilesLive`; frames a
+  second; five pictures), POSES (each `pose:` clip of the body's file played against her in the pose, a picture each),
+  OPENING (bare: exported again, her opening's shapes read back at 12, 25, 50 and 100%; her outfit put back), SNAPSHOT,
+  FILES LIVE, HIDE FILES, STOP. He taps a picture to pin a numbered note. SAVE REPORT / SHARE REPORT hands back
+  `bake-report-<time>.zip` (`bakeReport.ts`, `ccbs-bake-report` v1): `report.json` (the build and its address, his device
+  and GPU, each check's steps and how long each took, what each read, his notes, the page's errors), `snapshots/NN-*.jpg`
+  with his pins drawn, and `files/` the exported game files if he ticks it. READ IT FIRST FOR THE TIMINGS: they are a real
+  device's, where these notes say NOT MEASURED.
+- **THE WORK PREVIEW** (`.github/workflows/deploy.yml`): whenever the site is published -- a push to `main`, or the
+  workflow run by hand on `main` (`gh workflow run deploy.yml --ref main`; a run by hand skips the tests, `main` having
+  been tested on its push) -- `claude-work` as it stands is built with `CCBS_PREVIEW=1` into the site's `/work/`:
+  capflyingfun.github.io/Custom-Character-Builder-System/work/?bakeroom. Its build registers no worker (`main.ts`: the
+  site's own, one folder up, keeps the site, and a second would share its cache store) and its title says WORK PREVIEW.
+  A run by hand is a deploy: his rule of a deploy done and 5 minutes between pushes holds for it.
+- After anything changes them: `tests/bakeReport.test.ts`; then the room at `?bakeroom` (`QUERY='?bakeroom'` for
+  `scripts/room/room.mjs`): a check run by its button, a picture pinned, SAVE REPORT unzipped.
 
 ## Verification
 
