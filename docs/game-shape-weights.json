@@ -1,0 +1,1229 @@
+{
+ "format": "ccbs-game-shape-weights",
+ "version": 1,
+ "curve": "hybrid",
+ "note": "Her game skin's morph weights by name at each belly percent (0..200), her default body controls, standing; a name not listed at a percent is 0. Made by scripts/gameSkin/shapeTable.mts from src/sarahlab/gameSkin/gameShapes.ts. Between two percents, mix linearly.",
+ "weights": {
+  "0": {
+   "belly": 1
+  },
+  "1": {
+   "belly25": 0.13574,
+   "belly": 0.86426,
+   "bellyUpper": 0.00136,
+   "breastGrow": 0.00635
+  },
+  "2": {
+   "belly25": 0.27037,
+   "belly": 0.72963,
+   "bellyUpper": 0.0027,
+   "breastGrow": 0.01269
+  },
+  "3": {
+   "belly25": 0.40409,
+   "belly": 0.59591,
+   "bellyUpper": 0.00404,
+   "breastGrow": 0.01902
+  },
+  "4": {
+   "belly25": 0.53708,
+   "belly": 0.46292,
+   "bellyUpper": 0.00537,
+   "breastGrow": 0.02533
+  },
+  "5": {
+   "belly25": 0.66952,
+   "belly": 0.33048,
+   "bellyUpper": 0.0067,
+   "breastGrow": 0.03163
+  },
+  "6": {
+   "belly25": 0.80162,
+   "belly": 0.19838,
+   "bellyUpper": 0.00802,
+   "breastGrow": 0.03792
+  },
+  "7": {
+   "belly25": 0.93355,
+   "belly": 0.06645,
+   "bellyUpper": 0.00934,
+   "breastGrow": 0.04419
+  },
+  "8": {
+   "belly30": 0.05478,
+   "belly25": 0.94522,
+   "bellyUpper": 0.01175,
+   "breastGrow": 0.05046
+  },
+  "9": {
+   "belly30": 0.1653,
+   "belly25": 0.8347,
+   "bellyUpper": 0.01529,
+   "breastGrow": 0.05671
+  },
+  "10": {
+   "belly30": 0.27615,
+   "belly25": 0.72385,
+   "bellyUpper": 0.01884,
+   "breastGrow": 0.06295
+  },
+  "11": {
+   "belly30": 0.3875,
+   "belly25": 0.6125,
+   "bellyUpper": 0.0224,
+   "breastGrow": 0.06918
+  },
+  "12": {
+   "belly30": 0.4995,
+   "belly25": 0.5005,
+   "bellyUpper": 0.02598,
+   "breastGrow": 0.07539
+  },
+  "13": {
+   "belly30": 0.6123,
+   "belly25": 0.3877,
+   "bellyUpper": 0.02959,
+   "breastGrow": 0.0816
+  },
+  "14": {
+   "belly30": 0.72606,
+   "belly25": 0.27394,
+   "bellyUpper": 0.03323,
+   "breastGrow": 0.08779
+  },
+  "15": {
+   "belly30": 0.84095,
+   "belly25": 0.15905,
+   "bellyUpper": 0.03691,
+   "breastGrow": 0.09397
+  },
+  "16": {
+   "belly30": 0.95711,
+   "belly25": 0.04289,
+   "bellyUpper": 0.04063,
+   "breastGrow": 0.10013
+  },
+  "17": {
+   "belly50": 0.01865,
+   "belly30": 0.98135,
+   "bellyUpper": 0.04437,
+   "breastGrow": 0.10629
+  },
+  "18": {
+   "belly50": 0.04841,
+   "belly30": 0.95159,
+   "bellyUpper": 0.04815,
+   "breastGrow": 0.11243
+  },
+  "19": {
+   "belly50": 0.07861,
+   "belly30": 0.92139,
+   "bellyUpper": 0.05198,
+   "breastGrow": 0.11857
+  },
+  "20": {
+   "belly50": 0.10928,
+   "belly30": 0.89072,
+   "bellyUpper": 0.05588,
+   "breastGrow": 0.12469
+  },
+  "21": {
+   "belly50": 0.14047,
+   "belly30": 0.85953,
+   "bellyUpper": 0.05984,
+   "breastGrow": 0.1308
+  },
+  "22": {
+   "belly50": 0.17221,
+   "belly30": 0.82779,
+   "bellyUpper": 0.06387,
+   "breastGrow": 0.1369
+  },
+  "23": {
+   "belly50": 0.20454,
+   "belly30": 0.79546,
+   "bellyUpper": 0.06798,
+   "breastGrow": 0.14298
+  },
+  "24": {
+   "belly50": 0.23751,
+   "belly30": 0.76249,
+   "bellyUpper": 0.07216,
+   "breastGrow": 0.14906
+  },
+  "25": {
+   "belly50": 0.27115,
+   "belly30": 0.72885,
+   "bellyUpper": 0.07644,
+   "breastGrow": 0.15512
+  },
+  "26": {
+   "belly50": 0.31108,
+   "belly30": 0.68892,
+   "bellyUpper": 0.08151,
+   "breastGrow": 0.16117
+  },
+  "27": {
+   "belly50": 0.36024,
+   "belly30": 0.63976,
+   "bellyUpper": 0.08775,
+   "breastGrow": 0.16722
+  },
+  "28": {
+   "belly50": 0.41468,
+   "belly30": 0.58532,
+   "bellyUpper": 0.09466,
+   "breastGrow": 0.17325
+  },
+  "29": {
+   "belly50": 0.47046,
+   "belly30": 0.52954,
+   "bellyUpper": 0.10175,
+   "breastGrow": 0.17927
+  },
+  "30": {
+   "belly50": 0.52362,
+   "belly30": 0.47638,
+   "bellyUpper": 0.1085,
+   "breastGrow": 0.18527
+  },
+  "31": {
+   "belly50": 0.57401,
+   "belly30": 0.42599,
+   "bellyUpper": 0.1149,
+   "breastGrow": 0.19127
+  },
+  "32": {
+   "belly50": 0.62414,
+   "belly30": 0.37586,
+   "bellyUpper": 0.12127,
+   "breastGrow": 0.19726
+  },
+  "33": {
+   "belly50": 0.67406,
+   "belly30": 0.32594,
+   "bellyUpper": 0.12761,
+   "breastGrow": 0.20323
+  },
+  "34": {
+   "belly50": 0.7238,
+   "belly30": 0.2762,
+   "bellyUpper": 0.13392,
+   "breastGrow": 0.2092
+  },
+  "35": {
+   "belly50": 0.77342,
+   "belly30": 0.22658,
+   "bellyUpper": 0.14022,
+   "breastGrow": 0.21515
+  },
+  "36": {
+   "belly50": 0.82296,
+   "belly30": 0.17704,
+   "bellyUpper": 0.14652,
+   "breastGrow": 0.22109
+  },
+  "37": {
+   "belly50": 0.87247,
+   "belly30": 0.12753,
+   "bellyUpper": 0.1528,
+   "breastGrow": 0.22702
+  },
+  "38": {
+   "belly50": 0.92198,
+   "belly30": 0.07802,
+   "bellyUpper": 0.15909,
+   "breastGrow": 0.23295
+  },
+  "39": {
+   "belly50": 0.97155,
+   "belly30": 0.02845,
+   "bellyUpper": 0.16539,
+   "breastGrow": 0.23886
+  },
+  "40": {
+   "belly60": 0.03386,
+   "belly50": 0.96614,
+   "bellyUpper": 0.17364,
+   "breastGrow": 0.24476
+  },
+  "41": {
+   "belly60": 0.11338,
+   "belly50": 0.88662,
+   "bellyUpper": 0.18453,
+   "breastGrow": 0.25065
+  },
+  "42": {
+   "belly60": 0.19319,
+   "belly50": 0.80681,
+   "bellyUpper": 0.19547,
+   "breastGrow": 0.25653
+  },
+  "43": {
+   "belly60": 0.27338,
+   "belly50": 0.72662,
+   "bellyUpper": 0.20645,
+   "breastGrow": 0.26239
+  },
+  "44": {
+   "belly60": 0.35401,
+   "belly50": 0.64599,
+   "bellyUpper": 0.2175,
+   "breastGrow": 0.26825
+  },
+  "45": {
+   "belly60": 0.43515,
+   "belly50": 0.56485,
+   "bellyUpper": 0.22862,
+   "breastGrow": 0.2741
+  },
+  "46": {
+   "belly60": 0.51688,
+   "belly50": 0.48312,
+   "bellyUpper": 0.23981,
+   "breastGrow": 0.27994
+  },
+  "47": {
+   "belly60": 0.59927,
+   "belly50": 0.40073,
+   "bellyUpper": 0.2511,
+   "breastGrow": 0.28577
+  },
+  "48": {
+   "belly60": 0.68239,
+   "belly50": 0.31761,
+   "bellyUpper": 0.26249,
+   "breastGrow": 0.29158
+  },
+  "49": {
+   "belly60": 0.76631,
+   "belly50": 0.23369,
+   "bellyUpper": 0.27398,
+   "breastGrow": 0.29739
+  },
+  "50": {
+   "belly60": 0.8511,
+   "belly50": 0.1489,
+   "bellyUpper": 0.2856,
+   "breastGrow": 0.30319
+  },
+  "51": {
+   "belly60": 0.93728,
+   "belly50": 0.06272,
+   "bellyUpper": 0.29741,
+   "breastGrow": 0.30897
+  },
+  "52": {
+   "belly75": 0.01673,
+   "belly60": 0.98327,
+   "bellyUpper": 0.30946,
+   "breastGrow": 0.31475
+  },
+  "53": {
+   "belly75": 0.07616,
+   "belly60": 0.92384,
+   "bellyUpper": 0.32176,
+   "breastGrow": 0.32052
+  },
+  "54": {
+   "belly75": 0.13627,
+   "belly60": 0.86373,
+   "bellyUpper": 0.33421,
+   "breastGrow": 0.32627
+  },
+  "55": {
+   "belly75": 0.19687,
+   "belly60": 0.80313,
+   "bellyUpper": 0.34675,
+   "breastGrow": 0.33202
+  },
+  "56": {
+   "belly75": 0.25776,
+   "belly60": 0.74224,
+   "bellyUpper": 0.35936,
+   "breastGrow": 0.33776
+  },
+  "57": {
+   "belly75": 0.31872,
+   "belly60": 0.68128,
+   "bellyUpper": 0.37198,
+   "breastGrow": 0.34349
+  },
+  "58": {
+   "belly75": 0.37957,
+   "belly60": 0.62043,
+   "bellyUpper": 0.38457,
+   "breastGrow": 0.3492
+  },
+  "59": {
+   "belly75": 0.44008,
+   "belly60": 0.55992,
+   "bellyUpper": 0.3971,
+   "breastGrow": 0.35491
+  },
+  "60": {
+   "belly75": 0.50007,
+   "belly60": 0.49993,
+   "bellyUpper": 0.40951,
+   "breastGrow": 0.36061
+  },
+  "61": {
+   "belly75": 0.55954,
+   "belly60": 0.44046,
+   "bellyUpper": 0.42183,
+   "breastGrow": 0.3663
+  },
+  "62": {
+   "belly75": 0.61869,
+   "belly60": 0.38131,
+   "bellyUpper": 0.43407,
+   "breastGrow": 0.37198
+  },
+  "63": {
+   "belly75": 0.67759,
+   "belly60": 0.32241,
+   "bellyUpper": 0.44626,
+   "breastGrow": 0.37765
+  },
+  "64": {
+   "belly75": 0.73629,
+   "belly60": 0.26371,
+   "bellyUpper": 0.45841,
+   "breastGrow": 0.38331
+  },
+  "65": {
+   "belly75": 0.79485,
+   "belly60": 0.20515,
+   "bellyUpper": 0.47053,
+   "breastGrow": 0.38896
+  },
+  "66": {
+   "belly75": 0.85333,
+   "belly60": 0.14667,
+   "bellyUpper": 0.48264,
+   "breastGrow": 0.3946
+  },
+  "67": {
+   "belly75": 0.9118,
+   "belly60": 0.0882,
+   "bellyUpper": 0.49474,
+   "breastGrow": 0.40023
+  },
+  "68": {
+   "belly75": 0.97032,
+   "belly60": 0.02968,
+   "bellyUpper": 0.50686,
+   "breastGrow": 0.40585
+  },
+  "69": {
+   "belly75": 0.98516,
+   "bellyUpper": 0.52022,
+   "breastGrow": 0.41146
+  },
+  "70": {
+   "belly75": 0.95502,
+   "bellyUpper": 0.5349,
+   "breastGrow": 0.41707
+  },
+  "71": {
+   "belly75": 0.92477,
+   "bellyUpper": 0.54964,
+   "breastGrow": 0.42266
+  },
+  "72": {
+   "belly75": 0.89436,
+   "bellyUpper": 0.56445,
+   "breastGrow": 0.42825
+  },
+  "73": {
+   "belly75": 0.86378,
+   "bellyUpper": 0.57934,
+   "breastGrow": 0.43382
+  },
+  "74": {
+   "belly75": 0.83298,
+   "bellyUpper": 0.59434,
+   "breastGrow": 0.43939
+  },
+  "75": {
+   "belly75": 0.80194,
+   "bellyUpper": 0.60945,
+   "breastGrow": 0.44495
+  },
+  "76": {
+   "belly75": 0.77043,
+   "bellyUpper": 0.6248,
+   "breastGrow": 0.45049
+  },
+  "77": {
+   "belly75": 0.73827,
+   "bellyUpper": 0.64046,
+   "breastGrow": 0.45603
+  },
+  "78": {
+   "belly75": 0.70555,
+   "bellyUpper": 0.6564,
+   "breastGrow": 0.46156
+  },
+  "79": {
+   "belly75": 0.67234,
+   "bellyUpper": 0.67257,
+   "breastGrow": 0.46709
+  },
+  "80": {
+   "belly75": 0.63873,
+   "bellyUpper": 0.68894,
+   "breastGrow": 0.4726
+  },
+  "81": {
+   "belly75": 0.60478,
+   "bellyUpper": 0.70547,
+   "breastGrow": 0.4781
+  },
+  "82": {
+   "belly75": 0.57059,
+   "bellyUpper": 0.72213,
+   "breastGrow": 0.4836
+  },
+  "83": {
+   "belly75": 0.53621,
+   "bellyUpper": 0.73887,
+   "breastGrow": 0.48908
+  },
+  "84": {
+   "belly75": 0.50174,
+   "bellyUpper": 0.75565,
+   "breastGrow": 0.49456
+  },
+  "85": {
+   "belly75": 0.46724,
+   "bellyUpper": 0.77245,
+   "breastGrow": 0.50003
+  },
+  "86": {
+   "belly75": 0.4328,
+   "bellyUpper": 0.78922,
+   "breastGrow": 0.50549
+  },
+  "87": {
+   "belly75": 0.3985,
+   "bellyUpper": 0.80593,
+   "breastGrow": 0.51094
+  },
+  "88": {
+   "belly75": 0.36441,
+   "bellyUpper": 0.82253,
+   "breastGrow": 0.51638
+  },
+  "89": {
+   "belly75": 0.3306,
+   "bellyUpper": 0.839,
+   "breastGrow": 0.52182
+  },
+  "90": {
+   "belly75": 0.29717,
+   "bellyUpper": 0.85528,
+   "breastGrow": 0.52724
+  },
+  "91": {
+   "belly75": 0.26417,
+   "bellyUpper": 0.87135,
+   "breastGrow": 0.53266
+  },
+  "92": {
+   "belly75": 0.2317,
+   "bellyUpper": 0.88716,
+   "breastGrow": 0.53807
+  },
+  "93": {
+   "belly75": 0.19983,
+   "bellyUpper": 0.90268,
+   "breastGrow": 0.54347
+  },
+  "94": {
+   "belly75": 0.16863,
+   "bellyUpper": 0.91788,
+   "breastGrow": 0.54886
+  },
+  "95": {
+   "belly75": 0.13819,
+   "bellyUpper": 0.9327,
+   "breastGrow": 0.55424
+  },
+  "96": {
+   "belly75": 0.10858,
+   "bellyUpper": 0.94712,
+   "breastGrow": 0.55961
+  },
+  "97": {
+   "belly75": 0.07988,
+   "bellyUpper": 0.9611,
+   "breastGrow": 0.56498
+  },
+  "98": {
+   "belly75": 0.05216,
+   "bellyUpper": 0.9746,
+   "breastGrow": 0.57034
+  },
+  "99": {
+   "belly75": 0.02551,
+   "bellyUpper": 0.98758,
+   "breastGrow": 0.57569
+  },
+  "100": {
+   "bellyUpper": 1,
+   "breastGrow": 0.58103
+  },
+  "101": {
+   "belly150": 0.02561,
+   "bellyUpper": 1.0082,
+   "breastGrow": 0.58548,
+   "bellyTilt": 0.01
+  },
+  "102": {
+   "belly150": 0.05083,
+   "bellyUpper": 1.01627,
+   "breastGrow": 0.58991,
+   "bellyTilt": 0.02
+  },
+  "103": {
+   "belly150": 0.07567,
+   "bellyUpper": 1.02421,
+   "breastGrow": 0.59435,
+   "bellyTilt": 0.03
+  },
+  "104": {
+   "belly150": 0.10014,
+   "bellyUpper": 1.03205,
+   "breastGrow": 0.59878,
+   "bellyTilt": 0.04
+  },
+  "105": {
+   "belly150": 0.12425,
+   "bellyUpper": 1.03976,
+   "breastGrow": 0.6032,
+   "bellyTilt": 0.05
+  },
+  "106": {
+   "belly150": 0.14802,
+   "bellyUpper": 1.04737,
+   "breastGrow": 0.60761,
+   "bellyTilt": 0.06
+  },
+  "107": {
+   "belly150": 0.17145,
+   "bellyUpper": 1.05487,
+   "breastGrow": 0.61203,
+   "bellyTilt": 0.07
+  },
+  "108": {
+   "belly150": 0.19456,
+   "bellyUpper": 1.06226,
+   "breastGrow": 0.61643,
+   "bellyTilt": 0.08
+  },
+  "109": {
+   "belly150": 0.21736,
+   "bellyUpper": 1.06955,
+   "breastGrow": 0.62083,
+   "bellyTilt": 0.09
+  },
+  "110": {
+   "belly150": 0.23985,
+   "bellyUpper": 1.07675,
+   "breastGrow": 0.62523,
+   "bellyTilt": 0.1
+  },
+  "111": {
+   "belly150": 0.26205,
+   "bellyUpper": 1.08386,
+   "breastGrow": 0.62961,
+   "bellyTilt": 0.11
+  },
+  "112": {
+   "belly150": 0.28397,
+   "bellyUpper": 1.09087,
+   "breastGrow": 0.634,
+   "bellyTilt": 0.12
+  },
+  "113": {
+   "belly150": 0.30563,
+   "bellyUpper": 1.0978,
+   "breastGrow": 0.63838,
+   "bellyTilt": 0.13
+  },
+  "114": {
+   "belly150": 0.32702,
+   "bellyUpper": 1.10465,
+   "breastGrow": 0.64275,
+   "bellyTilt": 0.14
+  },
+  "115": {
+   "belly150": 0.34817,
+   "bellyUpper": 1.11141,
+   "breastGrow": 0.64712,
+   "bellyTilt": 0.15
+  },
+  "116": {
+   "belly150": 0.36908,
+   "bellyUpper": 1.11811,
+   "breastGrow": 0.65148,
+   "bellyTilt": 0.16
+  },
+  "117": {
+   "belly150": 0.38977,
+   "bellyUpper": 1.12473,
+   "breastGrow": 0.65583,
+   "bellyTilt": 0.17
+  },
+  "118": {
+   "belly150": 0.41025,
+   "bellyUpper": 1.13128,
+   "breastGrow": 0.66018,
+   "bellyTilt": 0.18
+  },
+  "119": {
+   "belly150": 0.43053,
+   "bellyUpper": 1.13777,
+   "breastGrow": 0.66453,
+   "bellyTilt": 0.19
+  },
+  "120": {
+   "belly150": 0.45061,
+   "bellyUpper": 1.1442,
+   "breastGrow": 0.66887,
+   "bellyTilt": 0.2
+  },
+  "121": {
+   "belly150": 0.47052,
+   "bellyUpper": 1.15056,
+   "breastGrow": 0.6732,
+   "bellyTilt": 0.21
+  },
+  "122": {
+   "belly150": 0.49025,
+   "bellyUpper": 1.15688,
+   "breastGrow": 0.67753,
+   "bellyTilt": 0.22
+  },
+  "123": {
+   "belly150": 0.50983,
+   "bellyUpper": 1.16315,
+   "breastGrow": 0.68186,
+   "bellyTilt": 0.23
+  },
+  "124": {
+   "belly150": 0.52926,
+   "bellyUpper": 1.16936,
+   "breastGrow": 0.68618,
+   "bellyTilt": 0.24
+  },
+  "125": {
+   "belly150": 0.54856,
+   "bellyUpper": 1.17554,
+   "breastGrow": 0.69049,
+   "bellyTilt": 0.25
+  },
+  "126": {
+   "belly150": 0.56773,
+   "bellyUpper": 1.18167,
+   "breastGrow": 0.6948,
+   "bellyTilt": 0.26
+  },
+  "127": {
+   "belly150": 0.58679,
+   "bellyUpper": 1.18777,
+   "breastGrow": 0.6991,
+   "bellyTilt": 0.27
+  },
+  "128": {
+   "belly150": 0.60575,
+   "bellyUpper": 1.19384,
+   "breastGrow": 0.7034,
+   "bellyTilt": 0.28
+  },
+  "129": {
+   "belly150": 0.62462,
+   "bellyUpper": 1.19988,
+   "breastGrow": 0.70769,
+   "bellyTilt": 0.29
+  },
+  "130": {
+   "belly150": 0.6434,
+   "bellyUpper": 1.20589,
+   "breastGrow": 0.71198,
+   "bellyTilt": 0.3
+  },
+  "131": {
+   "belly150": 0.66212,
+   "bellyUpper": 1.21188,
+   "breastGrow": 0.71626,
+   "bellyTilt": 0.31
+  },
+  "132": {
+   "belly150": 0.68078,
+   "bellyUpper": 1.21785,
+   "breastGrow": 0.72054,
+   "bellyTilt": 0.32
+  },
+  "133": {
+   "belly150": 0.6994,
+   "bellyUpper": 1.22381,
+   "breastGrow": 0.72481,
+   "bellyTilt": 0.33
+  },
+  "134": {
+   "belly150": 0.71798,
+   "bellyUpper": 1.22975,
+   "breastGrow": 0.72907,
+   "bellyTilt": 0.34
+  },
+  "135": {
+   "belly150": 0.73654,
+   "bellyUpper": 1.23569,
+   "breastGrow": 0.73333,
+   "bellyTilt": 0.35
+  },
+  "136": {
+   "belly150": 0.75508,
+   "bellyUpper": 1.24163,
+   "breastGrow": 0.73759,
+   "bellyTilt": 0.36
+  },
+  "137": {
+   "belly150": 0.77362,
+   "bellyUpper": 1.24756,
+   "breastGrow": 0.74184,
+   "bellyTilt": 0.37
+  },
+  "138": {
+   "belly150": 0.79217,
+   "bellyUpper": 1.25349,
+   "breastGrow": 0.74609,
+   "bellyTilt": 0.38
+  },
+  "139": {
+   "belly150": 0.81074,
+   "bellyUpper": 1.25944,
+   "breastGrow": 0.75033,
+   "bellyTilt": 0.39
+  },
+  "140": {
+   "belly150": 0.82934,
+   "bellyUpper": 1.26539,
+   "breastGrow": 0.75456,
+   "bellyTilt": 0.4
+  },
+  "141": {
+   "belly150": 0.84799,
+   "bellyUpper": 1.27136,
+   "breastGrow": 0.7588,
+   "bellyTilt": 0.41
+  },
+  "142": {
+   "belly150": 0.86669,
+   "bellyUpper": 1.27734,
+   "breastGrow": 0.76302,
+   "bellyTilt": 0.42
+  },
+  "143": {
+   "belly150": 0.88545,
+   "bellyUpper": 1.28334,
+   "breastGrow": 0.76724,
+   "bellyTilt": 0.43
+  },
+  "144": {
+   "belly150": 0.90429,
+   "bellyUpper": 1.28937,
+   "breastGrow": 0.77146,
+   "bellyTilt": 0.44
+  },
+  "145": {
+   "belly150": 0.92322,
+   "bellyUpper": 1.29543,
+   "breastGrow": 0.77567,
+   "bellyTilt": 0.45
+  },
+  "146": {
+   "belly150": 0.94224,
+   "bellyUpper": 1.30152,
+   "breastGrow": 0.77988,
+   "bellyTilt": 0.46
+  },
+  "147": {
+   "belly150": 0.96137,
+   "bellyUpper": 1.30764,
+   "breastGrow": 0.78408,
+   "bellyTilt": 0.47
+  },
+  "148": {
+   "belly150": 0.98063,
+   "bellyUpper": 1.3138,
+   "breastGrow": 0.78827,
+   "bellyTilt": 0.48
+  },
+  "149": {
+   "belly200": 0.00002,
+   "belly150": 0.99998,
+   "bellyUpper": 1.32001,
+   "breastGrow": 0.79246,
+   "bellyTilt": 0.49
+  },
+  "150": {
+   "belly200": 0.01955,
+   "belly150": 0.98045,
+   "bellyUpper": 1.32643,
+   "breastGrow": 0.79665,
+   "bellyTilt": 0.5
+  },
+  "151": {
+   "belly200": 0.03915,
+   "belly150": 0.96085,
+   "bellyUpper": 1.33288,
+   "breastGrow": 0.80083,
+   "bellyTilt": 0.51
+  },
+  "152": {
+   "belly200": 0.05874,
+   "belly150": 0.94126,
+   "bellyUpper": 1.33933,
+   "breastGrow": 0.80501,
+   "bellyTilt": 0.52
+  },
+  "153": {
+   "belly200": 0.07832,
+   "belly150": 0.92168,
+   "bellyUpper": 1.34577,
+   "breastGrow": 0.80918,
+   "bellyTilt": 0.53
+  },
+  "154": {
+   "belly200": 0.09788,
+   "belly150": 0.90212,
+   "bellyUpper": 1.3522,
+   "breastGrow": 0.81335,
+   "bellyTilt": 0.54
+  },
+  "155": {
+   "belly200": 0.11743,
+   "belly150": 0.88257,
+   "bellyUpper": 1.35863,
+   "breastGrow": 0.81751,
+   "bellyTilt": 0.55
+  },
+  "156": {
+   "belly200": 0.13696,
+   "belly150": 0.86304,
+   "bellyUpper": 1.36506,
+   "breastGrow": 0.82166,
+   "bellyTilt": 0.56
+  },
+  "157": {
+   "belly200": 0.15649,
+   "belly150": 0.84351,
+   "bellyUpper": 1.37149,
+   "breastGrow": 0.82582,
+   "bellyTilt": 0.57
+  },
+  "158": {
+   "belly200": 0.17601,
+   "belly150": 0.82399,
+   "bellyUpper": 1.37791,
+   "breastGrow": 0.82996,
+   "bellyTilt": 0.58
+  },
+  "159": {
+   "belly200": 0.19552,
+   "belly150": 0.80448,
+   "bellyUpper": 1.38433,
+   "breastGrow": 0.83411,
+   "bellyTilt": 0.59
+  },
+  "160": {
+   "belly200": 0.21502,
+   "belly150": 0.78498,
+   "bellyUpper": 1.39074,
+   "breastGrow": 0.83824,
+   "bellyTilt": 0.6
+  },
+  "161": {
+   "belly200": 0.23452,
+   "belly150": 0.76548,
+   "bellyUpper": 1.39716,
+   "breastGrow": 0.84238,
+   "bellyTilt": 0.61
+  },
+  "162": {
+   "belly200": 0.25401,
+   "belly150": 0.74599,
+   "bellyUpper": 1.40357,
+   "breastGrow": 0.84651,
+   "bellyTilt": 0.62
+  },
+  "163": {
+   "belly200": 0.2735,
+   "belly150": 0.7265,
+   "bellyUpper": 1.40998,
+   "breastGrow": 0.85063,
+   "bellyTilt": 0.63
+  },
+  "164": {
+   "belly200": 0.29298,
+   "belly150": 0.70702,
+   "bellyUpper": 1.41639,
+   "breastGrow": 0.85475,
+   "bellyTilt": 0.64
+  },
+  "165": {
+   "belly200": 0.31246,
+   "belly150": 0.68754,
+   "bellyUpper": 1.4228,
+   "breastGrow": 0.85886,
+   "bellyTilt": 0.65
+  },
+  "166": {
+   "belly200": 0.33194,
+   "belly150": 0.66806,
+   "bellyUpper": 1.42921,
+   "breastGrow": 0.86297,
+   "bellyTilt": 0.66
+  },
+  "167": {
+   "belly200": 0.35142,
+   "belly150": 0.64858,
+   "bellyUpper": 1.43562,
+   "breastGrow": 0.86708,
+   "bellyTilt": 0.67
+  },
+  "168": {
+   "belly200": 0.3709,
+   "belly150": 0.6291,
+   "bellyUpper": 1.44203,
+   "breastGrow": 0.87118,
+   "bellyTilt": 0.68
+  },
+  "169": {
+   "belly200": 0.39038,
+   "belly150": 0.60962,
+   "bellyUpper": 1.44843,
+   "breastGrow": 0.87527,
+   "bellyTilt": 0.69
+  },
+  "170": {
+   "belly200": 0.40986,
+   "belly150": 0.59014,
+   "bellyUpper": 1.45484,
+   "breastGrow": 0.87936,
+   "bellyTilt": 0.7
+  },
+  "171": {
+   "belly200": 0.42934,
+   "belly150": 0.57066,
+   "bellyUpper": 1.46125,
+   "breastGrow": 0.88345,
+   "bellyTilt": 0.71
+  },
+  "172": {
+   "belly200": 0.44883,
+   "belly150": 0.55117,
+   "bellyUpper": 1.46767,
+   "breastGrow": 0.88753,
+   "bellyTilt": 0.72
+  },
+  "173": {
+   "belly200": 0.46833,
+   "belly150": 0.53167,
+   "bellyUpper": 1.47408,
+   "breastGrow": 0.89161,
+   "bellyTilt": 0.73
+  },
+  "174": {
+   "belly200": 0.48783,
+   "belly150": 0.51217,
+   "bellyUpper": 1.48049,
+   "breastGrow": 0.89568,
+   "bellyTilt": 0.74
+  },
+  "175": {
+   "belly200": 0.50733,
+   "belly150": 0.49267,
+   "bellyUpper": 1.48691,
+   "breastGrow": 0.89975,
+   "bellyTilt": 0.75
+  },
+  "176": {
+   "belly200": 0.52685,
+   "belly150": 0.47315,
+   "bellyUpper": 1.49333,
+   "breastGrow": 0.90381,
+   "bellyTilt": 0.76
+  },
+  "177": {
+   "belly200": 0.54637,
+   "belly150": 0.45363,
+   "bellyUpper": 1.49976,
+   "breastGrow": 0.90787,
+   "bellyTilt": 0.77
+  },
+  "178": {
+   "belly200": 0.5659,
+   "belly150": 0.4341,
+   "bellyUpper": 1.50618,
+   "breastGrow": 0.91193,
+   "bellyTilt": 0.78
+  },
+  "179": {
+   "belly200": 0.58545,
+   "belly150": 0.41455,
+   "bellyUpper": 1.51261,
+   "breastGrow": 0.91598,
+   "bellyTilt": 0.79
+  },
+  "180": {
+   "belly200": 0.605,
+   "belly150": 0.395,
+   "bellyUpper": 1.51905,
+   "breastGrow": 0.92002,
+   "bellyTilt": 0.8
+  },
+  "181": {
+   "belly200": 0.62457,
+   "belly150": 0.37543,
+   "bellyUpper": 1.52548,
+   "breastGrow": 0.92406,
+   "bellyTilt": 0.81
+  },
+  "182": {
+   "belly200": 0.64415,
+   "belly150": 0.35585,
+   "bellyUpper": 1.53193,
+   "breastGrow": 0.9281,
+   "bellyTilt": 0.82
+  },
+  "183": {
+   "belly200": 0.66375,
+   "belly150": 0.33625,
+   "bellyUpper": 1.53837,
+   "breastGrow": 0.93213,
+   "bellyTilt": 0.83
+  },
+  "184": {
+   "belly200": 0.68336,
+   "belly150": 0.31664,
+   "bellyUpper": 1.54482,
+   "breastGrow": 0.93616,
+   "bellyTilt": 0.84
+  },
+  "185": {
+   "belly200": 0.70298,
+   "belly150": 0.29702,
+   "bellyUpper": 1.55128,
+   "breastGrow": 0.94018,
+   "bellyTilt": 0.85
+  },
+  "186": {
+   "belly200": 0.72263,
+   "belly150": 0.27737,
+   "bellyUpper": 1.55774,
+   "breastGrow": 0.9442,
+   "bellyTilt": 0.86
+  },
+  "187": {
+   "belly200": 0.74229,
+   "belly150": 0.25771,
+   "bellyUpper": 1.56421,
+   "breastGrow": 0.94821,
+   "bellyTilt": 0.87
+  },
+  "188": {
+   "belly200": 0.76197,
+   "belly150": 0.23803,
+   "bellyUpper": 1.57069,
+   "breastGrow": 0.95222,
+   "bellyTilt": 0.88
+  },
+  "189": {
+   "belly200": 0.78168,
+   "belly150": 0.21832,
+   "bellyUpper": 1.57717,
+   "breastGrow": 0.95623,
+   "bellyTilt": 0.89
+  },
+  "190": {
+   "belly200": 0.8014,
+   "belly150": 0.1986,
+   "bellyUpper": 1.58366,
+   "breastGrow": 0.96023,
+   "bellyTilt": 0.9
+  },
+  "191": {
+   "belly200": 0.82114,
+   "belly150": 0.17886,
+   "bellyUpper": 1.59016,
+   "breastGrow": 0.96423,
+   "bellyTilt": 0.91
+  },
+  "192": {
+   "belly200": 0.84091,
+   "belly150": 0.15909,
+   "bellyUpper": 1.59666,
+   "breastGrow": 0.96822,
+   "bellyTilt": 0.92
+  },
+  "193": {
+   "belly200": 0.86071,
+   "belly150": 0.13929,
+   "bellyUpper": 1.60317,
+   "breastGrow": 0.97221,
+   "bellyTilt": 0.93
+  },
+  "194": {
+   "belly200": 0.88052,
+   "belly150": 0.11948,
+   "bellyUpper": 1.60969,
+   "breastGrow": 0.97619,
+   "bellyTilt": 0.94
+  },
+  "195": {
+   "belly200": 0.90037,
+   "belly150": 0.09963,
+   "bellyUpper": 1.61622,
+   "breastGrow": 0.98017,
+   "bellyTilt": 0.95
+  },
+  "196": {
+   "belly200": 0.92023,
+   "belly150": 0.07977,
+   "bellyUpper": 1.62276,
+   "breastGrow": 0.98414,
+   "bellyTilt": 0.96
+  },
+  "197": {
+   "belly200": 0.94013,
+   "belly150": 0.05987,
+   "bellyUpper": 1.6293,
+   "breastGrow": 0.98811,
+   "bellyTilt": 0.97
+  },
+  "198": {
+   "belly200": 0.96006,
+   "belly150": 0.03994,
+   "bellyUpper": 1.63586,
+   "breastGrow": 0.99208,
+   "bellyTilt": 0.98
+  },
+  "199": {
+   "belly200": 0.98001,
+   "belly150": 0.01999,
+   "bellyUpper": 1.64242,
+   "breastGrow": 0.99604,
+   "bellyTilt": 0.99
+  },
+  "200": {
+   "belly200": 1,
+   "bellyUpper": 1.649,
+   "breastGrow": 1,
+   "bellyTilt": 1
+  }
+ }
+}

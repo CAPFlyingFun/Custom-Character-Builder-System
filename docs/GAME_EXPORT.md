@@ -109,6 +109,43 @@ Load the .glb files and bind them to one skeleton (they share its bone names). N
 
 **Her shapes.** The game skin's morphs are named (`mesh.extras.targetNames`: `belly`, `belly200`, `breast100`, `navelOut`, `shape:bellyWidth`, … `shape:nipples`; his: `armRaiseL`, `armRaiseR`, `shape:belly`). The dressed file sets `mesh.weights` to her shapes as she was set, so it opens shaped. The bare files on the site (`models/game/*.glb`) have the same names with every weight 0.
 
+**Her shapes by her belly's size** (what the builder sets on her at each belly %, for a game that grows her belly; `src/sarahlab/gameSkin/gameShapes.ts`, `gameShapeWeights`). Her belly's keys are `belly` (her 0% shape -- the file's own shape is her 100%), `belly25`, `belly30`, `belly50`, `belly60`, `belly75`, `belly150` and `belly200`; the builder blends them along its default belly curve (HYBRID), which is not a straight crossfade between the two nearest keys (at 73%: `belly75` 0.864 and nothing else, the rest her 100% shape). With them:
+
+- `bellyUpper`: her upper belly, by its own table (0 at 0%, 1 at 100%, 1.649 at 200%);
+- her bust: `breastGrow` alone -- `breast0` and `breast100` stay 0 on her (the female body has `breastGrow`, so the builder grows her bust by it). Its weight is `(cbrt(V) − 1) / (cbrt(1.55) − 1)`, V her bust's volume against her 0% bust: `1 + 0.30·b` to 100% belly, `1.30 + 0.25·(b − 1)` past it (b = belly % / 100) -- 0 at 0%, 1 at 200%;
+- `bellyTilt`, her bump settling downward past 100%: `(belly % − 100) / 100` from 100% (20 degrees at 200%), 0 under it; her TILT control scales it (`tilt / 20`);
+- `bellyBob` and `bellySway` are her bump's spring (0 at rest: a game's own wobble); `navelIn`, `navelOut` and `navelFlat` stay 0 on the game skin (the builder lays her navel itself, and the game skin was laid over it); `bellyRefine` 0; `bellySeatV2` only seated (`s · smoothstep((b − 0.5) / 0.5)` to 100%, `s · b` past it, s how far into the sit, 0..1); `armRaiseL` / `armRaiseR` 0 (the builder's T-POSE arms slider alone).
+
+Every 10%, her default body controls, standing (every 1% is in `docs/game-shape-weights.json`; between two percents, mix linearly):
+
+| belly % | `belly` | `belly25` | `belly30` | `belly50` | `belly60` | `belly75` | `belly150` | `belly200` | `bellyUpper` | `breastGrow` | `bellyTilt` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 1.000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 | 0 | 0.724 | 0.276 | 0 | 0 | 0 | 0 | 0 | 0.019 | 0.063 | 0 |
+| 20 | 0 | 0 | 0.891 | 0.109 | 0 | 0 | 0 | 0 | 0.056 | 0.125 | 0 |
+| 30 | 0 | 0 | 0.476 | 0.524 | 0 | 0 | 0 | 0 | 0.108 | 0.185 | 0 |
+| 40 | 0 | 0 | 0 | 0.966 | 0.034 | 0 | 0 | 0 | 0.174 | 0.245 | 0 |
+| 50 | 0 | 0 | 0 | 0.149 | 0.851 | 0 | 0 | 0 | 0.286 | 0.303 | 0 |
+| 60 | 0 | 0 | 0 | 0 | 0.500 | 0.500 | 0 | 0 | 0.410 | 0.361 | 0 |
+| 70 | 0 | 0 | 0 | 0 | 0 | 0.955 | 0 | 0 | 0.535 | 0.417 | 0 |
+| 80 | 0 | 0 | 0 | 0 | 0 | 0.639 | 0 | 0 | 0.689 | 0.473 | 0 |
+| 90 | 0 | 0 | 0 | 0 | 0 | 0.297 | 0 | 0 | 0.855 | 0.527 | 0 |
+| 100 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1.000 | 0.581 | 0 |
+| 110 | 0 | 0 | 0 | 0 | 0 | 0 | 0.240 | 0 | 1.077 | 0.625 | 0.100 |
+| 120 | 0 | 0 | 0 | 0 | 0 | 0 | 0.451 | 0 | 1.144 | 0.669 | 0.200 |
+| 130 | 0 | 0 | 0 | 0 | 0 | 0 | 0.643 | 0 | 1.206 | 0.712 | 0.300 |
+| 140 | 0 | 0 | 0 | 0 | 0 | 0 | 0.829 | 0 | 1.265 | 0.755 | 0.400 |
+| 150 | 0 | 0 | 0 | 0 | 0 | 0 | 0.980 | 0.020 | 1.326 | 0.797 | 0.500 |
+| 160 | 0 | 0 | 0 | 0 | 0 | 0 | 0.785 | 0.215 | 1.391 | 0.838 | 0.600 |
+| 170 | 0 | 0 | 0 | 0 | 0 | 0 | 0.590 | 0.410 | 1.455 | 0.879 | 0.700 |
+| 180 | 0 | 0 | 0 | 0 | 0 | 0 | 0.395 | 0.605 | 1.519 | 0.920 | 0.800 |
+| 190 | 0 | 0 | 0 | 0 | 0 | 0 | 0.199 | 0.801 | 1.584 | 0.960 | 0.900 |
+| 200 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1.000 | 1.649 | 1.000 | 1.000 |
+
+**Her bust's SIZE (−100 to +100) and her other body controls.** SIZE moves V: +100 is 2.0× at every belly size, −100 is 0.5×, a straight line from what her belly gives either way. Then `units = (cbrt(V) − 1) / (cbrt(1.55) − 1)`: `breastGrow = min(1, units)` (below 0 for a bust smaller than her 0% one) and `shape:breastGrowMore = max(0, units − 1)`. Her bust's other controls are `shape:breast*` weights of their value over the field's step, times `cbrt(V)` (`shape:breastWidth` WIDTH/10, `shape:breastHeight` /10, `shape:breastDepth` /10, `shape:breastDroop` DROOP/5, `shape:breastUpper` /10, `shape:breastLower` /10; `shape:breastPosition` its centimetres; `shape:breastSpacingOut` / `In` its value either side of 0). Her belly's are times how big her bump is against 100% (`shape:bellyWidth` WIDTH/10, `shape:bellyDepth` DEPTH/10, `shape:bellyUpper` UPPER/10 by `bellyUpper`'s table, `shape:bellyLower` LOWER/10 by its own); HEIGHT is `shape:bellyHeightUp` or `Down` (and their `150` and `200` twins past 100%). `shape:nipples` is (NIPPLES − 100) / 100 over 100%. All of them are 0 at her default controls; `gameShapeWeights(belly, body)` gives every one.
+
+**`shape:asExported` when her belly moves.** It is exact at the belly size she was exported at. At a small belly most of it is the builder's 0% smoothing of her lower belly (up to 2.7 cm), which the builder fades as `1 − smoothstep(b / 2)` -- gone by 200%; the rest is smaller belly-keyed smoothings (her upper belly, sides, cleavage, groin), her build's field and BODY DETAIL under clothes, which do not follow her belly the same way. Until the 0% smoothing is a shape of its own, a game growing her belly from the exported size b0 to b can scale it by `(1 − smoothstep(b / 2)) / (1 − smoothstep(b0 / 2))` (exported at 0%: by `1 − smoothstep(b / 2)`): right for the big part of it.
+
 **Her face.** The game skins carry the builder's 22 face sliders as shapes of their own, `face:<slider>` (`face:faceWidth`, `face:jawWidth`, `face:noseLength`, … `face:eyeDepth`, `face:earSize`), each the slider's move at +1. A slider runs -1 to 1 and its shape is linear in it: set the weight to the slider's number, negative too (glTF allows any weight; an engine that clamps weights to 0..1 needs each split in two). The dressed file sets them to her face as she was set. They cost memory: in three.js a morph is a picture of the mesh's points, about 0.4 MB each on the 9K and 0.8 MB on the 20K, for each distinct geometry.
 
 **The tee's and the skirt's shapes.** Each carries her shapes by the same names (the ones that move it more than 0.1 mm: her face's do not), and opens with them set as she was. Hers are her belly's sizes, her bust and her arms raised (`belly` … `belly200`, `breast100`, `armRaiseL`, …). His are his belly (`shape:belly`, his belly's % / 100, up to 2) and his arms raised. Her body controls' shapes (`shape:bellyWidth` and the rest of `shape:*`) are not carried: set in a game, the clothes keep the shape they were exported in. A point lying on her moves as the spot of her skin it is bound to; one hanging off her (over 2 cm) as the skin behind it, the two mixed between. And at each of her belly's key sizes (`belly`, `belly25` … `belly200`, with her upper belly, bust and resting tilt as the builder sets them there), every point is kept at least 3 mm off the game skin it was exported with (or no nearer than it hung), its belly shapes moved to do it. Set the same weights on the game skin and on them, and they follow her belly and her bust together; a size between two keys is the two mixed, on both.
