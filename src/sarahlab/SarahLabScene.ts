@@ -2375,7 +2375,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * (`skinBehind`); the two mixed by how far it stands off its bound spot (`spotsMixed`), six of her points a point.
    * `world` and `normal` are the drawn points (world), `tri`/`bary` the binding a particle, `particleOf` each point's.
    */
-  function garmentSpots(her: THREE.SkinnedMesh, world: Float32Array, normal: Float32Array, tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>): { tri: Uint32Array; bary: Float32Array; particleOf: Uint32Array; weld: Uint32Array; said: string } {
+  function garmentSpots(her: THREE.SkinnedMesh, world: Float32Array, normal: Float32Array, tri: ArrayLike<number>, bary: ArrayLike<number>, particleOf: ArrayLike<number>): { tri: Uint32Array; bary: Float32Array; particleOf: Uint32Array; weld: Uint32Array; free: Float32Array; said: string } {
     const n = particleOf.length, count = her.geometry.getAttribute('position').count, at = new Float32Array(count * 3), v = new THREE.Vector3();
     her.updateMatrixWorld(true); her.skeleton.update();
     for (let i = 0; i < count; i++) { her.getVertexPosition(i, v).applyMatrix4(her.matrixWorld); at[i * 3] = v.x; at[i * 3 + 1] = v.y; at[i * 3 + 2] = v.z; }
@@ -2407,7 +2407,14 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const behind = skinBehind(gWorld, facing, at, skin, CLOTH_BEHIND.reachM * UNITS_PER_METRE);
     const mixed = spotsMixed(aTri, aBary, behind.tri, behind.bary, share);
     let loose = 0, found = 0; for (let g = 0; g < m; g++) { if (share[g] > 0) loose++; if (Number.isFinite(behind.dist[g]) && share[g] > 0) found++; }
-    return { tri: mixed.tri, bary: mixed.bary, particleOf: weld, weld, said: `${loose} of its ${m} particles off ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'him' : 'her'} by over ${CLOTH_BEHIND.nearM * 1000} mm, ${found} of them following the skin behind them` };
+    // how free of her each point hangs, for its swing in a game (`SWING_FREE`): the nearer of the spot it is bound to and the
+    // skin behind it
+    const fNear = SWING_FREE.nearM * UNITS_PER_METRE, fFar = SWING_FREE.farM * UNITS_PER_METRE, free = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const g = weld[i], d = Math.min(Math.hypot(off[g * 3], off[g * 3 + 1], off[g * 3 + 2]), Number.isFinite(behind.dist[g]) ? behind.dist[g] : Infinity);
+      const x = Math.min(1, Math.max(0, (d - fNear) / (fFar - fNear))); free[i] = x * x * (3 - 2 * x);
+    }
+    return { tri: mixed.tri, bary: mixed.bary, particleOf: weld, weld, free, said: `${loose} of its ${m} particles off ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'him' : 'her'} by over ${CLOTH_BEHIND.nearM * 1000} mm, ${found} of them following the skin behind them` };
   }
   /**
    * A GARMENT'S SHAPES KEPT OUT OF HER AT HER OTHER BELLY SIZES (`clothClear`, CLOTH_CLEAR; a fault found 2026-12-01: the
@@ -2692,7 +2699,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     if (names.length !== bones || off >= 0) throw new Error(`her skeleton's bones are not the file's joints (${bones} and ${names.length}; at ${off}: ${skel.bones[off]?.name} and ${names[off]})`);
     let bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv, joints, weights, index }, ibm, picture, { name: 'clothTee', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
     // its hem swinging in a game (`swingGarment`)
-    const swung = swingS ? swingGarment(bytes, 'tee', carried.base, joints, weights, null, ibm, swingS) : null;
+    const swung = swingS ? swingGarment(bytes, 'tee', carried.base, joints, weights, null, ibm, swingS, spots.free) : null;
     if (swung) bytes = swung.bytes;
     const said = `${swung ? `${swung.said}; ` : ''}${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}, ${carried.targets.length} of ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'his' : 'her'} shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(vertices) };
@@ -2863,6 +2870,15 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    */
   const SWING_LEGS = Object.freeze({ thigh: 0.07, shin: 0.045, shrink: 0.005, least: 0.025 });
   /**
+   * HOW FREE OF HER A TEE'S POINT HANGS, FOR ITS SWING (GAME TUNING, metres; `swingRig`'s `free`): none within `nearM` of her
+   * (the nearer of the spot it is bound to and her skin behind it), all from `farM`. A point lying on her moves as her skin
+   * does. A fault found 2026-12-02 in the room (the cloth tee's file walking beside her): its hem lies on her seat, and swung
+   * from her spine it stood still while her seat moved out under it with her thigh -- patches of her skin through it at the
+   * back of her hips in every stride. Her legs' colliders do not reach her seat. A SKIRT IS NOT GIVEN IT: on her thighs it
+   * would follow them, and be pulled apart between her legs again; her legs push it as colliders.
+   */
+  const SWING_FREE = Object.freeze({ nearM: 0.008, farM: 0.025 });
+  /**
    * A CLOTH GARMENT'S FILE GIVEN SWING BONES (Joshua, 2026-12-02, of the plan put to him -- chains of bones down the skirt and
    * round the tee's hem, their spring numbers and her legs as colliders, written as VRMC_springBone, which three-vrm and Godot's
    * VRM addon read: "start working"; gameSkin/swingBones.ts, swingSim.ts). `position`, `joints`, `weights` the file's points
@@ -2870,7 +2886,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * height between its highest and its hem, her arms' points (a sleeve) 0; `S` her geometry to the world at her bind (her
    * bare game skin's nodes against these inverse binds). Its chains hang from her pelvis (a skirt) or her lower spine (a tee).
    */
-  function swingGarment(bytes: Uint8Array, kind: 'skirt' | 'tee', position: Float32Array, joints: Uint16Array, weights: Float32Array, hang: Float32Array | null, ibm: Float32Array, S: Float32Array): { bytes: Uint8Array; said: string } {
+  function swingGarment(bytes: Uint8Array, kind: 'skirt' | 'tee', position: Float32Array, joints: Uint16Array, weights: Float32Array, hang: Float32Array | null, ibm: Float32Array, S: Float32Array, free?: Float32Array): { bytes: Uint8Array; said: string } {
     const j = measure!.joints, n = position.length / 3, M4 = (k: number) => bindWorldOf(S, ibm, k);
     const parentJoint = kind === 'skirt' ? j.pelvis : j.spine;
     const world = new Float32Array(n * 3);
@@ -2892,7 +2908,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       for (let i = 0; i < n; i++) down[i] = armShare[i] >= 0.5 || !(top > hem) ? 0 : Math.max(0, Math.min(1, (top - world[i * 3 + 1]) / (top - hem)));
     }
     const tuning = kind === 'skirt' ? SKIRT_SWING : TEE_SWING;
-    const rig = swingRig({ position, joints, weights, hang: down, around, S, inverseBinds: ibm, parentJoint }, tuning);
+    const rig = swingRig({ position, joints, weights, hang: down, around, S, inverseBinds: ibm, parentJoint, free }, tuning);
+    let held = 0; if (free) for (let i = 0; i < n; i++) if (down[i] > tuning.from && free[i] < 0.5) held++;
     // her legs, in each joint's own frame (metres)
     const capsule = (from: number, to: number, radius: number): SwingCollider => { const tail = m4point(m4invert(M4(from)), m4point(M4(to), [0, 0, 0])); return { joint: from, offset: [0, 0, 0], tail, radius }; };
     let legs: number = SWING_LEGS.thigh, shins: number = SWING_LEGS.shin, colliders: SwingCollider[] = [];
@@ -2904,7 +2921,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     }
     const out = addSwingBones(bytes, rig, { S, inverseBinds: ibm, parentJoint }, colliders, kind);
     const chains = tuning.chains - rig.dropped.length;
-    return { bytes: out, said: `${chains} chains of ${tuning.links} swinging (${rig.bones.length} bones), her legs its colliders (thighs ${(legs * 100).toFixed(1)} cm, shins ${(shins * 100).toFixed(1)} cm round)` };
+    return { bytes: out, said: `${chains} chains of ${tuning.links} swinging (${rig.bones.length} bones)${free ? `, ${held} of its points under them on her and moving with her` : ''}, her legs its colliders (thighs ${(legs * 100).toFixed(1)} cm, shins ${(shins * 100).toFixed(1)} cm round)` };
   }
   /**
    * THE ROOM'S OWN POSES BESIDE THE LIBRARY'S, AS CLIPS (`poseClipsNow`): STAND, T-POSE, SIT and the three birth positions.

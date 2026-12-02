@@ -66,7 +66,7 @@ export interface SwingTuning {
 }
 
 /**
- * THE SKIRT'S SWING (GAME TUNING). 12 chains (30° apart: a knee skirt's hem is some 1.6 m round, a chain every 13 cm) of
+ * THE SKIRT'S SWING (GAME TUNING). 24 chains (15° apart: a knee skirt's hem is some 1.6 m round, a chain every 7 cm) of
  * 4 turning links from 15% of the way down (under the ring, which her hips hold) to its hem, so a knee skirt's links are
  * some 11 cm long. A point is all swing only at the hem (`full` 1): its top half stays mostly on her body's bones, as the
  * room hangs it (`easeToTop`), and its hem swings. Stiffness 1 and drag 0.4 are three-vrm's own defaults (the spec's drag
@@ -78,9 +78,12 @@ export interface SwingTuning {
  * lying on her side the chain droops 14° below her hips' line (0: none, 0.2: 26°); the parent moved 20 cm sideways in a
  * fifth of a second, the hem lags 28 cm at the most and is back within 1 cm of its rest 0.37 s after the move. A tail's
  * 2 cm sphere against her legs' capsules (a leg's own size, give or take a centimetre: `restClearance` says what touches
- * at rest, where the spring would push the skirt out the moment it starts).
+ * at rest, where the spring would push the skirt out the moment it starts). 24 CHAINS, NOT 12 (a fault found 2026-12-02 in the
+ * room, the A-line's file walking beside her): at 13 cm apart a thigh (some 12 cm across over her knee) passed between two
+ * chains, each pushed out to one side of it, and the skirt between them -- a straight blend of the two -- went through her
+ * leg: a slit of her thigh up its front in every stride. At 7 cm one chain is always in front of the leg and pushed forward.
  */
-export const SKIRT_SWING: SwingTuning = Object.freeze({ chains: 12, links: 4, from: 0.15, full: 1, stiffness: 1, gravityPower: 0.1, dragForce: 0.4, hitRadius: 0.02 });
+export const SKIRT_SWING: SwingTuning = Object.freeze({ chains: 24, links: 4, from: 0.15, full: 1, stiffness: 1, gravityPower: 0.1, dragForce: 0.4, hitRadius: 0.02 });
 
 /**
  * THE TEE'S SWING (GAME TUNING). Only its lower part swings (a tee is held at her shoulders and lies on her bust and
@@ -269,6 +272,11 @@ export interface SwingInput {
   readonly inverseBinds: Float32Array;
   /** skin joint index the chains hang from (hips for a skirt, lower spine for a tee) */
   readonly parentJoint: number;
+  /**
+   * a point, 0..1: how free of the body it hangs (absent: 1 everywhere). Its swing share is scaled by it, so a point lying on
+   * the skin keeps its body weights and moves as that skin does (what no collider stands for: her seat under a tee's hem).
+   */
+  readonly free?: Float32Array;
 }
 
 /** One swing bone: its chain and place in it, its world place at the bind pose, its parent (-1: the parent joint). */
@@ -359,7 +367,7 @@ function placeAt(input: SwingInput, angle: number, hang: number, sigA: number, s
 /**
  * The chains and each point's weights. Chain c stands at `around` 2πc / chains; its link k at hang from + (1 − from)·k /
  * links, its tail at hang 1 (the hem); each bone at S × (the garment fitted there: SWING_PLACE). A point's swing share s
- * is smoothstep(from, full, hang): its body weights are scaled by 1 − s, and s is spread bilinearly over the two kept
+ * is smoothstep(from, full, hang), times its `free` share: its body weights are scaled by 1 − s, and s is spread bilinearly over the two kept
  * chains either side of its angle (wrapping round) and the two links either side of its hang (above the first link all on
  * the first, past the last all on the last -- never on a tail). The four largest kept, summing to 1.
  */
@@ -367,6 +375,7 @@ export function swingRig(input: SwingInput, tuning: SwingTuning): SwingRig {
   const { position, joints, weights, hang, around, S, inverseBinds } = input, n = position.length / 3;
   const base = inverseBinds.length / 16;
   if (!Number.isInteger(base) || base < 1) throw new Error('swingRig: the skin has no inverse binds');
+  if (input.free && input.free.length !== n) throw new Error(`swingRig: free has ${input.free.length} points; position ${n}`);
   for (const [name, a, k] of [['joints', joints, 4], ['weights', weights, 4], ['hang', hang, 1], ['around', around, 1]] as const) if (a.length !== n * k) throw new Error(`swingRig: ${name} has ${a.length / k} points; position ${n}`);
   if (!(input.parentJoint >= 0 && input.parentJoint < base)) throw new Error(`swingRig: parent joint ${input.parentJoint} is not one of the skin's ${base}`);
   const chains = Math.max(1, Math.floor(tuning.chains)), links = Math.max(1, Math.floor(tuning.links)), from = tuning.from;
@@ -405,7 +414,7 @@ export function swingRig(input: SwingInput, tuning: SwingTuning): SwingRig {
   const J = new Uint16Array(n * 4), Wt = new Float32Array(n * 4), sum = new Map<number, number>();
   for (let i = 0; i < n; i++) {
     sum.clear();
-    const h = Number.isFinite(hang[i]) ? hang[i] : 0, s = smoothstep(from, tuning.full, h);
+    const h = Number.isFinite(hang[i]) ? hang[i] : 0, free = input.free ? Math.min(1, Math.max(0, input.free[i])) : 1, s = smoothstep(from, tuning.full, h) * free;
     for (let k = 0; k < 4; k++) { const w = weights[i * 4 + k] * (1 - s); if (w > 0) sum.set(joints[i * 4 + k], (sum.get(joints[i * 4 + k]) ?? 0) + w); }
     if (s > 0) {
       // the kept chains either side of its angle

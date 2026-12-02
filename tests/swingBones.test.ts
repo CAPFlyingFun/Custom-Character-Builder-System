@@ -42,6 +42,8 @@ const expectedAt = (o: { cx: number; cz: number; top: number; hem: number; r0: n
   return [o.cx + rad * Math.sin(angle), o.top + (o.hem - o.top) * h, o.cz + rad * Math.cos(angle)];
 };
 const dist = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/** the skirt's numbers at 12 chains (these tests count chains and columns at 30° apart; SKIRT_SWING has 24) */
+const TWELVE: SwingTuning = { ...SKIRT_SWING, chains: 12 };
 const identities = (k: number) => { const a = new Float32Array(k * 16); for (let j = 0; j < k; j++) a.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], j * 16); return a; };
 
 describe('swingRig', () => {
@@ -55,7 +57,7 @@ describe('swingRig', () => {
   });
 
   it('places each chain round the garment at its angle and each bone at its hang, on the garment', () => {
-    const T = SKIRT_SWING, rig = swingRig(input(), T);
+    const T = TWELVE, rig = swingRig(input(), T);
     expect(rig.dropped).toEqual([]);
     expect(rig.baseJoint).toBe(3);
     expect(rig.bones.length).toBe(T.chains * (T.links + 1));
@@ -72,7 +74,7 @@ describe('swingRig', () => {
   });
 
   it('weighs a point by its body above `from`, more and more by its two chains and two links below, all swing at the hem', () => {
-    const T = SKIRT_SWING, rig = swingRig(input(), T), base = rig.baseJoint, total = base + rig.bones.length;
+    const T = TWELVE, rig = swingRig(input(), T), base = rig.baseJoint, total = base + rig.bones.length;
     const tails = new Set(rig.bones.flatMap((b, i) => (b.tail ? [base + i] : [])));
     for (let i = 0; i < n; i++) {
       let sum = 0, used = 0;
@@ -101,7 +103,7 @@ describe('swingRig', () => {
   it('drops the chains a one-sided garment does not reach, and gives their swing to the kept chains either side', () => {
     const half = cone(S, 26, 72, { ...shape, keep: (a) => Math.abs(((a + Math.PI) % TAU) - Math.PI) <= (100 * Math.PI) / 180 });
     const m = half.hang.length;
-    const rig = swingRig({ ...input(), position: half.position, hang: half.hang, around: half.around, joints: new Uint16Array(m * 4).fill(2), weights: Float32Array.from({ length: m * 4 }, (_, k) => (k % 4 === 0 ? 1 : 0)) }, SKIRT_SWING);
+    const rig = swingRig({ ...input(), position: half.position, hang: half.hang, around: half.around, joints: new Uint16Array(m * 4).fill(2), weights: Float32Array.from({ length: m * 4 }, (_, k) => (k % 4 === 0 ? 1 : 0)) }, TWELVE);
     expect(rig.dropped).toEqual([4, 5, 6, 7, 8]);
     expect(new Set(rig.bones.map((b) => b.chain))).toEqual(new Set([0, 1, 2, 3, 9, 10, 11]));
     // the chain at the garment's edge (90°, the garment to 100°) still on it
@@ -111,6 +113,26 @@ describe('swingRig', () => {
     const chainOf = (j: number) => rig.bones[j - rig.baseJoint].chain, w = new Map<number, number>();
     for (let k = 0; k < 4; k++) if (rig.weights[p * 4 + k] > 0) w.set(chainOf(rig.joints[p * 4 + k]), (w.get(chainOf(rig.joints[p * 4 + k])) ?? 0) + rig.weights[p * 4 + k]);
     expect(w.get(3)).toBeCloseTo(1 - 10 / 180, 5); expect(w.get(9)).toBeCloseTo(10 / 180, 5);
+  });
+
+  it('keeps the body weights of a point that lies on her (`free`), in proportion', () => {
+    const free = Float32Array.from({ length: n }, (_, i) => (i % 3) / 2), rig = swingRig(input({ free }), TWELVE), plain = swingRig(input(), TWELVE);
+    for (let i = 0; i < n; i++) {
+      const body = (r: typeof rig) => { let w = 0; for (let k = 0; k < 4; k++) if (r.joints[i * 4 + k] === 2) w += r.weights[i * 4 + k]; return w; };
+      const t = Math.min(1, Math.max(0, (g.hang[i] - TWELVE.from) / (TWELVE.full - TWELVE.from))), s = t * t * (3 - 2 * t);
+      // (its four largest kept and renormalised: the body's share is exact while it is among them)
+      if (free[i] === 0) expect(body(rig)).toBeCloseTo(1, 6);
+      else if (s * free[i] < 0.5) expect(body(rig)).toBeGreaterThanOrEqual(1 - s * free[i] - 1e-6);
+      if (free[i] === 1) expect([...rig.weights.subarray(i * 4, i * 4 + 4)]).toEqual([...plain.weights.subarray(i * 4, i * 4 + 4)]);
+    }
+    expect(() => swingRig(input({ free: new Float32Array(3) }), TWELVE)).toThrow(/free/);
+  });
+
+  it('puts a chain every 15° round a skirt, so one stands in front of a leg (a thigh over her knee is some 12 cm across)', () => {
+    expect(SKIRT_SWING.chains).toBe(24);
+    const rig = swingRig(input(), SKIRT_SWING), hem = rig.bones.filter((b) => b.tail);
+    const apart = Math.max(...hem.map((b, i) => dist(b.world, hem[(i + 1) % hem.length].world)));
+    expect(apart).toBeLessThan(0.08);
   });
 
   it('places the tee\'s chains over its lower part', () => {
