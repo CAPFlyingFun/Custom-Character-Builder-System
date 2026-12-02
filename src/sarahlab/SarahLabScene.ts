@@ -2820,7 +2820,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       const byMat = new Map<number, number[]>(), idx = geo.index!.array;
       for (const gr of geo.groups) { const list = byMat.get(gr.materialIndex ?? 0) ?? []; for (let k = gr.start; k < gr.start + gr.count; k++) list.push(idx[k]); byMat.set(gr.materialIndex ?? 0, list); }
       const uv = geo.getAttribute('uv') as THREE.BufferAttribute | undefined, col = geo.getAttribute('color') as THREE.BufferAttribute | undefined;
-      parts.push({ name: shoe.name, position: back.position, normal: back.normal, uv: uv ? Float32Array.from(uv.array as ArrayLike<number>) : undefined, colour: col ? Float32Array.from(col.array as ArrayLike<number>) : undefined, joints, weights, primitives: [...byMat.entries()].sort((a, c) => a[0] - c[0]).map(([material, list]) => ({ index: Uint32Array.from(list), material })) });
+      // (its texture places with v turned over: the room's canvas pictures are drawn flipped, glTF's are not -- the label read
+      // upside down, a fault found 2026-12-02)
+      parts.push({ name: shoe.name, position: back.position, normal: back.normal, uv: uv ? Float32Array.from(uv.array as ArrayLike<number>, (x, i) => (i % 2 ? 1 - x : x)) : undefined, colour: col ? Float32Array.from(col.array as ArrayLike<number>) : undefined, joints, weights, primitives: [...byMat.entries()].sort((a, c) => a[0] - c[0]).map(([material, list]) => ({ index: Uint32Array.from(list), material })) });
       // its outline in her rest frame, for what of the game skin it covers
       const rest = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) w3.fromArray(back.position, i * 3).applyMatrix4(toRest).toArray(rest, i * 3);

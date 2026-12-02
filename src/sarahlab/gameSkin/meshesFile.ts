@@ -80,10 +80,12 @@ export function writeMeshesGlb(container: Uint8Array, parts: readonly SkinnedPar
       NORMAL: accessor(part.normal, 'VEC3', FLOAT, ARRAY),
     };
     if (part.uv) attributes.TEXCOORD_0 = accessor(part.uv, 'VEC2', FLOAT, ARRAY);
-    if (part.colour) attributes.COLOR_0 = accessor(part.colour, 'VEC3', FLOAT, ARRAY);
+    // (its per-point colour only on the primitives whose material takes it: a loader colours every material of a primitive
+    // with COLOR_0 by it -- a fault found 2026-12-02, the sneakers' white soles and label drawn in their uppers' blue)
+    const tinted = part.colour && part.primitives.some((pr) => materials[pr.material].vertexColours) ? accessor(part.colour, 'VEC3', FLOAT, ARRAY) : -1;
     attributes.JOINTS_0 = accessor(part.joints, 'VEC4', USHORT, ARRAY);
     attributes.WEIGHTS_0 = accessor(part.weights, 'VEC4', FLOAT, ARRAY);
-    return { name: part.name, primitives: part.primitives.map((pr) => ({ attributes: { ...attributes }, indices: accessor(pr.index, 'SCALAR', UINT, ELEMENTS), material: pr.material, mode: 4 })) };
+    return { name: part.name, primitives: part.primitives.map((pr) => ({ attributes: { ...attributes, ...(tinted >= 0 && materials[pr.material].vertexColours ? { COLOR_0: tinted } : {}) }, indices: accessor(pr.index, 'SCALAR', UINT, ELEMENTS), material: pr.material, mode: 4 })) };
   });
   const binds = accessor(inverseBinds, 'MAT4', FLOAT);
 

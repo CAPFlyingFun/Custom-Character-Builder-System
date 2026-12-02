@@ -55,6 +55,9 @@ describe('writeMeshesGlb', () => {
     expect([...pa.getAttribute('WEIGHTS_0')!.getArray()!]).toEqual([...src.weights]);
     expect([...pa.getIndices()!.getArray()!]).toEqual([0, 1, 2, 1, 3, 2]);
     expect(pa.getAttribute('TEXCOORD_0')).toBeTruthy();
+    // the per-point colour only where the material takes it
+    expect(pb.getAttribute('COLOR_0')).toBeNull();
+    expect(mR.listPrimitives()[0].getAttribute('COLOR_0')).toBeNull();
 
     const knit = pa.getMaterial()!;
     expect(knit.getRoughnessFactor()).toBeCloseTo(0.8); expect(knit.getBaseColorFactor()).toEqual([1, 1, 1, 1]);
