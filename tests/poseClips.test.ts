@@ -67,6 +67,27 @@ describe.each(['public/models/game/sarah-game-8k.glb', 'public/models/game/male-
     expect(addPoseClips(glb, [clips[1]]).glb).toBe(glb);
   }, 60000);
 
+  it('keeps them small: one buffer view, a value written once, and (still) a node no clip turns left out of all', () => {
+    const rest = (k: number) => (json.nodes[json.skins[0].joints[k]].rotation ?? [0, 0, 0, 1]) as [number, number, number, number];
+    const twoClips: PoseClip[] = [
+      { name: 'pose:a', tracks: [{ node: joints[0], rotation: [0, 0, 0, 1], translation: [0, 0.9, 0] }, { node: joints[3], rotation: rest(3) }, { node: joints[4], rotation: [s, 0, 0, s] }] },
+      { name: 'pose:b', tracks: [{ node: joints[0], rotation: [0, 0, 0, 1], translation: [0, 0.5, 0] }, { node: joints[3], rotation: rest(3) }, { node: joints[4], rotation: rest(4) }] },
+    ];
+    const plain = addPoseClips(glb, twoClips), still = addPoseClips(glb, twoClips, { still: true });
+    const a = parseGlb(glb).json, b = parseGlb(plain.glb).json, c = parseGlb(still.glb).json;
+    expect(b.bufferViews.length).toBe(a.bufferViews.length + 1);
+    // the time, and each distinct value once: the hips' two turns are one
+    const distinct = new Set(twoClips.flatMap((cl) => cl.tracks.flatMap((t) => [t.rotation && `r${t.rotation.map((x) => x.toFixed(6))}`, t.translation && `t${t.translation}`].filter(Boolean))));
+    expect(plain.tracks).toBe(8);
+    expect(plain.values).toBe(1 + distinct.size);
+    expect(plain.values).toBeLessThan(1 + plain.tracks);
+    expect(b.accessors.length).toBe(a.accessors.length + plain.values);
+    // joint 3 at its own rotation in both clips: left out of both; joint 4, turned in one, in both
+    const named = (j: any) => j.animations.map((x: any) => x.channels.map((ch: any) => j.nodes[ch.target.node].name).sort());
+    expect(named(c)).toEqual([[joints[0], joints[0], joints[4]].sort(), [joints[0], joints[0], joints[4]].sort()]);
+    expect(still.tracks).toBe(6);
+  });
+
   it('refuses a zero quaternion', () => {
     expect(() => addPoseClips(glb, [{ name: 'bad', tracks: [{ node: joints[0], rotation: [0, 0, 0, 0] }] }])).toThrow(/zero quaternion/);
   });
