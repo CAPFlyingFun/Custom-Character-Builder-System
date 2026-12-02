@@ -5,7 +5,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { parseGlb } from '../src/sarahlab/gameSkin/dressedFile';
-import { writeMeshesGlb, type PartMaterial, type SkinnedPart } from '../src/sarahlab/gameSkin/meshesFile';
+import { simplifiedPart, writeMeshesGlb, type PartMaterial, type SkinnedPart } from '../src/sarahlab/gameSkin/meshesFile';
 
 const container = new Uint8Array(readFileSync('public/models/game/sarah-game-8k.glb'));
 const joints = parseGlb(container).json.skins[0].joints.length as number;
@@ -85,5 +85,31 @@ describe('writeMeshesGlb', () => {
     expect(() => writeMeshesGlb(container, [{ ...p[0], primitives: [{ index: Uint32Array.of(0, 1, 99), material: 0 }] }], m, identity(), { name: 's' })).toThrow(/index/);
     expect(() => writeMeshesGlb(container, [{ ...p[0], primitives: [{ index: Uint32Array.of(0, 1, 2), material: 7 }] }], m, identity(), { name: 's' })).toThrow(/material/);
     expect(() => writeMeshesGlb(container, [], m, identity(), { name: 's' })).toThrow(/no parts/);
+  });
+});
+
+describe('simplifiedPart', () => {
+  it('keeps fewer triangles, only the points still used, every attribute with them, and each primitive its own', async () => {
+    const { MeshoptSimplifier } = await import('meshoptimizer');
+    await MeshoptSimplifier.ready;
+    // a 41 x 41 sheet, curved, in two primitives (its left and right halves)
+    const N = 41, position = new Float32Array(N * N * 3), normal = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2), colour = new Float32Array(N * N * 3), j = new Uint16Array(N * N * 4), w = new Float32Array(N * N * 4);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = y * N + x; position.set([x / 40, y / 40, 0.05 * Math.sin(x / 10)], v * 3); normal.set([0, 0, 1], v * 3); uv.set([x / 40, y / 40], v * 2); colour.set([x / 40, 0, 0], v * 3); j.set([v % 7, 0, 0, 0], v * 4); w.set([1, 0, 0, 0], v * 4); }
+    const left: number[] = [], right: number[] = [];
+    for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) { const a = y * N + x, quad = [a, a + 1, a + N, a + 1, a + N + 1, a + N]; (x < 20 ? left : right).push(...quad); }
+    const part: SkinnedPart = { name: 'sheet', position, normal, uv, colour, joints: j, weights: w, primitives: [{ index: Uint32Array.from(left), material: 0 }, { index: Uint32Array.from(right), material: 1 }] };
+    const s = simplifiedPart(part, 0.25, 0.01, MeshoptSimplifier.simplify as never);
+    const tris = (p: SkinnedPart) => p.primitives.reduce((t, q) => t + q.index.length / 3, 0);
+    expect(tris(s)).toBeLessThan(tris(part) * 0.5);
+    expect(s.primitives.map((q) => q.material)).toEqual([0, 1]);
+    const m = s.position.length / 3;
+    expect(m).toBeLessThan(N * N);
+    for (const q of s.primitives) for (const v of q.index) expect(v).toBeLessThan(m);
+    for (const [a, k] of [[s.normal, 3], [s.uv!, 2], [s.colour!, 3], [s.joints, 4], [s.weights, 4]] as const) expect(a.length).toBe(m * k);
+    // every point kept is one of the sheet's, its attributes with it
+    for (let v = 0; v < m; v++) { const x = Math.round(s.position[v * 3] * 40); expect(s.colour![v * 3]).toBeCloseTo(x / 40, 5); expect(s.uv![v * 2]).toBeCloseTo(s.position[v * 3], 5); }
+    // the halves still meet: the points on x = 0.5 used by the left half are used by the right
+    const onSeam = (q: { index: Uint32Array }) => new Set([...q.index].filter((v) => Math.abs(s.position[v * 3] - 0.5) < 1e-6));
+    expect([...onSeam(s.primitives[0])].sort()).toEqual([...onSeam(s.primitives[1])].sort());
   });
 });

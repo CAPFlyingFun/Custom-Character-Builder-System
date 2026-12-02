@@ -147,3 +147,33 @@ export function writeMeshesGlb(container: Uint8Array, parts: readonly SkinnedPar
   out.set(bin, 28 + jsonLen);
   return out;
 }
+
+/**
+ * A PART WITH FEWER TRIANGLES (the sneakers in a game: built round her foot for the room, 9,202 points a shoe -- MEASURED
+ * 2026-12-02 -- where the 9K game skin is 9,027 for all of her). Each primitive simplified on its own, its open edges held
+ * (meshoptimizer's 'LockBorder': where one part meets the next, and its seams, stay where they are), to `ratio` of its
+ * triangles where `error` allows (a share of the part's size); then only the points still used kept, every attribute with
+ * them. `simplify` is meshoptimizer's `MeshoptSimplifier.simplify` (passed in: it is a module to be made ready first).
+ */
+export function simplifiedPart(part: SkinnedPart, ratio: number, error: number, simplify: (index: Uint32Array, position: Float32Array, stride: number, targetIndexCount: number, targetError: number, flags: string[]) => [Uint32Array, number]): SkinnedPart {
+  const kept = part.primitives.map((pr) => {
+    const target = Math.max(3, Math.floor((pr.index.length * ratio) / 3) * 3);
+    if (target >= pr.index.length) return pr.index;
+    const [index] = simplify(Uint32Array.from(pr.index), part.position, 3, target, error, ['LockBorder']);
+    return index.length ? index : pr.index;
+  });
+  const n = part.position.length / 3, at = new Int32Array(n).fill(-1);
+  let count = 0;
+  for (const index of kept) for (const v of index) if (at[v] < 0) at[v] = count++;
+  const pick = <T extends Float32Array | Uint16Array>(a: T | undefined, k: number): T | undefined => {
+    if (!a) return undefined;
+    const out = new (a.constructor as { new (n: number): T })(count * k);
+    for (let v = 0; v < n; v++) if (at[v] >= 0) for (let c = 0; c < k; c++) out[at[v] * k + c] = a[v * k + c];
+    return out;
+  };
+  return {
+    name: part.name, position: pick(part.position, 3)!, normal: pick(part.normal, 3)!, uv: pick(part.uv, 2), colour: pick(part.colour, 3),
+    joints: pick(part.joints, 4)!, weights: pick(part.weights, 4)!,
+    primitives: part.primitives.map((pr, k) => ({ index: Uint32Array.from(kept[k], (v) => at[v]), material: pr.material })),
+  };
+}

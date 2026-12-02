@@ -161,7 +161,7 @@ import { addShapeField, applyShapeFields, baseShapeFields, liftShapeFields, type
 import { BUILD_PROFILES, buildAmounts, buildKey, heightLine, heldSegments, profileOf, withProfile, type BuildAmounts, type BuildSegment } from '../actor/bodyBuild';
 import { applyBuildToBones, applyBuildToMesh, buildBoneOffsets, buildBoneTransforms, buildMeshFields, prepareBuildRig, standingLift, type BuildMeshFields, type BuildRig } from '../view/bodyBuild';
 import { SNEAKER_PARTS, Sneakers } from './sneakers';
-import { writeMeshesGlb, type PartMaterial, type SkinnedPart } from './gameSkin/meshesFile';
+import { simplifiedPart, writeMeshesGlb, type PartMaterial, type SkinnedPart } from './gameSkin/meshesFile';
 import { coveredByShoes, shoeOutline, uncoveredTriangles, type ShoeOutline } from './gameSkin/shoeCut';
 import { addPoseClips, clipsDiffer, type PoseClip as GamePoseClip, type PoseTrack } from './gameSkin/poseClips';
 import { SKIRT_SWING, TEE_SWING, addSwingBones, bindMatrixOf, bindWorldOf, m4invert, m4point, restClearance, swingRig, type SwingCollider } from './gameSkin/swingBones';
@@ -2251,7 +2251,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const opening = male ? null : await openingGameFile(builtGlb, Math.max(256, d.size / 4), { ccbs: { ...extras.ccbs, part: 'opening' } });
     if (opening) { files[`${stem}-${g.size}.glb`] = replaceIndices(files[`${stem}-${g.size}.glb`], opening.kept); files[`${stem}-opening.glb`] = opening.bytes; }
     // HER SHOES (`shoesGameFile`): a file of their own, and the game skin they cover left out of its file
-    const shoes = await shoesGameFile(builtGlb, g.pos, opening ? opening.kept : g.mesh.geometry.index!.array, { ccbs: { ...extras.ccbs, part: 'shoes' } });
+    const shoes = await shoesGameFile(builtGlb, g.pos, opening ? opening.kept : g.mesh.geometry.index!.array, { ccbs: { ...extras.ccbs, part: 'shoes' } }, g.size);
     if (shoes) {
       files[`${stem}-${g.size}.glb`] = replaceIndices(files[`${stem}-${g.size}.glb`], shoes.kept, (json) => { json.asset.extras = { ...json.asset.extras, ccbs: { ...json.asset.extras?.ccbs, shoes: { file: `${stem}-shoes.glb`, liftM: +shoes.liftM.toFixed(4), trianglesUnderThem: shoes.removed } } }; });
       files[`${stem}-shoes.glb`] = shoes.bytes;
@@ -2774,7 +2774,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * draws them (`gameSkin/meshesFile.ts`). And what of the game skin they cover (`gameSkin/shoeCut.ts`): left out of its file
    * by the caller. Null when she is not wearing them.
    */
-  async function shoesGameFile(container: Uint8Array, gamePoints: Float32Array, gameIndex: ArrayLike<number>, extras: Record<string, unknown>): Promise<{ bytes: Uint8Array; said: string; liftM: number; kept: Uint32Array; removed: number; covered: number } | null> {
+  async function shoesGameFile(container: Uint8Array, gamePoints: Float32Array, gameIndex: ArrayLike<number>, extras: Record<string, unknown>, size: string): Promise<{ bytes: Uint8Array; said: string; liftM: number; kept: Uint32Array; removed: number; covered: number } | null> {
     const b = bodyOf();
     if (!b || !sneakers || !sneakersShown() || !buildRig) return null;
     const her = b.mesh, skel = her.skeleton, bones = skel.bones.length, t0 = performance.now();
@@ -2829,13 +2829,18 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     }
     const amounts = currentBuild().amounts ?? buildAmounts(defaultBodyShape(), buildRig.measure), liftM = sneakers.lift * amounts.feet;
     const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
+    // FEWER TRIANGLES FOR A GAME (`simplifiedPart`, `GAME_SHOES`): each part on its own, where it meets the next held
+    const fine = parts.map((p) => ({ points: p.position.length / 3, tris: p.primitives.reduce((t, q) => t + q.index.length / 3, 0) }));
+    { const { MeshoptSimplifier } = await import('meshoptimizer'); await MeshoptSimplifier.ready;
+      const ratio = GAME_SHOES.ratio[size as keyof typeof GAME_SHOES.ratio] ?? 1;
+      if (ratio < 1) for (let k = 0; k < parts.length; k++) parts[k] = simplifiedPart(parts[k], ratio, GAME_SHOES.error, MeshoptSimplifier.simplify as never); }
     const bytes = writeMeshesGlb(container, parts, materials, ibm, { name: 'sneakers', extras: { ccbs: { ...((extras as { ccbs?: object }).ccbs ?? {}), shoes: 'sneakers', liftM: +liftM.toFixed(4) } } });
     // what of the game skin they cover: its points at rest, in her rest frame
     const gRest = new Float32Array(gamePoints.length);
     for (let i = 0; i < gamePoints.length / 3; i++) w3.fromArray(gamePoints, i * 3).applyMatrix4(toRest).toArray(gRest, i * 3);
     const covered = coveredByShoes(gRest, outlines), cut = uncoveredTriangles(gameIndex, covered);
     let count = 0; for (const c of covered) count += c;
-    const said = `${parts.map((p) => `${p.position.length / 3} points`).join(' and ')} (${parts.reduce((s, p) => s + p.primitives.reduce((t, q) => t + q.index.length / 3, 0), 0)} triangles), their lift ${(liftM * 1000).toFixed(1)} mm, taken back to her bind pose within ${(most / GEOMETRY_PER_METRE * 1000).toFixed(2)} mm of where they were built; the game skin's ${count} points under them and ${cut.removed} triangles left out; ${Math.round(performance.now() - t0)} ms`;
+    const said = `${parts.map((p) => `${p.position.length / 3} points`).join(' and ')} (${parts.reduce((s, p) => s + p.primitives.reduce((t, q) => t + q.index.length / 3, 0), 0)} triangles, the room's ${fine[0].points} and ${fine[0].tris} a shoe), their lift ${(liftM * 1000).toFixed(1)} mm, taken back to her bind pose within ${(most / GEOMETRY_PER_METRE * 1000).toFixed(2)} mm of where they were built; the game skin's ${count} points under them and ${cut.removed} triangles left out; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, liftM, kept: cut.index, removed: cut.removed, covered: count };
   }
   /**
@@ -2963,6 +2968,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const said = `${clips.length} pose clips (${clips.length - kept.length} poses${kept.length ? `, ${kept.length} with a second at her 200% belly` : ''}); ${Math.round(performance.now() - t0)} ms`;
     return { clips, said };
   }
+  /**
+   * HER SHOES IN A GAME HAVE FEWER TRIANGLES THAN IN THE ROOM (GAME TUNING): this share of each part's, where `error` (a share
+   * of a shoe's size) lets it. The room's are 9,202 points and 16,942 triangles a shoe, MEASURED 2026-12-02: as many points
+   * as all of her on the 9K.
+   */
+  const GAME_SHOES = Object.freeze({ ratio: Object.freeze({ '8k': 0.2, '20k': 0.4 }), error: 0.01 });
   /** A picture's bytes as RGBA, top row first (as the file's own image is laid out), with no colour conversion. */
   async function decodePicture(bytes: Uint8Array, type: string): Promise<{ rgba: Uint8ClampedArray; width: number; height: number }> {
     const bmp = await createImageBitmap(new Blob([bytes as BlobPart], { type }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -13920,12 +13931,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return { clip, found: true, tracks: played.tracks.length, offMm: { p50: q(0.5), p95: q(0.95), most: q(1) }, over5: d.filter((x) => x > 5).length, of: d.length };
         },
         // (her shoes' game file read back, its joints as her bones stand, against the room's sneakers where they are drawn)
-        gameShoesCheck: async (skinB64?: string) => {
+        // (`full`: the shoes as the room has them, not made fewer for a game -- every point then compared with the room's)
+        gameShoesCheck: async (skinB64?: string, full = true) => {
           const g = gameSkin;
           if (!g || !sneakers) return null;
           const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id), base = `models/game/${male ? 'male' : 'sarah'}-game-${g.size}`;
           const container = skinB64 ? Uint8Array.from(atob(skinB64), (c) => c.charCodeAt(0)) : new Uint8Array(await (await fetch(assets.assetUrl(`${base}.glb`))).arrayBuffer());
-          const made = await shoesGameFile(container, g.pos, g.mesh.geometry.index!.array, {});
+          const made = await shoesGameFile(container, g.pos, g.mesh.geometry.index!.array, {}, full ? 'full' : g.size);
           if (!made) return { shoes: false };
           const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
           const gl = await new GLTFLoader().parseAsync(made.bytes.slice().buffer, '');
