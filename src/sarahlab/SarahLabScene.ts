@@ -160,7 +160,9 @@ import { BODY_CONTROLS, BREAST_DIMENSIONS, clampShape, controlLine, defaultBodyS
 import { addShapeField, applyShapeFields, baseShapeFields, liftShapeFields, type ShapeFields, type ShapePost } from '../view/bodyShapeView';
 import { BUILD_PROFILES, buildAmounts, buildKey, heightLine, heldSegments, profileOf, withProfile, type BuildAmounts, type BuildSegment } from '../actor/bodyBuild';
 import { applyBuildToBones, applyBuildToMesh, buildBoneOffsets, buildBoneTransforms, buildMeshFields, prepareBuildRig, standingLift, type BuildMeshFields, type BuildRig } from '../view/bodyBuild';
-import { Sneakers } from './sneakers';
+import { SNEAKER_PARTS, Sneakers } from './sneakers';
+import { writeMeshesGlb, type PartMaterial, type SkinnedPart } from './gameSkin/meshesFile';
+import { coveredByShoes, shoeOutline, uncoveredTriangles, type ShoeOutline } from './gameSkin/shoeCut';
 import { SLOPE, WalkStrip, slopeGrade, slopeLine, slopeNormal, type SlopeHeading, type StageSlope } from './walkStrip';
 import { StepWatch, TileSteps } from './footsteps';
 import { dropIdleMorphs } from '../view/morphPrune';
@@ -2246,6 +2248,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // HER OPENING (`openingGameFile`): the game skin cut round it, the patch beside it in a file of its own
     const opening = male ? null : await openingGameFile(builtGlb, Math.max(256, d.size / 4), { ccbs: { ...extras.ccbs, part: 'opening' } });
     if (opening) { files[`${stem}-${g.size}.glb`] = replaceIndices(files[`${stem}-${g.size}.glb`], opening.kept); files[`${stem}-opening.glb`] = opening.bytes; }
+    // HER SHOES (`shoesGameFile`): a file of their own, and the game skin they cover left out of its file
+    const shoes = await shoesGameFile(builtGlb, g.pos, opening ? opening.kept : g.mesh.geometry.index!.array, { ccbs: { ...extras.ccbs, part: 'shoes' } });
+    if (shoes) {
+      files[`${stem}-${g.size}.glb`] = replaceIndices(files[`${stem}-${g.size}.glb`], shoes.kept, (json) => { json.asset.extras = { ...json.asset.extras, ccbs: { ...json.asset.extras?.ccbs, shoes: { file: `${stem}-shoes.glb`, liftM: +shoes.liftM.toFixed(4), trianglesUnderThem: shoes.removed } } }; });
+      files[`${stem}-shoes.glb`] = shoes.bytes;
+    }
     const tee = await teeGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth tee' } });
     if (tee) files[`${stem}-tee.glb`] = tee.bytes;
     const skirt = await skirtGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth skirt' } });
@@ -2262,12 +2270,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       built.moved.length ? `${male ? 'His' : 'Her'} build (HEIGHT & PROPORTIONS) is on every file's joints: ${built.moved.length} of them moved (their rest translation and size, the files' inverse binds as they were). A game that sets those joints' translations itself (an animation that moves more than the hips) undoes it.` : `${male ? 'His' : 'Her'} build is the base model's: no joint moved.`,
       `${male ? 'His' : 'Her'} face's sliders are shapes of the game skin's own, "face:<slider>", set to ${male ? 'his' : 'her'} numbers (-1 to 1: a game may set any of them, negative too).`,
       opening ? `${stem}-opening.glb: ${male ? 'his' : 'her'} skin round ${male ? 'his' : 'her'} opening and ${male ? 'his' : 'her'} opening's area as the room drew it (${opening.said}), on the same skeleton, carrying ${male ? 'his' : 'her'} shapes; the game skin's triangles over it are left out of ${stem}-${g.size}.glb, and it lies a little under the game skin where the two meet, so draw both.` : '',
-      'Not in these files: the shoes, the pose.',
+      shoes ? `${stem}-shoes.glb: ${male ? 'his' : 'her'} sneakers as the room has them on ${male ? 'him' : 'her'} (${shoes.said}), on the same skeleton. They stand ${male ? 'him' : 'her'} ${(shoes.liftM * 100).toFixed(1)} cm higher: lift the whole character by ${shoes.liftM.toFixed(4)} m (asset.extras.ccbs.liftM) so their soles are on the floor. The game skin's ${shoes.removed} triangles under them are left out of ${stem}-${g.size}.glb (its feet are inside the shoes): for bare feet, export again with SNEAKERS off.` : 'No shoes: the game skin\'s feet are bare.',
+      'Not in these files: the pose.',
       asExported ? `Its shape "${AS_EXPORTED}" (on, at 1) is ${male ? 'his' : 'her'} shape as the room had ${male ? 'him' : 'her'}, less what the file's own shapes make of ${male ? 'him' : 'her'} at their weights here: the room's smoothings the file has no shape for${missing.length ? ` (${missing.join(', ')})` : ''}, ${(asExported.mostMm).toFixed(1)} mm at the most. Change ${male ? 'his' : 'her'} shapes in the game and turn it down as they move away from these, or it carries this export's into the new.` : missing.length ? `Shapes the room laid that the file has not got: ${missing.join(', ')}.` : 'Every shape the room laid is in the file.',
       '',
     ].join('\n'));
     const ms = Math.round(performance.now() - t0);
-    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}${tee ? `; the cloth tee (${tee.said})` : ''}${skirt ? `; the skirt (${skirt.said})` : ''}${opening ? `; her opening (${opening.said})` : ''}; ${ms} ms` };
+    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}${tee ? `; the cloth tee (${tee.said})` : ''}${skirt ? `; the skirt (${skirt.said})` : ''}${opening ? `; her opening (${opening.said})` : ''}${shoes ? `; the shoes (${shoes.said})` : ''}; ${ms} ms` };
   }
   /** The dressed game file's own shape of her as she was exported (`asExportedOf`). */
   const AS_EXPORTED = 'shape:asExported';
@@ -2702,6 +2711,79 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv: lay.uv, joints, weights, index: lay.index }, ibm, picture, { name: 'clothSkirt', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
     const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px${hidden ? ` (${hidden} of its pixels under the tee's hem see-through)` : ''}, ${carried.targets.length} of ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'his' : 'her'} shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(lay.source) };
+  }
+  /**
+   * HER SHOES' GAME FILE (Joshua, 2026-12-02: "finishing up the shoes, poses, cloth swing, and opening"; of the plan put to him
+   * -- a file of the shoes on the same skeleton, their lift a number, the game skin left out under them: "start working").
+   * Her sneakers as the room wears them (sneakers.ts: built round her own foot, her build laid on them), each shoe a mesh of
+   * its seven parts, taken back to her bind pose through her bones as they stand now (`unskin`, as the tee is), carried by
+   * the bones of her skin nearest each point (their own weights); their colours, their knit and their label as the room
+   * draws them (`gameSkin/meshesFile.ts`). And what of the game skin they cover (`gameSkin/shoeCut.ts`): left out of its file
+   * by the caller. Null when she is not wearing them.
+   */
+  async function shoesGameFile(container: Uint8Array, gamePoints: Float32Array, gameIndex: ArrayLike<number>, extras: Record<string, unknown>): Promise<{ bytes: Uint8Array; said: string; liftM: number; kept: Uint32Array; removed: number; covered: number } | null> {
+    const b = bodyOf();
+    if (!b || !sneakers || !sneakersShown() || !buildRig) return null;
+    const her = b.mesh, skel = her.skeleton, bones = skel.bones.length, t0 = performance.now();
+    const toRest = babyFrame?.meshToRest ?? restOfMesh(her, model!);
+    her.updateMatrixWorld(true);
+    const M = new Float32Array(bones * 16), mm = new THREE.Matrix4();
+    for (let k = 0; k < bones; k++) M.set(mm.multiplyMatrices(skel.bones[k].matrixWorld, skel.boneInverses[k]).elements, k * 16);
+    // (her skeleton's joints are the file's, in its order: told by their names)
+    { const { json } = parseGlb(container), names: string[] = json.skins[0].joints.map((j: number) => json.nodes[j].name);
+      const off = names.findIndex((nm, k) => THREE.PropertyBinding.sanitizeNodeName(nm) !== skel.bones[k]?.name);
+      if (names.length !== bones || off >= 0) throw new Error(`her skeleton's bones are not the file's joints (${bones} and ${names.length})`); }
+    // the parts' materials, in SNEAKER_PARTS' order, as the room draws them
+    const mats = (Array.isArray(sneakers.meshes[0].material) ? sneakers.meshes[0].material : [sneakers.meshes[0].material]) as THREE.MeshStandardMaterial[];
+    const pictureOf = async (t: THREE.Texture | null): Promise<PartMaterial['picture']> => {
+      const c = t?.image as HTMLCanvasElement | undefined;
+      const g2 = c?.getContext?.('2d');
+      if (!c || !g2) return undefined;
+      return encodePicture(g2.getImageData(0, 0, c.width, c.height).data, c.width, c.height, 'lossless');
+    };
+    const materials: PartMaterial[] = [];
+    for (const [k, m] of mats.entries()) materials.push({ name: `sneaker${SNEAKER_PARTS[k][0].toUpperCase()}${SNEAKER_PARTS[k].slice(1)}`, colour: [m.color.r, m.color.g, m.color.b, 1], roughness: m.roughness, metalness: m.metalness, doubleSided: m.side === THREE.DoubleSide, picture: await pictureOf(m.map), vertexColours: m.vertexColors });
+    // each shoe: where it is drawn now, back to her bind pose
+    const parts: SkinnedPart[] = [], outlines: ShoeOutline[] = [];
+    let most = 0;
+    const w3 = new THREE.Vector3(), n3 = new THREE.Vector3(), S = new THREE.Matrix4(), T = new THREE.Matrix4(), full = new THREE.Matrix4(), nmat = new THREE.Matrix3();
+    for (const shoe of sneakers.meshes) {
+      const geo = shoe.geometry, n = geo.getAttribute('position').count;
+      shoe.updateMatrixWorld(true);
+      const J = geo.getAttribute('skinIndex') as THREE.BufferAttribute, W = geo.getAttribute('skinWeight') as THREE.BufferAttribute, N = geo.getAttribute('normal') as THREE.BufferAttribute, P = geo.getAttribute('position') as THREE.BufferAttribute;
+      const joints = Uint16Array.from(J.array as ArrayLike<number>), weights = Float32Array.from(W.array as ArrayLike<number>);
+      const world = new Float32Array(n * 3), wnrm = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        shoe.getVertexPosition(i, w3).applyMatrix4(shoe.matrixWorld).toArray(world, i * 3);
+        // its facing as drawn: its own skinning's matrix on its rest facing
+        S.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        for (let c = 0; c < 4; c++) { const w = weights[i * 4 + c]; if (!w) continue; T.fromArray(M, joints[i * 4 + c] * 16); for (let e = 0; e < 16; e++) S.elements[e] += w * T.elements[e]; }
+        full.copy(shoe.matrixWorld).multiply(shoe.bindMatrixInverse).multiply(S).multiply(shoe.bindMatrix);
+        n3.fromBufferAttribute(N, i).applyMatrix3(nmat.getNormalMatrix(full)).normalize().toArray(wnrm, i * 3);
+      }
+      const back = unskin(world, wnrm, joints, weights, M);
+      // (taken back, a shoe's point is where the room built it: its own rest place, her build laid on it -- how far apart, measured)
+      for (let i = 0; i < n; i++) most = Math.max(most, Math.hypot(back.position[i * 3] - P.getX(i), back.position[i * 3 + 1] - P.getY(i), back.position[i * 3 + 2] - P.getZ(i)));
+      const byMat = new Map<number, number[]>(), idx = geo.index!.array;
+      for (const gr of geo.groups) { const list = byMat.get(gr.materialIndex ?? 0) ?? []; for (let k = gr.start; k < gr.start + gr.count; k++) list.push(idx[k]); byMat.set(gr.materialIndex ?? 0, list); }
+      const uv = geo.getAttribute('uv') as THREE.BufferAttribute | undefined, col = geo.getAttribute('color') as THREE.BufferAttribute | undefined;
+      parts.push({ name: shoe.name, position: back.position, normal: back.normal, uv: uv ? Float32Array.from(uv.array as ArrayLike<number>) : undefined, colour: col ? Float32Array.from(col.array as ArrayLike<number>) : undefined, joints, weights, primitives: [...byMat.entries()].sort((a, c) => a[0] - c[0]).map(([material, list]) => ({ index: Uint32Array.from(list), material })) });
+      // its outline in her rest frame, for what of the game skin it covers
+      const rest = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) w3.fromArray(back.position, i * 3).applyMatrix4(toRest).toArray(rest, i * 3);
+      const collar = byMat.get(SNEAKER_PARTS.indexOf('collar')) ?? [];
+      outlines.push(shoeOutline(rest, collar));
+    }
+    const amounts = currentBuild().amounts ?? buildAmounts(defaultBodyShape(), buildRig.measure), liftM = sneakers.lift * amounts.feet;
+    const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
+    const bytes = writeMeshesGlb(container, parts, materials, ibm, { name: 'sneakers', extras: { ccbs: { ...((extras as { ccbs?: object }).ccbs ?? {}), shoes: 'sneakers', liftM: +liftM.toFixed(4) } } });
+    // what of the game skin they cover: its points at rest, in her rest frame
+    const gRest = new Float32Array(gamePoints.length);
+    for (let i = 0; i < gamePoints.length / 3; i++) w3.fromArray(gamePoints, i * 3).applyMatrix4(toRest).toArray(gRest, i * 3);
+    const covered = coveredByShoes(gRest, outlines), cut = uncoveredTriangles(gameIndex, covered);
+    let count = 0; for (const c of covered) count += c;
+    const said = `${parts.map((p) => `${p.position.length / 3} points`).join(' and ')} (${parts.reduce((s, p) => s + p.primitives.reduce((t, q) => t + q.index.length / 3, 0), 0)} triangles), their lift ${(liftM * 1000).toFixed(1)} mm, taken back to her bind pose within ${(most / GEOMETRY_PER_METRE * 1000).toFixed(2)} mm of where they were built; the game skin's ${count} points under them and ${cut.removed} triangles left out; ${Math.round(performance.now() - t0)} ms`;
+    return { bytes, said, liftM, kept: cut.index, removed: cut.removed, covered: count };
   }
   /** A picture's bytes as RGBA, top row first (as the file's own image is laid out), with no colour conversion. */
   async function decodePicture(bytes: Uint8Array, type: string): Promise<{ rgba: Uint8ClampedArray; width: number; height: number }> {
