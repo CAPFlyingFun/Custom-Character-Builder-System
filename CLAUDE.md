@@ -1860,6 +1860,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 
 ## The new female model, and her clothes refitted to ours
 
+- **TAKEN OUT OF THE SITE, FOR NOW** (Joshua, 2026-12-02: "remove the new model from the Repo, it has some issues… for
+  now"; "Remove the model from the person who made the model"): her file, NEW FEMALE, HER OUTFIT and her test are out of
+  `main` and `claude-work`. Git has them (`public/models/new-female.glb`, `tests/newFemale.test.ts` at 5c886ad); the
+  scripts that made her and fitted her clothes stay, and `MODELLED_SETS` with the room's way of wearing a set. What
+  follows is as she was.
 - **A SECOND VERSION OF HER, KEPT TO COMPARE AND TO TAKE CLOTHES FROM** (Joshua, 2026-12-01, of an artist's
   `PregnantMom.glb`: "Add as a second version for now…"). `node scripts/newFemale/make.mjs` makes
   `public/models/new-female.glb`: 1.70 m to the top of her head, as ours is (MEASURED: ours at rest; her hair above), her

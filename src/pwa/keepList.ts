@@ -53,9 +53,6 @@ export const NOT_AHEAD: readonly RegExp[] = Object.freeze([
   /^models\/badge\.glb$/,
   // (a modelled set refitted to her, `models/garments/`, is to be named here when one is on the site: fetched when an
   // outfit wears it -- sarahLabTool.ts `MODELLED_SETS`, none since her tee set was passed on, 2026-12-01)
-  // the new female model (Joshua, 2026-12-01, "a second version for now"): fetched when she is chosen, not ahead -- a
-  // version kept to compare and to take clothes from, 9.8 MB more on every device's first visit if fetched ahead
-  /^models\/new-female\.glb$/,
   // each hairstyle's LIGHT twin, hers and his (`models/hair/male/`), for a game with many characters: the room wears the
   // full file. And the file her first hairstyle was baked from, which only the story's bake reads now (`hairStyles.ts`:
   // the room wears the toolkit's)
