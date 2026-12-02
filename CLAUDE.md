@@ -502,6 +502,29 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       AND ON HER 9K (2026-12-02, her build, a face and the crew tee; the cloth tee over the A-line): the game skin read back
       p50 0.00 mm, p95 0.05, one point at a hand 6.8; the tee and the skirt 0.00 at every point; the tee's clearing 5.8 mm at
       the most (her 25%), the skirt's 12.4 (her 200%); the opening file 20,371 triangles, the 9K's 2,480 left out.
+  - HIS BELLY, IN HIS FILES (a fault found 2026-12-02, fixed: `GAME_FIELD_NAME`). His belly is a field the room lays
+    (`shape:maleBelly`, maleBelly.ts) and a shape of his game skin's file named `shape:belly`, the same move at the same
+    weight (his belly's % / 100). The dressed file left `shape:belly` at 0, his belly in `shape:asExported`, and his tee
+    carried no belly: read as a game holds them (his 20K at his 0%, his build, a face, a short beard, his cloth tee), set to
+    his 100% 818 of the tee's points stood more than 2 mm inside the game skin, 57.5 mm at the deepest; at his 200% 956,
+    108.7 mm. Now the room's field is carried by the cloth files and set on the game skin under the file's name. MEASURED
+    after (his 9K exported at his 100%): the game skin read back p50 0.00 mm, p95 0.06, at most 4.4; the tee 0.00; the tee
+    inside the game skin by more than 2 mm at his 0, 100 and 200%: 14, 13 and 13 points, all but one at the back of one of
+    his armpits (6.2 mm at the most) as hers are, the one 9.6 mm at his side at his 0%. His belly is one shape, so his
+    tee is not kept out of him at its sizes (`clearAtHerSizes` is hers): not needed by those numbers. Before it, at his 0%
+    with his build (his 20K and 9K): the game skin p50 0.01 mm, p95 0.13 and 0.12, one point 5.1 mm 12 cm in front of his
+    hip joints; the tee 0.00.
+  - HIS CREW CUT'S TIPS DREW BLACK IN THE FILE (a fault found the same day, pictured beside the room; fixed:
+    `dressedFile.ts` `bothSidesLit`). A strand is a sheet drawn from both sides; glTF turns a double-sided face's facing
+    round where its back is seen, the room never does (`HAIR_NORMAL_LINE`), and the tips over his crown, seen from their
+    backs, were lit as facing away. The hair file is written with each triangle twice, the second turned round, its material
+    one-sided; its triangles read off the hair the room wears. PICTURED after: his crown as the room has it, and her
+    ponytail on her 9K (exported at her 100% in the crew tee: the game skin read back p50 0.00 mm, p95 0.03, at most 2.0;
+    the tee 0.00).
+  - A PICTURE WITH SEE-THROUGH TEXELS IS WRITTEN STRAIGHT (`gameSkin/png.ts`; the same day): a canvas multiplies the alpha in,
+    and the colour grown under the tee's, the skirt's and the hair's see-through texels came out black (MEASURED: under the
+    hair's 132,762 texels of alpha 0, RGB 0, where the site's own file has its colour). Those pictures are PNG written from
+    their bytes now (his tee's file with its 1024 px picture 0.17 MB more, his crew cut's 0.48 MB more with its triangles twice), the hair's colour grown under them (`growUnder`).
   - READ THE FILES WITH THE ROOM'S CLOCK HELD (`hold(true)` before EXPORT, until the pictures are taken): between EXPORT and a
     picture her bones go on moving, and a tee read back after showed her shoulder through it (MEASURED: the tee 1.5 mm off
     where it was drawn at p50, 2.5 at most, with the clock running; 0.00 held, 2026-11-30).
