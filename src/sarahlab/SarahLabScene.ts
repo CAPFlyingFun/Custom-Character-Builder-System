@@ -164,7 +164,8 @@ import { SNEAKER_PARTS, Sneakers } from './sneakers';
 import { simplifiedPart, writeMeshesGlb, type PartMaterial, type SkinnedPart } from './gameSkin/meshesFile';
 import { coveredByShoes, shoeOutline, uncoveredTriangles, type ShoeOutline } from './gameSkin/shoeCut';
 import { addPoseClips, clipsDiffer, type PoseClip as GamePoseClip, type PoseTrack } from './gameSkin/poseClips';
-import { SKIRT_SWING, TEE_SWING, addSwingBones, bindMatrixOf, bindWorldOf, m4invert, m4point, restClearance, swingRig, type SwingCollider } from './gameSkin/swingBones';
+import { SKIRT_SWING, TEE_SWING, addSwingBones, bindMatrixOf, bindWorldOf, m4invert, m4point, restClearance, swingRig, type SwingCollider, type SwingTuning } from './gameSkin/swingBones';
+import { capsuleInWorld, createSwingSim, type SwingSim } from './gameSkin/swingSim';
 import { SLOPE, WalkStrip, slopeGrade, slopeLine, slopeNormal, type SlopeHeading, type StageSlope } from './walkStrip';
 import { StepWatch, TileSteps } from './footsteps';
 import { dropIdleMorphs } from '../view/morphPrune';
@@ -2178,6 +2179,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   }
   /** (a probe's) the game files drawn beside her (`gameFilesShow`) */
   let gameFilesShown: THREE.Group | null = null;
+  /** (a probe's) the shown files' cloth swing bones, simulated (`gameSwingStep`), and her bones put on the files again */
+  let gameSwing: { sim: SwingSim; nodes: THREE.Object3D[]; parent: THREE.Object3D; cols: { c: { offset: number[]; tail: number[]; radius: number }; joint: THREE.Object3D }[]; scene: THREE.Object3D; rest: Float32Array; restParentInv: THREE.Matrix4 }[] = [];
+  let gameFilesFollow: (() => void) | null = null;
   /** (a probe's) what she wears drawn onto the game skin, or not */
   let gameDressOn = true;
   /** (a probe's) a fabric's weave drawn into a game picture as its average over each pixel (`BAKE_WEAVE`), or at the pixel's middle as before */
@@ -13847,11 +13851,28 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           const armature = top.parent!, group = new THREE.Group(), said: string[] = [];
           group.matrixAutoUpdate = false;
           group.matrix.copy(armature.parent?.matrixWorld ?? new THREE.Matrix4()).premultiply(new THREE.Matrix4().makeTranslation(shiftM * M, 0, 0));
+          gameSwing = [];
           for (const f of files) {
-            const gl = await loader.parseAsync(Uint8Array.from(atob(f), (c) => c.charCodeAt(0)).buffer, '');
+            const bytes = Uint8Array.from(atob(f), (c) => c.charCodeAt(0));
+            const gl = await loader.parseAsync(bytes.slice().buffer, '');
             const herW = new Map(Object.entries(her.morphTargetDictionary ?? {}).map(([nm, k]) => [nm, her.morphTargetInfluences?.[k] ?? 0] as const));
             const played = clip ? gl.animations.find((a) => a.name === clip) : undefined;
             if (clip && !played) said.push(`(no clip ${clip})`);
+            // ITS SWING BONES (`asset.extras.ccbs.swing`): a simulation of their chains as a game's spring-bone tool runs them, set
+            // up on the file as it loads (at rest, its own scene's frame), stepped by `gameSwingStep`
+            { const sw = (parseGlb(bytes).json.asset?.extras?.ccbs?.swing) as { parent: string; tuning: SwingTuning; chains: { bones: string[] }[]; colliders: { bone: string; offset: number[]; tail: number[]; radius: number }[] } | undefined;
+              if (sw) {
+                gl.scene.updateMatrixWorld(true);
+                const find = (nm: string) => gl.scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(nm)) ?? gl.scene.getObjectByName(nm);
+                const parent = find(sw.parent), nodes: THREE.Object3D[] = [], bones: { world: number[]; parent: number }[] = [];
+                for (const ch of sw.chains) ch.bones.forEach((nm, k) => { const o = find(nm); if (!o) return; bones.push({ world: o.getWorldPosition(new THREE.Vector3()).toArray(), parent: k === 0 ? -1 : bones.length - 1 }); nodes.push(o); });
+                const cols = sw.colliders.map((c) => ({ c, joint: find(c.bone) })).filter((x) => !!x.joint) as { c: { offset: number[]; tail: number[]; radius: number }; joint: THREE.Object3D }[];
+                if (parent && nodes.length === bones.length) {
+                  const sim = createSwingSim({ bones }, sw.tuning, parent.matrixWorld.elements, cols.map(({ c, joint }) => capsuleInWorld(c, joint.matrixWorld.elements)));
+                  gameSwing.push({ sim, nodes, parent, cols, scene: gl.scene, rest: Float32Array.from(bones.flatMap((x) => x.world)), restParentInv: parent.matrixWorld.clone().invert() });
+                  said.push(`(${nodes.length} swing bones)`);
+                }
+              } }
             gl.scene.traverse((o) => {
               const bone = byName.get(o.name), r = bone ?? (o.name === armature.name ? armature : null);
               if (r && !played) { if (!(rotationsOnly && bone)) { o.position.copy(r.position); o.scale.copy(r.scale); } o.quaternion.copy(r.quaternion); }
@@ -13864,7 +13885,35 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           if (clip) group.matrix.copy(unplacedFrame()).premultiply(new THREE.Matrix4().makeTranslation(shiftM * M, 0, 0));
           three.add(group); group.updateMatrixWorld(true);
           gameFilesShown = group;
+          gameFilesFollow = clip ? null : () => {
+            group.matrix.copy(armature.parent?.matrixWorld ?? new THREE.Matrix4()).premultiply(new THREE.Matrix4().makeTranslation(shiftM * M, 0, 0));
+            group.traverse((o) => { const bone = byName.get(o.name), r = bone ?? (o.name === armature.name ? armature : null); if (r) { if (!(rotationsOnly && bone)) { o.position.copy(r.position); o.scale.copy(r.scale); } o.quaternion.copy(r.quaternion); } });
+            group.updateMatrixWorld(true);
+          };
           return said;
+        },
+        // (the files shown, their cloth's swing bones moved by their springs as a game's tool would: the room stepped `seconds`
+        // in steps of `dt` with the clock held, her bones put on the files each step, then each chain stepped by its numbers;
+        // says how far the swing bones stand from where her hips would carry them, at the most, cm)
+        gameSwingStep: (seconds: number, dt = 1 / 30) => {
+          if (!gameFilesShown || !gameFilesFollow || !gameSwing.length) return null;
+          const n = Math.max(1, Math.round(seconds / dt)), inv = new THREE.Matrix4(), m = new THREE.Matrix4(), q = new THREE.Quaternion();
+          let most = 0;
+          for (let k = 0; k < n; k++) {
+            advance(dt); gameFilesFollow();
+            for (const s of gameSwing) {
+              inv.copy(s.scene.matrixWorld).invert();
+              const local = (o: THREE.Object3D) => m.multiplyMatrices(inv, o.matrixWorld).elements.slice();
+              const pw = local(s.parent), cols = s.cols.map(({ c, joint }) => capsuleInWorld(c, local(joint)));
+              const at = s.sim.step(dt, pw, cols), rot = s.sim.localRotations();
+              s.nodes.forEach((o, i) => { o.quaternion.copy(q.fromArray(rot, i * 4)); });
+              s.scene.updateMatrixWorld(true);
+              // (against her hips' carry alone: where the rest would be, the parent's move on the rest)
+              const P = new THREE.Matrix4().fromArray(pw);
+              for (let i = 0; i < s.nodes.length; i++) { const r = new THREE.Vector3().fromArray(s.rest, i * 3).applyMatrix4(s.restParentInv).applyMatrix4(P); most = Math.max(most, r.distanceTo(new THREE.Vector3().fromArray(at, i * 3))); }
+            }
+          }
+          return { steps: n, mostCm: +(most * 100).toFixed(1), files: gameSwing.length };
         },
         // (`skinB64`: a game skin file to read back in place of the bare one on the site -- a dressed file, base64, the cloth
         // files' skeleton then taken from it as EXPORT DRESSED takes it; `rotationsOnly`: her bones' turns put on the files'
