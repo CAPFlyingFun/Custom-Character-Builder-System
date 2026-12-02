@@ -163,6 +163,7 @@ import { applyBuildToBones, applyBuildToMesh, buildBoneOffsets, buildBoneTransfo
 import { SNEAKER_PARTS, Sneakers } from './sneakers';
 import { writeMeshesGlb, type PartMaterial, type SkinnedPart } from './gameSkin/meshesFile';
 import { coveredByShoes, shoeOutline, uncoveredTriangles, type ShoeOutline } from './gameSkin/shoeCut';
+import { addPoseClips, clipsDiffer, type PoseClip as GamePoseClip, type PoseTrack } from './gameSkin/poseClips';
 import { SLOPE, WalkStrip, slopeGrade, slopeLine, slopeNormal, type SlopeHeading, type StageSlope } from './walkStrip';
 import { StepWatch, TileSteps } from './footsteps';
 import { dropIdleMorphs } from '../view/morphPrune';
@@ -2258,6 +2259,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     if (tee) files[`${stem}-tee.glb`] = tee.bytes;
     const skirt = await skirtGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth skirt' } });
     if (skirt) files[`${stem}-skirt.glb`] = skirt.bytes;
+    // HER POSES (`poseClipsNow`): one-frame clips in every file, bound by her bones' names
+    const posed = (() => { const { json } = parseGlb(builtGlb); return poseClipsNow(json.skins[0].joints.map((j: number) => json.nodes[j].name as string)); })();
+    let clipsMissing: string[] = [];
+    if (posed) for (const k of Object.keys(files)) if (k.endsWith('.glb')) { const r = addPoseClips(files[k], posed.clips); files[k] = r.glb; clipsMissing = [...new Set([...clipsMissing, ...r.missing])]; }
     const missing = shapes.missing.filter((nm) => Math.abs(weights[nm] ?? 0) > 1e-4);
     files['README.txt'] = strToU8([
       `${who}, dressed for a game (Character Builder ${BUILD_INFO.version}, ${BUILD_INFO.commit}).`,
@@ -2271,12 +2276,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       `${male ? 'His' : 'Her'} face's sliders are shapes of the game skin's own, "face:<slider>", set to ${male ? 'his' : 'her'} numbers (-1 to 1: a game may set any of them, negative too).`,
       opening ? `${stem}-opening.glb: ${male ? 'his' : 'her'} skin round ${male ? 'his' : 'her'} opening and ${male ? 'his' : 'her'} opening's area as the room drew it (${opening.said}), on the same skeleton, carrying ${male ? 'his' : 'her'} shapes; the game skin's triangles over it are left out of ${stem}-${g.size}.glb, and it lies a little under the game skin where the two meet, so draw both. How open it is: its shapes "opening:<key>" (BIRTH OPENING %, 100 a 10 cm circle), each 0 as exported -- set one to 1, or blend the two either side of what you want; her legs apart open her 12%, squatting and reclining 20% (asset.extras.ccbs.opening has the keys and her legs' table). A birth's passing baby is the game's.` : '',
       shoes ? `${stem}-shoes.glb: ${male ? 'his' : 'her'} sneakers as the room has them on ${male ? 'him' : 'her'} (${shoes.said}), on the same skeleton. They stand ${male ? 'him' : 'her'} ${(shoes.liftM * 100).toFixed(1)} cm higher: lift the whole character by ${shoes.liftM.toFixed(4)} m (asset.extras.ccbs.liftM) so their soles are on the floor. The game skin's ${shoes.removed} triangles under them are left out of ${stem}-${g.size}.glb (its feet are inside the shoes): for bare feet, export again with SNEAKERS off.` : 'No shoes: the game skin\'s feet are bare.',
-      'Not in these files: the pose.',
+      posed ? `${male ? 'His' : 'Her'} poses are clips in every file (${posed.said}): "pose:<id>", one keyframe each (STEP), the turn of each of ${male ? 'his' : 'her'} bones and ${male ? 'his' : 'her'} hips' bone's place -- play one, or read its frame, to put ${male ? 'him' : 'her'} in it; "pose:<id>@200" is the same pose at ${male ? 'his' : 'her'} 200% belly where it differs (blend the two by ${male ? 'his' : 'her'} belly). They are the room's own (stand, tpose, sit, apart, squat, recline) and the pose library's${clipsMissing.length ? ` (bones a file has not got: ${clipsMissing.join(', ')})` : ''}. Each clip's extras say what holds ${male ? 'him' : 'her'} (feet, seat and its height, floor, mat, a bed's edge) and onFeet: they are placed barefoot, so in the shoes raise the character by liftM in a clip that is onFeet. How a game moves from one to the next is the game's.` : 'No pose clips (not during a birth).',
       asExported ? `Its shape "${AS_EXPORTED}" (on, at 1) is ${male ? 'his' : 'her'} shape as the room had ${male ? 'him' : 'her'}, less what the file's own shapes make of ${male ? 'him' : 'her'} at their weights here: the room's smoothings the file has no shape for${missing.length ? ` (${missing.join(', ')})` : ''}, ${(asExported.mostMm).toFixed(1)} mm at the most. Change ${male ? 'his' : 'her'} shapes in the game and turn it down as they move away from these, or it carries this export's into the new.` : missing.length ? `Shapes the room laid that the file has not got: ${missing.join(', ')}.` : 'Every shape the room laid is in the file.',
       '',
     ].join('\n'));
     const ms = Math.round(performance.now() - t0);
-    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}${tee ? `; the cloth tee (${tee.said})` : ''}${skirt ? `; the skirt (${skirt.said})` : ''}${opening ? `; her opening (${opening.said})` : ''}${shoes ? `; the shoes (${shoes.said})` : ''}; ${ms} ms` };
+    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}${tee ? `; the cloth tee (${tee.said})` : ''}${skirt ? `; the skirt (${skirt.said})` : ''}${opening ? `; her opening (${opening.said})` : ''}${shoes ? `; the shoes (${shoes.said})` : ''}${posed ? `; ${posed.said}` : ''}; ${ms} ms` };
   }
   /** The dressed game file's own shape of her as she was exported (`asExportedOf`). */
   const AS_EXPORTED = 'shape:asExported';
@@ -2821,6 +2826,75 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     let count = 0; for (const c of covered) count += c;
     const said = `${parts.map((p) => `${p.position.length / 3} points`).join(' and ')} (${parts.reduce((s, p) => s + p.primitives.reduce((t, q) => t + q.index.length / 3, 0), 0)} triangles), their lift ${(liftM * 1000).toFixed(1)} mm, taken back to her bind pose within ${(most / GEOMETRY_PER_METRE * 1000).toFixed(2)} mm of where they were built; the game skin's ${count} points under them and ${cut.removed} triangles left out; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, liftM, kept: cut.index, removed: cut.removed, covered: count };
+  }
+  /**
+   * THE ROOM'S OWN POSES BESIDE THE LIBRARY'S, AS CLIPS (`poseClipsNow`): STAND, T-POSE, SIT and the three birth positions.
+   * What holds her in each, for a game: her feet on the floor, a seat, a mat (SQUAT stands on the birth mat), or a bed's edge
+   * (RECLINE: her hips `RECLINE_HIPS_M` up).
+   */
+  const ROOM_CLIP_POSES: readonly { id: SarahLabPose; name: string }[] = Object.freeze([
+    { id: 'stand', name: 'Stand' }, { id: 'tpose', name: 'T-pose' }, { id: 'sit', name: 'Seated' },
+    { id: 'apart', name: 'Legs apart' }, { id: 'squat', name: 'Squat' }, { id: 'recline', name: 'Recline' },
+  ] as { id: SarahLabPose; name: string }[]);
+  /** Two clips of one pose at her 0% and 200% bellies further apart than this are both written (GAME TUNING). */
+  const POSE_CLIP_APART = Object.freeze({ degrees: 2, metres: 0.005 });
+  /**
+   * HER POSES AS ONE-FRAME CLIPS FOR A GAME (gameSkin/poseClips.ts; Joshua, 2026-12-02, of the plan put to him -- the core
+   * sixteen, the room's own and his saved poses, rotations and her hips' place, a second clip where her belly changes the
+   * pose: "start working"). Each pose put on her as a frame of the room puts it (`currentTurns`, `place`: her joints, her
+   * feet planted, her balance, her place on what holds her) at her 0% and 200% bellies, BAREFOOT (her shoes' lift is the
+   * game's: `liftM`, where `onFeet`), on her shape as exported; read as each bone's turn on its parent (the file's nodes
+   * are her bones, her build on them), and her hips' bone (the first) with her place in the room folded in -- its turn and
+   * its translation from the armature, the floor at 0. What she was in is put back after; nothing is drawn meanwhile.
+   * `names` the file's node names, in her skeleton's order. Not during a birth (null).
+   */
+  function poseClipsNow(names: readonly string[]): { clips: GamePoseClip[]; said: string } | null {
+    const b = bodyOf();
+    if (!b || !rig || !measure || !model || !buildRig || birthClock !== null) return null;
+    const bones = b.mesh.skeleton.bones, root = bones[0];
+    if (names.length !== bones.length || !root.parent) return null;
+    const t0 = performance.now(), was = { pose, libraryId, sitAmount, sitMoving, bump, armsOverride, sneakersOn, standLift, libraryPlaced, birthPlaced };
+    const amounts = currentBuild().amounts ?? buildAmounts(defaultBodyShape(), buildRig.measure);
+    const read = (): PoseTrack[] => {
+      model!.updateMatrixWorld(true);
+      // her hips' bone, her place folded in: as it would stand under the armature were she at the room's middle unturned
+      const std = new THREE.Matrix4().compose(new THREE.Vector3(), new THREE.Quaternion(), model!.scale);
+      const chain = new THREE.Matrix4().copy(model!.matrixWorld).invert().multiply(root.parent!.matrixWorld);
+      const under = new THREE.Matrix4().copy(model!.parent?.matrixWorld ?? new THREE.Matrix4()).multiply(std).multiply(chain).invert().multiply(root.matrixWorld);
+      const t = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+      under.decompose(t, q, s);
+      return bones.map((bone, k) => (k === 0 ? { node: names[0], rotation: [q.x, q.y, q.z, q.w] as const, translation: [t.x, t.y, t.z] as const } : { node: names[k], rotation: [bone.quaternion.x, bone.quaternion.y, bone.quaternion.z, bone.quaternion.w] as const }));
+    };
+    const at = (p: SarahLabPose, belly: number, id?: string): PoseTrack[] => {
+      pose = p; if (id) libraryId = id;
+      sitAmount = p === 'sit' ? 1 : 0; sitMoving = false; bump = belly; armsOverride = false;
+      sneakersOn = false; standLift = standingLift(buildRig!, amounts);
+      libraryPlaced = null; birthPlaced = null;
+      rig!.apply(currentTurns()); place();
+      return read();
+    };
+    const clips: GamePoseClip[] = [], kept: string[] = [];
+    const both = (id: string, name: string, extras: Record<string, unknown>, p: SarahLabPose, spec?: string) => {
+      const a: GamePoseClip = { name: `pose:${id}`, tracks: at(p, 0, spec), extras: { ccbs: { pose: id, name, belly: 0, ...extras } } };
+      const c: GamePoseClip = { name: `pose:${id}@200`, tracks: at(p, 200, spec), extras: { ccbs: { pose: id, name, belly: 200, ...extras } } };
+      clips.push(a);
+      if (clipsDiffer(a, c, POSE_CLIP_APART.degrees, POSE_CLIP_APART.metres)) { clips.push(c); kept.push(id); }
+    };
+    try {
+      for (const r of ROOM_CLIP_POSES) {
+        const support = r.id === 'sit' ? { support: 'seat', onFeet: true } : r.id === 'squat' ? { support: 'mat', matM: +(BIRTH_MAT.thick + BIRTH_MAT.bevel).toFixed(3), onFeet: true } : r.id === 'recline' ? { support: 'bed', hipsM: RECLINE_HIPS_M, onFeet: false } : { support: 'feet', onFeet: true };
+        both(r.id, r.name, { sheet: 'room', ...support }, r.id);
+      }
+      for (const spec of allPoses()) {
+        if (spec.id === DRAFT_ID || spec.id === CLIP_ID || spec.id.endsWith('@')) continue;
+        both(spec.id, spec.name, { sheet: spec.sheet, support: spec.support, ...(spec.support === 'seat' ? { seatM: spec.seat } : {}), onFeet: spec.support === 'feet' }, 'library', spec.id);
+      }
+    } finally {
+      ({ pose, libraryId, sitAmount, sitMoving, bump, armsOverride, sneakersOn, standLift, libraryPlaced, birthPlaced } = was);
+      rig.apply(currentTurns()); place();
+    }
+    const said = `${clips.length} pose clips (${clips.length - kept.length} poses${kept.length ? `, ${kept.length} with a second at her 200% belly` : ''}); ${Math.round(performance.now() - t0)} ms`;
+    return { clips, said };
   }
   /** A picture's bytes as RGBA, top row first (as the file's own image is laid out), with no colour conversion. */
   async function decodePicture(bytes: Uint8Array, type: string): Promise<{ rgba: Uint8ClampedArray; width: number; height: number }> {
