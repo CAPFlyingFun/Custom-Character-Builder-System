@@ -2836,6 +2836,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     { id: 'stand', name: 'Stand' }, { id: 'tpose', name: 'T-pose' }, { id: 'sit', name: 'Seated' },
     { id: 'apart', name: 'Legs apart' }, { id: 'squat', name: 'Squat' }, { id: 'recline', name: 'Recline' },
   ] as { id: SarahLabPose; name: string }[]);
+  /** Where a game file's scene stands for a pose clip to place her as the room does: her model unplaced (at the room's middle,
+   * unturned, the floor at 0), in the world. */
+  function unplacedFrame(): THREE.Matrix4 {
+    if (!model) return new THREE.Matrix4();
+    return new THREE.Matrix4().copy(model.parent?.matrixWorld ?? new THREE.Matrix4()).multiply(new THREE.Matrix4().compose(new THREE.Vector3(), new THREE.Quaternion(), model.scale));
+  }
   /** Two clips of one pose at her 0% and 200% bellies further apart than this are both written (GAME TUNING). */
   const POSE_CLIP_APART = Object.freeze({ degrees: 2, metres: 0.005 });
   /**
@@ -13751,7 +13757,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // materials and pictures, its joints put as her bones stand now (by name), `shiftM` metres to her side (null: taken away);
         // `rotationsOnly`: only her bones' turns put on the files' joints (their own translations and sizes: her build); `shapes`:
         // each file's morph weights set from hers now by name (what a game that changes her shapes does), the rest as written
-        gameFilesShow: async (files: string[] | null, shiftM = 0.9, rotationsOnly = false, shapes = false) => {
+        // (`clip`: a pose clip of the files' own played on each as a game plays it -- GLTFLoader's clip, a mixer at its frame --
+        // in place of her bones copied, the files' scene where her model stands unplaced: the clip places her)
+        gameFilesShow: async (files: string[] | null, shiftM = 0.9, rotationsOnly = false, shapes = false, clip?: string) => {
           if (gameFilesShown) { three.remove(gameFilesShown); gameFilesShown.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const x of [m.material].flat()) x.dispose(); } }); gameFilesShown = null; }
           const b = bodyOf();
           if (!files || !b) return null;
@@ -13765,14 +13773,18 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           for (const f of files) {
             const gl = await loader.parseAsync(Uint8Array.from(atob(f), (c) => c.charCodeAt(0)).buffer, '');
             const herW = new Map(Object.entries(her.morphTargetDictionary ?? {}).map(([nm, k]) => [nm, her.morphTargetInfluences?.[k] ?? 0] as const));
+            const played = clip ? gl.animations.find((a) => a.name === clip) : undefined;
+            if (clip && !played) said.push(`(no clip ${clip})`);
             gl.scene.traverse((o) => {
               const bone = byName.get(o.name), r = bone ?? (o.name === armature.name ? armature : null);
-              if (r) { if (!(rotationsOnly && bone)) { o.position.copy(r.position); o.scale.copy(r.scale); } o.quaternion.copy(r.quaternion); }
+              if (r && !played) { if (!(rotationsOnly && bone)) { o.position.copy(r.position); o.scale.copy(r.scale); } o.quaternion.copy(r.quaternion); }
               const mesh = o as THREE.Mesh;
               if (mesh.isMesh) { o.frustumCulled = false; said.push(o.name); if (shapes && mesh.morphTargetDictionary && mesh.morphTargetInfluences) for (const [nm, k] of Object.entries(mesh.morphTargetDictionary)) { const w = herW.get(nm); if (w !== undefined) mesh.morphTargetInfluences[k] = w; } }
             });
+            if (played) { const mixer = new THREE.AnimationMixer(gl.scene); mixer.clipAction(played).play(); mixer.update(0); }
             group.add(gl.scene);
           }
+          if (clip) group.matrix.copy(unplacedFrame()).premultiply(new THREE.Matrix4().makeTranslation(shiftM * M, 0, 0));
           three.add(group); group.updateMatrixWorld(true);
           gameFilesShown = group;
           return said;
@@ -13821,6 +13833,58 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             if (sk) { sk.skeleton.update(); const count = Math.min(sk.geometry.getAttribute('position').count, room.geometry.getAttribute('position').count); for (let i = 0; i < count; i += 3) { sk.getVertexPosition(i, v).applyMatrix4(sk.matrixWorld); room.getVertexPosition(i, w).applyMatrix4(room.matrixWorld); const e = (v.distanceTo(w) / M) * 1000; d.push(e); if (e > 5) { worst.push([i, +e.toFixed(1), cm(w), cm(v)]); if (worst.length > 400) { worst.sort((a, b) => b[1] - a[1]); worst.length = 200; } } } }
             worst.sort((a, b) => b[1] - a[1]);
             out.gameSkin = { offMm: mm(d), over5: d.filter((x) => x > 5).length, of: d.length, worst: worst.slice(0, 16) }; }
+          return out;
+        },
+        // (a pose clip of a dressed game skin file, played as a game plays it, against the room's game skin in that pose: put
+        // her in the pose first)
+        gamePoseCheck: async (skinB64: string, clip: string) => {
+          const g = gameSkin;
+          if (!g) return null;
+          const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+          const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+          const gl = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(atob(skinB64), (c) => c.charCodeAt(0)).buffer, '');
+          const played = gl.animations.find((a) => a.name === clip);
+          if (!played) return { clip, found: false, clips: gl.animations.length };
+          const mixer = new THREE.AnimationMixer(gl.scene); mixer.clipAction(played).play(); mixer.update(0);
+          gl.scene.matrixAutoUpdate = false; gl.scene.matrix.copy(unplacedFrame()); gl.scene.updateMatrixWorld(true);
+          let sk: THREE.SkinnedMesh | null = null;
+          gl.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !sk) sk = o as THREE.SkinnedMesh; });
+          if (!sk) return { clip, found: true, skin: false };
+          const file = sk as THREE.SkinnedMesh, room = g.mesh, v = new THREE.Vector3(), w = new THREE.Vector3(), d: number[] = [];
+          file.skeleton.update(); room.updateMatrixWorld(true);
+          const count = Math.min(file.geometry.getAttribute('position').count, room.geometry.getAttribute('position').count);
+          for (let i = 0; i < count; i += 3) { file.getVertexPosition(i, v).applyMatrix4(file.matrixWorld); room.getVertexPosition(i, w).applyMatrix4(room.matrixWorld); d.push((v.distanceTo(w) / M) * 1000); }
+          d.sort((a, b) => a - b);
+          const q = (f: number) => +d[Math.floor(f * (d.length - 1))].toFixed(2);
+          return { clip, found: true, tracks: played.tracks.length, offMm: { p50: q(0.5), p95: q(0.95), most: q(1) }, over5: d.filter((x) => x > 5).length, of: d.length };
+        },
+        // (her shoes' game file read back, its joints as her bones stand, against the room's sneakers where they are drawn)
+        gameShoesCheck: async (skinB64?: string) => {
+          const g = gameSkin;
+          if (!g || !sneakers) return null;
+          const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id), base = `models/game/${male ? 'male' : 'sarah'}-game-${g.size}`;
+          const container = skinB64 ? Uint8Array.from(atob(skinB64), (c) => c.charCodeAt(0)) : new Uint8Array(await (await fetch(assets.assetUrl(`${base}.glb`))).arrayBuffer());
+          const made = await shoesGameFile(container, g.pos, g.mesh.geometry.index!.array, {});
+          if (!made) return { shoes: false };
+          const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+          const gl = await new GLTFLoader().parseAsync(made.bytes.slice().buffer, '');
+          const her = bodyOf()!.mesh, byName = new Map(her.skeleton.bones.map((x) => [x.name, x] as const));
+          let top: THREE.Object3D = her.skeleton.bones[0]; while (top.parent && (top.parent as THREE.Bone).isBone) top = top.parent;
+          const armature = top.parent!;
+          gl.scene.traverse((o) => { const r = byName.get(o.name) ?? (o.name === armature.name ? armature : null); if (r) { o.position.copy(r.position); o.scale.copy(r.scale); o.quaternion.copy(r.quaternion); } });
+          gl.scene.matrixAutoUpdate = false; gl.scene.matrix.copy(armature.parent?.matrixWorld ?? new THREE.Matrix4()); gl.scene.updateMatrixWorld(true);
+          const out: Record<string, unknown> = { said: made.said, bytes: made.bytes.length, liftM: made.liftM, removed: made.removed, covered: made.covered };
+          const v = new THREE.Vector3(), w = new THREE.Vector3();
+          for (const shoe of sneakers.meshes) {
+            let sk: THREE.SkinnedMesh | null = null;
+            gl.scene.traverse((o) => { if (!sk && (o as THREE.SkinnedMesh).isSkinnedMesh && (o.name === shoe.name || o.parent?.name === shoe.name)) sk = o as THREE.SkinnedMesh; });
+            if (!sk) { out[shoe.name] = null; continue; }
+            const f = sk as THREE.SkinnedMesh, d: number[] = [];
+            f.skeleton.update(); shoe.updateMatrixWorld(true);
+            for (let i = 0; i < shoe.geometry.getAttribute('position').count; i++) { f.getVertexPosition(i, v).applyMatrix4(f.matrixWorld); shoe.getVertexPosition(i, w).applyMatrix4(shoe.matrixWorld); d.push((v.distanceTo(w) / M) * 1000); }
+            d.sort((a, b) => a - b);
+            out[shoe.name] = { p50: +d[Math.floor(d.length / 2)].toFixed(2), most: +d[d.length - 1].toFixed(2), points: d.length };
+          }
           return out;
         },
         gameSkinExport: async () => { const r = await dressedGameFiles(); if (!r) return null; const b64 = (u: Uint8Array) => { let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(t); }; return { name: r.name, said: r.said, files: Object.fromEntries(Object.entries(r.files).map(([k, v]) => [k, b64(v)])) }; },
