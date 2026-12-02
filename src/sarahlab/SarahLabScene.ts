@@ -2553,7 +2553,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // bake the file's points and triangles are read through, and the bones of the bake's points)
     { const wantWas = v.open, countWas = area.geometry.getAttribute('position').count, aj = Float32Array.from(AJ), aw = Float32Array.from(AW);
       const changed = (): string => area.geometry.getAttribute('position').count !== countWas ? 'its mesh\'s points' : v.bake !== bake || bake.count !== na ? 'its bake' : !fourAt(area.geometry.getAttribute('skinIndex'), areaAll).every((x, k) => x === aj[k]) ? 'its bones' : !fourAt(area.geometry.getAttribute('skinWeight'), areaAll).every((x, k) => Math.abs(x - aw[k]) < 1e-6) ? 'its weights' : '';
-      try {
+      // (under what she wears her opening is drawn closed, her own skin's shape -- vulvaMesh.ts `setDressed` -- so it has no
+      // shapes for how open: MEASURED 2026-12-02, none of the keys moved a point in the cloth tee over the A-line)
+      if (v.dressed) openSaid.push('closed under what she wears, so no shapes for how open (export her bare for them)');
+      else try {
         v.setNatural(0, true);
         for (const key of OPENING_KEYS) {
           v.setOpen(key / 100); v.settle();
@@ -2570,7 +2573,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           const mm = (most / GEOMETRY_PER_METRE) * 1000;
           if (mm >= 0.05) { opens.push({ name: `opening:${key}`, position, normal: nd }); openSaid.push(`${key}% ${mm.toFixed(1)} mm`); }
         }
-      } finally { v.setOpen(wantWas); v.setNatural(legsOpenSet, true); v.settle(); } }
+      } finally { v.setOpen(wantWas); v.setNatural(legsOpenSet, true); v.settle(); }
+      if (!v.dressed && !opens.length && !openSaid.length) openSaid.push('no key moved a point, so no shapes for how open'); }
     // under the game skin where it is drawn over the patch: its kept triangles, its points as exported (her shape as the room has it, her bind pose)
     const sunk = sinkBand(back.position, normal, rest, index, hole, { grow: -kept.reach, unitsPerMetre: GEOMETRY_PER_METRE, over: { rest: gameRest, index: kept.index, position: g.pos } });
     // its picture: laid out in one piece, her skin and the area drawn into it by their own programs
