@@ -414,6 +414,19 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     join at her back (`gridLayout`); its fabric drawn in by its own program (`bakeUV`), the pixels its cut leaves out
     see-through (`cutMask`; alpha MASK 0.5); its roughness its fabric's mean. Its nodes and joints her game skin's file's,
     its inverse binds her skeleton's own (`writeClothGlb`, plain glTF, nothing compressed).
+    - ITS SEE-THROUGH GROWN PAST ITS TRIANGLES, ITS COLOUR OVER ALL OF THE PICTURE (`maskAlpha`, `dilate` over the whole
+      picture; a fault found 2026-12-02, fixed). The tee's mesh keeps whole the triangles its cut crosses (the room's shader
+      leaves out what is past the cut), so in its picture the hem is a row of scallops of see-through triangles with gaps
+      between them in no triangle; those gaps were opaque, and a texel's filtering drew them as specks along the 9K's tee's
+      hem, about 2 cm apart (pictured, the file beside the room), and the 20K's picture had them too. Now each pixel in no
+      triangle takes the kind (kept or cut away) most of its neighbours have, ring by ring out from the triangles, and the
+      colour is grown over all the picture (black past a piece's edge darkens its mipmaps: seams on a far-off model).
+      MEASURED on the 9K's own picture: opaque pixels in no triangle beside a cut one, 1,032 before, none after.
+    - A SKIRT'S PIXELS UNDER THE TEE'S HEM ARE SEE-THROUGH (the skirt's pixels the bake leaves undrawn, the room's
+      `vSkirtHidden`; a fault found 2026-12-02, fixed): the file drew them in its picture's blank, a black and white band
+      over the tee's hem at her hips. The two files are made to be worn together (`docs/GAME_EXPORT.md`). MEASURED: the A-line
+      under the cloth tee, 235,959 of its 1024 x 1024 picture's pixels; PICTURED from her three-quarter at 0 and 100%, the
+      file as the room draws her.
   - ALL THE TEE'S DRAWN TRIANGLES (`GarmentCloth.drawnTriangles`): those under its navel are drawn in the room by a fine
     mesh of their own (`navelPatch.ts`), and the first file had a hole there (a fault found in its picture, fixed).
   - MEASURED in the room 2026-11-30 (software renderer, her 0%, standing, the clock held; the probe's `gameClothCheck`): each
@@ -486,6 +499,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       belly200 592, 5.9 mm; 1.1 s. Read back, the tee 0.00 mm from the room at her 0%, and at 50, 73, 100, 125, 150, 175 and
       200% none of it nearer the game skin than at her 0% (where 6 points at the back of each armpit lie up to 2 cm inside
       it, between her arm and her side as the room draws them). PICTURED at 100, 175 and 200%: none of her through it.
+      AND ON HER 9K (2026-12-02, her build, a face and the crew tee; the cloth tee over the A-line): the game skin read back
+      p50 0.00 mm, p95 0.05, one point at a hand 6.8; the tee and the skirt 0.00 at every point; the tee's clearing 5.8 mm at
+      the most (her 25%), the skirt's 12.4 (her 200%); the opening file 20,371 triangles, the 9K's 2,480 left out.
   - READ THE FILES WITH THE ROOM'S CLOCK HELD (`hold(true)` before EXPORT, until the pictures are taken): between EXPORT and a
     picture her bones go on moving, and a tee read back after showed her shoulder through it (MEASURED: the tee 1.5 mm off
     where it was drawn at p50, 2.5 at most, with the clock running; 0.00 held, 2026-11-30).
