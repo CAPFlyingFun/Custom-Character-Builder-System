@@ -2602,7 +2602,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     tri.set(bake.src.subarray(0, na * 3), ns * 3); bary.set(bake.bary.subarray(0, na * 3), ns * 3);
     const hers = herShapesOf(her, tri), carried = clothShapes(hers.tri, bary, Uint32Array.from({ length: n }, (_, i) => i), sunk.position, normal, hers.shapes, hers.at);
     const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
-    const opened = { ...extras, ccbs: { ...((extras as { ccbs?: object }).ccbs ?? {}), opening: { keys: opens.map((o) => +o.name.slice('opening:'.length)), exportedAt: +(exportedOpen * 100).toFixed(1), unit: 'BIRTH OPENING %: 100 a 10 cm circle (crowning)', legsOpen: { table: LEGS_OPEN.table.map(([deg, open]) => ({ spreadDeg: deg, openingPct: open * 100 })), legsApartPct: 12, squatPct: 20, reclinePct: 20 } } } };
+    const opened = { ...extras, ccbs: { ...((extras as { ccbs?: object }).ccbs ?? {}), opening: { keys: opens.map((o) => +o.name.slice('opening:'.length)), herPoints: ns, areaPoints: na, exportedAt: +(exportedOpen * 100).toFixed(1), unit: 'BIRTH OPENING %: 100 a 10 cm circle (crowning)', legsOpen: { table: LEGS_OPEN.table.map(([deg, open]) => ({ spreadDeg: deg, openingPct: open * 100 })), legsApartPct: 12, squatPct: 20, reclinePct: 20 } } } };
     const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? normal, uv: laid.uv, joints, weights, index }, ibm, picture, { name: 'opening', roughness: drawn ? rough / drawn / 255 : 0.6, extras: opened, targets: [...carried.targets, ...opens], weights: [...carried.targets.map((t) => hers.at[t.name] ?? 0), ...opens.map(() => 0)] });
     const said = `${opens.length ? `its shapes for how open (${openSaid.join(', ')}); ` : openSaid.length ? `${openSaid.join(', ')}; ` : ''}${ns} of her points and ${na} of the area's, ${index.length / 3} triangles, sunk under the game skin at ${sunk.count} (${(sunk.deepest / GEOMETRY_PER_METRE * 1000).toFixed(1)} mm at the most), its picture ${size} px${laid.flipped ? `, ${laid.flipped} triangles flipped in it` : ''}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said: `the game skin's ${kept.removed} triangles inside its region left out; ${said}`, kept: kept.index, removed: kept.removed, keys: opens.length };
@@ -13999,6 +13999,34 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           const byBone: Record<string, number> = {}; for (const [, b] of worst) byBone[b] = (byBone[b] ?? 0) + 1;
           const q = (f: number) => +d[Math.floor(f * (d.length - 1))].toFixed(2);
           return { clip, found: true, tracks: played.tracks.length, liftedMm: +(shod * 1000).toFixed(1), offMm: { p50: q(0.5), p95: q(0.95), most: q(1) }, over5: d.filter((x) => x > 5).length, of: d.length, over10ByBone: byBone, worst: worst.slice(0, 8) };
+        },
+        // (her opening's game file read back with one of its shapes for how open on, its joints as her bones stand, against
+        // her opening's area as the room draws it at that key of BIRTH OPENING: the area's points, the file's after hers)
+        gameOpeningCheck: async (openingB64: string, key: number) => {
+          const v = vulva, b = bodyOf();
+          if (!v || !b) return null;
+          const bytes = Uint8Array.from(atob(openingB64), (c) => c.charCodeAt(0)), info = parseGlb(bytes).json.asset?.extras?.ccbs?.opening as { herPoints: number; areaPoints: number } | undefined;
+          if (!info) return { opening: false };
+          const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+          const gl = await new GLTFLoader().parseAsync(bytes.slice().buffer, '');
+          const her = b.mesh, byName = new Map(her.skeleton.bones.map((x) => [x.name, x] as const));
+          let top: THREE.Object3D = her.skeleton.bones[0]; while (top.parent && (top.parent as THREE.Bone).isBone) top = top.parent;
+          const armature = top.parent!;
+          let sk: THREE.SkinnedMesh | null = null;
+          gl.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !sk) sk = o as THREE.SkinnedMesh; const r = byName.get(o.name) ?? (o.name === armature.name ? armature : null); if (r) { o.position.copy(r.position); o.scale.copy(r.scale); o.quaternion.copy(r.quaternion); } });
+          if (!sk) return { opening: true, skin: false };
+          const file = sk as THREE.SkinnedMesh, at = file.morphTargetDictionary?.[`opening:${key}`];
+          if (at === undefined) return { opening: true, key, shape: false, shapes: Object.keys(file.morphTargetDictionary ?? {}).filter((x) => x.startsWith('opening:')) };
+          file.morphTargetInfluences![at] = 1;
+          gl.scene.matrixAutoUpdate = false; gl.scene.matrix.copy(armature.parent?.matrixWorld ?? new THREE.Matrix4()); gl.scene.updateMatrixWorld(true);
+          const wantWas = v.open; v.setNatural(0, true); v.setOpen(key / 100); v.settle(); v.mesh.updateMatrixWorld(true);
+          const p = new THREE.Vector3(), q = new THREE.Vector3(), d: number[] = [];
+          file.skeleton.update();
+          for (let a = 0; a < info.areaPoints; a += 2) { file.getVertexPosition(info.herPoints + a, p).applyMatrix4(file.matrixWorld); v.mesh.getVertexPosition(a, q).applyMatrix4(v.mesh.matrixWorld); d.push((p.distanceTo(q) / M) * 1000); }
+          v.setOpen(wantWas); v.setNatural(legsOpenSet, true); v.settle();
+          d.sort((x, y) => x - y);
+          const qq = (f: number) => +d[Math.floor(f * (d.length - 1))].toFixed(2);
+          return { opening: true, key, offMm: { p50: qq(0.5), p95: qq(0.95), most: qq(1) }, of: d.length };
         },
         // (her shoes' game file read back, its joints as her bones stand, against the room's sneakers where they are drawn)
         // (`full`: the shoes as the room has them, not made fewer for a game -- every point then compared with the room's)
