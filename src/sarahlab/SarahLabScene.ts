@@ -13759,7 +13759,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // each file's morph weights set from hers now by name (what a game that changes her shapes does), the rest as written
         // (`clip`: a pose clip of the files' own played on each as a game plays it -- GLTFLoader's clip, a mixer at its frame --
         // in place of her bones copied, the files' scene where her model stands unplaced: the clip places her)
-        gameFilesShow: async (files: string[] | null, shiftM = 0.9, rotationsOnly = false, shapes = false, clip?: string) => {
+        gameFilesShow: async (files: string[] | null, shiftM = 0.9, rotationsOnly = false, shapes: boolean | Record<string, number> = false, clip?: string) => {
           if (gameFilesShown) { three.remove(gameFilesShown); gameFilesShown.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const x of [m.material].flat()) x.dispose(); } }); gameFilesShown = null; }
           const b = bodyOf();
           if (!files || !b) return null;
@@ -13779,7 +13779,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
               const bone = byName.get(o.name), r = bone ?? (o.name === armature.name ? armature : null);
               if (r && !played) { if (!(rotationsOnly && bone)) { o.position.copy(r.position); o.scale.copy(r.scale); } o.quaternion.copy(r.quaternion); }
               const mesh = o as THREE.Mesh;
-              if (mesh.isMesh) { o.frustumCulled = false; said.push(o.name); if (shapes && mesh.morphTargetDictionary && mesh.morphTargetInfluences) for (const [nm, k] of Object.entries(mesh.morphTargetDictionary)) { const w = herW.get(nm); if (w !== undefined) mesh.morphTargetInfluences[k] = w; } }
+              if (mesh.isMesh) { o.frustumCulled = false; said.push(o.name); if (shapes && mesh.morphTargetDictionary && mesh.morphTargetInfluences) for (const [nm, k] of Object.entries(mesh.morphTargetDictionary)) { const w = typeof shapes === 'object' ? shapes[nm] : herW.get(nm); if (w !== undefined) mesh.morphTargetInfluences[k] = w; } }
             });
             if (played) { const mixer = new THREE.AnimationMixer(gl.scene); mixer.clipAction(played).play(); mixer.update(0); }
             group.add(gl.scene);
