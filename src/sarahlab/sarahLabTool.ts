@@ -57,15 +57,9 @@ export const SARAH_SKELETON_MODEL = 'models/sarah-skeleton.glb';
  * bone after it is named one further on: the room finds his bones BY ROLE (`measureHuman`), never by her names.
  */
 export const MALE_BASE_MODEL = 'models/male-base.glb';
-/**
- * THE NEW FEMALE MODEL, A SECOND VERSION OF HER (Joshua, 2026-12-01: the release "New Female Model", made for him by
- * someone else -- "it's missing a lot of the features ours has and looks, but in some ways, might be better as it has some
- * stuff already rigged"; "Add as a second version for now…"). Made from the delivered `PregnantMom.glb` by
- * `scripts/newFemale/make.mjs`: scaled to 1.68 m and its pictures re-saved as WebP, nothing else of her changed. A Blender
- * "metarig" of 63 bones (every finger, no face bones), her body in 8 parts by material, a coat over a top and cargo pants
- * with sneakers (both skinned to her), long hair, and four shapes on all but her hair: Belly, Brest, Hips, Thies.
- */
-export const NEW_FEMALE_MODEL = 'models/new-female.glb';
+// (THE NEW FEMALE MODEL, made for him by someone else, was a third body here from 2026-12-01 -- "Add as a second version for
+// now…" -- to 2026-12-02: "remove the new model from the Repo, it has some issues… for now". Git has her file,
+// `public/models/new-female.glb`, and `scripts/newFemale/make.mjs` makes it again from the file as delivered.)
 /** A model rigged with its arms level (v1 and the skeleton): T-POSE is its bind, and ARMS has nothing to raise. */
 export function levelArmsModel(modelId: string): boolean {
   return modelId === 'v1' || modelId === 'skeleton';
@@ -100,7 +94,6 @@ export const SARAH_LAB_MODELS = Object.freeze([
   Object.freeze({ id: 'v2-body', path: SARAH_V2_BODY_MODEL }),
   Object.freeze({ id: 'skeleton', path: SARAH_SKELETON_MODEL }),
   Object.freeze({ id: 'male-base', path: MALE_BASE_MODEL }),
-  Object.freeze({ id: 'new-female', path: NEW_FEMALE_MODEL }),
 ]);
 
 /**
@@ -126,25 +119,9 @@ export const SARAH_LAB_MODELS_OFF_MENU: ReadonlySet<string> = new Set(['skeleton
 /** How many models MODEL can step between: the room shows the button only when there is a choice. */
 export const modelsOnMenu = (): number => SARAH_LAB_MODELS.filter((m) => !SARAH_LAB_MODELS_OFF_MENU.has(m.id)).length;
 /** What a model is called on screen. Her approved body is the FEMALE BASE MODEL; the others go by their ids (a probe's). */
-export const MODEL_NAMES: Readonly<Record<string, string>> = Object.freeze({ 'v2-body': 'Female Base Model', 'male-base': 'Male Base Model', 'new-female': 'New Female Model' });
+export const MODEL_NAMES: Readonly<Record<string, string>> = Object.freeze({ 'v2-body': 'Female Base Model', 'male-base': 'Male Base Model' });
 /** Which base model is male (Joshua, 2026-11-13: "once we add in the Male model, can just add two buttons (Male/Female)"). */
 export const isMaleModel = (id: string): boolean => id === 'male-base';
-/** The new female model (`NEW_FEMALE_MODEL`): her own file as delivered, none of our female base model's data laid on her. */
-export const isNewFemale = (id: string): boolean => id === 'new-female';
-/**
- * HER OWN TWO OUTFITS, ONE AT A TIME (Joshua, 2026-12-01: "Ahh, there are two custom made outfits on the same model and why
- * it is clashing, lol"). Her file has two whole outfits, each one part from her shoulders to her feet, both shown as
- * delivered: `Dress` (a long blue coat over a navy tank, a belt, khaki cargo pants, brown lace-up boots, a watch) and
- * `Dress2` (a red tee, navy leggings, blue sneakers) -- MEASURED by each shown alone. Neither: her underwear, a dark
- * bandeau and briefs, which are in her body's own picture. Her parts by name (three names them as her file does:
- * `tests/newFemale.test.ts`); the first opens.
- */
-export const NEW_FEMALE_OUTFIT_PARTS: readonly string[] = Object.freeze(['Dress', 'Dress2']);
-export const NEW_FEMALE_OUTFITS: readonly { readonly label: string; readonly parts: readonly string[] }[] = Object.freeze([
-  Object.freeze({ label: 'COAT & CARGO PANTS', parts: Object.freeze(['Dress']) }),
-  Object.freeze({ label: 'RED TEE & LEGGINGS', parts: Object.freeze(['Dress2']) }),
-  Object.freeze({ label: 'UNDERWEAR', parts: Object.freeze([]) }),
-]);
 export const modelName = (id: string): string => MODEL_NAMES[id] ?? id;
 /** The model MODEL steps to from `index`: the next one on the menu (`all`: the next one, on it or not). */
 export function nextModel(index: number, all = false): number {
@@ -237,12 +214,10 @@ export const SARAH_LAB_ACTION = Object.freeze({
   birth: 'sarahlab:birth-',
   outfit: 'sarahlab:outfit',
   model: 'sarahlab:model',
-  /** `${baseModel}female` / `${baseModel}newfemale` / `${baseModel}male`: the FEMALE, NEW FEMALE and MALE buttons */
+  /** `${baseModel}female` / `${baseModel}male`: the FEMALE and MALE buttons */
   baseModel: 'sarahlab:base:',
   /** HIS NAVEL: innie, half out, outie (the male base model's) */
   maleNavel: 'sarahlab:male-navel',
-  /** the new female model's own outfits, one at a time (`NEW_FEMALE_OUTFITS`) */
-  newFemaleOutfit: 'sarahlab:new-female-outfit',
   refine: 'sarahlab:refine',
   bellyCurve: 'sarahlab:belly-curve',
   armSide: 'sarahlab:armside',
@@ -830,7 +805,8 @@ export interface BuiltInOutfit { readonly name: string; readonly garments: reado
   /** A MODELLED SET it wears (`MODELLED_SETS`): one file of modelled pieces refitted to her, fetched as it is first worn. */
   readonly modelled?: ModelledSet }
 /**
- * THE MODELLED SETS: the new female model's clothes refitted to the female base model (Joshua, 2026-12-01: "use the work
+ * THE MODELLED SETS: the new female model's clothes refitted to the female base model (her file out of the site since
+ * 2026-12-02: `scripts/newFemale/make.mjs` makes it again) (Joshua, 2026-12-01: "use the work
  * they did, but maybe trying to apply the clothing and some of the methods to our model"; `scripts/newFemale/fitGarment.mts`).
  * Each one file of pieces skinned to her skeleton, carrying her morphs by name; `shoes`: it has shoes of its own (her
  * sneakers stand aside for them). NONE YET: her tee, leggings and sneakers, the pilot, were passed on (Joshua, 2026-12-01:

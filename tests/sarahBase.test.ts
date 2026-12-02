@@ -203,16 +203,16 @@ describe('the Sarah Lab', () => {
     expect(statusLine(true, false, ['a', 'b'], true, base, false)).toBe('belly slider · 2 garments');
     expect(statusLine(false, false, [], false, base)).toBe('loading Female Base Model…');
     for (let i = 0; i < SARAH_LAB_MODELS.length; i++) expect(statusLine(false, false, [], false, i)).not.toMatch(/sarah/i);
-    // two models on the menu since the male one came (Joshua, 2026-11-19), a button each: FEMALE and MALE; a third since
-    // the new female model came (2026-12-01: "Add as a second version for now…"): NEW FEMALE
+    // two models on the menu since the male one came (Joshua, 2026-11-19), a button each: FEMALE and MALE (the new female
+    // model, a third from 2026-12-01, taken out 2026-12-02: "remove the new model from the Repo, it has some issues… for now")
     const male = SARAH_LAB_MODELS.findIndex((m) => m.id === 'male-base');
-    const newFemale = SARAH_LAB_MODELS.findIndex((m) => m.id === 'new-female');
-    expect(modelsOnMenu()).toBe(3);
-    expect(nextModel(base)).toBe(male); expect(nextModel(male)).toBe(newFemale); expect(nextModel(newFemale)).toBe(base);
-    expect(modelName('v2-body')).toBe('Female Base Model'); expect(modelName('male-base')).toBe('Male Base Model'); expect(modelName('new-female')).toBe('New Female Model'); expect(modelName('skeleton')).toBe('skeleton');
+    expect(modelsOnMenu()).toBe(2);
+    expect(nextModel(base)).toBe(male); expect(nextModel(male)).toBe(base);
+    expect(SARAH_LAB_MODELS.map((m) => m.id as string)).not.toContain('new-female');
+    expect(modelName('v2-body')).toBe('Female Base Model'); expect(modelName('male-base')).toBe('Male Base Model'); expect(modelName('skeleton')).toBe('skeleton');
     expect(labTool.isMaleModel('male-base')).toBe(true); expect(labTool.isMaleModel('v2-body')).toBe(false); expect(labTool.isMaleModel('new-female')).toBe(false);
     expect(statusLine(false, false, [], false, male)).toBe('loading Male Base Model…');
-    expect(SARAH_LAB_MODELS.map((m) => m.path)).toEqual(['models/sarah-v2-body-slim.glb', 'models/sarah-skeleton.glb', 'models/male-base.glb', 'models/new-female.glb']);
+    expect(SARAH_LAB_MODELS.map((m) => m.path)).toEqual(['models/sarah-v2-body-slim.glb', 'models/sarah-skeleton.glb', 'models/male-base.glb']);
   });
 });
 
