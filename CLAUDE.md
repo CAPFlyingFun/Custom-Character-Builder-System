@@ -3303,7 +3303,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - **THE WORK PREVIEW** (`.github/workflows/deploy.yml`): whenever the site is published -- a push to `main`, or the
   workflow run by hand on `main` (`gh workflow run deploy.yml --ref main`; a run by hand skips the tests, `main` having
   been tested on its push) -- `claude-work` as it stands is built with `CCBS_PREVIEW=1` into the site's `/work/`:
-  capflyingfun.github.io/Custom-Character-Builder-System/work/?bakeroom. Its build registers no worker (`main.ts`: the
+  capflyingfun.github.io/Custom-Character-Builder-System/work/?bakeroom, opened from the live site by SETTINGS' last card,
+  DEV › DEV BAKE ROOM (Joshua, 2026-12-02: "adding a link in main to your branch… under settings at the way bottom like
+  'DEV Bake Room'"; `settingsPanel.ts` `devBakeRoomUrl`, on `main` since that day). Its build registers no worker (`main.ts`: the
   site's own, one folder up, keeps the site, and a second would share its cache store) and its title says WORK PREVIEW.
   A run by hand is a deploy: his rule of a deploy done and 5 minutes between pushes holds for it.
 - After anything changes them: `tests/bakeReport.test.ts`; then the room at `?bakeroom` (`QUERY='?bakeroom'` for
