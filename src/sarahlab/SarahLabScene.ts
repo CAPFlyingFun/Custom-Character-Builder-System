@@ -2545,14 +2545,17 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // (checked: else none is written)
     const opens: { name: string; position: Float32Array; normal: Float32Array }[] = [], openSaid: string[] = [];
     const exportedOpen = v.drawnOpen;
-    { const wantWas = v.open, ai = area.geometry.index, aj = Float32Array.from(AJ), aw = Float32Array.from(AW);
-      const same = () => area.geometry.getAttribute('position').count === na && area.geometry.index === ai && v.bake === bake && fourAt(area.geometry.getAttribute('skinIndex'), areaAll).every((x, k) => x === aj[k]) && fourAt(area.geometry.getAttribute('skinWeight'), areaAll).every((x, k) => Math.abs(x - aw[k]) < 1e-6);
+    // (the area's mesh holds more points than its bake's -- its canal's -- so what is held the same is its count as it was, the
+    // bake the file's points and triangles are read through, and the bones of the bake's points)
+    { const wantWas = v.open, countWas = area.geometry.getAttribute('position').count, aj = Float32Array.from(AJ), aw = Float32Array.from(AW);
+      const changed = (): string => area.geometry.getAttribute('position').count !== countWas ? 'its mesh\'s points' : v.bake !== bake || bake.count !== na ? 'its bake' : !fourAt(area.geometry.getAttribute('skinIndex'), areaAll).every((x, k) => x === aj[k]) ? 'its bones' : !fourAt(area.geometry.getAttribute('skinWeight'), areaAll).every((x, k) => Math.abs(x - aw[k]) < 1e-6) ? 'its weights' : '';
       try {
         v.setNatural(0, true);
         for (const key of OPENING_KEYS) {
           v.setOpen(key / 100); v.settle();
           area.updateMatrixWorld(true);
-          if (!same()) { openSaid.push(`${key}%: its points or bones changed, no shape`); continue; }
+          const what = changed();
+          if (what) { openSaid.push(`${key}%: ${what} changed, no shape`); continue; }
           const w = world.slice();
           for (let a = 0; a < na; a++) area.getVertexPosition(a, w3).applyMatrix4(area.matrixWorld).toArray(w, (ns + a) * 3);
           const kb = unskin(w, new Float32Array(n * 3), joints, weights, M).position, kn = facingOn(kb);
