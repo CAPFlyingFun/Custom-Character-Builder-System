@@ -462,6 +462,30 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     (p50 0.65) and the patch's outer edge under the game skin everywhere (0.11 mm at the least). Its picture 512 px.
   - A FAULT FOUND ON THE WAY, fixed: her morphs and her weights were read raw (16- and 8-bit numbers for -1..1 and 0..1):
     each shape 32,767 times its size (`herShapesOf`, `fourAt`: read denormalised).
+  - THE TEE AND THE SKIRT FOLLOW HER BELLY AND BUST IN A GAME (`clothFile.ts` `clothShapes`, the room's `garmentSpots`,
+    `clearAtHerSizes`): each carries her shapes by name, each point moved as a spot of her skin moves.
+    - WHICH SPOT (`CLOTH_BEHIND`, GAME TUNING): a point within 8 mm of the spot it is bound to, that spot; one further than
+      2 cm off it, the skin BEHIND it -- where a line from it straight in, against its facing, first meets her from her
+      front, within 15 cm (`skinBehind`); between, the two mixed (`spotsMixed`, six of her points a point). ONE SPOT A
+      PARTICLE, its copies' facings summed EACH TURNED AWAY FROM ITS BOUND SPOT first; each shape then evened over the
+      garment's triangles, 6 rounds of 0.5, its seams' copies as one (`evenTargets`). Bound alone, a tee hanging from her
+      bust followed the underside of her breasts, which her belly does not move. FAULTS ON THE WAY, MEASURED and fixed: a
+      spot a drawn point split the shapes along its seams (a hairline of her skin down its sides and over its shoulders at
+      her 100%); its two sides' facings summed as drawn cancelled, and the way taken was up into her breast. ITS BONES STAY
+      THE BOUND SPOT'S: from the skin behind, in her T-pose and mid-stride it drew long spikes from under her arms to her
+      hips; bound, a web under each arm as a loose tee has.
+    - KEPT OUT OF THE GAME SKIN AT HER OTHER BELLY SIZES (`clothClear`, `CLOTH_CLEAR`, GAME TUNING): at each of her belly's
+      key sizes as the room sets her there (her key, her upper belly, refine, bust and resting tilt: `lookWeights`;
+      `bellyStates`), each point set against the game skin the files are made with (its file's shapes, in the room's
+      frame), as both are put there; one nearer it than 3 mm (or than it hung, if nearer) moved out along its facing, the
+      move spread over the garment (8 rounds of 0.5, never less where asked) and looked at again, 4 passes; given to that
+      size's own shape (her 100% to the keys on now). Followed alone, at her 100% the tee lay on her bump within 2 mm under
+      her bust and the game skin showed through it in a patch (pictured, the files drawn beside her); at her 200%, 76 of its
+      points more than 2 mm inside the game skin, 8.5 mm at the deepest (MEASURED on the files as a game holds them).
+      MEASURED 2026-12-02 (her 20K at her 0%, her build, the crew tee): her 100% 730 points moved, 6.5 mm at the most;
+      belly200 592, 5.9 mm; 1.1 s. Read back, the tee 0.00 mm from the room at her 0%, and at 50, 73, 100, 125, 150, 175 and
+      200% none of it nearer the game skin than at her 0% (where 6 points at the back of each armpit lie up to 2 cm inside
+      it, between her arm and her side as the room draws them). PICTURED at 100, 175 and 200%: none of her through it.
   - READ THE FILES WITH THE ROOM'S CLOCK HELD (`hold(true)` before EXPORT, until the pictures are taken): between EXPORT and a
     picture her bones go on moving, and a tee read back after showed her shoulder through it (MEASURED: the tee 1.5 mm off
     where it was drawn at p50, 2.5 at most, with the clock running; 0.00 held, 2026-11-30).
