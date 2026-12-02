@@ -3,6 +3,14 @@ name: Build & Deploy
 # The Character Builder's own site: the Character Room alone, at
 # capflyingfun.github.io/Custom-Character-Builder-System/. Every push to main
 # is typechecked, tested and built, and only then published.
+#
+# THE WORK PREVIEW (Joshua, 2026-12-02, of a bake room he opens on his own
+# device: "Yeah, go ahead and set it up… and share the link"): claude-work,
+# as it stands when the site is published, is built beside it into /work/
+# (CCBS_PREVIEW=1: no worker of its own, said in its title). Published with
+# every push to main, and run by hand when there is something on claude-work
+# to look at (Actions › Build & Deploy › Run workflow, on main; or
+# `gh workflow run deploy.yml --ref main`). The site at the top is main's.
 on:
   push:
     branches: [main]
@@ -31,8 +39,28 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      # (run by hand it publishes main as it was tested on its push, with the work preview beside it)
       - run: npm test
+        if: github.event_name == 'push'
       - run: npm run build
+      # the work preview: claude-work built into /work/ (a missing branch or a failed build leaves the site as main's)
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: claude-work
+          path: work-src
+      - name: Build the work preview
+        if: hashFiles('work-src/package.json') != ''
+        continue-on-error: true
+        working-directory: work-src
+        env:
+          CCBS_PREVIEW: '1'
+        run: |
+          npm ci
+          npm run build
+          rm -rf ../dist/work
+          mkdir -p ../dist/work
+          cp -r dist/. ../dist/work/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
