@@ -101,6 +101,7 @@ Settings › GAME BODY › **20K** or **8K**, then **EXPORT DRESSED** hands over
 | `<name>-hair.glb` | Her hairstyle on the same skeleton, its picture in her hair's colour. Its morph `shorter` is set to her length (0 its longest, 1 its shortest). |
 | `<name>-tee.glb` | The cloth tee, when she wears one: its shape as it hangs on her when EXPORT is pressed, skinned to the same skeleton (each point carried by the bones of the skin under it), its fabric baked into its own picture, the edges its cut leaves see-through in that picture's alpha (alpha mask, cutoff 0.5). Both sides drawn. Plain glTF: nothing compressed. It carries her shapes (below). |
 | `<name>-skirt.glb` | The cloth skirt, when she wears one: as the tee, its bones eased toward her hips' down its length (its hem half its own, half her hips'). It carries her shapes too. |
+| `<name>-opening.glb` | Hers only: her skin round her opening and her opening's area as the builder drew them, a piece of its own on the same skeleton with its own picture, carrying her shapes. The game skin's triangles over it are left out of `<name>-20k.glb` (or `-8k`), so a game draws the two together; where they meet it lies a little under the game skin (0.5 mm and more, by how far the game skin's triangles dip under her skin there), so the game skin's cut edge is drawn over it and nothing shows through. |
 | `README.txt` | What each file is, and the shape `shape:asExported` (below). |
 
 Load the .glb files and bind them to one skeleton (they share its bone names). The tee and the skirt do not swing as cloth. Nothing of the builder's code or shaders is needed: they are ordinary glTF 2.0 with `EXT_meshopt_compression`, `KHR_mesh_quantization` and (where a picture is WebP) `EXT_texture_webp`. A browser that cannot write WebP (Safari) writes JPEG pictures.
@@ -117,7 +118,7 @@ Load the .glb files and bind them to one skeleton (they share its bone names). T
 
 **Its fabrics.** A fabric's weave (a knit's loops) is finer than a pixel of the game skin's picture: in the dressed pictures it is its even colour.
 
-**Not in it yet:** her shoes, her opening and her pose. Her hair takes none of her face's shapes (the builder moves her hairline with her forehead). `asset.extras.ccbs` names the builder, its commit, the character and the size.
+**Not in it yet:** her shoes and her pose. Her hair takes none of her face's shapes (the builder moves her hairline with her forehead). Her opening is as it was drawn when exported: closed, or as open as it was; it does not open in a game. `asset.extras.ccbs` names the builder, its commit, the character and the size.
 
 ## Versions
 
