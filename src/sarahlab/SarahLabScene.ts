@@ -105,9 +105,10 @@ import * as THREE from 'three';
 import { MALE_OWN_HEIGHT, SKIN_DETAIL, SKIN_DETAIL_MAP, SKIN_OWN_HEIGHT, patchSkinDetail, wearOwnHeight, prepareSkinDetailMap, skinDetailUniforms, type SkinDetailUniforms } from './skinDetail';
 import { decodeLink, GameFollow } from './gameSkin/link';
 import { GAME_REST_ATTRIBUTE, openingHole, openingHoleUniforms, patchOpeningHole, setOpeningHole, type OpeningHole } from './gameSkin/openingHole';
+import { cutInside, patchLayout, patchOf, restFrame, sinkBand } from './gameSkin/openingFile';
 import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
 import { coverageOf, fillByPiece, herPieces, mergePatch, mergeSeams, patchPasses, piecePixels, seamPasses, trianglesDrawn, type GameLayout, type PatchPass, type SeamPass } from './gameSkin/seams';
-import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights, setJointTransforms } from './gameSkin/dressedFile';
+import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from './gameSkin/dressedFile';
 import { clothShapes, cutMask, easeToTop, gridLayout, packPieces, unskin, weightsFromBinding, writeClothGlb, type HerShape } from './gameSkin/clothFile';
 import { fileStem } from './gameExport';
 import { strToU8, zipSync } from 'fflate';
@@ -2236,6 +2237,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // the cloth tee, as it hangs on her now (gameSkin/clothFile.ts)
     // (its skeleton's nodes copied from the game skin's file as written: her build on them)
     const builtGlb = files[`${stem}-${g.size}.glb`];
+    // HER OPENING (`openingGameFile`): the game skin cut round it, the patch beside it in a file of its own
+    const opening = male ? null : await openingGameFile(builtGlb, Math.max(256, d.size / 4), { ccbs: { ...extras.ccbs, part: 'opening' } });
+    if (opening) { files[`${stem}-${g.size}.glb`] = replaceIndices(files[`${stem}-${g.size}.glb`], opening.kept); files[`${stem}-opening.glb`] = opening.bytes; }
     const tee = await teeGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth tee' } });
     if (tee) files[`${stem}-tee.glb`] = tee.bytes;
     const skirt = await skirtGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth skirt' } });
@@ -2251,12 +2255,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       '',
       built.moved.length ? `${male ? 'His' : 'Her'} build (HEIGHT & PROPORTIONS) is on every file's joints: ${built.moved.length} of them moved (their rest translation and size, the files' inverse binds as they were). A game that sets those joints' translations itself (an animation that moves more than the hips) undoes it.` : `${male ? 'His' : 'Her'} build is the base model's: no joint moved.`,
       `${male ? 'His' : 'Her'} face's sliders are shapes of the game skin's own, "face:<slider>", set to ${male ? 'his' : 'her'} numbers (-1 to 1: a game may set any of them, negative too).`,
-      'Not in these files: the shoes, the opening, the pose.',
+      opening ? `${stem}-opening.glb: ${male ? 'his' : 'her'} skin round ${male ? 'his' : 'her'} opening and ${male ? 'his' : 'her'} opening's area as the room drew it (${opening.said}), on the same skeleton, carrying ${male ? 'his' : 'her'} shapes; the game skin's triangles over it are left out of ${stem}-${g.size}.glb, and it lies a little under the game skin where the two meet, so draw both.` : '',
+      'Not in these files: the shoes, the pose.',
       asExported ? `Its shape "${AS_EXPORTED}" (on, at 1) is ${male ? 'his' : 'her'} shape as the room had ${male ? 'him' : 'her'}, less what the file's own shapes make of ${male ? 'him' : 'her'} at their weights here: the room's smoothings the file has no shape for${missing.length ? ` (${missing.join(', ')})` : ''}, ${(asExported.mostMm).toFixed(1)} mm at the most. Change ${male ? 'his' : 'her'} shapes in the game and turn it down as they move away from these, or it carries this export's into the new.` : missing.length ? `Shapes the room laid that the file has not got: ${missing.join(', ')}.` : 'Every shape the room laid is in the file.',
       '',
     ].join('\n'));
     const ms = Math.round(performance.now() - t0);
-    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}${tee ? `; the cloth tee (${tee.said})` : ''}${skirt ? `; the skirt (${skirt.said})` : ''}; ${ms} ms` };
+    return { name: `${stem}-game-${g.size}.zip`, files, said: `${shapes.set.length} shapes set, ${missing.length} the file has not got; hair: ${hairSaid}${tee ? `; the cloth tee (${tee.said})` : ''}${skirt ? `; the skirt (${skirt.said})` : ''}${opening ? `; her opening (${opening.said})` : ''}; ${ms} ms` };
   }
   /** The dressed game file's own shape of her as she was exported (`asExportedOf`). */
   const AS_EXPORTED = 'shape:asExported';
@@ -2316,6 +2321,89 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const { position, scale } = buildBoneTransforms(rig, build.amounts);
     rig.bones.forEach((b, k) => { out[b.name] = { translation: [position[3 * k], position[3 * k + 1], position[3 * k + 2]], scale: [scale[3 * k], scale[3 * k + 1], scale[3 * k + 2]] }; });
     return out;
+  }
+  /** Where the patch round her opening went in its file's picture, laid on her geometry and the area's for the drawing. */
+  const GAME_OPENING_UV = 'gameOpeningUv';
+  /**
+   * HER OPENING IN THE DRESSED GAME FILES (gameSkin/openingFile.ts, the opening agent's; the work on the 9K and 20K, Joshua,
+   * 2026-12-01: "The order sounds good and good to start"). The game skins are laid closed over her opening; the room draws
+   * her own skin and her opening's area inside one region round it (openingHole.ts). For a game: the game skin's triangles
+   * wholly inside that region left out (`cutInside`), and a PATCH in a file of its own -- her own skin's triangles in the
+   * region and `OPENING_HOLE.overlap` past it (`patchOf`) and her opening's area as the room draws it now (`vulva.mesh`) --
+   * each point where it is drawn now taken back to her bind pose through her bones (`unskin`), carried by the bones of the
+   * skin it is (hers, or the area's own, sampled from hers), sunk under the game skin where the game skin is drawn over it
+   * (`sinkBand`: a game has no polygon offset), laid out in one piece (`patchLayout`) and drawn there by her own program and
+   * the area's (`bakeUV`), carrying her shapes (`clothShapes`). Per triangle, not per pixel as in the room (a picture's
+   * alpha written through a canvas loses the colour under it: a dark line along the region's edge): the game skin's cut
+   * edge is its triangles'. `container` her game skin's file as written (its skeleton's nodes, her build on them). Says the
+   * game skin's triangles left after the cut (`kept`). Null without a region or an area.
+   */
+  async function openingGameFile(container: Uint8Array, size: number, extras: Record<string, unknown>): Promise<{ bytes: Uint8Array; said: string; kept: Uint32Array; removed: number } | null> {
+    const g = gameSkin, b = bodyOf(), v = vulva, hole = g?.hole;
+    if (!g || !b || !v || !hole || !babyFrame) return null;
+    const her = b.mesh, area = v.mesh, bake = v.bake, t0 = performance.now(), toRest = babyFrame.meshToRest;
+    const fr = her.geometry.getAttribute('fabricRest') as THREE.BufferAttribute | undefined;
+    if (!fr) return null;
+    // her rest places (metres) and the game skin's
+    const herRest = new Float32Array(fr.count * 3), r3 = new THREE.Vector3();
+    for (let i = 0; i < fr.count; i++) r3.fromBufferAttribute(fr, i).applyMatrix4(toRest).toArray(herRest, i * 3);
+    const gr = g.mesh.geometry.getAttribute(GAME_REST_ATTRIBUTE) as THREE.BufferAttribute;
+    const gameRest = restFrame(gr.array as Float32Array, toRest.elements);
+    // the game skin's triangles wholly inside the region left out, and how far the kept ones reach into it
+    const kept = cutInside(g.mesh.geometry.index!.array, gameRest, hole);
+    // the patch: her skin's triangles round it, then the area's points and triangles after them
+    const skinPart = patchOf(herRest, bake.keep, hole), ns = skinPart.vertices.length, na = bake.count, n = ns + na;
+    const rest = new Float32Array(n * 3), index = new Uint32Array(skinPart.index.length + bake.index.length);
+    rest.set(Array.from(skinPart.vertices, (q) => [herRest[q * 3], herRest[q * 3 + 1], herRest[q * 3 + 2]]).flat(), 0);
+    for (let a = 0; a < na; a++) for (let c = 0; c < 3; c++) { let x = 0; for (let k = 0; k < 3; k++) x += bake.bary[a * 3 + k] * herRest[bake.src[a * 3 + k] * 3 + c]; rest[(ns + a) * 3 + c] = x; }
+    index.set(skinPart.index, 0); for (let k = 0; k < bake.index.length; k++) index[skinPart.index.length + k] = ns + bake.index[k];
+    // where each point is drawn now, and its bones: hers for her skin, the area's own (sampled from hers) for the area
+    her.updateMatrixWorld(true); area.updateMatrixWorld(true);
+    const world = new Float32Array(n * 3), joints = new Uint16Array(n * 4), weights = new Float32Array(n * 4), w3 = new THREE.Vector3();
+    const HJ = packedOf(her.geometry.getAttribute('skinIndex') as THREE.BufferAttribute), HW = packedOf(her.geometry.getAttribute('skinWeight') as THREE.BufferAttribute);
+    const AJ = packedOf(area.geometry.getAttribute('skinIndex') as THREE.BufferAttribute), AW = packedOf(area.geometry.getAttribute('skinWeight') as THREE.BufferAttribute);
+    skinPart.vertices.forEach((q, i) => { her.getVertexPosition(q, w3).applyMatrix4(her.matrixWorld).toArray(world, i * 3); for (let k = 0; k < 4; k++) { joints[i * 4 + k] = HJ[q * 4 + k]; weights[i * 4 + k] = HW[q * 4 + k]; } });
+    for (let a = 0; a < na; a++) { area.getVertexPosition(a, w3).applyMatrix4(area.matrixWorld).toArray(world, (ns + a) * 3); for (let k = 0; k < 4; k++) { joints[(ns + a) * 4 + k] = AJ[a * 4 + k]; weights[(ns + a) * 4 + k] = AW[a * 4 + k]; } }
+    const skel = her.skeleton, bones = skel.bones.length, M = new Float32Array(bones * 16), mm = new THREE.Matrix4();
+    for (let k = 0; k < bones; k++) M.set(mm.multiplyMatrices(skel.bones[k].matrixWorld, skel.boneInverses[k]).elements, k * 16);
+    const back = unskin(world, new Float32Array(n * 3), joints, weights, M);
+    // its facing worked out on it as it is in her bind pose, its points at one place as one (her picture's seams; the area's edge on her own points)
+    const normal = new Float32Array(n * 3);
+    { const key = new Map<string, number>(), at = new Int32Array(n);
+      for (let i = 0; i < n; i++) { const k = `${Math.round(back.position[i * 3] * 1e4)},${Math.round(back.position[i * 3 + 1] * 1e4)},${Math.round(back.position[i * 3 + 2] * 1e4)}`; let w = key.get(k); if (w === undefined) key.set(k, (w = i)); at[i] = w; }
+      const acc = new Float64Array(n * 3), P = back.position;
+      for (let t = 0; t < index.length; t += 3) { const [a, b2, c] = [index[t], index[t + 1], index[t + 2]]; const ux = P[b2 * 3] - P[a * 3], uy = P[b2 * 3 + 1] - P[a * 3 + 1], uz = P[b2 * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2]; const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const q of [a, b2, c]) { const w = at[q]; acc[w * 3] += nx; acc[w * 3 + 1] += ny; acc[w * 3 + 2] += nz; } }
+      for (let i = 0; i < n; i++) { const w = at[i], l = Math.hypot(acc[w * 3], acc[w * 3 + 1], acc[w * 3 + 2]) || 1; for (let c = 0; c < 3; c++) normal[i * 3 + c] = acc[w * 3 + c] / l; } }
+    // under the game skin where it is drawn over the patch: its kept triangles, its points as exported (her shape as the room has it, her bind pose)
+    const sunk = sinkBand(back.position, normal, rest, index, hole, { grow: -kept.reach, unitsPerMetre: GEOMETRY_PER_METRE, over: { rest: gameRest, index: kept.index, position: g.pos } });
+    // its picture: laid out in one piece, her skin and the area drawn into it by their own programs
+    const laid = patchLayout(rest, index, hole, size);
+    const herUv = new Float32Array(fr.count * 2), areaUv = new Float32Array(na * 2);
+    skinPart.vertices.forEach((q, i) => { herUv[q * 2] = laid.uv[i * 2]; herUv[q * 2 + 1] = laid.uv[i * 2 + 1]; });
+    for (let a = 0; a < na; a++) { areaUv[a * 2] = laid.uv[(ns + a) * 2]; areaUv[a * 2 + 1] = laid.uv[(ns + a) * 2 + 1]; }
+    const herTris = Uint32Array.from(skinPart.triangles.length ? Array.from(skinPart.triangles, (t) => [bake.keep[t * 3], bake.keep[t * 3 + 1], bake.keep[t * 3 + 2]]).flat() : []);
+    let colour: Uint8Array, surface: Uint8Array;
+    her.geometry.setAttribute(GAME_OPENING_UV, new THREE.BufferAttribute(herUv, 2)); area.geometry.setAttribute(GAME_OPENING_UV, new THREE.BufferAttribute(areaUv, 2));
+    try {
+      const gl = ctx.renderer.gl, at = { uvName: GAME_OPENING_UV, skinned: true, dilate: 0 };
+      const mix = (x: Uint8Array, y: Uint8Array) => { for (let q = 0; q < x.length; q += 4) if (!x[q + 3] && y[q + 3]) for (let c = 0; c < 4; c++) x[q + c] = y[q + c]; return x; };
+      colour = mix(bakeUV(gl, her, size, camera, { channel: 'albedo', triangles: herTris, ...at, weave: gameWeaveOn }).rgba, bakeUV(gl, area, size, camera, { channel: 'albedo', triangles: bake.index, ...at, weave: gameWeaveOn }).rgba);
+      surface = mix(bakeUV(gl, her, size, camera, { channel: 'surface', triangles: herTris, ...at }).rgba, bakeUV(gl, area, size, camera, { channel: 'surface', triangles: bake.index, ...at }).rgba);
+    } finally { her.geometry.deleteAttribute(GAME_OPENING_UV); area.geometry.deleteAttribute(GAME_OPENING_UV); }
+    let rough = 0, drawn = 0;
+    for (let q = 0; q < surface.length; q += 4) if (surface[q + 3]) { rough += surface[q + 1]; drawn++; }
+    const filled = dilate(colour, size, size, 8);
+    for (let q = 3; q < filled.length; q += 4) filled[q] = 255;
+    const picture = await encodePicture(filled, size, size, 'lossy');
+    // her shapes carried: her skin's points their own, the area's points through the three of hers each lies on
+    const tri = new Uint32Array(n * 3), bary = new Float32Array(n * 3);
+    skinPart.vertices.forEach((q, i) => { tri[i * 3] = tri[i * 3 + 1] = tri[i * 3 + 2] = q; bary[i * 3] = 1; });
+    tri.set(bake.src.subarray(0, na * 3), ns * 3); bary.set(bake.bary.subarray(0, na * 3), ns * 3);
+    const hers = herShapesOf(her), carried = clothShapes(tri, bary, Uint32Array.from({ length: n }, (_, i) => i), sunk.position, normal, hers.shapes, hers.at);
+    const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
+    const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? normal, uv: laid.uv, joints, weights, index }, ibm, picture, { name: 'opening', roughness: drawn ? rough / drawn / 255 : 0.6, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
+    const said = `${ns} of her points and ${na} of the area's, ${index.length / 3} triangles, sunk under the game skin at ${sunk.count} (${(sunk.deepest / GEOMETRY_PER_METRE * 1000).toFixed(1)} mm at the most), its picture ${size} px${laid.flipped ? `, ${laid.flipped} triangles flipped in it` : ''}; ${Math.round(performance.now() - t0)} ms`;
+    return { bytes, said: `the game skin's ${kept.removed} triangles inside its region left out; ${said}`, kept: kept.index, removed: kept.removed };
   }
   /** Where the tee's points went in its file's picture, laid on its geometry for its picture to be drawn (`bakeUV` by `uvName`). */
   const GAME_CLOTH_UV = 'gameClothUv';

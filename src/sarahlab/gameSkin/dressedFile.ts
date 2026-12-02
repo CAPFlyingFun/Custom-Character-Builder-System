@@ -309,6 +309,34 @@ export function replaceGlbImages(
 }
 
 /**
+ * A game skin's triangles replaced (its first mesh's every primitive drawn by `index`, a plain 32-bit accessor of its own
+ * appended to the file; the old one is left unused, its bytes as they were). For her opening in a dressed file: the game
+ * skin's triangles wholly inside the region round it left out (`openingFile.ts` `cutInside`), the patch beneath drawn there.
+ */
+export function replaceIndices(glb: Uint8Array, index: Uint32Array): Uint8Array {
+  const { json, bin } = parseGlb(glb);
+  const mesh = json.meshes?.[0];
+  if (!mesh) throw new Error('the GLB has no mesh');
+  const count = json.accessors[mesh.primitives[0].attributes.POSITION].count;
+  for (let k = 0; k < index.length; k++) if (index[k] >= count) throw new Error(`a triangle names point ${index[k]}; the mesh has ${count}`);
+  const pad = (n: number) => (n + 3) & ~3, start = pad(bin.length), binLen = pad(start + index.byteLength), binOut = new Uint8Array(binLen);
+  binOut.set(bin, 0); binOut.set(new Uint8Array(index.buffer, index.byteOffset, index.byteLength), start);
+  json.bufferViews.push({ buffer: 0, byteOffset: start, byteLength: index.byteLength, target: 34963 });
+  json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType: 5125, count: index.length, type: 'SCALAR' });
+  for (const prim of mesh.primitives) prim.indices = json.accessors.length - 1;
+  json.buffers[0].byteLength = binLen;
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(json)), jsonLen = pad(jsonBytes.length);
+  const total = 12 + 8 + jsonLen + 8 + binLen, out = new Uint8Array(total).fill(0x20, 20, 20 + jsonLen), dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, jsonLen, true); dv.setUint32(16, 0x4e4f534a, true);
+  out.set(jsonBytes, 20);
+  const b = 20 + jsonLen;
+  dv.setUint32(b, binLen, true); dv.setUint32(b + 4, 0x004e4942, true);
+  out.set(binOut, b + 8);
+  return out;
+}
+
+/**
  * ONE MORE MORPH TARGET ON A .glb's FIRST MESH (its every primitive), switched on at `weight`: `position` (and `normal`) its
  * deltas, three floats a point, in the file's own frame of its points (a quantised file's: what its POSITION reads as,
  * normalised). Written as plain float accessors at the end of buffer 0 -- the rest of the file byte for byte -- named in

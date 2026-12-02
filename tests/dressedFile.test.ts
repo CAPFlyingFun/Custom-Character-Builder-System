@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, setDefaultWeights, setJointTransforms } from '../src/sarahlab/gameSkin/dressedFile';
+import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from '../src/sarahlab/gameSkin/dressedFile';
 import { copperAt, hairColourAt, hairRamp, hairTone } from '../src/sarahlab/hairColours';
 
 const lin = (b: number) => { const c = b / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -201,6 +201,21 @@ describe('her hair and her shapes, written into the files', () => {
 });
 
 describe('one more morph target on a game skin file (shape:asExported)', () => {
+  it('a game skin\'s triangles replaced (her opening cut out of it) read back with gltf-transform, its points as they were', async () => {
+    const glb = new Uint8Array(readFileSync('public/models/game/sarah-game-8k.glb'));
+    await MeshoptDecoder.ready;
+    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+    const before = (await io.readBinary(glb)).getRoot().listMeshes()[0].listPrimitives()[0];
+    const all = before.getIndices()!.getArray()!, kept = Uint32Array.from(all.subarray(0, Math.floor(all.length / 6) * 3));
+    const out = replaceIndices(glb, kept);
+    const after = (await io.readBinary(out)).getRoot().listMeshes()[0].listPrimitives()[0];
+    expect(Array.from(after.getIndices()!.getArray()!)).toEqual(Array.from(kept));
+    expect(after.getAttribute('POSITION')!.getCount()).toBe(before.getAttribute('POSITION')!.getCount());
+    expect(after.listTargets().length).toBe(before.listTargets().length);
+    expect(readGlbImage(out, 'gameColour').bytes).toEqual(readGlbImage(glb, 'gameColour').bytes);
+    expect(() => replaceIndices(glb, Uint32Array.of(0, 1, 1e7))).toThrow();
+  });
+
   it('reads back with gltf-transform: the target, its name and weight, the rest of the file as it was', async () => {
     const glb = new Uint8Array(readFileSync('public/models/game/sarah-game-8k.glb'));
     const head = (g: Uint8Array) => { const n = new DataView(g.buffer, g.byteOffset).getUint32(12, true); return JSON.parse(new TextDecoder().decode(g.subarray(20, 20 + n))); };
