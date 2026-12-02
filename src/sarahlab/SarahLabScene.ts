@@ -109,7 +109,7 @@ import { cutInside, patchLayout, patchOf, restFrame, sinkBand } from './gameSkin
 import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
 import { coverageOf, fillByPiece, herPieces, mergePatch, mergeSeams, patchPasses, piecePixels, seamPasses, trianglesDrawn, type GameLayout, type PatchPass, type SeamPass } from './gameSkin/seams';
 import { addMorphTarget, composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from './gameSkin/dressedFile';
-import { CLOTH_BEHIND, clothShapes, cutMask, easeToTop, gridLayout, packPieces, skinBehind, spotsMixed, unskin, weightsFromBinding, writeClothGlb, type HerShape } from './gameSkin/clothFile';
+import { CLOTH_BEHIND, CLOTH_SHAPE_LEAST_UNITS, bellyStates, clothClear, clothShapes, cutMask, easeToTop, gridLayout, packPieces, skinBehind, spotsMixed, unskin, weightsFromBinding, writeClothGlb, type ClothClearStats, type HerShape } from './gameSkin/clothFile';
 import { fileStem } from './gameExport';
 import { strToU8, zipSync } from 'fflate';
 import { nippleField, NIPPLES, NIPPLES_FIELD } from './nippleShape';
@@ -478,7 +478,7 @@ import { createNavelSoft, navelOffsetOf, type NavelSoft } from './navelSoft';
 import { HumanRig, findSkinnedMesh } from '../view/HumanRig';
 import { UNITS_PER_METRE } from './units';
 import { LIGHT_BODY_TRIANGLES,
-  SARAH_V2_HAIR_MODEL, BELLY_MOTION, BELLY_TARGET, trimShown, BREAST_TARGETS, BUMP_MAX_PERCENT, GARMENTS, RECOVERED_SHIRTS, followingGarment, OUTFITS, outfitLine, modelLine, nextModel, openingLine, refineLine, refineWeight, nextOutfit, wornGarments, coverMask, bodyNeverHidden, uncoveredSkinIndices, UNDER_TOP_GARMENT, BELLY_REFINE_TARGET, SEAT_TARGET, seatCorrectiveWeight, SARAH_LAB_MODELS, SARAH_LAB_DEFAULT_MODEL, SARAH_SKELETON_MODEL, levelArmsModel, fleshlessModel, SARAH_LAB_ACTION, SARAH_LAB_FIELD, birthOpenLine, foldBackLine, xrayLine, birthBulgeLine, SARAH_LAB_HUD_ROLE, SARAH_LAB_SCENE_ID, shirtLengthLine, sarahModelPath, BODY_RANDOM_SPECS, CLOTH_SHIRT_PATH, teeLengthLine, teeLengthParts, sleevesLine, necklineLine, neckShapeLine, CLOTH_NECKLINE_DEFAULT, clothLine, CLOTH_DIALS, CLOTH_TUNE_DEFAULT, CLOTH_TEE_LENGTH_DEFAULT, clothTuning, clothRestScale, type ClothTune,
+  SARAH_V2_HAIR_MODEL, BELLY_MOTION, BELLY_TARGET, BELLY_KEYS, trimShown, BREAST_TARGETS, BUMP_MAX_PERCENT, GARMENTS, RECOVERED_SHIRTS, followingGarment, OUTFITS, outfitLine, modelLine, nextModel, openingLine, refineLine, refineWeight, nextOutfit, wornGarments, coverMask, bodyNeverHidden, uncoveredSkinIndices, UNDER_TOP_GARMENT, BELLY_REFINE_TARGET, SEAT_TARGET, seatCorrectiveWeight, SARAH_LAB_MODELS, SARAH_LAB_DEFAULT_MODEL, SARAH_SKELETON_MODEL, levelArmsModel, fleshlessModel, SARAH_LAB_ACTION, SARAH_LAB_FIELD, birthOpenLine, foldBackLine, xrayLine, birthBulgeLine, SARAH_LAB_HUD_ROLE, SARAH_LAB_SCENE_ID, shirtLengthLine, sarahModelPath, BODY_RANDOM_SPECS, CLOTH_SHIRT_PATH, teeLengthLine, teeLengthParts, sleevesLine, necklineLine, neckShapeLine, CLOTH_NECKLINE_DEFAULT, clothLine, CLOTH_DIALS, CLOTH_TUNE_DEFAULT, CLOTH_TEE_LENGTH_DEFAULT, clothTuning, clothRestScale, type ClothTune,
   labTitle, CLOTH_SEATED_LINE, bellyMotionWeights, bellyWeights, breastWeightsForShape, bodyShapeFieldWeights, SIZE_TILT_PRESETS_DEG, effectiveTiltDeg, stepSeated, bustVolume, BREAST_GROW_TARGET, settledSitFor, bellyUpperWeight, BELLY_UPPER_TARGET, navelWeights, NAVEL_FLAT_TARGET, NAVEL_INNIE_EXTRA, NAVEL_OUTIE_EXTRA, tPoseTurns, ARM_SIDES, armsLine, ARM_RAISE_TARGETS, armRaiseWeight, SEAT_V2_TARGET, seatCorrectiveV2Weight, fingerBend, THUMB_TO_PALM, bumpLine, fingersLine, restingBellySpring, statusLine, walkBounceAccel, walkSwayAccel,
   offeredOutfits, outfitThumbPath, HIS_DEFAULT_OUTFIT, MODELLED_SETS, type ModelledSet,
   type Garment, type SarahLabPose, isBirthPose, recoveredPartsFor, recoveredPartPath, isShirtPart, shirtOfPart, type RecoveredPart, SARAH_DEFAULT_OUTFIT, SIM_TEE_OUTFIT, RECOVERED_GARMENTS, outfitWorn, outfitNamed, modelName, modelsOnMenu, isMaleModel, isNewFemale, NEW_FEMALE_OUTFITS, NEW_FEMALE_OUTFIT_PARTS,
@@ -2362,6 +2362,66 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     let loose = 0, found = 0; for (let g = 0; g < m; g++) { if (share[g] > 0) loose++; if (Number.isFinite(behind.dist[g]) && share[g] > 0) found++; }
     return { tri: mixed.tri, bary: mixed.bary, particleOf: weld, weld, said: `${loose} of its ${m} particles off her by over ${CLOTH_BEHIND.nearM * 1000} mm, ${found} of them following the skin behind them` };
   }
+  /**
+   * A GARMENT'S SHAPES KEPT OUT OF HER AT HER OTHER BELLY SIZES (`clothClear`, CLOTH_CLEAR; a fault found 2026-12-01: the
+   * 20K's tee exported at her 0% and set to her 100% in the files had her bump through it under her bust). Kept out of the
+   * game skin the files are made with (what a game draws it over), or her own skin with none -- as the room has it now,
+   * her bind pose, the frame `unskin` takes the garment to -- at each of her belly's key sizes (BELLY_KEYS, `bellyStates`)
+   * as the room sets her there: her keys, her upper belly, her refine, her bust, her bump's resting tilt. A key the
+   * garment's shapes have not got (none moved it 0.1 mm) is given one, and left out again if nothing is given to it. Its
+   * `base` worked out again (`carried`, changed in place). `position` the garment as it is drawn now, in that frame;
+   * `index` and `weld` its triangles and particles. Says what it did.
+   */
+  function clearAtHerSizes(her: THREE.SkinnedMesh, carried: { targets: { name: string; position: Float32Array; normal: Float32Array | null }[]; base: Float32Array }, position: Float32Array, at: Record<string, number>, index: ArrayLike<number>, weld: ArrayLike<number>): string {
+    const hg = her.geometry, dict = her.morphTargetDictionary ?? {}, HP = hg.morphAttributes.position ?? [];
+    if (!hg.morphTargetsRelative) return 'not kept out of her at her other belly sizes (her shapes are not relative)';
+    const keys = BELLY_KEYS.map(([, k]) => k).filter((k): k is string => !!k && dict[k] !== undefined && !!HP[dict[k]]);
+    if (!keys.length) return 'no belly sizes of hers to keep it out of her at';
+    const t0 = performance.now(), v = new THREE.Vector3();
+    // THE SIZES: her look at each key's size as the room sets it (`lookWeights`, her bump's resting tilt), less her weights now
+    const sizeOf = (label: string) => (label === '100%' ? 100 : (BELLY_KEYS.find(([, k]) => k === label)?.[0] ?? 1) * 100);
+    const lookAt = (p: number): Record<string, number> => ({ ...lookWeights(her, p), [BELLY_MOTION.tilt]: bellyMotionWeights(p, 0, restingBellySpring(), effectiveTiltDeg(body.bellyTilt, seated))[BELLY_MOTION.tilt] + balanceTiltWeight(), [BELLY_MOTION.bob]: 0, [BELLY_MOTION.sway]: 0 });
+    const states = bellyStates(keys, at).map((s) => {
+      const change: Record<string, number> = {};
+      for (const [name, w] of Object.entries(lookAt(sizeOf(s.label)))) { const c = w - (at[name] ?? 0); if (dict[name] !== undefined && Math.abs(c) > 1e-6) change[name] = c; }
+      return { ...s, change: { ...change, ...s.change } };
+    });
+    const names = new Set(states.flatMap((s) => Object.keys(s.change)));
+    // WHAT IT IS KEPT OUT OF: the game skin the files are made with, as a game draws it -- its points as the room has them
+    // now (its file's shapes and `shape:asExported` at their weights: her as drawn) and its file's own shapes, taken into
+    // the room's frame -- or, with none, her own skin
+    const g = gameSkin, f = g?.file;
+    let skin: Float32Array, skinIndex: ArrayLike<number>, skinWeld: Uint32Array, against: string;
+    const skinShapes: Record<string, Float32Array> = {};
+    const weldBy = (p: ArrayLike<number>) => { const out = new Uint32Array(p.length / 3), place = new Map<string, number>(); for (let i = 0; i < out.length; i++) { const s = `${Math.round(p[i * 3] * 1e4)},${Math.round(p[i * 3 + 1] * 1e4)},${Math.round(p[i * 3 + 2] * 1e4)}`; let w = place.get(s); if (w === undefined) place.set(s, (w = place.size)); out[i] = w; } return out; };
+    if (g && f && g.her === her && f.position.length === g.pos.length && g.mesh.geometry.index) {
+      skin = g.pos; skinIndex = g.mesh.geometry.index.array; skinWeld = weldBy(f.position); against = `the ${g.size} game skin`;
+      const L = new THREE.Matrix3().setFromMatrix4(f.toFile.clone().invert()).elements;
+      for (const name of names) {
+        const k = f.names.indexOf(name), d = k >= 0 ? f.morphs[k] : null; if (!d) continue;
+        const out = new Float32Array(d.length);
+        for (let i = 0; i < d.length; i += 3) { const x = d[i], y = d[i + 1], z = d[i + 2]; out[i] = L[0] * x + L[3] * y + L[6] * z; out[i + 1] = L[1] * x + L[4] * y + L[7] * z; out[i + 2] = L[2] * x + L[5] * y + L[8] * z; }
+        skinShapes[name] = out;
+      }
+    } else {
+      const count = hg.getAttribute('position').count;
+      skin = new Float32Array(count * 3); skinIndex = skinTrianglesOf(her) ?? hg.index!.array; skinWeld = weldBy(packedOf(hg.getAttribute('position'))); against = 'her skin';
+      for (let i = 0; i < count; i++) { THREE.Mesh.prototype.getVertexPosition.call(her, i, v); v.toArray(skin, i * 3); }
+      for (const name of names) { const a = HP[dict[name]]; if (!a) continue; const out = new Float32Array(count * 3); for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) out[i * 3 + c] = a.getComponent(i, c); skinShapes[name] = out; }
+    }
+    const n = position.length / 3, added = new Set<string>();
+    for (const k of keys) if (!carried.targets.some((t) => t.name === k)) { carried.targets.push({ name: k, position: new Float32Array(n * 3), normal: null }); added.add(k); }
+    const r = clothClear({ position, targets: carried.targets, at, index, weld, skin, skinIndex, skinWeld, skinShapes, states, unitsPerMetre: GEOMETRY_PER_METRE });
+    carried.base = r.base;
+    for (let k = carried.targets.length - 1; k >= 0; k--) {
+      const t = carried.targets[k]; if (!added.has(t.name)) continue;
+      let most = 0; for (let i = 0; i < n; i++) most = Math.max(most, Math.hypot(t.position[i * 3], t.position[i * 3 + 1], t.position[i * 3 + 2]));
+      if (!(most > CLOTH_SHAPE_LEAST_UNITS)) carried.targets.splice(k, 1);
+    }
+    const moved = r.states.filter((s) => s.moved > 0);
+    const at100 = (s: ClothClearStats) => `${s.label === '100%' ? 'her 100%' : s.label} ${s.moved} moved, ${s.mostMm.toFixed(1)} mm at the most${s.left ? `, ${s.left} still nearer her than asked` : ''}`;
+    return moved.length ? `kept out of ${against} at her other belly sizes (${moved.map(at100).join('; ')}; ${Math.round(performance.now() - t0)} ms)` : `clear of ${against} at her other belly sizes (${Math.round(performance.now() - t0)} ms)`;
+  }
   /** An attribute's numbers at some of its points, denormalised (a normalised one's are its 8- or 16-bit numbers as stored), four a point. */
   function fourAt(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, at: ArrayLike<number>): Float32Array {
     const out = new Float32Array(at.length * 4);
@@ -2508,6 +2568,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // HER SHAPES CARRIED (`clothShapes`): each of her morphs through that spot of her skin, as targets of its own named as
     // hers, on at her weights now: a game changing her belly or bust moves it with her
     const hers = herShapesOf(her, spots.tri), carried = clothShapes(hers.tri, spots.bary, spots.particleOf, back.position, back.normal, hers.shapes, hers.at, undefined, 6, { index, rounds: CLOTH_BEHIND.rounds, amount: CLOTH_BEHIND.amount, weld: spots.weld });
+    // and kept out of her at her other belly sizes (`clearAtHerSizes`)
+    const cleared = clearAtHerSizes(her, carried, back.position, hers.at, index, spots.weld);
     // its picture: its pieces laid out, its fabric drawn into them, what its cut leaves out see-through
     const laid = packPieces(sewn.uv, sewn.vertexPiece, sheet.index, size, Math.max(4, Math.round(size / 256)));
     const uvAttr = new THREE.BufferAttribute(laid.uv, 2);
@@ -2533,7 +2595,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const off = names.findIndex((nm, k) => THREE.PropertyBinding.sanitizeNodeName(nm) !== skel.bones[k]?.name);
     if (names.length !== bones || off >= 0) throw new Error(`her skeleton's bones are not the file's joints (${bones} and ${names.length}; at ${off}: ${skel.bones[off]?.name} and ${names[off]})`);
     const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv, joints, weights, index }, ibm, picture, { name: 'clothTee', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
-    const said = `${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}, ${carried.targets.length} of her shapes carried (${spots.said}); ${Math.round(performance.now() - t0)} ms`;
+    const said = `${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}, ${carried.targets.length} of her shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(vertices) };
   }
   /**
@@ -2577,6 +2639,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // the spot it is bound to where it lies on her, the skin behind it where it hangs off her (`garmentSpots`), as the tee's
     const spots = garmentSpots(her, world, wnrm, s.shownBinding.tri.subarray(0, d.count * 3), s.shownBinding.bary.subarray(0, d.count * 3), lay.source);
     const hers = herShapesOf(her, spots.tri), carried = clothShapes(hers.tri, spots.bary, spots.particleOf, back.position, back.normal, hers.shapes, hers.at, undefined, 6, { index: lay.index, rounds: CLOTH_BEHIND.rounds, amount: CLOTH_BEHIND.amount, weld: spots.weld });
+    const cleared = clearAtHerSizes(her, carried, back.position, hers.at, lay.index, spots.weld);
     // its picture: its fabric drawn by its own program on a copy of its sheet laid out round her (the join's column twice)
     const copy = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(geo.attributes) as [string, THREE.BufferAttribute][]) {
@@ -2599,7 +2662,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const picture = await encodePicture(colour, size, size, 'alpha');
     const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
     const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv: lay.uv, joints, weights, index: lay.index }, ibm, picture, { name: 'clothSkirt', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
-    const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px, ${carried.targets.length} of her shapes carried (${spots.said}); ${Math.round(performance.now() - t0)} ms`;
+    const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px, ${carried.targets.length} of her shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(lay.source) };
   }
   /** A picture's bytes as RGBA, top row first (as the file's own image is laid out), with no colour conversion. */

@@ -283,6 +283,239 @@ export function evenTargets(targets: readonly { position: Float32Array; normal: 
   for (const t of targets) { even(t.position); if (t.normal) even(t.normal); }
 }
 
+/**
+ * THE GARMENT KEPT OUT OF HER AT HER OTHER BELLY SIZES (GAME TUNING; a fault found 2026-12-01: the 20K's dressed tee,
+ * exported at her 0% and set to her 100% in the files, had her bump through it under her bust -- 54 of its points more
+ * than 2 mm inside the game skin, 14.7 mm at the deepest; at her 200%, 172 and 18 mm, MEASURED on the files as a game
+ * holds them). Its shapes carry her skin's moves through the spots it follows (`clothShapes`), and a point hanging off her
+ * follows the skin behind it (`skinBehind`); under her bust the skin behind it is the underside of her breast, which her
+ * belly's shapes do not move, and her bump grows into it. So at each of her belly's sizes a game sets (`ClothState`) each
+ * point of the garment, as its shapes put it there, is set against her skin as her shapes put it there; a point behind her
+ * skin, or nearer it than `gapM` (or than it stands off her now, if nearer), is moved out along her skin's facing to that;
+ * the move is spread over the garment round it, `spread` rounds of `spreadRate`, never less where it was asked for; and
+ * looked at again, `passes` times. The move is given to that size's own shape (`ClothState.into`). Looked for within
+ * `reachM` of her; `slackM` is let pass.
+ */
+export const CLOTH_CLEAR = Object.freeze({ gapM: 0.003, slackM: 0.0005, reachM: 0.05, passes: 4, spread: 8, spreadRate: 0.5 });
+
+/**
+ * One of her sizes a game sets: each shape's weight there LESS its weight now, by name (a shape not named keeps its weight
+ * now), and the shapes a move found there is given to (each by its share of the change: a target's change c of the C
+ * changed, its move times c / Σ c²).
+ */
+export interface ClothState { readonly label: string; readonly change: Readonly<Record<string, number>>; readonly into: readonly string[] }
+
+/** What `clothClear` found at a size: points (a particle each) behind her skin before, moved, how far at the most, and still nearer her than asked after. */
+export interface ClothClearStats { readonly label: string; readonly inside: number; readonly moved: number; readonly mostMm: number; readonly left: number }
+
+/** The closest point of triangle abc to p (Ericson, Real-Time Collision Detection 5.1.5): its three shares, into `out`. */
+function closestShares(px: number, py: number, pz: number, s: ArrayLike<number>, a: number, b: number, c: number, out: Float64Array): void {
+  const ax = s[a], ay = s[a + 1], az = s[a + 2];
+  const abx = s[b] - ax, aby = s[b + 1] - ay, abz = s[b + 2] - az, acx = s[c] - ax, acy = s[c + 1] - ay, acz = s[c + 2] - az;
+  const apx = px - ax, apy = py - ay, apz = pz - az;
+  const d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz;
+  if (d1 <= 0 && d2 <= 0) { out[0] = 1; out[1] = 0; out[2] = 0; return; }
+  const bpx = px - s[b], bpy = py - s[b + 1], bpz = pz - s[b + 2];
+  const d3 = abx * bpx + aby * bpy + abz * bpz, d4 = acx * bpx + acy * bpy + acz * bpz;
+  if (d3 >= 0 && d4 <= d3) { out[0] = 0; out[1] = 1; out[2] = 0; return; }
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); out[0] = 1 - v; out[1] = v; out[2] = 0; return; }
+  const cpx = px - s[c], cpy = py - s[c + 1], cpz = pz - s[c + 2];
+  const d5 = abx * cpx + aby * cpy + abz * cpz, d6 = acx * cpx + acy * cpy + acz * cpz;
+  if (d6 >= 0 && d5 <= d6) { out[0] = 0; out[1] = 0; out[2] = 1; return; }
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) { const w = d2 / (d2 - d6); out[0] = 1 - w; out[1] = 0; out[2] = w; return; }
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / (d4 - d3 + (d5 - d6)); out[0] = 0; out[1] = 1 - w; out[2] = w; return; }
+  const den = 1 / (va + vb + vc), v = vb * den, w = vc * den;
+  out[0] = 1 - v - w; out[1] = v; out[2] = w;
+}
+
+/**
+ * How far each of `points` stands out of the skin (`skin` on `skinIndex`; negative: behind it), within `reach`: to the
+ * nearest point of her triangles, signed by her facing there (her points' facings, worked out on her triangles near the
+ * points with her points at one place as one -- `skinWeld` -- and mixed by where on the triangle), and that facing.
+ * +Infinity where none of her is within reach.
+ */
+export function skinDistances(points: ArrayLike<number>, skin: ArrayLike<number>, skinIndex: ArrayLike<number>, skinWeld: ArrayLike<number>, reach: number): { d: Float32Array; facing: Float32Array } {
+  const n = points.length / 3, d = new Float32Array(n).fill(Infinity), facing = new Float32Array(n * 3);
+  if (!n || !(reach > 0)) return { d, facing };
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { const v = points[i * 3 + a]; if (!Number.isFinite(v)) continue; lo[a] = Math.min(lo[a], v - reach); hi[a] = Math.max(hi[a], v + reach); }
+  if (!(hi[0] >= lo[0])) return { d, facing };
+  const cell = reach / 2, dim = [0, 1, 2].map((a) => Math.max(1, Math.ceil((hi[a] - lo[a]) / cell)));
+  const near: number[] = [];
+  for (let t = 0; t + 2 < skinIndex.length; t += 3) {
+    let inside = true;
+    for (let a = 0; a < 3 && inside; a++) {
+      const x0 = skin[skinIndex[t] * 3 + a], x1 = skin[skinIndex[t + 1] * 3 + a], x2 = skin[skinIndex[t + 2] * 3 + a];
+      if (Math.max(x0, x1, x2) < lo[a] || Math.min(x0, x1, x2) > hi[a]) inside = false;
+    }
+    if (inside) near.push(t / 3);
+  }
+  // her facings at her points near them, her points at one place as one
+  let wm = 0; for (const t of near) for (let c = 0; c < 3; c++) wm = Math.max(wm, skinWeld[skinIndex[t * 3 + c]] + 1);
+  const acc = new Float64Array(wm * 3);
+  for (const t of near) {
+    const a = skinIndex[t * 3] * 3, b = skinIndex[t * 3 + 1] * 3, c = skinIndex[t * 3 + 2] * 3;
+    const ux = skin[b] - skin[a], uy = skin[b + 1] - skin[a + 1], uz = skin[b + 2] - skin[a + 2], vx = skin[c] - skin[a], vy = skin[c + 1] - skin[a + 1], vz = skin[c + 2] - skin[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (let k = 0; k < 3; k++) { const w = skinWeld[skinIndex[t * 3 + k]]; acc[w * 3] += nx; acc[w * 3 + 1] += ny; acc[w * 3 + 2] += nz; }
+  }
+  const cells = new Map<number, number[]>();
+  for (const t of near) {
+    const b0 = [Infinity, Infinity, Infinity], b1 = [-Infinity, -Infinity, -Infinity];
+    for (let c = 0; c < 3; c++) for (let a = 0; a < 3; a++) { const v = skin[skinIndex[t * 3 + c] * 3 + a]; b0[a] = Math.min(b0[a], v); b1[a] = Math.max(b1[a], v); }
+    const c0 = b0.map((v, a) => Math.max(0, Math.floor((v - lo[a]) / cell))), c1 = b1.map((v, a) => Math.min(dim[a] - 1, Math.floor((v - lo[a]) / cell)));
+    for (let x = c0[0]; x <= c1[0]; x++) for (let y = c0[1]; y <= c1[1]; y++) for (let z = c0[2]; z <= c1[2]; z++) { const k = (z * dim[1] + y) * dim[0] + x; const l = cells.get(k); if (l) l.push(t); else cells.set(k, [t]); }
+  }
+  const stamp = new Int32Array(skinIndex.length / 3).fill(-1), sh = new Float64Array(3);
+  for (let i = 0; i < n; i++) {
+    const px = points[i * 3], py = points[i * 3 + 1], pz = points[i * 3 + 2];
+    if (!Number.isFinite(px + py + pz)) continue;
+    const cx = Math.floor((px - lo[0]) / cell), cy = Math.floor((py - lo[1]) / cell), cz = Math.floor((pz - lo[2]) / cell);
+    let best = reach * reach, bt = -1, b0 = 0, b1 = 0, b2 = 0;
+    for (let ring = 1; ring <= 2; ring++) {
+      for (let x = cx - ring; x <= cx + ring; x++) for (let y = cy - ring; y <= cy + ring; y++) for (let z = cz - ring; z <= cz + ring; z++) {
+        if (x < 0 || y < 0 || z < 0 || x >= dim[0] || y >= dim[1] || z >= dim[2]) continue;
+        const list = cells.get((z * dim[1] + y) * dim[0] + x); if (!list) continue;
+        for (const t of list) {
+          if (stamp[t] === i) continue;
+          stamp[t] = i;
+          const a = skinIndex[t * 3] * 3, b = skinIndex[t * 3 + 1] * 3, c = skinIndex[t * 3 + 2] * 3;
+          closestShares(px, py, pz, skin, a, b, c, sh);
+          const qx = sh[0] * skin[a] + sh[1] * skin[b] + sh[2] * skin[c], qy = sh[0] * skin[a + 1] + sh[1] * skin[b + 1] + sh[2] * skin[c + 1], qz = sh[0] * skin[a + 2] + sh[1] * skin[b + 2] + sh[2] * skin[c + 2];
+          const dd = (px - qx) ** 2 + (py - qy) ** 2 + (pz - qz) ** 2;
+          if (dd < best) { best = dd; bt = t; b0 = sh[0]; b1 = sh[1]; b2 = sh[2]; }
+        }
+      }
+      // (what is found within the ring's own reach is the nearest of all)
+      if (bt >= 0 && best <= (ring * cell) ** 2) break;
+    }
+    if (bt < 0) continue;
+    const ws = [skinWeld[skinIndex[bt * 3]], skinWeld[skinIndex[bt * 3 + 1]], skinWeld[skinIndex[bt * 3 + 2]]], sb = [b0, b1, b2];
+    let fx = 0, fy = 0, fz = 0;
+    for (let k = 0; k < 3; k++) { const w = ws[k], l = Math.hypot(acc[w * 3], acc[w * 3 + 1], acc[w * 3 + 2]) || 1; fx += (sb[k] * acc[w * 3]) / l; fy += (sb[k] * acc[w * 3 + 1]) / l; fz += (sb[k] * acc[w * 3 + 2]) / l; }
+    const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+    const a = skinIndex[bt * 3] * 3, b = skinIndex[bt * 3 + 1] * 3, c = skinIndex[bt * 3 + 2] * 3;
+    const qx = b0 * skin[a] + b1 * skin[b] + b2 * skin[c], qy = b0 * skin[a + 1] + b1 * skin[b + 1] + b2 * skin[c + 1], qz = b0 * skin[a + 2] + b1 * skin[b + 2] + b2 * skin[c + 2];
+    const dist = Math.sqrt(best);
+    d[i] = (px - qx) * fx + (py - qy) * fy + (pz - qz) * fz < 0 ? -dist : dist;
+    facing[i * 3] = fx; facing[i * 3 + 1] = fy; facing[i * 3 + 2] = fz;
+  }
+  return { d, facing };
+}
+
+/** Each of a garment's points' copy group (`weld`) and the groups' neighbours over its triangles. */
+function weldGraph(index: ArrayLike<number>, weld: ArrayLike<number>, n: number): { m: number; first: Int32Array; start: Uint32Array; list: Uint32Array } {
+  let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, weld[i] + 1);
+  const first = new Int32Array(m).fill(-1); for (let i = 0; i < n; i++) if (first[weld[i]] < 0) first[weld[i]] = i;
+  const sets: Set<number>[] = Array.from({ length: m }, () => new Set<number>());
+  for (let t = 0; t + 2 < index.length; t += 3) for (let e = 0; e < 3; e++) { const a = weld[index[t + e]], b = weld[index[t + (e + 1) % 3]]; if (a !== b) { sets[a].add(b); sets[b].add(a); } }
+  const start = new Uint32Array(m + 1); for (let g = 0; g < m; g++) start[g + 1] = start[g] + sets[g].size;
+  const list = new Uint32Array(start[m]); for (let g = 0; g < m; g++) { let k = start[g]; for (const j of sets[g]) list[k++] = j; }
+  return { m, first, start, list };
+}
+
+/**
+ * The garment kept out of her at each of `states` (CLOTH_CLEAR): its targets changed in place, and its `base` (`position`
+ * less what its targets at `at` make of it) worked out again. `position` the garment now and `skin` her skin now, one frame
+ * and units (`unitsPerMetre` of them a metre); `skinShapes` her shapes' moves at each of her points, by name; `skinWeld`
+ * her points at one place as one (their copy group); `weld` the garment's (its particles).
+ */
+export function clothClear(o: {
+  readonly position: ArrayLike<number>; readonly targets: readonly { readonly name: string; readonly position: Float32Array }[]; readonly at: Readonly<Record<string, number>>;
+  readonly index: ArrayLike<number>; readonly weld: ArrayLike<number>;
+  readonly skin: ArrayLike<number>; readonly skinIndex: ArrayLike<number>; readonly skinWeld: ArrayLike<number>; readonly skinShapes: Readonly<Record<string, ArrayLike<number>>>;
+  readonly states: readonly ClothState[]; readonly unitsPerMetre: number; readonly tune?: Partial<typeof CLOTH_CLEAR>;
+}): { base: Float32Array; states: ClothClearStats[] } {
+  const T = { ...CLOTH_CLEAR, ...o.tune }, U = o.unitsPerMetre, n = o.position.length / 3;
+  const gap = T.gapM * U, slack = T.slackM * U, reach = T.reachM * U;
+  const { m, first, start, list } = weldGraph(o.index, o.weld, n);
+  const byName = new Map(o.targets.map((t) => [t.name, t] as const));
+  // the garment's particles at a size, and her skin there
+  const garmentAt = (change: Readonly<Record<string, number>>, out: Float32Array) => {
+    for (let g = 0; g < m; g++) { const i = first[g]; for (let c = 0; c < 3; c++) out[g * 3 + c] = o.position[i * 3 + c]; }
+    for (const [name, c] of Object.entries(change)) { const t = byName.get(name); if (!t || !c) continue; for (let g = 0; g < m; g++) { const i = first[g]; for (let k = 0; k < 3; k++) out[g * 3 + k] += c * t.position[i * 3 + k]; } }
+  };
+  const skinAt = (change: Readonly<Record<string, number>>) => {
+    const B = Float32Array.from(o.skin);
+    for (const [name, c] of Object.entries(change)) { const s = o.skinShapes[name]; if (!s || !c) continue; for (let i = 0; i < B.length; i++) B[i] += c * s[i]; }
+    return B;
+  };
+  const G = new Float32Array(m * 3);
+  garmentAt({}, G);
+  const dNow = skinDistances(G, o.skin, o.skinIndex, o.skinWeld, reach).d;
+  const want = Float32Array.from(dNow, (x) => Math.min(gap, x));
+  const out: ClothClearStats[] = [];
+  for (const st of o.states) {
+    const into = st.into.filter((nm) => byName.has(nm) && (st.change[nm] ?? 0) !== 0), ss = into.reduce((s, nm) => s + st.change[nm] ** 2, 0);
+    if (!ss) { out.push({ label: st.label, inside: 0, moved: 0, mostMm: 0, left: 0 }); continue; }
+    const B = skinAt(st.change), base = new Float32Array(m * 3), Q = new Float32Array(m * 3), P = new Float32Array(m * 3), tmp = new Float32Array(m * 3);
+    garmentAt(st.change, base);
+    let inside = 0, left = 0;
+    // (`F`: every move asked of a point so far, summed: its floor, kept through every pass's spreading)
+    const askOf = new Float32Array(m), dirOf = new Float32Array(m * 3), F = new Float32Array(m * 3), Fl = new Float32Array(m);
+    for (let pass = 0; pass <= T.passes; pass++) {
+      for (let k = 0; k < Q.length; k++) Q[k] = base[k] + P[k];
+      const { d, facing } = skinDistances(Q, B, o.skinIndex, o.skinWeld, reach);
+      let asked = 0;
+      for (let g = 0; g < m; g++) {
+        const a = want[g] - d[g];
+        if (pass === 0 && d[g] < 0) inside++;
+        if (Number.isFinite(d[g]) && a > slack) { askOf[g] = a; dirOf.set(facing.subarray(g * 3, g * 3 + 3), g * 3); asked++; } else askOf[g] = 0;
+      }
+      if (pass === T.passes) { left = asked; break; }
+      if (!asked) break;
+      for (let g = 0; g < m; g++) {
+        if (!(askOf[g] > 0)) continue;
+        for (let c = 0; c < 3; c++) { P[g * 3 + c] += askOf[g] * dirOf[g * 3 + c]; F[g * 3 + c] += askOf[g] * dirOf[g * 3 + c]; }
+        Fl[g] = Math.hypot(F[g * 3], F[g * 3 + 1], F[g * 3 + 2]);
+      }
+      for (let r = 0; r < T.spread; r++) {
+        for (let g = 0; g < m; g++) {
+          const k0 = start[g], k1 = start[g + 1];
+          if (k1 === k0) { for (let c = 0; c < 3; c++) tmp[g * 3 + c] = P[g * 3 + c]; continue; }
+          let x = 0, y = 0, z = 0; for (let k = k0; k < k1; k++) { const j = list[k]; x += P[j * 3]; y += P[j * 3 + 1]; z += P[j * 3 + 2]; }
+          const f = 1 / (k1 - k0);
+          tmp[g * 3] = P[g * 3] + T.spreadRate * (x * f - P[g * 3]); tmp[g * 3 + 1] = P[g * 3 + 1] + T.spreadRate * (y * f - P[g * 3 + 1]); tmp[g * 3 + 2] = P[g * 3 + 2] + T.spreadRate * (z * f - P[g * 3 + 2]);
+        }
+        P.set(tmp);
+        // (never less where it was asked for, in this pass or one before)
+        for (let g = 0; g < m; g++) {
+          const l = Fl[g]; if (!(l > 0)) continue;
+          const fx = F[g * 3] / l, fy = F[g * 3 + 1] / l, fz = F[g * 3 + 2] / l, got = P[g * 3] * fx + P[g * 3 + 1] * fy + P[g * 3 + 2] * fz;
+          if (got < l) { P[g * 3] += (l - got) * fx; P[g * 3 + 1] += (l - got) * fy; P[g * 3 + 2] += (l - got) * fz; }
+        }
+      }
+    }
+    let moved = 0, most = 0;
+    for (let g = 0; g < m; g++) { const l = Math.hypot(P[g * 3], P[g * 3 + 1], P[g * 3 + 2]); if (l > 1e-4 * U) moved++; most = Math.max(most, l); }
+    for (const nm of into) {
+      const t = byName.get(nm)!, share = st.change[nm] / ss;
+      for (let i = 0; i < n; i++) { const g = o.weld[i]; for (let c = 0; c < 3; c++) t.position[i * 3 + c] += share * P[g * 3 + c]; }
+    }
+    out.push({ label: st.label, inside, moved, mostMm: (most / U) * 1000, left });
+  }
+  const base = Float32Array.from(o.position as ArrayLike<number>);
+  for (const t of o.targets) { const w = o.at[t.name] ?? 0; if (!w) continue; for (let i = 0; i < base.length; i++) base[i] -= w * t.position[i]; }
+  return { base, states: out };
+}
+
+/**
+ * Her belly's sizes a game sets, as `ClothState`s, from her key shapes (`keys`: their names, largest bump first or any
+ * order) and their weights now (`at`). Her 100% (every key off) given to the keys on now; each key not on now, its own
+ * size (it on alone), given to it. A key partly on now has no size of its own here (a move given to it would move the
+ * others).
+ */
+export function bellyStates(keys: readonly string[], at: Readonly<Record<string, number>>): ClothState[] {
+  const on = keys.filter((k) => (at[k] ?? 0) > 1e-6), states: ClothState[] = [];
+  const off: Record<string, number> = {}; for (const k of on) off[k] = -(at[k] ?? 0);
+  if (on.length) states.push({ label: '100%', change: off, into: on });
+  for (const k of keys) if (!((at[k] ?? 0) > 1e-6)) states.push({ label: k, change: { ...off, [k]: 1 }, into: [k] });
+  return states;
+}
+
 /** A column-major 4x4's inverse (`out`), or false where it has none. */
 function invert4(m: Float64Array, out: Float64Array): boolean {
   const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;

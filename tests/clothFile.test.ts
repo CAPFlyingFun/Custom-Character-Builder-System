@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { clothShapes, cutMask, easeToTop, evenTargets, gridLayout, packPieces, skinBehind, spotsMixed, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
+import { bellyStates, clothClear, clothShapes, cutMask, easeToTop, evenTargets, gridLayout, packPieces, skinBehind, skinDistances, spotsMixed, unskin, weightsFromBinding, writeClothGlb } from '../src/sarahlab/gameSkin/clothFile';
 import { parseGlb } from '../src/sarahlab/gameSkin/dressedFile';
 
 const OLD_HASH = '63be8d0511c2f8e0937486cd38290e212dc3987f4cf81ae2115bd740aa968b99';
@@ -247,6 +247,73 @@ describe('a cloth garment\'s game file', () => {
       const loose = { position: Float32Array.from([1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), normal: null };
       evenTargets([loose], index, 7, 4, 0.5);
       expect(Math.abs(loose.position[3] - loose.position[12])).toBeGreaterThan(0.1);
+    });
+  });
+
+  describe('kept out of her at her other sizes', () => {
+    // her skin: a grid in the plane z = 0, 1 m square, 21 x 21 points, facing +z; a shape 'grow' lifts a bump 6 cm high in
+    // its middle (a bell 15 cm wide), as her belly's shapes do
+    const N = 21, skin = new Float32Array(N * N * 3), grow = new Float32Array(N * N * 3), skinIndex: number[] = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x, px = x / (N - 1) - 0.5, py = y / (N - 1) - 0.5;
+      skin[i * 3] = px; skin[i * 3 + 1] = py; grow[i * 3 + 2] = 0.06 * Math.exp(-(px * px + py * py) / (2 * 0.075 ** 2));
+      if (x < N - 1 && y < N - 1) skinIndex.push(i, i + 1, i + N + 1, i, i + N + 1, i + N);
+    }
+    const skinWeld = Uint32Array.from({ length: N * N }, (_, i) => i);
+    // the garment: a sheet 2 cm over her, 11 x 11 points over the middle 40 cm, no shape of its own yet
+    const G = 11, sheet = new Float32Array(G * G * 3), sheetIndex: number[] = [];
+    for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
+      const i = y * G + x; sheet[i * 3] = (x / (G - 1) - 0.5) * 0.4; sheet[i * 3 + 1] = (y / (G - 1) - 0.5) * 0.4; sheet[i * 3 + 2] = 0.02;
+      if (x < G - 1 && y < G - 1) sheetIndex.push(i, i + 1, i + G + 1, i, i + G + 1, i + G);
+    }
+    const weld = Uint32Array.from({ length: G * G }, (_, i) => i);
+    it('tells how far a point stands out of her skin, and behind it', () => {
+      const r = skinDistances(Float32Array.from([0.1, 0.1, 0.03, 0.1, 0.1, -0.01, 3, 3, 3]), skin, skinIndex, skinWeld, 0.05);
+      expect(r.d[0]).toBeCloseTo(0.03, 5); expect(r.facing[2]).toBeCloseTo(1, 5);
+      expect(r.d[1]).toBeCloseTo(-0.01, 5);
+      expect(r.d[2]).toBe(Infinity);
+    });
+    it('names her belly\'s sizes from her keys and their weights now', () => {
+      const s = bellyStates(['belly200', 'belly150', 'belly'], { belly: 1 });
+      expect(s.map((x) => x.label)).toEqual(['100%', 'belly200', 'belly150']);
+      expect(s[0]).toEqual({ label: '100%', change: { belly: -1 }, into: ['belly'] });
+      expect(s[1]).toEqual({ label: 'belly200', change: { belly: -1, belly200: 1 }, into: ['belly200'] });
+      expect(bellyStates(['belly200', 'belly'], {}).map((x) => x.label)).toEqual(['belly200', 'belly']);
+    });
+    it('moves its shape so her bump does not come through it, and leaves it as it is where she is now', () => {
+      const t = { name: 'grow', position: new Float32Array(G * G * 3) };
+      const r = clothClear({ position: sheet, targets: [t], at: {}, index: sheetIndex, weld, skin, skinIndex, skinWeld, skinShapes: { grow }, states: bellyStates(['grow'], {}), unitsPerMetre: 1 });
+      // now: as it was (its base its place, nothing on)
+      expect(Array.from(r.base)).toEqual(Array.from(sheet));
+      // her bump on: before, its middle 4 cm behind her skin; after, every point at least the gap (3 mm) off her, less the slack
+      const skinOn = Float32Array.from(skin, (v, i) => v + grow[i]);
+      expect(skinDistances(sheet, skinOn, skinIndex, skinWeld, 0.2).d[60]).toBeLessThan(-0.03);
+      const after = Float32Array.from(sheet, (v, i) => v + t.position[i]);
+      const d = skinDistances(after, skinOn, skinIndex, skinWeld, 0.2).d;
+      expect(Math.min(...d)).toBeGreaterThan(0.003 - 0.0006);
+      expect(r.states[0]).toMatchObject({ label: 'grow', left: 0 });
+      expect(r.states[0].inside).toBeGreaterThan(0); expect(r.states[0].mostMm).toBeGreaterThan(40);
+      // its corners, far from her bump, moved a little by the spreading, under a tenth of its middle
+      expect(Math.hypot(t.position[0], t.position[1], t.position[2])).toBeLessThan(0.1 * r.states[0].mostMm / 1000);
+    });
+    it('gives the move at her 100% to the key on now, taken off as the key is', () => {
+      // drawn with her bump on (grow 1 now: the sheet 2 cm over it everywhere), her 100% takes it off: her skin goes down
+      // under the sheet, nothing comes through, nothing is moved
+      const over = Float32Array.from(sheet), on = Float32Array.from(skin, (v, i) => v + grow[i]);
+      for (let i = 0; i < G * G; i++) over[i * 3 + 2] = 0.02 + 0.06 * Math.exp(-(sheet[i * 3] ** 2 + sheet[i * 3 + 1] ** 2) / (2 * 0.075 ** 2));
+      const t = { name: 'grow', position: new Float32Array(G * G * 3) };
+      const r = clothClear({ position: over, targets: [t], at: { grow: 1 }, index: sheetIndex, weld, skin: on, skinIndex, skinWeld, skinShapes: { grow }, states: bellyStates(['grow'], { grow: 1 }), unitsPerMetre: 1 });
+      expect(r.states.map((s) => s.label)).toEqual(['100%']);
+      expect(r.states[0]).toMatchObject({ inside: 0, moved: 0, left: 0 });
+      // her bump grown under the sheet at her 100% instead (drawn flat over her skin as it is, her key on now): it is given
+      // to the key, taken off as the key is -- at 1 the sheet is where it was drawn, at 0 it is over the bump
+      const flat = Float32Array.from(sheet), down = Float32Array.from(grow, (v) => -v);
+      const t2 = { name: 'flat', position: new Float32Array(G * G * 3) };
+      const r2 = clothClear({ position: flat, targets: [t2], at: { flat: 1 }, index: sheetIndex, weld, skin, skinIndex, skinWeld, skinShapes: { flat: down }, states: bellyStates(['flat'], { flat: 1 }), unitsPerMetre: 1 });
+      expect(r2.states[0].left).toBe(0);
+      const at100 = Float32Array.from(r2.base), skin100 = Float32Array.from(skin, (v, i) => v - down[i]);
+      expect(Math.min(...skinDistances(at100, skin100, skinIndex, skinWeld, 0.2).d)).toBeGreaterThan(0.003 - 0.0006);
+      for (let i = 0; i < flat.length; i++) expect(r2.base[i] + t2.position[i]).toBeCloseTo(flat[i], 6);
     });
   });
 });
