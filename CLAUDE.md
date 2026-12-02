@@ -394,8 +394,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   (`recolourHair`) at her length, and `asset.extras.ccbs`. Pictures WebP, or JPEG where a browser writes no WebP; the
   normal map PNG. MEASURED in the room 2026-11-29 (software renderer): the 20k in the painted V-neck tee, the file drawn
   with nothing but its own pictures beside the room's drawing from her front and back -- the same; 4.3 MB and her
-  ponytail 0.85 MB; 185 s there (a phone NOT MEASURED). NOT IN IT: cloth garments, her opening, her build, her face's
-  shapes, her pose.
+  ponytail 0.85 MB; 185 s there (a phone NOT MEASURED). NOT IN IT: her pose and her shoes (her cloth tee and skirt since
+  2026-11-30, her build, her face's shapes and her opening since 2026-12-01: below).
 - **ITS MORPHS ARE NAMED** (a fault found on the way, 2026-11-29): every game file's 44 `targetNames` were '' -- a new
   target has no name and gltf-transform writes the file's names from its targets'. `make.mts` names each shape; the four
   files made again, their BIN chunks and every other byte of their JSON, links, heights and her-uv files the same
@@ -439,7 +439,33 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   (4,524), head 1,753 (1,776); his 1,551, 8,620 in all. Its files are still called 8K (a game reads them by that name).
   Her 20k made again with the change: the same to the byte; the four 8K files of each body made again, the same to the
   byte as the candidate pictured in the room beside today's (her hand and his, from his three-quarter).
-- NOT DONE: her opening in a game's file; a cloth garment's file does not follow a shape changed in a game, nor swing.
+- **HER FACE, HER BUILD AND HER OPENING, IN THE DRESSED FILES** (Joshua, 2026-12-01, of the 9K and 20K: "finish the remaining
+  work on the 9K and 20K models… would it be possible or efficient to use multiple agents"; of the order put to him -- her
+  build, her face's shapes, her opening, the cloth following her shapes, the 9K's crease: "The order sounds good and good to
+  start:)"; three agents wrote the pure parts, `faceTargets.ts`, `openingFile.ts` and `clothFile.ts`'s shapes, checked here):
+  - HER FACE'S 22 SLIDERS ARE SHAPES OF EVERY GAME FILE (`gameSkin/faceTargets.ts`, `make.mts`): `face:<slider>`, each its
+    move at +1 through her face's frame (his through his), weight 0 on the site; the dressed file sets them to her face. Her
+    hair takes none. The four files made again; her 20K the same to the byte as the agent's run. `tests/gameSkinFaceTargets.test.ts`.
+  - THE 9K FINER ALONG HER BUMP'S CREASE (`make.mts` `BELLY_FINER` 0.6, as `HANDS_FINER`: the rest of her sized at the 9K's
+    own length): 9,027 points (8,686), its base edge 29.6 mm as it was.
+  - HER BUILD ON THE JOINTS (`bodyBuild.ts` `buildBoneTransforms`, `dressedFile.ts` `setJointTransforms`): each joint's
+    translation and size as her build sets them, in every file of the zip. MEASURED (HEIGHT +10 cm and four more): the 20K
+    read back with its own joints and her bones' turns alone, p50 0.00 mm, p95 0.06, one point at a hand 6.9.
+  - HER OPENING (`openingFile.ts`, the room's `openingGameFile`): `<stem>-opening.glb`, hers alone -- her skin round her
+    opening and her opening's area as drawn, in her bind pose, laid out in one piece and drawn there, carrying her shapes,
+    sunk under the game skin where it is drawn over it (`sinkBand`); the game skin's triangles inside the region left out of
+    its file (`replaceIndices`). ONE FILE, NO CLOSED TWIN (Joshua, 2026-12-01, offered a closed 9K and 20K beside it: "Might
+    as well just leave it with it instead of two models… I am not worried about 15-25K triangles"; "no closed models… only
+    open for the female… like now"). MEASURED on the 20K (her 0%, the painted leggings): the opening file 11,863 points
+    (5,672 of her skin, 6,191 of the area) and 20,371 triangles, the game skin's 5,031 left out, 59 s; read back as a game
+    holds them, at their own joints and weights, the game skin's cut edge 0.5 to 1.5 mm OUT of the patch all the way round
+    (p50 0.65) and the patch's outer edge under the game skin everywhere (0.11 mm at the least). Its picture 512 px.
+  - A FAULT FOUND ON THE WAY, fixed: her morphs and her weights were read raw (16- and 8-bit numbers for -1..1 and 0..1):
+    each shape 32,767 times its size (`herShapesOf`, `fourAt`: read denormalised).
+  - READ THE FILES WITH THE ROOM'S CLOCK HELD (`hold(true)` before EXPORT, until the pictures are taken): between EXPORT and a
+    picture her bones go on moving, and a tee read back after showed her shoulder through it (MEASURED: the tee 1.5 mm off
+    where it was drawn at p50, 2.5 at most, with the clock running; 0.00 held, 2026-11-30).
+- NOT DONE: a cloth garment's file does not swing.
   MEASURED, NOT NEEDED: his facing turned over his belly (his 0, 100 and 200% on the 20k and 8k from his side and
   three-quarter, lit as his full skin is: he has no crease, as she has).
 - FOUND, NOT LOOKED INTO: on his full skin at 200% a wet-looking streaky shine on his upper belly under his chest (pictured;
