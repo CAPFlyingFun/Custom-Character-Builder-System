@@ -164,6 +164,7 @@ import { SNEAKER_PARTS, Sneakers } from './sneakers';
 import { writeMeshesGlb, type PartMaterial, type SkinnedPart } from './gameSkin/meshesFile';
 import { coveredByShoes, shoeOutline, uncoveredTriangles, type ShoeOutline } from './gameSkin/shoeCut';
 import { addPoseClips, clipsDiffer, type PoseClip as GamePoseClip, type PoseTrack } from './gameSkin/poseClips';
+import { SKIRT_SWING, TEE_SWING, addSwingBones, bindMatrixOf, bindWorldOf, m4invert, m4point, restClearance, swingRig, type SwingCollider } from './gameSkin/swingBones';
 import { SLOPE, WalkStrip, slopeGrade, slopeLine, slopeNormal, type SlopeHeading, type StageSlope } from './walkStrip';
 import { StepWatch, TileSteps } from './footsteps';
 import { dropIdleMorphs } from '../view/morphPrune';
@@ -2255,9 +2256,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       files[`${stem}-${g.size}.glb`] = replaceIndices(files[`${stem}-${g.size}.glb`], shoes.kept, (json) => { json.asset.extras = { ...json.asset.extras, ccbs: { ...json.asset.extras?.ccbs, shoes: { file: `${stem}-shoes.glb`, liftM: +shoes.liftM.toFixed(4), trianglesUnderThem: shoes.removed } } }; });
       files[`${stem}-shoes.glb`] = shoes.bytes;
     }
-    const tee = await teeGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth tee' } });
+    // HER GEOMETRY TO THE WORLD AT HER BIND, for the cloth's swing bones: the bare file's nodes (no build) against her inverse binds
+    const swingS = (() => { const sk = g.her.skeleton, ibm = new Float32Array(sk.bones.length * 16); sk.boneInverses.forEach((m, k) => ibm.set(m.elements, k * 16)); const r = bindMatrixOf(glb, ibm); return r.worst < 1e-3 ? r.S : undefined; })();
+    const tee = await teeGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth tee' } }, swingS);
     if (tee) files[`${stem}-tee.glb`] = tee.bytes;
-    const skirt = await skirtGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth skirt' } });
+    const skirt = await skirtGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth skirt' } }, swingS);
     if (skirt) files[`${stem}-skirt.glb`] = skirt.bytes;
     // HER POSES (`poseClipsNow`): one-frame clips in every file, bound by her bones' names
     const posed = (() => { const { json } = parseGlb(builtGlb); return poseClipsNow(json.skins[0].joints.map((j: number) => json.nodes[j].name as string)); })();
@@ -2269,8 +2272,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       '',
       `${stem}-${g.size}.glb: the ${g.size.toUpperCase()} game skin with what ${male ? 'he' : 'she'} wears drawn into its pictures (painted clothes, face, freckles, skin colour), on ${male ? 'his' : 'her'} skeleton, ${male ? 'his' : 'her'} shapes as set (its default morph weights, by name).`,
       style ? `${stem}-hair.glb: ${hairSaid}, on the same skeleton (its morph "${HAIR_LENGTH_MORPH}" set to ${(1 - head.hair.length).toFixed(2)}: 0 its longest).` : 'No hair.',
-      tee ? `${stem}-tee.glb: the cloth tee as it hangs on ${male ? 'him' : 'her'} when this was exported (${tee.said}), on the same skeleton, carried by ${male ? 'his' : 'her'} bones as the skin under it is, and by ${male ? 'his' : 'her'} shapes (its morph targets, named as the game skin's and on at ${male ? 'his' : 'her'} weights here: change them in the game and it follows the skin under it). It does not swing as cloth. Its edges are its picture's alpha (alpha mask, 0.5).` : 'No cloth tee.',
-      skirt ? `${stem}-skirt.glb: the skirt as it hangs when this was exported (${skirt.said}), on the same skeleton: carried by the bones of the skin under it, eased toward ${male ? 'his' : 'her'} hips' down its length (its hem half and half), and by ${male ? 'his' : 'her'} shapes as the tee is, so it does not swing as cloth and ${male ? 'his' : 'her'} legs may pass through a long one in a stride.` : 'No skirt.',
+      tee ? `${stem}-tee.glb: the cloth tee as it hangs on ${male ? 'him' : 'her'} when this was exported (${tee.said}), on the same skeleton, carried by ${male ? 'his' : 'her'} bones as the skin under it is, and by ${male ? 'his' : 'her'} shapes (its morph targets, named as the game skin's and on at ${male ? 'his' : 'her'} weights here: change them in the game and it follows the skin under it). Its edges are its picture's alpha (alpha mask, 0.5). Its hem swings in a game that reads VRMC_springBone (three-vrm, Godot's VRM addon): chains of bones round it, their springs and her legs as colliders in the file; asset.extras.ccbs.swing has the same numbers by bone name for any other spring-bone tool.` : 'No cloth tee.',
+      skirt ? `${stem}-skirt.glb: the skirt as it hangs when this was exported (${skirt.said}), on the same skeleton: carried by the bones of the skin under it, eased toward ${male ? 'his' : 'her'} hips' down its length (its hem half and half), and by ${male ? 'his' : 'her'} shapes as the tee is. It swings in a game that reads VRMC_springBone: chains of bones down it from its waist, their springs and ${male ? 'his' : 'her'} legs as colliders (asset.extras.ccbs.swing the same numbers by bone name); without a spring-bone tool it hangs as exported and ${male ? 'his' : 'her'} legs may pass through a long one in a stride.` : 'No skirt.',
       '',
       built.moved.length ? `${male ? 'His' : 'Her'} build (HEIGHT & PROPORTIONS) is on every file's joints: ${built.moved.length} of them moved (their rest translation and size, the files' inverse binds as they were). A game that sets those joints' translations itself (an animation that moves more than the hips) undoes it.` : `${male ? 'His' : 'Her'} build is the base model's: no joint moved.`,
       `${male ? 'His' : 'Her'} face's sliders are shapes of the game skin's own, "face:<slider>", set to ${male ? 'his' : 'her'} numbers (-1 to 1: a game may set any of them, negative too).`,
@@ -2609,7 +2612,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * skeleton's nodes as `container` (her game skin's file) has them, the inverse binds her skeleton's own. Null when no
    * cloth tee is worn.
    */
-  async function teeGameFile(container: Uint8Array, size: number, extras: Record<string, unknown>): Promise<{ bytes: Uint8Array; said: string; drawn: Float32Array; vertices: Int32Array } | null> {
+  async function teeGameFile(container: Uint8Array, size: number, extras: Record<string, unknown>, swingS?: Float32Array): Promise<{ bytes: Uint8Array; said: string; drawn: Float32Array; vertices: Int32Array } | null> {
     const b = bodyOf();
     if (!garmentRoom || !b) return null;
     const her = b.mesh, cloth = garmentRoom.cloth, m = cloth.mesh, geo = m.geometry, sewn = cloth.sewn, t0 = performance.now();
@@ -2674,8 +2677,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const { json } = parseGlb(container), names: string[] = json.skins[0].joints.map((j: number) => json.nodes[j].name);
     const off = names.findIndex((nm, k) => THREE.PropertyBinding.sanitizeNodeName(nm) !== skel.bones[k]?.name);
     if (names.length !== bones || off >= 0) throw new Error(`her skeleton's bones are not the file's joints (${bones} and ${names.length}; at ${off}: ${skel.bones[off]?.name} and ${names[off]})`);
-    const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv, joints, weights, index }, ibm, picture, { name: 'clothTee', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
-    const said = `${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}, ${carried.targets.length} of ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'his' : 'her'} shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
+    let bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv, joints, weights, index }, ibm, picture, { name: 'clothTee', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
+    // its hem swinging in a game (`swingGarment`)
+    const swung = swingS ? swingGarment(bytes, 'tee', carried.base, joints, weights, null, ibm, swingS) : null;
+    if (swung) bytes = swung.bytes;
+    const said = `${swung ? `${swung.said}; ` : ''}${n} points, ${index.length / 3} triangles, its picture ${size} px in ${laid.pieces} pieces${away ? ', its cut edges see-through' : ''}, ${carried.targets.length} of ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'his' : 'her'} shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(vertices) };
   }
   /**
@@ -2691,7 +2697,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * bind pose through the bones of her skin it is bound to (`ClothSkirt.shownBinding`), eased toward her hips' down its
    * length (`SKIRT_GAME`). Null when no skirt is worn.
    */
-  async function skirtGameFile(container: Uint8Array, size: number, extras: Record<string, unknown>): Promise<{ bytes: Uint8Array; said: string; drawn: Float32Array; vertices: Int32Array } | null> {
+  async function skirtGameFile(container: Uint8Array, size: number, extras: Record<string, unknown>, swingS?: Float32Array): Promise<{ bytes: Uint8Array; said: string; drawn: Float32Array; vertices: Int32Array } | null> {
     const b = bodyOf(), s = skirtRoom, shown = s?.shown;
     if (!s || !b || !shown || skirtProbe) return null;
     const her = b.mesh, d = s.draft, m = s.mesh, geo = m.geometry, t0 = performance.now();
@@ -2750,8 +2756,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     for (let q = 0; q < mask.length; q++) { colour[q * 4 + 3] = alpha[q]; if (mask[q] === 1 && surface[q * 4 + 3]) { rough += surface[q * 4 + 1]; kept++; } }
     const picture = await encodePicture(colour, size, size, 'alpha');
     const ibm = new Float32Array(bones * 16); for (let k = 0; k < bones; k++) ibm.set(skel.boneInverses[k].elements, k * 16);
-    const bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv: lay.uv, joints, weights, index: lay.index }, ibm, picture, { name: 'clothSkirt', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
-    const said = `${n} points, ${lay.index.length / 3} triangles, its picture ${size} px${hidden ? ` (${hidden} of its pixels under the tee's hem see-through)` : ''}, ${carried.targets.length} of ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'his' : 'her'} shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
+    let bytes = writeClothGlb(container, { position: carried.base, normal: carried.baseNormal ?? back.normal, uv: lay.uv, joints, weights, index: lay.index }, ibm, picture, { name: 'clothSkirt', roughness: kept ? rough / kept / 255 : 0.8, extras, targets: carried.targets, weights: carried.targets.map((t) => hers.at[t.name] ?? 0) });
+    // swinging in a game (`swingGarment`): its rows down it, its ring holding
+    const swung = swingS ? swingGarment(bytes, 'skirt', carried.base, joints, weights, Float32Array.from(lay.source, (p) => (d.rows > 1 ? Math.floor(p / d.columns) / (d.rows - 1) : 0)), ibm, swingS) : null;
+    if (swung) bytes = swung.bytes;
+    const said = `${swung ? `${swung.said}; ` : ''}${n} points, ${lay.index.length / 3} triangles, its picture ${size} px${hidden ? ` (${hidden} of its pixels under the tee's hem see-through)` : ''}, ${carried.targets.length} of ${isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'his' : 'her'} shapes carried (${spots.said}), ${cleared}; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, drawn: world, vertices: Int32Array.from(lay.source) };
   }
   /**
@@ -2826,6 +2835,56 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     let count = 0; for (const c of covered) count += c;
     const said = `${parts.map((p) => `${p.position.length / 3} points`).join(' and ')} (${parts.reduce((s, p) => s + p.primitives.reduce((t, q) => t + q.index.length / 3, 0), 0)} triangles), their lift ${(liftM * 1000).toFixed(1)} mm, taken back to her bind pose within ${(most / GEOMETRY_PER_METRE * 1000).toFixed(2)} mm of where they were built; the game skin's ${count} points under them and ${cut.removed} triangles left out; ${Math.round(performance.now() - t0)} ms`;
     return { bytes, said, liftM, kept: cut.index, removed: cut.removed, covered: count };
+  }
+  /**
+   * HER LEGS AS THE CLOTH'S COLLIDERS IN A GAME (GAME TUNING; gameSkin/swingBones.ts): a capsule down each thigh from her hip
+   * joint to her knee's and down each shin to her ankle's, these radii (metres) -- made smaller, `shrink` a step, where a
+   * swing bone's tail would stand in one at rest (`restClearance`), to `least`.
+   */
+  const SWING_LEGS = Object.freeze({ thigh: 0.07, shin: 0.045, shrink: 0.005, least: 0.025 });
+  /**
+   * A CLOTH GARMENT'S FILE GIVEN SWING BONES (Joshua, 2026-12-02, of the plan put to him -- chains of bones down the skirt and
+   * round the tee's hem, their spring numbers and her legs as colliders, written as VRMC_springBone, which three-vrm and Godot's
+   * VRM addon read: "start working"; gameSkin/swingBones.ts, swingSim.ts). `position`, `joints`, `weights` the file's points
+   * and bones as written; `hang` each point's share down the garment (0 where it holds .. 1 at its hem), or null: by its
+   * height between its highest and its hem, her arms' points (a sleeve) 0; `S` her geometry to the world at her bind (her
+   * bare game skin's nodes against these inverse binds). Its chains hang from her pelvis (a skirt) or her lower spine (a tee).
+   */
+  function swingGarment(bytes: Uint8Array, kind: 'skirt' | 'tee', position: Float32Array, joints: Uint16Array, weights: Float32Array, hang: Float32Array | null, ibm: Float32Array, S: Float32Array): { bytes: Uint8Array; said: string } {
+    const j = measure!.joints, n = position.length / 3, M4 = (k: number) => bindWorldOf(S, ibm, k);
+    const parentJoint = kind === 'skirt' ? j.pelvis : j.spine;
+    const world = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const w = m4point(S, [position[i * 3], position[i * 3 + 1], position[i * 3 + 2]]); world.set(w, i * 3); }
+    // round her: about her pelvis's joint, seen from above
+    const c = m4point(M4(j.pelvis), [0, 0, 0]), around = new Float32Array(n);
+    for (let i = 0; i < n; i++) around[i] = Math.atan2(world[i * 3 + 2] - c[2], world[i * 3] - c[0]);
+    let down = hang;
+    if (!down) {
+      // her arms' bones: a sleeve does not swing with the hem
+      const bones = bodyOf()!.mesh.skeleton.bones, arm = new Set<number>();
+      const under = (b: THREE.Object3D) => { const k = bones.indexOf(b as THREE.Bone); if (k >= 0) arm.add(k); for (const ch of b.children) under(ch); };
+      under(bones[j.shoulderL]); under(bones[j.shoulderR]);
+      const armShare = new Float32Array(n);
+      for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) if (arm.has(joints[i * 4 + k])) armShare[i] += weights[i * 4 + k];
+      let top = -Infinity, hem = Infinity;
+      for (let i = 0; i < n; i++) if (armShare[i] < 0.5) { top = Math.max(top, world[i * 3 + 1]); hem = Math.min(hem, world[i * 3 + 1]); }
+      down = new Float32Array(n);
+      for (let i = 0; i < n; i++) down[i] = armShare[i] >= 0.5 || !(top > hem) ? 0 : Math.max(0, Math.min(1, (top - world[i * 3 + 1]) / (top - hem)));
+    }
+    const tuning = kind === 'skirt' ? SKIRT_SWING : TEE_SWING;
+    const rig = swingRig({ position, joints, weights, hang: down, around, S, inverseBinds: ibm, parentJoint }, tuning);
+    // her legs, in each joint's own frame (metres)
+    const capsule = (from: number, to: number, radius: number): SwingCollider => { const tail = m4point(m4invert(M4(from)), m4point(M4(to), [0, 0, 0])); return { joint: from, offset: [0, 0, 0], tail, radius }; };
+    let legs: number = SWING_LEGS.thigh, shins: number = SWING_LEGS.shin, colliders: SwingCollider[] = [];
+    for (let k = 0; k < 20; k++) {
+      colliders = [capsule(j.hipL, j.kneeL, legs), capsule(j.hipR, j.kneeR, legs), capsule(j.kneeL, j.ankleL, shins), capsule(j.kneeR, j.ankleR, shins)];
+      const clear = restClearance(rig, colliders, S, ibm);
+      if (Math.min(...clear) >= 0 || (legs <= SWING_LEGS.least && shins <= SWING_LEGS.least)) break;
+      legs = Math.max(SWING_LEGS.least, legs - SWING_LEGS.shrink); shins = Math.max(SWING_LEGS.least, shins - SWING_LEGS.shrink);
+    }
+    const out = addSwingBones(bytes, rig, { S, inverseBinds: ibm, parentJoint }, colliders, kind);
+    const chains = tuning.chains - rig.dropped.length;
+    return { bytes: out, said: `${chains} chains of ${tuning.links} swinging (${rig.bones.length} bones), her legs its colliders (thighs ${(legs * 100).toFixed(1)} cm, shins ${(shins * 100).toFixed(1)} cm round)` };
   }
   /**
    * THE ROOM'S OWN POSES BESIDE THE LIBRARY'S, AS CLIPS (`poseClipsNow`): STAND, T-POSE, SIT and the three birth positions.
