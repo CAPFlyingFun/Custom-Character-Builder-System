@@ -13927,13 +13927,25 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           let sk: THREE.SkinnedMesh | null = null;
           gl.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !sk) sk = o as THREE.SkinnedMesh; });
           if (!sk) return { clip, found: true, skin: false };
+          // (in her shoes the room stands her on their soles, and a clip is placed barefoot: lifted here as the README tells a game)
+          const shod = ((played.userData as { ccbs?: { onFeet?: boolean } } | undefined)?.ccbs?.onFeet ?? true) && sneakersShown() && sneakers && buildRig ? sneakers.lift * (currentBuild().amounts ?? buildAmounts(defaultBodyShape(), buildRig.measure)).feet : 0;
+          if (shod) { gl.scene.matrix.premultiply(new THREE.Matrix4().makeTranslation(0, shod * M, 0)); gl.scene.updateMatrixWorld(true); }
           const file = sk as THREE.SkinnedMesh, room = g.mesh, v = new THREE.Vector3(), w = new THREE.Vector3(), d: number[] = [];
           file.skeleton.update(); room.updateMatrixWorld(true);
           const count = Math.min(file.geometry.getAttribute('position').count, room.geometry.getAttribute('position').count);
-          for (let i = 0; i < count; i += 3) { file.getVertexPosition(i, v).applyMatrix4(file.matrixWorld); room.getVertexPosition(i, w).applyMatrix4(room.matrixWorld); d.push((v.distanceTo(w) / M) * 1000); }
+          // (and where the worst are: the bone that carries each most, and centimetres from her hips' joint)
+          const worst: [number, string, number[]][] = [], hips = bodyOf()!.mesh.skeleton.bones[measure!.joints.pelvis].getWorldPosition(new THREE.Vector3());
+          const si = room.geometry.getAttribute('skinIndex'), sw = room.geometry.getAttribute('skinWeight'), names = room.skeleton.bones.map((x) => x.name);
+          for (let i = 0; i < count; i += 3) {
+            file.getVertexPosition(i, v).applyMatrix4(file.matrixWorld); room.getVertexPosition(i, w).applyMatrix4(room.matrixWorld);
+            const e = (v.distanceTo(w) / M) * 1000; d.push(e);
+            if (e > 10) { let b = 0; for (let k = 1; k < 4; k++) if (sw.getComponent(i, k) > sw.getComponent(i, b)) b = k; worst.push([+e.toFixed(1), names[si.getComponent(i, b)] ?? '?', [0, 1, 2].map((c) => +(((w.getComponent(c) - hips.getComponent(c)) / M) * 100).toFixed(1))]); }
+          }
           d.sort((a, b) => a - b);
+          worst.sort((a, b) => b[0] - a[0]);
+          const byBone: Record<string, number> = {}; for (const [, b] of worst) byBone[b] = (byBone[b] ?? 0) + 1;
           const q = (f: number) => +d[Math.floor(f * (d.length - 1))].toFixed(2);
-          return { clip, found: true, tracks: played.tracks.length, offMm: { p50: q(0.5), p95: q(0.95), most: q(1) }, over5: d.filter((x) => x > 5).length, of: d.length };
+          return { clip, found: true, tracks: played.tracks.length, liftedMm: +(shod * 1000).toFixed(1), offMm: { p50: q(0.5), p95: q(0.95), most: q(1) }, over5: d.filter((x) => x > 5).length, of: d.length, over10ByBone: byBone, worst: worst.slice(0, 8) };
         },
         // (her shoes' game file read back, its joints as her bones stand, against the room's sneakers where they are drawn)
         // (`full`: the shoes as the room has them, not made fewer for a game -- every point then compared with the room's)
