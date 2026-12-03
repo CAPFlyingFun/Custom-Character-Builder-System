@@ -3,8 +3,9 @@
  * "Is it still holding on to the sides? It looks a little pointed and not like at 0% belly and also, sits a few cm too low
  * with the bigger belly… what does the collision mask look like?"). On her body file at its 0%, 100% and 200% bellies,
  * the cord starts on a smooth line round her -- no corner at her hips, where the latch's two straight runs meet -- up to 3 cm
- * over the ring as cut (his: "the whole thing should probably start about 3cm higher so it will fall and hold properly")
- * and never raised into her (under her bump its front can hardly rise).
+ * over the ring as cut (his: "the whole thing should probably start about 3cm higher so it will fall and hold properly"),
+ * its front 4 (his: "raise only front up about 4cm at start"), up onto her bump where its middle can climb it, and never
+ * raised into her.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { COVERAGE_TEMPLATES } from '../src/sarahlab/paintTemplates';
@@ -51,6 +52,10 @@ describe('the pencil skirt\'s cord on her body file, standing', () => {
       (out[size] as Record<string, unknown>).inside = within;
     }
     console.log('cord on her, standing:', JSON.stringify(out));
-    for (const size of ['none', 'full', 'twice'] as const) { const o = out[size] as { cornerMm: number; higherMm: number; inside: number }; expect(o.cornerMm, size).toBeLessThan(2); expect(o.higherMm, size).toBeLessThanOrEqual(SKIRT_CORD.startUp * 1000 + 0.001); expect(o.inside, size).toBe(0); }
+    // (his "raise only front up about 4cm": at her 0% and 100% its front starts that high; at her 200% the underside of
+    // her bump is too steep to climb and its front is where it was cut)
+    const upFront = (size: string) => (out[size] as { upCm: number[] }).upCm[0];
+    expect(upFront('none')).toBeGreaterThan(3.5); expect(upFront('full')).toBeGreaterThan(3.5); expect(upFront('twice')).toBeLessThan(0.5);
+    for (const size of ['none', 'full', 'twice'] as const) { const o = out[size] as { cornerMm: number; higherMm: number; inside: number }; expect(o.cornerMm, size).toBeLessThan(2); expect(o.higherMm, size).toBeLessThanOrEqual(SKIRT_CORD.front.up * 1000 + 0.001); expect(o.inside, size).toBe(0); }
   });
 });

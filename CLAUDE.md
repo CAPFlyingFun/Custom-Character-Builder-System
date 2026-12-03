@@ -1044,7 +1044,20 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     front / side / back: standing at 0% +1.1, +1.4, +3.2 cm (it was -2 all round; its front slid 1.9 from where it started,
     its back none); at 100% -2.0, +1.0, +1.0 (the room's shape gives its front no room under her bump; it slid its full 2 cm
     all round); at 200% -0.9, +1.1, +2.6 (her back holds it, 4 mm under where it started); seated at 100% -0.1, +1.0, +2.3,
-    lying 16% longer than its own; seated at 200% +1.0, +1.1, +1.7. WHAT IT COLLIDES WITH (his: "what does the collision mask look like?"; the probe's `skirtCordPicture`,
+    lying 16% longer than its own; seated at 200% +1.0, +1.1, +1.7. ITS FRONT 4 CM UP, ONTO HER BUMP WHERE ITS MIDDLE CAN CLIMB IT
+    (his, of 100% from her front, "it shows a little too much… raise only front up about 4cm at start and see if that
+    works after it falls down before changing any tightness"; `SKIRT_CORD.front`, `frontShare`): within 30 degrees of her
+    front's middle 4 cm and none past 70 (eased to the 3 cm round her), up onto her skin no more than 4.5 cm further out
+    than cut and where it leans out no more than 3 cm a cm up -- and only where her front's middle can climb so (at her
+    200% the underside of her bump is 12 cm out 1 cm up: none of the front climbs, the line as it was; climbed at her
+    front's sides alone it bowed up round her bump, and ended at 50 degrees a dip of 2 cm stood at her 100% between the
+    front's 4 and her sides' 3). MEASURED on her body file: at 0% and 100% its front starts 4.0 cm up (at 100% 4.6 cm
+    further out, on her bump), at 200% where it was; no corner over 1.3 mm. MEASURED in the room (light skin, 1x, the
+    pencil under a painted crop tee, standing at 100%): her belly brought up from 0%, its front's middle starts 3.5 cm up
+    and rests 1.8 over its cut (it was 2 under), no gap under her bump; brought DOWN from 200%, the skirt is cut 122.2 cm
+    round where from 0% it is 111.6 (116.7 on an earlier run from 200%), its middle starts 1.3 up and rests 0.7 under --
+    a smaller dip in the middle of its front (FOUND, NOT LOOKED INTO). At 0% its front rests 2.1 over its cut (1.1
+    before). WHAT IT COLLIDES WITH (his: "what does the collision mask look like?"; the probe's `skirtCordPicture`,
     drawn by `scripts/room/`-style plots): the one nearest point of her skin under each of its 72 points, 2 mm off it --
     at 200% its front lies in the corner under her bump, its back spans the hollow of her lower back. TRIED AND NOT THE
     DEFAULT (`SKIRT_CORD.collide` 'outline', `cordOutline`): her outline at its height and her skin facing up, started in

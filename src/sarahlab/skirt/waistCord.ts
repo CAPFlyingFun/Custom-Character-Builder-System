@@ -66,6 +66,13 @@ export const SKIRT_CORD = Object.freeze({
   startEven: 24,
   /** it starts this much over the ring as cut where her outline lets it, and on her outline there (metres; his "about 3cm higher") */
   startUp: 0.03,
+  /**
+   * ...and her front this much (his "raise only front up about 4cm"), all of it within `full` degrees of her front's
+   * middle and none from `none`, up onto her skin no more than `out` further out than it was cut (metres) and where it
+   * leans out no more than `slope` (metres out a metre up); and none of it under a bump that stands more than `overhang`
+   * further out `over` above where it was cut
+   */
+  front: Object.freeze({ up: 0.04, out: 0.045, full: 30, none: 70, slope: 3, over: 0.06, overhang: 0.1 }),
   /** how far under where it was cut it may start, in the crease under her bump, and what a centimetre lower costs there in centimetres in (with her outline) */
   crease: 0.06, creaseCost: 0.3,
   /** her skin under it pushes it only where that skin faces no further down than this (her rest frame's facing's height) */
@@ -79,6 +86,15 @@ export const SKIRT_CORD = Object.freeze({
   /** sides round its tube */
   sides: 6,
 });
+
+/** How much of her front's start (`SKIRT_CORD.front`) column `c` of `columns` takes: 1 at her front's middle, 0 from her sides. */
+export function frontShare(c: number, columns: number): number {
+  const F = SKIRT_CORD.front, deg = (Math.min(c, columns - c) / columns) * 360;
+  if (deg <= F.full) return 1;
+  if (deg >= F.none) return 0;
+  const t = (F.none - deg) / (F.none - F.full);
+  return t * t * (3 - 2 * t);
+}
 
 /** A skirt's TIGHTNESS, 0..1: the cord's own where it says nothing. */
 export const tightOf = (s: { readonly tight?: number | undefined }): number => (Number.isFinite(s.tight) ? Math.min(1, Math.max(0, s.tight!)) : SKIRT_CORD.tight);
@@ -112,6 +128,8 @@ export class WaistCord {
   private readonly r0: Float64Array;
   private readonly y0: Float64Array;
   private readonly yCut: Float64Array;
+  /** how its start was laid (a probe's): whether her front climbed, how far its middle could, her bump over it (metres) */
+  startNote: { frontOn: boolean; middleUp: number; overhang: number; middleProfile: number[] } | null = null;
   /** the ring as cut, how long (metres) */
   readonly cut: number;
   private seg: number;
@@ -169,13 +187,39 @@ export class WaistCord {
     // by it her sides could not rise either.
     if (outline && this.mode === 'skin' && SKIRT_CORD.startUp > 0) {
       const K = SKIRT_CORD, most = new Float64Array(C), up = new Float64Array(C), t = new Float64Array(C), skin = (c: number, y: number) => (outline.skin ? outline.skin(c, y) : outline.reach(c, y));
+      // how far up each column may start: `share` of her front's (0: none of it)
+      const reachUp = (c: number, share: number): number => {
+        // (her skin at the cut itself may reach a little past the cord as cut -- the ring is a couple of millimetres
+        // inside her at her side where its two runs met -- but no more than a centimetre: under a big bump a level line
+        // at the cut meets the bump's underside further out, and taken as room the cord climbed onto it, its front laid
+        // out on her bump and the cord 41 cm longer at her 200% -- MEASURED in the room)
+        let d = 0, was = skin(c, this.y0[c]);
+        const want = K.startUp + (K.front.up - K.startUp) * share, room = this.r0[c] + Math.min(0.01, Math.max(0, was + K.standOff - this.r0[c]));
+        for (let e = 0.002; e <= want + 1e-9; e += 0.002) {
+          const s = skin(c, this.y0[c] + e);
+          if (s > room && (share <= 0 || s > room + share * K.front.out || (s - was) / 0.002 > K.front.slope)) break;
+          was = s; d = e;
+        }
+        return d;
+      };
+      // ...and HER FRONT GOES UP ONTO HER BUMP ONLY WHERE ITS MIDDLE CAN: under a bump whose underside is too steep to climb
+      // (her 200%) none of it does, and the line is as it was -- climbed at the sides of her front alone it bowed up round
+      // her bump; ended at 50 degrees, at her 100% the column there was held by her bump's flank, a dip of 2 cm between the
+      // front's 4 and her sides' 3. Nor under a bump that stands more than `overhang` further out `over` above it (MEASURED
+      // on her body file, 6 cm over the cut: 5 cm at her 100%, over 20 at her 200%)
+      const middleUp = reachUp(0, 1), overhang = skin(0, this.y0[0] + K.front.over) - this.r0[0];
+      const frontOn = middleUp >= K.front.up * 0.5 && overhang <= K.front.overhang;
+      this.startNote = { frontOn, middleUp, overhang, middleProfile: Array.from({ length: 11 }, (_, k) => skin(0, this.y0[0] + k * 0.01) - this.r0[0]) };
       for (let c = 0; c < C; c++) {
         // (where her skin there reaches no further out than the cord as cut, or than her skin at the cut and `standOff`:
         // the ring as cut is a couple of millimetres inside her here and there, at her side where its two runs met)
-        let d = 0;
-        const room = Math.max(this.r0[c], skin(c, this.y0[c]) + K.standOff);
-        for (let e = 0.002; e <= K.startUp + 1e-9; e += 0.002) { if (skin(c, this.y0[c] + e) > room) break; d = e; }
-        most[c] = up[c] = d;
+        // HER FRONT higher still and up onto her bump (`front`: his, of her 100%, "raise only front up about 4cm at start
+        // and see if that works after it falls down before changing any tightness"), but no further out than `front.out`
+        // past where it was cut: at her 200% the underside of her bump is 12 cm further out 1 cm up (MEASURED on her body
+        // file), at her 100% 4.4 cm out 4 cm up -- nor where her skin leans out more than `front.slope` a metre of height
+        // (the underside of a bump: at her 200% the columns 30 to 45 degrees off her front climbed her bump's flank and the
+        // cord came out 11 cm longer)
+        most[c] = up[c] = reachUp(c, frontOn ? frontShare(c, C) : 0);
       }
       for (let k = 0; k < K.startEven; k++) {
         for (let c = 0; c < C; c++) t[c] = (up[(c + C - 1) % C] + up[(c + 1) % C]) / 2 - up[c];
@@ -228,6 +272,8 @@ export class WaistCord {
   dropAt(c: number): number { return this.y0[c] - this.y[c]; }
   /** How far each point is over (+) or under (-) the ring as cut (metres). */
   overCut(c: number): number { return this.y[c] - this.yCut[c]; }
+  /** How far each point started over the ring as cut (metres). */
+  startOver(c: number): number { return this.y0[c] - this.yCut[c]; }
   /** Its points, her rest frame (columns x 3). */
   points(out: Float32Array): Float32Array { for (let c = 0; c < this.columns; c++) { out[c * 3] = this.xAt(c); out[c * 3 + 1] = this.y[c]; out[c * 3 + 2] = this.zAt(c); } return out; }
 
