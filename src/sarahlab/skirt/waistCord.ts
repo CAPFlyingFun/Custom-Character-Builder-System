@@ -64,6 +64,8 @@ export const SKIRT_CORD = Object.freeze({
   mostOut: 0.03,
   /** rounds of a half its start's heights are evened round the loop (with her outline) */
   startEven: 24,
+  /** it starts this much over the ring as cut where her outline lets it, and on her outline there (metres; his "about 3cm higher") */
+  startUp: 0.03,
   /** how far under where it was cut it may start, in the crease under her bump, and what a centimetre lower costs there in centimetres in (with her outline) */
   crease: 0.06, creaseCost: 0.3,
   /** her skin under it pushes it only where that skin faces no further down than this (her rest frame's facing's height) */
@@ -90,7 +92,11 @@ export interface CordContacts { readonly point: ArrayLike<number>; readonly norm
  * her trunk and legs, her arms left out, her rest frame): how far out from the skirt's axis it reaches in column `c`'s way
  * at height `y` (metres). A cord stretched round her spans every hollow of hers, as this outline does.
  */
-export interface CordOutline { reach(c: number, y: number): number }
+export interface CordOutline {
+  reach(c: number, y: number): number;
+  /** her skin's own furthest reach there (not spanning her hollows; 0 where none), for where it may start (`startUp`); absent, `reach` */
+  skin?(c: number, y: number): number;
+}
 
 export class WaistCord {
   readonly columns: number;
@@ -102,9 +108,10 @@ export class WaistCord {
   readonly y: Float64Array;
   private readonly pr: Float64Array;
   private readonly py: Float64Array;
-  /** as cut (where it starts, and how far under that it may go) */
+  /** where it starts (how far under that it may go), and the ring's heights as cut (evened round her) */
   private readonly r0: Float64Array;
   private readonly y0: Float64Array;
+  private readonly yCut: Float64Array;
   /** the ring as cut, how long (metres) */
   readonly cut: number;
   private seg: number;
@@ -149,6 +156,39 @@ export class WaistCord {
       }
       for (let c = 0; c < C; c++) if (this.y0[c] > was[c]) this.y0[c] = was[c];
     }
+    this.yCut = Float64Array.from(this.y0);
+    // ...AND `startUp` HIGHER (his: "It's falling too low in the front… the whole thing should probably start about 3cm higher
+    // so it will fall and hold properly"), with her outline: each column as far up as that, never into her -- no higher
+    // than where her outline still lies inside where the cord is (under a bump its front can hardly rise: MEASURED on her
+    // body file, about half a centimetre at her 100% before the bump's underside) -- the raises evened round the loop
+    // within each column's own, and each point laid on her outline there (`standOff` off it, never further out than cut
+    // nor nearer her skin than `standOff`),
+    // so its own length is her girth at that height, `grip` shorter: her hips hold it there (laid on the ring as cut, it
+    // was a cord as long as the ring round her lower down, 3.5 cm off her back, and fell back to where it was). "Into her"
+    // is told by her skin's own reach (`CordOutline.skin`): her outline at her 200% spans from her bump to her hips, and
+    // by it her sides could not rise either.
+    if (outline && this.mode === 'skin' && SKIRT_CORD.startUp > 0) {
+      const K = SKIRT_CORD, most = new Float64Array(C), up = new Float64Array(C), t = new Float64Array(C), skin = (c: number, y: number) => (outline.skin ? outline.skin(c, y) : outline.reach(c, y));
+      for (let c = 0; c < C; c++) {
+        // (where her skin there reaches no further out than the cord as cut, or than her skin at the cut and `standOff`:
+        // the ring as cut is a couple of millimetres inside her here and there, at her side where its two runs met)
+        let d = 0;
+        const room = Math.max(this.r0[c], skin(c, this.y0[c]) + K.standOff);
+        for (let e = 0.002; e <= K.startUp + 1e-9; e += 0.002) { if (skin(c, this.y0[c] + e) > room) break; d = e; }
+        most[c] = up[c] = d;
+      }
+      for (let k = 0; k < K.startEven; k++) {
+        for (let c = 0; c < C; c++) t[c] = (up[(c + C - 1) % C] + up[(c + 1) % C]) / 2 - up[c];
+        for (let c = 0; c < C; c++) up[c] = Math.min(most[c], up[c] + t[c] * 0.5);
+      }
+      for (let c = 0; c < C; c++) {
+        if (up[c] <= 0) continue;
+        this.y0[c] += up[c];
+        const R = outline.reach(c, this.y0[c]), S = skin(c, this.y0[c]);
+        if (R > 0) this.r0[c] = Math.min(this.r0[c], R + K.standOff);
+        if (S > 0) this.r0[c] = Math.max(this.r0[c], S + K.standOff);
+      }
+    }
     // ...and, colliding with her outline (`mode` 'outline', a probe's), under her bump in its crease and ON her outline:
     // in each column, the height within `crease` under that where her outline comes in furthest (each centimetre lower
     // counted as `creaseCost` of a centimetre in), and its own length her girth there. TRIED 2026-12-03 and not the
@@ -186,6 +226,8 @@ export class WaistCord {
   zAt(c: number): number { return this.axis[1] + this.cos[c] * this.r[c]; }
   /** How far each point is under (+) or over (-) where it was cut (metres). */
   dropAt(c: number): number { return this.y0[c] - this.y[c]; }
+  /** How far each point is over (+) or under (-) the ring as cut (metres). */
+  overCut(c: number): number { return this.y[c] - this.yCut[c]; }
   /** Its points, her rest frame (columns x 3). */
   points(out: Float32Array): Float32Array { for (let c = 0; c < this.columns; c++) { out[c * 3] = this.xAt(c); out[c * 3 + 1] = this.y[c]; out[c * 3 + 2] = this.zAt(c); } return out; }
 

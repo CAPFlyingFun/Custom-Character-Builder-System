@@ -1033,7 +1033,18 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     otherwise, MEASURED). IT STARTS ON A SMOOTH LINE ROUND HER (his: "It looks a little pointed and not like at 0% belly…
     sits a few cm too low with the bigger belly"): the ring's heights as cut evened round the loop (`startEven`), never
     higher than cut -- the latch's two straight runs met at her hips in a corner, and with a bump it slid to a 4 cm limit
-    keeping it. WHAT IT COLLIDES WITH (his: "what does the collision mask look like?"; the probe's `skirtCordPicture`,
+    keeping it. THEN UP TO 3 CM HIGHER (his: "It's falling too low in the front… the whole thing should probably start
+    about 3cm higher so it will fall and hold properly"; `SKIRT_CORD.startUp`): each column as far up as that where HER
+    SKIN'S OWN REACH there (`CordOutline.skin`, `measure.ts` `trunkReachRound`: her outline at her 200% spans from her bump
+    to her hips) is no further out than the cord as cut, the raises evened round the loop within each column's own, each
+    point laid on her outline there (never further out than cut, never nearer her skin than 2 mm), so its own length is
+    her girth there and her hips hold it. MEASURED on her body file: at 0% 2.85 cm higher in front and 3 behind; at 100%
+    0.6 in front (her bump's underside) and 3 at her sides and back; at 200% none in front, 1 to 2.5 at her sides, 3 behind.
+    MEASURED in the room (light skin, 1x, the pencil under a painted crop tee), where it rests against the ring as cut,
+    front / side / back: standing at 0% +1.1, +1.4, +3.2 cm (it was -2 all round; its front slid 1.9 from where it started,
+    its back none); at 100% -2.0, +1.0, +1.0 (the room's shape gives its front no room under her bump; it slid its full 2 cm
+    all round); at 200% -0.9, +1.1, +2.6 (her back holds it, 4 mm under where it started); seated at 100% -0.1, +1.0, +2.3,
+    lying 16% longer than its own; seated at 200% +1.0, +1.1, +1.7. WHAT IT COLLIDES WITH (his: "what does the collision mask look like?"; the probe's `skirtCordPicture`,
     drawn by `scripts/room/`-style plots): the one nearest point of her skin under each of its 72 points, 2 mm off it --
     at 200% its front lies in the corner under her bump, its back spans the hollow of her lower back. TRIED AND NOT THE
     DEFAULT (`SKIRT_CORD.collide` 'outline', `cordOutline`): her outline at its height and her skin facing up, started in
