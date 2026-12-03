@@ -1015,8 +1015,36 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     behind her, none of her through it. The probe's `skirtBack({ full, none, back, off })`. `tests/skirtBack.test.ts`.
   - A BELT OVER ITS TOP (a solid band an inch tall, held as its ring is: his, the same morning, "more like a belt (like in
     GDM)") was built and TAKEN OUT ("why make it more complicated"): git has it (5c5d3b5, 7c70605).
-  - FOUND, NOT FIXED (shown to him): seated at 100 and 200%, in front of her side under her belly, a notch in its top
-    with her underwear in it -- its rows there stand up to 3 cm OVER the latched ring (her belly's skin carries them).
+  - FOUND (shown to him, his: "Did you fix the skin coming through the skirt?"): seated at 100 and 200%, in front of her
+    side under her belly, a gap in its top with her underwear in it -- the latched ring there lay up to 4 mm inside her
+    hip (MEASURED), and its rows stood up to 3 cm over it. Fixed by its waist cord (next).
+  - ITS TOP IS A WAIST CORD (his: "skirts have elastic bands at the top so it stays pretty consistent all around and the
+    top doesn't fold over… add a 0.5mm round cord along the top of the skirt and actually make it like a real skirt and
+    you can adjust how tight or loose to set it, but the default is just enough to stop it from falling… automatically
+    sit and fall like above her hip bone, and her hips would naturally hold it in place"; of drawing it: "1mm would be big
+    enough and not visible…. The best is to somehow wrap the top fabric around it… but it can be faked").
+    `skirt/waistCord.ts` `WaistCord`, `SKIRT_CORD`; `clothSkirt.ts` `stepCord`, `holdTop`, `layCord`. A latched skirt's
+    ring is where its cord lies: an elastic loop, a point a column (each kept to its own way round her), simulated in her
+    pelvis's rest frame -- gravity, its elastic taken back as ONE (a frictionless cord is as taut all along; taken back
+    segment by segment a cord let go at its own length fell 15 cm), her skin pushing it out (the nearest of her under the
+    ring's points last frame, `outOfHer`'s), HER SKIN HOLDING IT by how hard it presses (`friction`: frictionless, it slid
+    6 cm down her front standing at 0%, MEASURED), smooth along itself (`even`), and never more than 4 cm under where it
+    was cut, 1 cm over it or 3 cm further out (seated at 100 and 200% her thighs and bump caught it and carried it off
+    otherwise, MEASURED). At TIGHTNESS 50% (the default) it is 2% shorter than the ring as cut (`grip`): looser slides
+    lower, tighter grips harder (`slack` 6% either way). The sheet's places within 10 cm under it follow it (`follow`).
+    Drawn as the skirt's top wrapped round it: a tube 1 mm across in the skirt's colour (`casing`). Kept with a save
+    (`SkirtSettings.tight`). The jump check, with a cord, is by where the ring was cut (the cord sliding on her is no jump).
+    The probe's `skirtCord(tight, fall)`.
+  - LET IT FALL (his: "Loose should allow it to fall off completely… but like, only if you allow it (a toggle or
+    button)… so like in games where they have a bikini under their outfits, the skirt can drop"): a button in its panel
+    (and PUT IT BACK ON). Its cord let out to `fallLength` of its own, her skin's hold and its limits off, the whole sheet
+    following it down, nothing through the floor; put back, laid on her afresh. A game's moment: not kept with her. A
+    pose changed while it lies on the floor lays it on her again (NOT DONE). Taking a top off: his "another later task".
+  - MEASURED in the room 2026-12-03 (light skin, 1x, the pencil under a painted crop tee, no bikini bottom -- his: "render
+    without the bottoms to get the exact look"): standing at 0% its top a smooth curve under her lower belly in front
+    (3.0 cm under its cut), 2.7 at her sides, level behind; seated at 0, 100 and 200% none of her through it and no gap at
+    her hip, its back smooth; standing at 100 and 200% at its 4 cm limit, dipping under her bump in front; walking at 200%
+    from her back clean; let fall, on the floor round her feet in a second, and back on her.
 - **NO PAINT UNDER A SKIRT BUT HER UNDERWEAR -- THE SHEET IS THE SKIRT, A SHELL ROUND HER** (Joshua, 2026-11-17: "I would do
   0% fit for the pencil skirt. Did you remove all the paint under the skirts? That would allow more flexibility for
   undergarments or none for birth, etc…"; "basically create a shell around the body as the skirt"; 2026-11-19: "maybe for
@@ -1468,7 +1496,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   or v0.9.42 keeps the short it was saved with, its waistband on her belly, under a ring on the new line; at a big
   belly an over-belly ring is stretched round her and the cloth bunches in front; RECLINE and SQUAT not looked at;
   HELD AT lets go of the cloth alone (at FIT 0 nothing falls); the looser trousers and the jackets wait on it.
-- After anything changes it: `tests/skirtDraft.test.ts`, `tests/skirtLine.test.ts`, `tests/skirtFit.test.ts`,
+- After anything changes it: `tests/skirtDraft.test.ts`, `tests/skirtLine.test.ts`, `tests/skirtFit.test.ts`, `tests/waistCord.test.ts`, `tests/skirtBack.test.ts`,
   `tests/clothSkirt.test.ts` (a skirt worn on a stand-in for her), `tests/skirtPanel.test.ts`,
   `tests/characterSaves.test.ts`, `tests/clothLayers.test.ts`, `tests/clothSkin.test.ts`; then the room: the four
   standing at 0, 100 and 200% (the probe's `skirt()` says `lineFound` 1), the A-line seated, and ALL FOUR walking WITH
