@@ -136,14 +136,17 @@ export class WaistCord {
     }
     // ITS START, SMOOTH ROUND HER (his: "It looks a little pointed and not like at 0% belly"): with her outline, the ring's
     // heights as cut evened round the loop (`startEven` rounds of a half) -- the latch's two straight runs meet at her hips
-    // in a corner -- and each point laid on her outline there
+    // in a corner
     if (outline) {
       const t = new Float64Array(C);
       for (let k = 0; k < SKIRT_CORD.startEven; k++) {
         for (let c = 0; c < C; c++) t[c] = (this.y0[(c + C - 1) % C] + this.y0[(c + 1) % C]) / 2 - this.y0[c];
         for (let c = 0; c < C; c++) this.y0[c] += t[c] * 0.5;
       }
-      for (let c = 0; c < C; c++) this.r0[c] = Math.max(this.r0[c] - 0.02, outline.reach(c, this.y0[c]) + SKIRT_CORD.standOff);
+      // ...ON her outline, and so its own length is HER girth there, spanning her hollows (its grip is on her, not on the
+      // ring as cut, which stands off her: at her 200% its front spanned the air 9 cm in front of her under her bump, the
+      // cord was slack at its own length, and it slid to its limit all round -- MEASURED, `skirtCordPicture`)
+      for (let c = 0; c < C; c++) { const R = outline.reach(c, this.y0[c]); if (R > 0) this.r0[c] = R + SKIRT_CORD.standOff; }
     }
     // (its length as cut, as the loop measures itself: each point on its own way round her)
     for (let c = 0; c < C; c++) { const n = (c + 1) % C, dy = this.y0[n] - this.y0[c]; cut += Math.sqrt(this.r0[c] ** 2 + this.r0[n] ** 2 - 2 * this.r0[c] * this.r0[n] * this.cosStep + dy * dy); }
