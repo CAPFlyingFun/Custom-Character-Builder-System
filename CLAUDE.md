@@ -1028,9 +1028,16 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     pelvis's rest frame -- gravity, its elastic taken back as ONE (a frictionless cord is as taut all along; taken back
     segment by segment a cord let go at its own length fell 15 cm), her skin pushing it out (the nearest of her under the
     ring's points last frame, `outOfHer`'s), HER SKIN HOLDING IT by how hard it presses (`friction`: frictionless, it slid
-    6 cm down her front standing at 0%, MEASURED), smooth along itself (`even`), and never more than 4 cm under where it
-    was cut, 1 cm over it or 3 cm further out (seated at 100 and 200% her thighs and bump caught it and carried it off
-    otherwise, MEASURED). At TIGHTNESS 50% (the default) it is 2% shorter than the ring as cut (`grip`): looser slides
+    6 cm down her front standing at 0%, MEASURED), smooth along itself (`even`), and never more than 2 cm under where it
+    starts, 1 cm over it or 3 cm further out (seated at 100 and 200% her thighs and bump caught it and carried it off
+    otherwise, MEASURED). IT STARTS ON A SMOOTH LINE ROUND HER (his: "It looks a little pointed and not like at 0% belly…
+    sits a few cm too low with the bigger belly"): the ring's heights as cut evened round the loop (`startEven`), never
+    higher than cut -- the latch's two straight runs met at her hips in a corner, and with a bump it slid to a 4 cm limit
+    keeping it. WHAT IT COLLIDES WITH (his: "what does the collision mask look like?"; the probe's `skirtCordPicture`,
+    drawn by `scripts/room/`-style plots): the one nearest point of her skin under each of its 72 points, 2 mm off it --
+    at 200% its front lies in the corner under her bump, its back spans the hollow of her lower back. TRIED AND NOT THE
+    DEFAULT (`SKIRT_CORD.collide` 'outline', `cordOutline`): her outline at its height and her skin facing up, started in
+    the crease under her bump -- on her body file it started with a 10 cm step at her hips (`tests/waistCordOnHer.test.ts`). At TIGHTNESS 50% (the default) it is 2% shorter than the ring as cut (`grip`): looser slides
     lower, tighter grips harder (`slack` 6% either way). The sheet's places within 10 cm under it follow it (`follow`).
     Drawn as the skirt's top wrapped round it: a tube 1 mm across in the skirt's colour (`casing`). Kept with a save
     (`SkirtSettings.tight`). The jump check, with a cord, is by where the ring was cut (the cord sliding on her is no jump).
@@ -1045,6 +1052,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     (3.0 cm under its cut), 2.7 at her sides, level behind; seated at 0, 100 and 200% none of her through it and no gap at
     her hip, its back smooth; standing at 100 and 200% at its 4 cm limit, dipping under her bump in front; walking at 200%
     from her back clean; let fall, on the floor round her feet in a second, and back on her.
+    Then (the smooth start and the 2 cm limit): standing at 0% a smooth curve, a fold down the front of her left thigh
+    (NOT LOOKED INTO); standing at 100 and 200% a smooth curve round her and under her bump, a small flap under it in front
+    at 100%; seated at 100 and 200% a small ragged flap at the top by her hip (NOT FIXED).
 - **NO PAINT UNDER A SKIRT BUT HER UNDERWEAR -- THE SHEET IS THE SKIRT, A SHELL ROUND HER** (Joshua, 2026-11-17: "I would do
   0% fit for the pencil skirt. Did you remove all the paint under the skirts? That would allow more flexibility for
   undergarments or none for birth, etc…"; "basically create a shell around the body as the skirt"; 2026-11-19: "maybe for
