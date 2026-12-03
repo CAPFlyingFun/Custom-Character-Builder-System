@@ -334,8 +334,8 @@ export class ClothSkirt {
   private bridgeTo: Int32Array | null = null;
   private bridgeShare: Float32Array | null = null;
   private bridgeAt: Float32Array | null = null;
-  /** (a probe's) her legs' capsules, her skin's floor, the drawn sheet put out of her skin (`outOfHer`) and drawn taut across her creases (`tautColumns`), each switched off to tell which does what */
-  readonly probe = { capsules: true, skin: true, floor: true, taut: true };
+  /** (a probe's) her legs' capsules, her skin's floor, the drawn sheet put out of her skin (`outOfHer`), drawn taut across her creases (`tautColumns`) and its ring put out of her at FIT 0, each switched off to tell which does what */
+  readonly probe = { capsules: true, skin: true, floor: true, taut: true, ring: true };
   /**
    * ITS TOP IS LATCHED AT HER HIPS (`skirtDraft.ts` `SKIRT_LATCH`; Joshua, 2026-12-03: "maybe try only the side hip
    * points… and not front and back… then, don't have to worry about trying to link or not link front and back to
@@ -611,7 +611,10 @@ export class ClothSkirt {
    * THE SHEET AS DRAWN, PUT OUT OF HER SKIN (`between`, `sheetOutOfSkin`): `x`, its points (world). Her skin is walked
    * under them where they are (the third set: `sheetOrder`, in this frame's pose), and each is set against the nearest
    * of her found there -- the point of her, and her skin's own facing -- to a stand-off between her places' (the
-   * cut's ease, at FIT 0) and the cloth's own (at 1). Never its ring, which is the cloth's. The milliseconds her skin took.
+   * cut's ease, at FIT 0) and the cloth's own (at 1). Never its ring where that is the cloth's; ON HER (FIT 0), where the
+   * ring is her places' own, the ring as well (`probe.ring`; Joshua, 2026-12-03, of the pencil seated at 100%, a gap in its
+   * top in front of her hip with her underwear in it: "Did you fix the skin coming through the skirt?" -- seated, the
+   * latched ring there lay up to 4 mm inside her hip, MEASURED). The milliseconds her skin took.
    */
   private outOfHer(x: Float32Array): number {
     const c = this.sheet, d = this.draft, M = this.options.unitsPerMetre;
@@ -621,7 +624,7 @@ export class ClothSkirt {
     const ms = this.skin.update(x, c, true);
     if (this.sheetOrder) this.skin.setOrder(this.simOrder);
     const ease = this.settings.tucked ? SKIRT_CUT.easeTucked : SKIRT_CUT.ease, off = (ease + (SKIRT_BODY.clearance - ease) * d.fit) * M;
-    const moved = sheetOutOfSkin(x, d.columns, d.count, c.point, c.normal, 0, off, SHEET_FLOOR.deep * M);
+    const moved = sheetOutOfSkin(x, this.only && this.probe.ring ? 0 : d.columns, d.count, c.point, c.normal, 0, off, SHEET_FLOOR.deep * M);
     this.skinPut = moved.put; this.skinPutMost = moved.most;
     // ...and taut across her creases, which it would otherwise go into behind her skin's own lip (`SHEET_TAUT`)
     this.tautPut = 0; this.tautMost = 0;
