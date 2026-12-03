@@ -38,3 +38,12 @@ room since v0.9.27 (2026-11-15; `CLAUDE.md`, "A painted top, drawn", "The rest o
   between the legs… not cloth", fading to the cloth as it loosens. `CLAUDE.md`, "The skirts", has what is built:
   both are sliders in the OUTFIT tab since the same day (LENGTH, FIT, and FLARE beside them), and FIT is drawn
   between her and the cloth -- at 0% on her with the gap between her legs spanned, at 100% the cloth.
+- `gdm-outfits/` -- outfits for GDM to be built here (Joshua, 2026-12-03: "you can keep the photo on your repo as I have a
+  few more that you can create directly since you're working directly in CCBS… I have a few more designs later for you
+  to custom build instead of the GDM agent"; of the four-look sheet: "some accessories like the skirt on #2 & #3… it can
+  have a real cloth piece with sliders and adjustments like the shirt or skirts. Like gravity, etc… but keep the shapes"):
+  `01` a crimson cropped jacket over leggings with a low belt and heeled boots; `02` a white bodysuit, its belt under her
+  belly; `03` a bikini latched at each hip with straps to a cropped vest, thigh boots (its latch is how every skirt's top
+  is held: `CLAUDE.md`, "The skirts"); `04` four looks -- a tactical catsuit, a space heroine with a half skirt, a star
+  knight with a cape, a vanguard suit -- the half skirt and the cape to be cloth with sliders, their shapes kept. Out
+  once each is in the room.
