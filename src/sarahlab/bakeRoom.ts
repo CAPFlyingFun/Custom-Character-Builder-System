@@ -386,7 +386,9 @@ export function mountBakeRoom(opts: {
     for (const [name, ...args] of c.set ?? []) got[`set ${name}`] = await call(name, ...args);
     const pose = c.pose ?? 'stand';
     await r.step(`${c.id}: posed, the clock held`, async () => {
-      press('sarahlab:stand'); await call('hold', true); await call('animate', 1.5, 1 / 30);
+      // (her cloth laid on her afresh, as any change of pose lays it, with what `set` turned: T-POSE, then STAND)
+      await call('hold', true); press('sarahlab:tpose'); await call('animate', 1, 1 / 30);
+      press('sarahlab:stand'); await call('animate', 1.5, 1 / 30);
       if (pose === 'sit') { press('sarahlab:sit'); await call('animate', 4, 1 / 30); }
       else if (pose === 'stand') await call('animate', 2.5, 1 / 30);
     });

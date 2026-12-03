@@ -3347,6 +3347,16 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   while a check runs its time and step are in the panel and on the pill each second (`bakeReport.ts` `clock`). MEASURED
   in the room as a phone (430 x 932, touch): the stage 6% to 46% down the canvas, the floating SNAPSHOT 430 x 371 of her
   whole as on screen (pictured); GAME FILES' clock 0:06 and 0:12 on the pill, then STOP.
+- **CASES, AND RUN ALL: HIS DEVICE RENDERS THE LEAD'S BATCHES** (Joshua, 2026-12-03: "could you basically set up a script in
+  your DEV room that will automatically run each one after the other so I can view and render myself?… not sure if you can do
+  batches as well"; of the lead's batches, an hour and more on the build machine: "can take me less than a minute").
+  `bakeCases.ts` (pure): a CASE is an outfit by name (`wearOutfitNamed`: those off the menu too), her belly, a pose
+  (standing, seated, or moments of her walk), probe hooks to set, readings to take and pictures (a label and a view each);
+  the bake room runs a list of them one after another (`casesCheck`: dressed with the clock running until her clothes are
+  tailored and cut, then the clock held, her cloth laid afresh by T-POSE and STAND, posed, read, pictured; her outfit, belly
+  and the hooks put back after). SKIRTS is `SKIRT_CASES`; RUN ALL runs every check that is not parked, one after another,
+  STOP ending the batch. A NEW PIECE OF WORK ADDS ITS CASES THERE and he runs them from the work preview: the report's
+  readings and pictures are what the lead reads back. `skirtThroughTee` reads the skirt against a cloth tee over it.
 - After anything changes them: `tests/bakeReport.test.ts`; then the room at `?bakeroom` (`QUERY='?bakeroom'` for
   `scripts/room/room.mjs`): a check run by its button, a picture pinned, SAVE REPORT unzipped.
 
