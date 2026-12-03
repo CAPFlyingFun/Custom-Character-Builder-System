@@ -20,7 +20,6 @@ import { BIND_TRUNK, bindParticles } from './garment/bind';
 import { SARAH_V2_ARM_BONES, SARAH_V2_JOINTS } from './garment/bodyInput';
 import type { BodyInput } from './garment/types';
 import { SKIRT_CUT, SKIRT_FIT, draftSkirt, heldSpans, hemOf, type SkirtDraft, type SkirtSettings } from './skirt/skirtDraft';
-import { SKIRT_BELT, beltPointCount, beltPoints, beltThickOf, beltTriangles, beltWidthOf, draftBelt, type BeltDraft } from './skirt/skirtBelt';
 import { CLOTH_LAYERS, ClothUnder, raiseOver } from './clothLayers';
 
 /**
@@ -80,6 +79,24 @@ const FLOOR = Object.freeze({ inside: 0.012 });
  * point hangs off an edge of her, `FLOOR`).
  */
 export const SHEET_FLOOR = Object.freeze({ deep: 0.06, behind: 0.5 });
+/**
+ * GAME TUNING (metres under the ring, degrees off her back's middle): behind her, under a latched ring, her places go with
+ * the ring all of the way to `full` under it and none of it by `none`, eased between; all of it within `back[0]` of her
+ * back's middle, none past `back[1]` (`ClothSkirt.backShare`).
+ */
+export const SKIRT_BACK = Object.freeze({ full: 0.04, none: 0.14, back: Object.freeze([50, 90] as const) });
+/** Each of a draft's points' share of the ring's carry behind her (`SKIRT_BACK`): 0 for the ring itself and all but her back's top. */
+export function backShares(d: { readonly count: number; readonly columns: number; readonly ringY: ArrayLike<number>; readonly hug: ArrayLike<number> | null }): Float32Array {
+  const out = new Float32Array(d.count), H = d.hug, cols = d.columns, B = SKIRT_BACK, ease = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+  if (!H) return out;
+  for (let c = 0; c < cols; c++) {
+    // (its way round her from her back's middle: column 0 is her front)
+    const off = 180 - Math.abs(((c / cols) * 360 + 180) % 360 - 180), round = 1 - ease((off - B.back[0]) / (B.back[1] - B.back[0]));
+    if (round <= 0) continue;
+    for (let p = cols + c; p < d.count; p += cols) out[p] = round * (1 - ease((d.ringY[c] - H[p * 3 + 1] - B.full) / (B.none - B.full)));
+  }
+  return out;
+}
 /**
  * POINTS OF A SHEET PUT OUT OF HER SKIN (`ClothSkirt.outOfHer`): `x` (three a point), points `from` up to `to`, each
  * against the nearest of her skin found under it -- `point` and `normal` (her skin's own facing there, unit; none: no
@@ -207,15 +224,6 @@ export interface ClothSkirtStats { readonly worldPerMetre: number; readonly skin
 
 export class ClothSkirt {
   readonly mesh: THREE.Mesh;
-  /**
-   * ITS BELT (`skirt/skirtBelt.ts`): a solid band over its top, laid each frame from where its ring is drawn (`layBelt`),
-   * its material named 'skirtTrim' -- the skirt's EDGING in the outfit editor, its own fabric while MATCH is on.
-   */
-  readonly beltMesh: THREE.Mesh;
-  private beltDraft: BeltDraft;
-  private beltThick: number;
-  /** How much of its ring is carried whole by her hips rather than by her skin (`SKIRT_BELT.hips`: 0 her skin, 1 her hips). */
-  hips: number = SKIRT_BELT.hips;
   readonly draft: SkirtDraft;
   readonly settings: SkirtSettings;
   cloth: ClothSettings;
@@ -338,17 +346,36 @@ export class ClothSkirt {
     if (!d.latched) return;
     const o = this.options, body = o.body, pelvis = SARAH_V2_JOINTS.pelvis, v = this.v, cols = d.columns;
     this.m.multiplyMatrices(body.skeleton.bones[pelvis].matrixWorld, body.skeleton.boneInverses[pelvis]).multiply(body.bindMatrix);
-    // (2026-12-03, its belt: "Try her skin first… or a hybrid of both skin and hips" -- `hips` of the way from where her
-    // skin holds each ring point, which `t` has, to where her pelvis carries it)
-    const h = Math.min(1, Math.max(0, this.hips));
-    if (h <= 0) return;
     for (let c = 0; c < cols; c++) {
       v.set((d.rest[c * 3] - o.offset[0]) / o.scale, (d.rest[c * 3 + 1] - o.offset[1]) / o.scale, (d.rest[c * 3 + 2] - o.offset[2]) / o.scale).applyMatrix4(this.m);
       // (her own places' ring is the cloth's ring: `draftSkirt` lays row 0 of `hug` on `rest`)
-      if (!this.only) { const k = c * 3; t[k] += (v.x - t[k]) * h; t[k + 1] += (v.y - t[k + 1]) * h; t[k + 2] += (v.z - t[k + 2]) * h; }
-      if (this.fitted) { const k = (this.base + c) * 3; t[k] += (v.x - t[k]) * h; t[k + 1] += (v.y - t[k + 1]) * h; t[k + 2] += (v.z - t[k + 2]) * h; }
+      if (!this.only) { t[c * 3] = v.x; t[c * 3 + 1] = v.y; t[c * 3 + 2] = v.z; }
+      if (this.fitted) { const k = (this.base + c) * 3; t[k] = v.x; t[k + 1] = v.y; t[k + 2] = v.z; }
+    }
+    // ITS BACK, UNDER THE RING, HANGS FROM THE RING (`SKIRT_BACK`): her places there go with the ring by their share
+    const share = this.backShare, H = d.hug;
+    if (!share || !H || !this.fitted) return;
+    for (let p = cols; p < d.count; p++) {
+      const s = share[p];
+      if (s <= 0) continue;
+      v.set((H[p * 3] - o.offset[0]) / o.scale, (H[p * 3 + 1] - o.offset[1]) / o.scale, (H[p * 3 + 2] - o.offset[2]) / o.scale).applyMatrix4(this.m);
+      const k = (this.base + p) * 3;
+      t[k] += (v.x - t[k]) * s; t[k + 1] += (v.y - t[k + 1]) * s; t[k + 2] += (v.z - t[k + 2]) * s;
     }
   }
+  /**
+   * ITS BACK HANGS LOOSE FROM ITS RING, SPANNING THE HOLLOW OF HER BACK (Joshua, 2026-12-03, of the pencil skirt seated,
+   * its top at her back dragged down into a jagged dip: "just fix the back part and let it be loose so it can span the gap
+   * without distortion… I like the side, front, and everything is good… just the back"). Under a latched ring, her places
+   * (FIT under 1) behind her are bound to her skin, and seated her seat's skin slides some 11 cm down her (MEASURED
+   * 2026-12-03, the pencil at 0%: its first row under the ring at her back 12.3 cm under it seated, 2 cm standing) -- held by
+   * her skin, the ring went down with it in a U, ragged; held by her pelvis, the run from the ring to that row went straight
+   * through her seat, her skin through it in two patches. So behind her the places under the ring are carried by her
+   * pelvis as the ring is, all of them to `full` under it and none by `none`, and from `back[0]` degrees off her back's
+   * middle to none at `back[1]` (her sides and her front as they were); her skin puts them out of her (`outOfHer`). Its
+   * share a point, worked out once (`backShare`). GAME TUNING.
+   */
+  private backShare: Float32Array | null = null;
   private restScaleWorld = 0;
   private primed = false;
   private warm = 0;
@@ -364,7 +391,6 @@ export class ClothSkirt {
     this.cloth = { ...SKIRT_CLOTH_SETTINGS, ...(options.cloth ?? {}) };
     const input = options.skin ? { ...options.input, triangles: options.skin } : options.input;
     const d = this.draft = draftSkirt(input, options.settings, options.line ?? null, options.latch !== false), M = options.unitsPerMetre;
-    this.beltInput = input;
     const region = new Uint8Array(d.count).fill(BIND_TRUNK), bind = { scale: options.scale, offset: options.offset, minOffset: SKIRT_BODY.clearance, maxOffset: 3 };
     const cloth = bindParticles(input, d.rest, region, bind);
     // UNDER FIT 1 ITS ON-HER CUT IS BOUND TO HER SKIN AS WELL, as a second set of particles after the cloth's own (`fitted`)
@@ -405,6 +431,8 @@ export class ClothSkirt {
         k++;
       }
     }
+    // (its back hangs from its ring: `backShare`)
+    if (d.hug && d.latched) this.backShare = backShares(d);
     if (d.hug) {
       // the crease at the top of her thighs, bridged in front of her (`bridgeTo`)
       const H = d.hug, cols = d.columns, under = hemOf(input.joints, 0) - SKIRT_FIT.bridge, to = this.bridgeTo = new Int32Array(cols).fill(-1), share = this.bridgeShare = new Float32Array(cols), along = this.bridgeAt = new Float32Array(n);
@@ -448,144 +476,7 @@ export class ClothSkirt {
     this.mesh.matrixAutoUpdate = false;
     this.mesh.castShadow = options.body.castShadow; this.mesh.receiveShadow = options.body.receiveShadow;
     this.mesh.userData.clothSkirt = true;
-    // ITS BELT: its lines drafted over its top, and a band of them
-    this.beltDraft = draftBelt(input, d, beltWidthOf(options.settings)); this.beltThick = beltThickOf(options.settings);
-    { const C = d.columns, L = this.beltDraft.lines, nb = beltPointCount(C, L), bg = new THREE.BufferGeometry();
-      bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nb * 3), 3).setUsage(THREE.DynamicDrawUsage));
-      bg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nb * 3), 3).setUsage(THREE.DynamicDrawUsage));
-      bg.setAttribute('fabricRest', new THREE.BufferAttribute(new Float32Array(nb * 3), 3)); bg.setAttribute('fabricRestNormal', new THREE.BufferAttribute(new Float32Array(nb * 3), 3));
-      bg.setIndex(new THREE.BufferAttribute(beltTriangles(C, L), 1));
-      const base = options.material as THREE.MeshStandardMaterial, material = new THREE.MeshStandardMaterial({ color: base.color ? base.color.clone() : 0x6a6f7c, roughness: 0.6, metalness: 0, side: THREE.DoubleSide });
-      material.name = 'skirtTrim';
-      this.beltMesh = new THREE.Mesh(bg, material);
-      this.beltMesh.name = 'cloth-skirt-belt'; this.beltMesh.frustumCulled = false; this.beltMesh.matrixAutoUpdate = false;
-      this.beltMesh.castShadow = options.body.castShadow; this.beltMesh.receiveShadow = options.body.receiveShadow;
-      this.beltLayer = new Float32Array((d.count + L * C) * 3);
-      this.beltRest(); this.beltNearOf(); }
   }
-
-  /** Its belt's rest places (the weave's, `fabricRest`) from its lines as drafted. */
-  private beltRest(): void {
-    const b = this.beltDraft, C = b.columns, L = b.lines, g = this.beltMesh.geometry, M = this.options.unitsPerMetre, [ax, az] = this.draft.axis;
-    const out = new Float32Array(C * 3);
-    for (let c = 0; c < C; c++) { const a = (c / C) * Math.PI * 2; out[c * 3] = Math.sin(a); out[c * 3 + 2] = Math.cos(a); }
-    const R = g.getAttribute('fabricRest') as THREE.BufferAttribute, N = g.getAttribute('fabricRestNormal') as THREE.BufferAttribute;
-    beltPoints(b.rest, out, C, L, this.beltThick, R.array as Float32Array);
-    const r = R.array as Float32Array, n = N.array as Float32Array;
-    for (let p = 0; p < r.length / 3; p++) {
-      const x = r[p * 3] - ax, z = r[p * 3 + 2] - az, l = Math.hypot(x, z) || 1;
-      n[p * 3] = x / l; n[p * 3 + 1] = 0; n[p * 3 + 2] = z / l;
-      r[p * 3] *= M; r[p * 3 + 1] *= M; r[p * 3 + 2] *= M;
-    }
-    R.needsUpdate = true; N.needsUpdate = true;
-  }
-
-  /** Its belt as tall and as thick as asked (metres): drafted again only if its height changes. */
-  setBelt(width: number, thick: number): void {
-    const w = beltWidthOf({ beltWidth: width }), t = beltThickOf({ beltThick: thick });
-    if (Math.abs(w - this.beltDraft.width) < 1e-6 && Math.abs(t - this.beltThick) < 1e-7) return;
-    if (Math.abs(w - this.beltDraft.width) >= 1e-6) { this.beltDraft = draftBelt(this.beltInput, this.draft, w); this.beltNearOf(); }
-    this.beltThick = t;
-    this.beltRest();
-    if (this.sim) this.layBelt();
-  }
-  /** Its belt's height and thickness now, metres, and how far its top is over the skirt's at each column. */
-  get belt(): { readonly width: number; readonly thick: number; readonly lift: Float32Array } { return { width: this.beltDraft.width, thick: this.beltThick, lift: this.beltDraft.lift }; }
-
-  /**
-   * HER SKIN WHERE HER BELT IS (`layBelt`): of her points round her from 4 cm under its lowest to 6 cm over its highest,
-   * the outermost in each column's way round her and each 5 mm of height (as she rests), posed each frame -- about two
-   * thousand. Seated, her skin moves past a belt carried by her hips (her belly's fold forward over it, her seat down);
-   * where her skin is now further out than a line of the belt, the line is put out to `standOff` off it.
-   */
-  private beltNear: Int32Array = new Int32Array(0);
-  private beltNeed: Float32Array | null = null;
-  private readonly beltAt = new Float32Array(3);
-  private beltNearOf(): void {
-    const d = this.draft, b = this.beltDraft, P = this.beltInput.positions, A = this.beltInput.arm, C = d.columns, [ax, az] = d.axis;
-    let lo = Infinity, hi = -Infinity;
-    for (let i = 0; i < b.rest.length; i += 3) { if (b.rest[i + 1] < lo) lo = b.rest[i + 1]; if (b.rest[i + 1] > hi) hi = b.rest[i + 1]; }
-    lo -= 0.04; hi += 0.06;
-    const bins = Math.ceil((hi - lo) / 0.005), best = new Int32Array(C * bins).fill(-1), far = new Float64Array(C * bins);
-    for (let v = 0; v < P.length / 3; v++) {
-      const y = P[v * 3 + 1];
-      if (y < lo || y > hi || A[v] >= 0.5) continue;
-      const x = P[v * 3] - ax, z = P[v * 3 + 2] - az, r = Math.hypot(x, z), c = ((Math.round((Math.atan2(x, z) / (Math.PI * 2)) * C) % C) + C) % C, k = c * bins + Math.min(bins - 1, Math.floor((y - lo) / 0.005));
-      if (r > far[k]) { far[k] = r; best[k] = v; }
-    }
-    this.beltNear = Int32Array.from(best.filter((v) => v >= 0));
-  }
-  private beltInput!: BodyInput;
-  private beltLayer!: Float32Array;
-  private readonly beltUp = new THREE.Vector3();
-  private beltInside: Float32Array | null = null;
-  private beltOut: Float32Array | null = null;
-  /**
-   * ITS BELT LAID FROM ITS RING AS DRAWN (`shown`'s first row): each column's lines that far over its ring point along
-   * her pelvis's up and that far out from it, square to that up, away from the ring's middle -- so the belt is held as
-   * its ring is, by her skin, her hips or a mix (`hips`). A line at or under the skirt's top is kept outside the sheet as
-   * it is drawn there (its column's rows either side of that height), `SKIRT_BELT.gap` out.
-   */
-  private layBelt(): void {
-    const d = this.draft, b = this.beltDraft, C = d.columns, L = b.lines, M = this.options.unitsPerMetre, x = this.position.array as Float32Array;
-    const inside = this.beltInside ??= new Float32Array(L * C * 3), out = this.beltOut ??= new Float32Array(C * 3);
-    const body = this.options.body, pelvis = SARAH_V2_JOINTS.pelvis, up = this.beltUp;
-    this.m.multiplyMatrices(body.skeleton.bones[pelvis].matrixWorld, body.skeleton.boneInverses[pelvis]).multiply(body.bindMatrix);
-    up.set(0, 1, 0).transformDirection(this.m);
-    let mx = 0, my = 0, mz = 0;
-    for (let c = 0; c < C; c++) { mx += x[c * 3]; my += x[c * 3 + 1]; mz += x[c * 3 + 2]; }
-    mx /= C; my /= C; mz /= C;
-    for (let c = 0; c < C; c++) {
-      let ox = x[c * 3] - mx, oy = x[c * 3 + 1] - my, oz = x[c * 3 + 2] - mz;
-      const along = ox * up.x + oy * up.y + oz * up.z;
-      ox -= up.x * along; oy -= up.y * along; oz -= up.z * along;
-      const l = Math.hypot(ox, oy, oz) || 1;
-      out[c * 3] = ox / l; out[c * 3 + 1] = oy / l; out[c * 3 + 2] = oz / l;
-    }
-    const gap = SKIRT_BELT.gap * M;
-    // (her skin where the belt is, now: how far out from each column's ring point it stands at each line's height)
-    const need = this.beltNeed ??= new Float32Array(L * C), at = this.beltAt, band = 0.005 * M, standOff = SKIRT_BELT.standOff * M;
-    need.fill(-Infinity);
-    { const fx = out[0], fy = out[1], fz = out[2], sx = up.y * fz - up.z * fy, sy = up.z * fx - up.x * fz, sz = up.x * fy - up.y * fx;
-      for (let j = 0; j < this.beltNear.length; j++) {
-        this.skin.posedVertex(this.beltNear[j], at, 0);
-        const px = at[0] - mx, py = at[1] - my, pz = at[2] - mz;
-        // (its way round her from her front toward her left: the ring's columns' way)
-        const c = ((Math.round((Math.atan2(px * sx + py * sy + pz * sz, px * fx + py * fy + pz * fz) / (Math.PI * 2)) * C) % C) + C) % C;
-        const rx = at[0] - x[c * 3], ry = at[1] - x[c * 3 + 1], rz = at[2] - x[c * 3 + 2], h = rx * up.x + ry * up.y + rz * up.z, o = rx * out[c * 3] + ry * out[c * 3 + 1] + rz * out[c * 3 + 2] + standOff;
-        for (let k = 0; k < L; k++) { const i = k * C + c; if (Math.abs(h - b.dy[i] * M) <= band && o > need[i]) need[i] = o; }
-      } }
-    for (let k = 0; k < L; k++) for (let c = 0; c < C; c++) {
-      const i = k * C + c, rx = x[c * 3], ry = x[c * 3 + 1], rz = x[c * 3 + 2], ux = out[c * 3], uy = out[c * 3 + 1], uz = out[c * 3 + 2];
-      const h = b.dy[i] * M;
-      let o = b.dr[i] * M;
-      if (k >= b.ringLine) {
-        // (the sheet in this column at this height over the ring: between its two rows either side)
-        for (let r = 0; r + 1 < d.rows; r++) {
-          const p = ((r + 1) * C + c) * 3, q = (r * C + c) * 3;
-          const ha = (x[q] - rx) * up.x + (x[q + 1] - ry) * up.y + (x[q + 2] - rz) * up.z, hb = (x[p] - rx) * up.x + (x[p + 1] - ry) * up.y + (x[p + 2] - rz) * up.z;
-          if (!(h <= ha + 1e-6 && h >= hb - 1e-6)) continue;
-          const t = ha - hb > 1e-9 ? (ha - h) / (ha - hb) : 0;
-          const oa = (x[q] - rx) * ux + (x[q + 1] - ry) * uy + (x[q + 2] - rz) * uz, ob = (x[p] - rx) * ux + (x[p + 1] - ry) * uy + (x[p + 2] - rz) * uz;
-          const sheet = oa + (ob - oa) * t + gap;
-          if (sheet > o) o = sheet;
-          break;
-        }
-      }
-      if (need[i] > o) o = need[i];
-      inside[i * 3] = rx + up.x * h + ux * o; inside[i * 3 + 1] = ry + up.y * h + uy * o; inside[i * 3 + 2] = rz + up.z * h + uz * o;
-    }
-    const g = this.beltMesh.geometry, P = g.getAttribute('position') as THREE.BufferAttribute, N = g.getAttribute('normal') as THREE.BufferAttribute, n = P.count;
-    beltPoints(inside, out, C, L, this.beltThick * M, P.array as Float32Array);
-    clothNormals(P.array as Float32Array, g.index!.array, n, N.array as Float32Array);
-    P.needsUpdate = true; N.needsUpdate = true;
-    // (what a cloth over it rides: the sheet and the belt's outside)
-    const lay = this.beltLayer;
-    lay.set(x.subarray(0, d.count * 3));
-    lay.set((P.array as Float32Array).subarray(0, L * C * 3), d.count * 3);
-  }
-  /** The sheet as drawn and its belt's outside, for a cloth over it to ride (`clothLayers.ts`): points and how many. */
-  get layerPoints(): { readonly x: Float32Array; readonly n: number } | null { return this.sim ? { x: this.beltLayer, n: this.beltLayer.length / 3 } : null; }
 
   /** Her thighs and shins now (and what she sits on), world, into `out`. */
   private legs(out: Capsules, stool: SkirtStool | null): void {
@@ -698,7 +589,6 @@ export class ClothSkirt {
     } else shown.set(sim.positions.subarray(0, n * 3));
     clothNormals(shown, this.draft.triangles, n, this.normal.array as Float32Array);
     this.position.needsUpdate = true; this.normal.needsUpdate = true;
-    this.layBelt();
     const k = 1 / SMOOTHING, s = this.shown_;
     s.skinMs += (skinMs - s.skinMs) * k; s.simMs += (stats.ms - s.simMs) * k; s.contacts = stats.contacts;
   }
@@ -823,8 +713,5 @@ export class ClothSkirt {
   dispose(): void {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
-    this.beltMesh.removeFromParent();
-    this.beltMesh.geometry.dispose();
-    (this.beltMesh.material as THREE.Material).dispose();
   }
 }

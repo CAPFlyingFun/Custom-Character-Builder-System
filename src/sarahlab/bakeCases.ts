@@ -25,7 +25,7 @@ export interface BakeCase {
   /** Probe hooks called before it is let settle, [name, ...args] (the tee riding the skirt, the skirt's top's anchors…). */
   readonly set?: readonly (readonly [string, ...unknown[]])[];
   /** What to read once it has settled: the skirt and its top, and the skirt against the cloth tee over it. */
-  readonly read?: readonly ('skirt' | 'teeOverSkirt' | 'belt')[];
+  readonly read?: readonly ('skirt' | 'teeOverSkirt')[];
   /** The pictures: a label and a view each. */
   readonly views: readonly (readonly [string, CaseView])[];
 }
@@ -41,27 +41,33 @@ export const SKIRT_VIEWS = Object.freeze({
   walkBack: [3.14, 0.03, 190, 0, -0.25] as CaseView,
 });
 
+const TEE_MINI = 'cloth tee over mini skirt (under belly)';
 const TEE_PENCIL = 'cloth tee over pencil skirt (under belly)';
 const V = SKIRT_VIEWS;
 
 /**
- * THE SKIRTS' BELT (2026-12-03, `skirt/skirtBelt.ts`; Joshua: "can we make the top part of the skirt more like a belt (like
- * in GDM) so it looks even all around at all belly sizes?"; "Try her skin first… or a hybrid of both skin and hips"): the
- * pencil skirt (with the room's painted crop tee) and the cloth tee over it, at 0, 100 and 200%, walking and seated, and
- * seated with its ring held by her skin, half her skin and half her hips, and her hips (`skirtBelt(hips)`).
+ * THE SKIRTS (2026-12-03), their tops LATCHED AT HER HIPS (`skirtDraft.ts` `SKIRT_LATCH`; Joshua: "All skirts should be a
+ * straight line all around… held on at the sides"): straight from her hips to her front and to her back seen from her
+ * side, carried by her hips in every pose -- against the waistband's curved line, held spot by spot on her skin, as
+ * before (`skirtTop(false)`). The cloth tee rides over each.
  */
-const PENCIL = 'cloth pencil skirt (under belly)';
 export const SKIRT_CASES: readonly BakeCase[] = Object.freeze([
-  { id: 'belt-0', label: 'Pencil + belt · 0%', outfit: PENCIL, belly: 0, pose: 'stand', set: [['skirtBelt', 0]], read: ['skirt', 'belt'], views: [['¾', V.q], ['side', V.side], ['back', V.back]] },
-  { id: 'belt-100', label: 'Pencil + belt · 100%', outfit: PENCIL, belly: 100, pose: 'stand', read: ['skirt', 'belt'], views: [['¾', V.q], ['side', V.side]] },
-  { id: 'belt-200', label: 'Pencil + belt · 200%', outfit: PENCIL, belly: 200, pose: 'stand', read: ['skirt', 'belt'], views: [['¾', V.q], ['side', V.side], ['back', V.back], ['from below', V.low]] },
-  { id: 'belt-sit-skin', label: 'Pencil + belt · seated · held by her skin', outfit: PENCIL, belly: 0, pose: 'sit', set: [['skirtBelt', 0]], read: ['skirt', 'belt'], views: [['back', V.back], ['side', V.side], ['¾', V.q]] },
-  { id: 'belt-sit-mix', label: 'Pencil + belt · seated · half skin, half hips', outfit: PENCIL, belly: 0, pose: 'sit', set: [['skirtBelt', 0.5]], read: ['skirt', 'belt'], views: [['back', V.back], ['side', V.side], ['¾', V.q]] },
-  { id: 'belt-sit-hips', label: 'Pencil + belt · seated · held by her hips', outfit: PENCIL, belly: 0, pose: 'sit', set: [['skirtBelt', 1]], read: ['skirt', 'belt'], views: [['back', V.back], ['side', V.side], ['¾', V.q]] },
-  { id: 'belt-walk', label: 'Pencil + belt · walking · 0%', outfit: PENCIL, belly: 0, pose: { walk: [0.95, 1.25, 1.55] }, set: [['skirtBelt', 0]], read: ['skirt', 'belt'], views: [['side', V.walkSide], ['back', V.walkBack]] },
-  { id: 'tee-belt-0', label: 'Tee over pencil + belt · 0%', outfit: TEE_PENCIL, belly: 0, pose: 'stand', read: ['skirt', 'belt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side], ['back', V.back]] },
-  { id: 'tee-belt-200', label: 'Tee over pencil + belt · 200%', outfit: TEE_PENCIL, belly: 200, pose: 'stand', read: ['skirt', 'belt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side]] },
-  { id: 'tee-belt-sit', label: 'Tee over pencil + belt · seated', outfit: TEE_PENCIL, belly: 0, pose: 'sit', read: ['skirt', 'belt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side], ['back', V.back]] },
+  { id: 'pencil-old-sit', label: 'Pencil · top OLD (curved, held on her skin) · seated', outfit: 'cloth pencil skirt (under belly)', belly: 0, pose: 'sit', set: [['skirtTop', false]], read: ['skirt'], views: [['back', V.back], ['side', V.side]] },
+  { id: 'pencil-new-sit', label: 'Pencil · top NEW (latched at her hips) · seated', outfit: 'cloth pencil skirt (under belly)', belly: 0, pose: 'sit', set: [['skirtTop', true]], read: ['skirt'], views: [['back', V.back], ['side', V.side]] },
+  { id: 'pencil-old-0', label: 'Pencil · top OLD · 0%', outfit: 'cloth pencil skirt (under belly)', belly: 0, pose: 'stand', set: [['skirtTop', false]], read: ['skirt'], views: [['side', V.side], ['back', V.back]] },
+  { id: 'pencil-new-0', label: 'Pencil · top NEW · 0%', outfit: 'cloth pencil skirt (under belly)', belly: 0, pose: 'stand', set: [['skirtTop', true]], read: ['skirt'], views: [['side', V.side], ['back', V.back], ['¾', V.q]] },
+  { id: 'tee-pencil-0', label: 'Tee over pencil · NEW · 0%', outfit: TEE_PENCIL, belly: 0, pose: 'stand', set: [['skirtTop', true]], read: ['skirt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side], ['back', V.back]] },
+  { id: 'tee-pencil-100', label: 'Tee over pencil · NEW · 100%', outfit: TEE_PENCIL, belly: 100, pose: 'stand', read: ['skirt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side]] },
+  { id: 'tee-pencil-200', label: 'Tee over pencil · NEW · 200%', outfit: TEE_PENCIL, belly: 200, pose: 'stand', read: ['skirt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side], ['from below', V.low]] },
+  { id: 'tee-pencil-walk', label: 'Tee over pencil · NEW · walking · 0%', outfit: TEE_PENCIL, belly: 0, pose: { walk: [0.95, 1.25, 1.55] }, read: ['skirt', 'teeOverSkirt'], views: [['side', V.walkSide], ['back', V.walkBack]] },
+  { id: 'tee-pencil-sit', label: 'Tee over pencil · NEW · seated · 0%', outfit: TEE_PENCIL, belly: 0, pose: 'sit', read: ['skirt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side], ['back', V.back]] },
+  { id: 'pencil-new-200', label: 'Pencil · top NEW · 200%', outfit: 'cloth pencil skirt (under belly)', belly: 200, pose: 'stand', read: ['skirt'], views: [['side', V.side], ['back', V.back], ['from below', V.low]] },
+  { id: 'mini-0', label: 'Tee over mini · NEW · 0% (off the menu)', outfit: TEE_MINI, belly: 0, pose: 'stand', read: ['skirt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side], ['back', V.back]] },
+  { id: 'mini-200', label: 'Tee over mini · NEW · 200% (off the menu)', outfit: TEE_MINI, belly: 200, pose: 'stand', read: ['skirt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side]] },
+  { id: 'mini-sit', label: 'Tee over mini · NEW · seated (off the menu)', outfit: TEE_MINI, belly: 0, pose: 'sit', read: ['skirt', 'teeOverSkirt'], views: [['side', V.side], ['back', V.back]] },
+  { id: 'aline-0', label: 'Tee over A-line · NEW · 0% (off the menu)', outfit: 'cloth tee over A-line skirt (under belly)', belly: 0, pose: 'stand', read: ['skirt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side], ['back', V.back]] },
+  { id: 'maxi-0', label: 'Tee over maxi · NEW · 0% (off the menu)', outfit: 'cloth tee over maxi skirt (under belly)', belly: 0, pose: 'stand', read: ['skirt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side], ['back', V.back]] },
+  { id: 'maxi-walk', label: 'Tee over maxi · NEW · walking (off the menu)', outfit: 'cloth tee over maxi skirt (under belly)', belly: 0, pose: { walk: [0.95, 1.4] }, read: ['skirt', 'teeOverSkirt'], views: [['side', V.walkSide], ['back', V.walkBack]] },
 ]);
 
 /** Float32 points from the hooks' base64. */

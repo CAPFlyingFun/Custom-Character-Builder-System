@@ -36,7 +36,6 @@ import type { BuildInfo } from '../ui/buildInfo';
 import { clock, dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
 import { parseGlb } from './gameSkin/dressedFile';
 import { SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
-import { SKIRT_BELT } from './skirt/skirtBelt';
 import { checkForUpdate, pageEntry } from '../pwa/onDevice';
 import { gainOf, perfVerdict, readFrames, screenCap, type FrameTimes, type PerfReading, type PerfTry } from './perfCheck';
 
@@ -408,10 +407,6 @@ export function mountBakeRoom(opts: {
       into.skirt = s ? { hemCm: s.hem, ringCm: s.ring, lineFound: s.lineFound, teeRides: s.teeRides, teeFloorsRaised: s.teeFloorsRaised, skirtHiddenUnderTee: s.skirtUnderTee, jumps: s.stats?.jumps, skinPut: s.stats?.skinPut, skinPutMostMm: s.stats ? +(s.stats.skinPutMost * 1000).toFixed(1) : null } : null;
       into.top = t ? { latched: t.latched, wave: t.wave, sideBendCm: t.sideBendCm, ringYcm: t.ringYcm } : null;
     }
-    if (want.includes('belt')) {
-      const b = await call<Record<string, any> | null>('skirtBelt'), q = b ? Math.round(b.columns / 4) : 0;
-      into.belt = b ? { hips: b.hips, heightCm: b.widthCm, thickMm: b.thickMm, liftCm: { front: b.liftCm[0], side: b.liftCm[q], back: b.liftCm[2 * q] } } : null;
-    }
     if (want.includes('teeOverSkirt')) {
       const sp = await call<{ columns: number; rows: number; data: string } | null>('skirtPoints'), tp = await call<{ count: number; liftM: number; data: string } | null>('teePoints');
       into.throughTee = sp && tp ? skirtThroughTee(pointsOf(sp.data), sp.columns, sp.rows, pointsOf(tp.data), tp.liftM) : 'no skirt or no cloth tee';
@@ -456,7 +451,7 @@ export function mountBakeRoom(opts: {
     try { for (const c of cases) await runCase(r, c, read); }
     finally {
       await call('hold', false);
-      for (const [name, ...args] of [['teeOverSkirt', true], ['skirtTop', true], ['skirtBelt', SKIRT_BELT.hips]] as const) { try { await call(name, ...args); } catch (e) { noteError(`${name}: ${String(e)}`); } }
+      for (const [name, ...args] of [['teeOverSkirt', true], ['skirtTop', true]] as const) { try { await call(name, ...args); } catch (e) { noteError(`${name}: ${String(e)}`); } }
       press('sarahlab:stand');
       if ((await call<number>('bump')) !== was.belly) await call('bump', was.belly);
       if (was.outfit && (await wearing()) !== was.outfit) await call('wearOutfitNamed', was.outfit);
