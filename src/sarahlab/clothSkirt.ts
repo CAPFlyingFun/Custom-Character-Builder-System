@@ -21,6 +21,7 @@ import { SARAH_V2_ARM_BONES, SARAH_V2_JOINTS } from './garment/bodyInput';
 import type { BodyInput } from './garment/types';
 import { SKIRT_CUT, SKIRT_FIT, draftSkirt, heldSpans, hemOf, type SkirtDraft, type SkirtSettings } from './skirt/skirtDraft';
 import { CLOTH_LAYERS, ClothUnder, raiseOver } from './clothLayers';
+import { SKIRT_CORD, WaistCord, cordFollow, cordTubePoints, cordTubeTriangles, tightOf } from './skirt/waistCord';
 
 /**
  * GAME TUNING: a woven skirt -- worn at the size it is cut (restScale 1), folding more easily than a tee's knit, slipping
@@ -349,23 +350,92 @@ export class ClothSkirt {
     if (!d.latched) return;
     const o = this.options, body = o.body, pelvis = SARAH_V2_JOINTS.pelvis, v = this.v, cols = d.columns;
     this.m.multiplyMatrices(body.skeleton.bones[pelvis].matrixWorld, body.skeleton.boneInverses[pelvis]).multiply(body.bindMatrix);
+    // (ITS WAIST CORD, where it has one: the ring is where the cord lies, and `cordMove` how far that is from where the
+    // ring was cut, as her pelvis carries it -- what the rows under it follow, `cordShare`)
+    const cord = this.cord, at = this.cordAt, move = this.cordMove;
+    if (cord) cord.points(at);
     for (let c = 0; c < cols; c++) {
       v.set((d.rest[c * 3] - o.offset[0]) / o.scale, (d.rest[c * 3 + 1] - o.offset[1]) / o.scale, (d.rest[c * 3 + 2] - o.offset[2]) / o.scale).applyMatrix4(this.m);
+      if (cord) {
+        const w = this.w.set((at[c * 3] - o.offset[0]) / o.scale, (at[c * 3 + 1] - o.offset[1]) / o.scale, (at[c * 3 + 2] - o.offset[2]) / o.scale).applyMatrix4(this.m);
+        move[c * 3] = w.x - v.x; move[c * 3 + 1] = w.y - v.y; move[c * 3 + 2] = w.z - v.z;
+        v.copy(w);
+      }
       // (her own places' ring is the cloth's ring: `draftSkirt` lays row 0 of `hug` on `rest`)
       if (!this.only) { t[c * 3] = v.x; t[c * 3 + 1] = v.y; t[c * 3 + 2] = v.z; }
       if (this.fitted) { const k = (this.base + c) * 3; t[k] = v.x; t[k + 1] = v.y; t[k + 2] = v.z; }
     }
     // ITS BACK, UNDER THE RING, HANGS FROM THE RING (`SKIRT_BACK`): her places there go with the ring by their share
     const share = this.backShare, H = d.hug;
-    if (!share || !H || !this.fitted) return;
-    for (let p = cols; p < d.count; p++) {
+    if (!H || !this.fitted) return;
+    if (share) for (let p = cols; p < d.count; p++) {
       const s = share[p];
       if (s <= 0) continue;
       v.set((H[p * 3] - o.offset[0]) / o.scale, (H[p * 3 + 1] - o.offset[1]) / o.scale, (H[p * 3 + 2] - o.offset[2]) / o.scale).applyMatrix4(this.m);
       const k = (this.base + p) * 3;
       t[k] += (v.x - t[k]) * s; t[k + 1] += (v.y - t[k + 1]) * s; t[k + 2] += (v.z - t[k + 2]) * s;
     }
+    // ...and all round her, her places just under the ring go where the cord has taken it (`SKIRT_CORD.follow`)
+    const follow = this.cordShare;
+    if (cord && follow) for (let p = cols; p < d.count; p++) {
+      const f = follow[p];
+      if (f <= 0) continue;
+      const c = p % cols, k = (this.base + p) * 3;
+      t[k] += move[c * 3] * f; t[k + 1] += move[c * 3 + 1] * f; t[k + 2] += move[c * 3 + 2] * f;
+    }
   }
+  /**
+   * ITS WAIST CORD (`skirt/waistCord.ts`; Joshua, 2026-12-03: "add a 0.5mm round cord along the top of the skirt and
+   * actually make it like a real skirt… the default is just enough to stop it from falling… automatically sit and fall like
+   * above her hip bone, and her hips would naturally hold it in place"): a latched skirt's ring is where its cord lies, the
+   * cord let fall onto her and held by her skin (as found under the ring's points last frame: `sheet`, or the cloth's
+   * own) and its elastic, in her rest frame as her pelvis carries it. Null: no cord (a skirt not latched).
+   */
+  readonly cord: WaistCord | null = null;
+  readonly cordMesh: THREE.Mesh;
+  /** each of the sheet's places' share of the cord's move (`cordFollow`), or null */
+  private cordShare: Float32Array | null = null;
+  private readonly cordAt: Float32Array;
+  private readonly cordMove: Float32Array;
+  private readonly cordSkin: { point: Float32Array; normal: Float32Array };
+  private cordPrimed = false;
+  private readonly mInv = new THREE.Matrix4();
+  private readonly down = new THREE.Vector3();
+  /** One frame of its cord: her skin under its points (last frame's, into her rest frame), her rest frame's down, and the step. */
+  private stepCord(dt: number): void {
+    const cord = this.cord, d = this.draft;
+    if (!cord) return;
+    if (!this.cordPrimed) { this.cordPrimed = true; return; }
+    const o = this.options, body = o.body, pelvis = SARAH_V2_JOINTS.pelvis, cols = d.columns;
+    this.m.multiplyMatrices(body.skeleton.bones[pelvis].matrixWorld, body.skeleton.boneInverses[pelvis]).multiply(body.bindMatrix);
+    const inv = this.mInv.copy(this.m).invert(), v = this.v;
+    const from = this.sheet ?? this.before, P = this.cordSkin.point, N = this.cordSkin.normal;
+    for (let c = 0; c < cols; c++) {
+      const i = c * 3, nx = from.normal[i], ny = from.normal[i + 1], nz = from.normal[i + 2];
+      if (nx === 0 && ny === 0 && nz === 0) { N[i] = N[i + 1] = N[i + 2] = 0; continue; }
+      v.set(from.point[i], from.point[i + 1], from.point[i + 2]).applyMatrix4(inv);
+      P[i] = v.x * o.scale + o.offset[0]; P[i + 1] = v.y * o.scale + o.offset[1]; P[i + 2] = v.z * o.scale + o.offset[2];
+      v.set(nx, ny, nz).transformDirection(inv);
+      N[i] = v.x; N[i + 1] = v.y; N[i + 2] = v.z;
+    }
+    const down = this.down.set(0, -1, 0).transformDirection(inv);
+    cord.step(dt, [down.x, down.y, down.z], this.cordSkin);
+  }
+  /** Its cord's TIGHTNESS (0..1), at once: no cut. */
+  setTight(t: number): void { if (this.cord) this.cord.tight = t; }
+  /** Its cord's tube laid along the sheet's top as drawn (`cordTubePoints`). */
+  private layCord(): void {
+    if (!this.cord) return;
+    const d = this.draft, cols = d.columns, x = this.position.array as Float32Array, g = this.cordMesh.geometry, P = g.getAttribute('position') as THREE.BufferAttribute, N = g.getAttribute('normal') as THREE.BufferAttribute;
+    const out = this.cordOut;
+    let mx = 0, mz = 0;
+    for (let c = 0; c < cols; c++) { mx += x[c * 3]; mz += x[c * 3 + 2]; }
+    mx /= cols; mz /= cols;
+    for (let c = 0; c < cols; c++) { const ox = x[c * 3] - mx, oz = x[c * 3 + 2] - mz, l = Math.hypot(ox, oz) || 1; out[c * 3] = ox / l; out[c * 3 + 1] = 0; out[c * 3 + 2] = oz / l; }
+    cordTubePoints(x, out, cols, (SKIRT_CORD.diameter / 2) * this.options.unitsPerMetre, P.array as Float32Array, N.array as Float32Array);
+    P.needsUpdate = true; N.needsUpdate = true;
+  }
+  private readonly cordOut: Float32Array;
   /**
    * ITS BACK HANGS LOOSE FROM ITS RING, SPANNING THE HOLLOW OF HER BACK (Joshua, 2026-12-03, of the pencil skirt seated,
    * its top at her back dragged down into a jagged dip: "just fix the back part and let it be loose so it can span the gap
@@ -490,6 +560,24 @@ export class ClothSkirt {
     this.mesh.matrixAutoUpdate = false;
     this.mesh.castShadow = options.body.castShadow; this.mesh.receiveShadow = options.body.receiveShadow;
     this.mesh.userData.clothSkirt = true;
+    // ITS WAIST CORD (a latched skirt's): from its ring as cut, at its TIGHTNESS; the sheet's places under it follow it
+    const cols = d.columns, sides = SKIRT_CORD.sides;
+    this.cordAt = new Float32Array(cols * 3); this.cordMove = new Float32Array(cols * 3); this.cordOut = new Float32Array(cols * 3);
+    this.cordSkin = { point: new Float32Array(cols * 3), normal: new Float32Array(cols * 3) };
+    if (d.latched) {
+      this.cord = new WaistCord(d.axis, d.rest, cols, tightOf(options.settings));
+      const H = d.hug ?? d.rest, f = this.cordShare = new Float32Array(d.count);
+      for (let p = cols; p < d.count; p++) f[p] = cordFollow(d.ringY[p % cols] - H[p * 3 + 1]);
+    }
+    const cg = new THREE.BufferGeometry();
+    cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cols * sides * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    cg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cols * sides * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    cg.setIndex(new THREE.BufferAttribute(cordTubeTriangles(cols, sides), 1));
+    const was = options.material as THREE.MeshStandardMaterial;
+    this.cordMesh = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: was.color ? was.color.clone() : new THREE.Color('#6a6f7c'), roughness: 0.6, metalness: 0 }));
+    this.cordMesh.name = 'skirt-cord'; this.cordMesh.frustumCulled = false; this.cordMesh.matrixAutoUpdate = false;
+    this.cordMesh.visible = !!this.cord;
+    this.cordMesh.castShadow = options.body.castShadow; this.cordMesh.receiveShadow = options.body.receiveShadow;
   }
 
   /** Her thighs and shins now (and what she sits on), world, into `out`. */
@@ -514,8 +602,10 @@ export class ClothSkirt {
   /** Lay it on her as she is posed now -- as cut, carried whole by her pelvis -- and let it fall from there. */
   restart(): void {
     const d = this.draft, o = this.options, x = this.scratch, body = o.body;
-    // (her skin's walk starts again from each point's bound place; the ring's points are laid on their holds)
+    // (her skin's walk starts again from each point's bound place; the ring's points are laid on their holds, the cord
+    // back where it was cut, to fall onto her again from there)
     this.skin.initial(x);
+    this.cord?.reset(); this.cordPrimed = false;
     this.holdTop(x);
     const pelvis = SARAH_V2_JOINTS.pelvis;
     this.m.multiplyMatrices(body.skeleton.bones[pelvis].matrixWorld, body.skeleton.boneInverses[pelvis]).multiply(body.bindMatrix);
@@ -555,6 +645,7 @@ export class ClothSkirt {
     const sim = this.sim!, n = this.draft.count;
     sim.settings = this.cloth;
     let skinMs = this.skin.update(sim.positions, this.after);
+    this.stepCord(dt);
     this.holdTop(this.after.pinTarget);
     this.legs(this.capsNow, stool);
     // (under FIT 1, her places: where her skin has them now, the gaps spanned)
@@ -603,6 +694,7 @@ export class ClothSkirt {
     } else shown.set(sim.positions.subarray(0, n * 3));
     clothNormals(shown, this.draft.triangles, n, this.normal.array as Float32Array);
     this.position.needsUpdate = true; this.normal.needsUpdate = true;
+    this.layCord();
     const k = 1 / SMOOTHING, s = this.shown_;
     s.skinMs += (skinMs - s.skinMs) * k; s.simMs += (stats.ms - s.simMs) * k; s.contacts = stats.contacts;
   }
@@ -730,5 +822,7 @@ export class ClothSkirt {
   dispose(): void {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
+    this.cordMesh.removeFromParent();
+    this.cordMesh.geometry.dispose(); (this.cordMesh.material as THREE.Material).dispose();
   }
 }

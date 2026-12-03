@@ -1,0 +1,199 @@
+/**
+ * A SKIRT'S WAIST CORD (Joshua, 2026-12-03, of the pencil skirt's top: "skirts have elastic bands at the top so it stays
+ * pretty consistent all around and the top doesn't fold over… can you add a 0.5mm round cord along the top of the skirt
+ * and actually make it like a real skirt and you can adjust how tight or loose to set it, but the default is just enough
+ * to stop it from falling, and it should… automatically sit and fall like above her hip bone, and her hips would naturally
+ * hold it in place?").
+ *
+ * - A CLOSED LOOP OF ELASTIC, a point a column of the skirt (its ring's columns, each kept to its own way round her from the
+ *   skirt's axis: it can move up and down her and in and out, never round her), simulated every frame in her REST FRAME as
+ *   her pelvis carries it (so it goes where her hips go, and falls and settles on her by itself as she moves):
+ *   - GRAVITY pulls it down (her rest frame's down as she is posed: seated, her pelvis tips back and so does that down);
+ *   - ITS ELASTIC pulls it in where it is longer than its own length (it never pushes: a cord goes slack);
+ *   - HER SKIN pushes it out (each point kept `standOff` out of the plane of the nearest of her skin, as found last frame).
+ *   On her hips, which widen downward, the elastic's pull inward turns into a lift up her skin, and the cord comes to rest
+ *   where her hips are just too wide for it to go lower. Under a bump it drops under the belly in front, where she narrows
+ *   going down, and rests over her seat behind.
+ * - ITS LENGTH is the length of the skirt's ring as it was cut (`SKIRT_LATCH`'s line round her, which it fits exactly) at
+ *   TIGHTNESS 50%, the default ("just enough to stop it from falling"); looser is longer (lower on her hips), tighter
+ *   shorter (higher, toward her waist), `slack` either way at the slider's ends. It never goes more than `mostDrop` under
+ *   where it was cut (a cord let out further would leave the skirt hanging from nothing).
+ * - ROUND, `diameter` across (his 0.5 mm), drawn as a tube along the skirt's top edge (`cordTubePoints`).
+ *
+ * Pure: no three. Metres; her rest frame (the skirt draft's).
+ */
+
+/** GAME TUNING but `diameter` (his). */
+export const SKIRT_CORD = Object.freeze({
+  /** his: "a 0.5mm round cord" (metres) */
+  diameter: 0.0005,
+  /** TIGHTNESS where a skirt says nothing: the cord exactly the length of the ring as cut */
+  tight: 0.5,
+  /** at TIGHTNESS 0 the cord is this share longer than the ring as cut, at 1 this share shorter */
+  slack: 0.06,
+  /** metres a second squared */
+  gravity: 9.81,
+  /** of its speed lost a second (it settles, it does not bounce on her) */
+  damping: 10,
+  /** constraint rounds a step, and steps a frame */
+  rounds: 12, steps: 2,
+  /** how far off the plane of her skin each point keeps (metres) */
+  standOff: 0.002,
+  /** never further under where it was cut (metres) */
+  mostDrop: 0.15,
+  /** the sheet's rows under it go with it, all of it at the ring and none by `follow` under it (metres, at rest) */
+  follow: 0.1,
+  /** sides round its tube */
+  sides: 6,
+});
+
+/** A skirt's TIGHTNESS, 0..1: the cord's own where it says nothing. */
+export const tightOf = (s: { readonly tight?: number | undefined }): number => (Number.isFinite(s.tight) ? Math.min(1, Math.max(0, s.tight!)) : SKIRT_CORD.tight);
+/** The cord's own length for a ring cut `cut` long, at `tight`. */
+export const cordLength = (cut: number, tight: number): number => cut * (1 + SKIRT_CORD.slack * (1 - 2 * Math.min(1, Math.max(0, tight))));
+
+/** What the cord is told each step: for each of its points, the nearest of her skin (a point and its facing, her rest frame), or a zero facing for none. */
+export interface CordContacts { readonly point: ArrayLike<number>; readonly normal: ArrayLike<number> }
+
+export class WaistCord {
+  readonly columns: number;
+  /** each point's way round her: its sine and cosine (x and z of its way out from the axis) */
+  private readonly sin: Float64Array;
+  private readonly cos: Float64Array;
+  /** how far out from the axis each point is, and how high (metres, her rest frame), and where they were a step before */
+  readonly r: Float64Array;
+  readonly y: Float64Array;
+  private readonly pr: Float64Array;
+  private readonly py: Float64Array;
+  /** as cut (where it starts, and how far under that it may go) */
+  private readonly r0: Float64Array;
+  private readonly y0: Float64Array;
+  /** the ring as cut, how long (metres) */
+  readonly cut: number;
+  private seg: number;
+  private tightNow: number;
+  /** the cosine of the angle between two columns, and the loop's length's slope in each point's reach and height (scratch) */
+  private readonly cosStep: number;
+  private readonly gr: Float64Array;
+  private readonly gy: Float64Array;
+  constructor(readonly axis: readonly [number, number], ring: ArrayLike<number>, columns: number, tight: number = SKIRT_CORD.tight) {
+    const C = this.columns = columns;
+    this.sin = new Float64Array(C); this.cos = new Float64Array(C);
+    this.r = new Float64Array(C); this.y = new Float64Array(C); this.pr = new Float64Array(C); this.py = new Float64Array(C);
+    this.r0 = new Float64Array(C); this.y0 = new Float64Array(C);
+    this.cosStep = Math.cos((Math.PI * 2) / C); this.gr = new Float64Array(C); this.gy = new Float64Array(C);
+    let cut = 0;
+    for (let c = 0; c < C; c++) {
+      const a = (c / C) * Math.PI * 2, dx = ring[c * 3] - axis[0], dz = ring[c * 3 + 2] - axis[1];
+      this.sin[c] = Math.sin(a); this.cos[c] = Math.cos(a);
+      this.r0[c] = Math.max(0.01, dx * this.sin[c] + dz * this.cos[c]); this.y0[c] = ring[c * 3 + 1];
+    }
+    // (its length as cut, as the loop measures itself: each point on its own way round her)
+    for (let c = 0; c < C; c++) { const n = (c + 1) % C, dy = this.y0[n] - this.y0[c]; cut += Math.sqrt(this.r0[c] ** 2 + this.r0[n] ** 2 - 2 * this.r0[c] * this.r0[n] * this.cosStep + dy * dy); }
+    this.cut = cut;
+    this.tightNow = tight; this.seg = cordLength(cut, tight) / C;
+    this.reset();
+  }
+  /** Back where it was cut, still. */
+  reset(): void { this.r.set(this.r0); this.y.set(this.y0); this.pr.set(this.r0); this.py.set(this.y0); }
+  /** Its TIGHTNESS now (0..1). */
+  get tight(): number { return this.tightNow; }
+  set tight(t: number) { this.tightNow = Math.min(1, Math.max(0, t)); this.seg = cordLength(this.cut, this.tightNow) / this.columns; }
+  /** Its own length now, and how long it is as it lies (metres). */
+  get length(): number { return this.seg * this.columns; }
+  lying(): number { let s = 0; const C = this.columns; for (let c = 0; c < C; c++) { const n = (c + 1) % C; s += Math.hypot(this.xAt(n) - this.xAt(c), this.y[n] - this.y[c], this.zAt(n) - this.zAt(c)); } return s; }
+  xAt(c: number): number { return this.axis[0] + this.sin[c] * this.r[c]; }
+  zAt(c: number): number { return this.axis[1] + this.cos[c] * this.r[c]; }
+  /** How far each point is under (+) or over (-) where it was cut (metres). */
+  dropAt(c: number): number { return this.y0[c] - this.y[c]; }
+  /** Its points, her rest frame (columns x 3). */
+  points(out: Float32Array): Float32Array { for (let c = 0; c < this.columns; c++) { out[c * 3] = this.xAt(c); out[c * 3 + 1] = this.y[c]; out[c * 3 + 2] = this.zAt(c); } return out; }
+
+  /**
+   * One frame of `dt` seconds: `down`, her rest frame's down as she is posed (unit); `skin`, the nearest of her to each point
+   * (her rest frame; a zero facing: none found, and that point is neither pulled down nor pushed out this frame).
+   */
+  step(dt: number, down: readonly [number, number, number], skin: CordContacts): void {
+    const K = SKIRT_CORD, C = this.columns, h = Math.min(dt, 1 / 20) / K.steps, keep = Math.exp(-K.damping * h), g = K.gravity * h * h, off = K.standOff;
+    const { r, y, pr, py, sin, cos } = this, N = skin.normal, P = skin.point;
+    for (let s = 0; s < K.steps; s++) {
+      for (let c = 0; c < C; c++) {
+        const has = N[c * 3] !== 0 || N[c * 3 + 1] !== 0 || N[c * 3 + 2] !== 0;
+        const vr = (r[c] - pr[c]) * keep, vy = (y[c] - py[c]) * keep;
+        pr[c] = r[c]; py[c] = y[c];
+        r[c] += vr + (has ? g * (down[0] * sin[c] + down[2] * cos[c]) : 0);
+        y[c] += vy + (has ? g * down[1] : 0);
+      }
+      for (let k = 0; k < K.rounds; k++) {
+        // ITS ELASTIC: a frictionless cord is as taut all along as anywhere, so its stretch is taken back as ONE: the
+        // loop's length over its own, moved off along the loop's length's own slope in every point's height and reach
+        // (each point kept to its own way round her). Taken back segment by segment, a stretch round her is along the loop,
+        // which a point kept to its own way round her can not move along: the cord let go at its own length fell 15 cm.
+        let L = 0;
+        const gr = this.gr, gy = this.gy;
+        gr.fill(0); gy.fill(0);
+        for (let c = 0; c < C; c++) {
+          const n = (c + 1) % C, dy = y[n] - y[c], d = Math.sqrt(r[c] * r[c] + r[n] * r[n] - 2 * r[c] * r[n] * this.cosStep + dy * dy);
+          if (d < 1e-9) continue;
+          L += d;
+          gr[c] += (r[c] - r[n] * this.cosStep) / d; gr[n] += (r[n] - r[c] * this.cosStep) / d;
+          gy[c] -= dy / d; gy[n] += dy / d;
+        }
+        const over = L - this.seg * C;
+        if (over > 0) {
+          let q = 0;
+          for (let c = 0; c < C; c++) q += gr[c] * gr[c] + gy[c] * gy[c];
+          if (q > 1e-12) { const k = over / q; for (let c = 0; c < C; c++) { r[c] -= k * gr[c]; y[c] -= k * gy[c]; } }
+        }
+        // HER SKIN: out of the plane of the nearest of her, along that plane's facing as it lies in its half-plane
+        for (let c = 0; c < C; c++) {
+          const nx = N[c * 3], ny = N[c * 3 + 1], nz = N[c * 3 + 2];
+          if (nx === 0 && ny === 0 && nz === 0) continue;
+          const s2 = (this.xAt(c) - P[c * 3]) * nx + (y[c] - P[c * 3 + 1]) * ny + (this.zAt(c) - P[c * 3 + 2]) * nz - off;
+          if (s2 >= 0) continue;
+          const nr = nx * sin[c] + nz * cos[c], q = nr * nr + ny * ny;
+          if (q < 0.05) continue;
+          r[c] -= (s2 * nr) / q; y[c] -= (s2 * ny) / q;
+        }
+        // (never through her middle, nor further under where it was cut than `mostDrop`)
+        for (let c = 0; c < C; c++) { if (r[c] < 0.02) r[c] = 0.02; if (y[c] < this.y0[c] - K.mostDrop) y[c] = this.y0[c] - K.mostDrop; }
+      }
+    }
+  }
+}
+
+/** How much of the cord's move from where it was cut a point of the sheet `drop` metres under the ring (at rest) takes: all at the ring, none by `follow`. */
+export const cordFollow = (drop: number): number => { const t = Math.min(1, Math.max(0, drop / SKIRT_CORD.follow)); return 1 - t * t * (3 - 2 * t); };
+
+/** Its tube's triangles: `columns` rings of `sides` points round a closed loop, facing out. */
+export function cordTubeTriangles(columns: number, sides: number = SKIRT_CORD.sides): Uint32Array {
+  const out: number[] = [];
+  for (let c = 0; c < columns; c++) {
+    const n = (c + 1) % columns;
+    for (let s = 0; s < sides; s++) { const t = (s + 1) % sides, a = c * sides + s, b = c * sides + t, p = n * sides + s, q = n * sides + t; out.push(a, b, p, b, q, p); }
+  }
+  return Uint32Array.from(out);
+}
+
+/**
+ * Its tube's points and facings (`columns` x `sides` x 3 each) round the loop `line` (columns x 3), `radius` round, its
+ * middle `out` of each point along `outward` (columns x 3, unit) -- so it lies ON the skirt's top edge, not in it.
+ */
+export function cordTubePoints(line: ArrayLike<number>, outward: ArrayLike<number>, columns: number, radius: number, out: Float32Array, normals: Float32Array, sides: number = SKIRT_CORD.sides): void {
+  for (let c = 0; c < columns; c++) {
+    const p = (c + columns - 1) % columns, n = (c + 1) % columns;
+    // along the loop, and the frame round it: its way out (made square to the loop) and the third way
+    let tx = line[n * 3] - line[p * 3], ty = line[n * 3 + 1] - line[p * 3 + 1], tz = line[n * 3 + 2] - line[p * 3 + 2];
+    const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+    let ox = outward[c * 3], oy = outward[c * 3 + 1], oz = outward[c * 3 + 2];
+    const along = ox * tx + oy * ty + oz * tz; ox -= tx * along; oy -= ty * along; oz -= tz * along;
+    const ol = Math.hypot(ox, oy, oz) || 1; ox /= ol; oy /= ol; oz /= ol;
+    const bx = ty * oz - tz * oy, by = tz * ox - tx * oz, bz = tx * oy - ty * ox;
+    const mx = line[c * 3] + ox * radius, my = line[c * 3 + 1] + oy * radius, mz = line[c * 3 + 2] + oz * radius;
+    for (let s = 0; s < sides; s++) {
+      const a = (s / sides) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), nx = ox * ca + bx * sa, ny = oy * ca + by * sa, nz = oz * ca + bz * sa, i = (c * sides + s) * 3;
+      out[i] = mx + nx * radius; out[i + 1] = my + ny * radius; out[i + 2] = mz + nz * radius;
+      normals[i] = nx; normals[i + 1] = ny; normals[i + 2] = nz;
+    }
+  }
+}

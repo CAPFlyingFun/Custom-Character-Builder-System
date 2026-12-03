@@ -31,6 +31,7 @@
  */
 import { dressForm, hullAt } from '../garment/measure';
 import type { BodyInput } from '../garment/types';
+import { SKIRT_CORD, tightOf } from './waistCord';
 
 export type SkirtTop = 'over' | 'under';
 export interface SkirtSettings {
@@ -56,6 +57,11 @@ export interface SkirtSettings {
    * was before it. Between: that share of the way from the one to the other (`SKIRT_FIT`). Absent: 1.
    */
   readonly fit?: number;
+  /**
+   * ITS WAIST CORD'S TIGHTNESS (`waistCord.ts`; Joshua, 2026-12-03: "you can adjust how tight or loose to set it, but the
+   * default is just enough to stop it from falling"): 0 loose .. 1 tight. Absent: the cord's own (50%, just holds).
+   */
+  readonly tight?: number;
 }
 /** A skirt's FIT as a number: 1, straight from her hips, where it says nothing (every skirt before there was one). */
 export const fitOf = (s: { readonly fit?: number | undefined }): number => (Number.isFinite(s.fit) ? Math.min(1, Math.max(0, s.fit!)) : 1);
@@ -86,11 +92,13 @@ export const clampSkirt = (s: Partial<SkirtSettings>): SkirtSettings => ({
   ...((() => { const k = anchorsOf(s); return k.front && k.back && k.left && k.right ? {} : { anchors: k }; })()),
   // (...and straight from her hips by saying nothing, the same)
   ...(fitOf(s) < 1 ? { fit: fitOf(s) } : {}),
+  // (...and its cord as tight as the cord's own by saying nothing)
+  ...(Math.abs(tightOf(s) - SKIRT_CORD.tight) > 5e-4 ? { tight: tightOf(s) } : {}),
 });
 /** Two skirts cut the same: every number of theirs, their anchors and their fit said or not. */
 export function sameSkirt(a: Partial<SkirtSettings>, b: Partial<SkirtSettings>): boolean {
   const x = clampSkirt(a), y = clampSkirt(b), p = anchorsOf(x), q = anchorsOf(y);
-  return x.top === y.top && x.tucked === y.tucked && Math.abs(x.length - y.length) < 5e-4 && Math.abs(x.flare - y.flare) < 5e-4 && Math.abs(fitOf(x) - fitOf(y)) < 5e-4
+  return x.top === y.top && x.tucked === y.tucked && Math.abs(x.length - y.length) < 5e-4 && Math.abs(x.flare - y.flare) < 5e-4 && Math.abs(fitOf(x) - fitOf(y)) < 5e-4 && Math.abs(tightOf(x) - tightOf(y)) < 5e-4
     && p.front === q.front && p.back === q.back && p.left === q.left && p.right === q.right;
 }
 
@@ -108,7 +116,7 @@ export function readSkirtRecord(v: unknown): SkirtRecord | null {
   if (r.version !== SKIRT_RECORD_VERSION || typeof r.settings !== 'object' || r.settings === null) return null;
   const q = r.settings as Record<string, unknown>, num = (x: unknown): number => (typeof x === 'number' ? x : NaN), k = (typeof q.anchors === 'object' && q.anchors !== null ? q.anchors : {}) as Record<string, unknown>;
   return { version: SKIRT_RECORD_VERSION, settings: clampSkirt({
-    top: q.top === 'under' ? 'under' : 'over', tucked: q.tucked !== false, length: num(q.length), flare: num(q.flare), fit: num(q.fit),
+    top: q.top === 'under' ? 'under' : 'over', tucked: q.tucked !== false, length: num(q.length), flare: num(q.flare), fit: num(q.fit), tight: num(q.tight),
     anchors: { front: k.front !== false, back: k.back !== false, left: k.left !== false, right: k.right !== false },
   }) };
 }

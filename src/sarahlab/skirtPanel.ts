@@ -7,6 +7,9 @@
  *   FIT        his red lines: 0% on her all the way to its hem, 100% straight from her hips, and between them that
  *              share of the way from her to the cloth (`skirtDraft.SKIRT_FIT`)
  *   FLARE      how far it opens from where it is let go: 0% falls straight, 100% a full skirt
+ *   TIGHTNESS  its waist cord (2026-12-03, his: "you can adjust how tight or loose to set it, but the default is just
+ *              enough to stop it from falling"; `skirt/waistCord.ts`): 50% just holds, looser sits lower on her hips,
+ *              tighter higher toward her waist -- no cut: the cord's length changes as a finger drags
  *   HELD AT    her two hips, each on or off (2026-12-03, his: "try only the side hip points… and not front and back":
  *              a skirt's top is latched there, `skirtDraft.SKIRT_LATCH`; both off, it falls)
  *   SKIRT DEFAULTS   the outfit's own skirt again
@@ -24,6 +27,7 @@
  * 30 px tall. Colours are the room's `--sl-*` tokens. Plain DOM: it reads the skirt's constants, never the room.
  */
 import { SKIRT_CUT, anchorsOf, clampSkirt, fitOf, type SkirtAnchors, type SkirtSettings } from './skirt/skirtDraft';
+import { SKIRT_CORD, tightOf } from './skirt/waistCord';
 
 /** Her own heights, metres from the floor as she stands at rest: her hip, knee and ankle joints. */
 export interface SkirtMeasures { readonly hip: number; readonly knee: number; readonly ankle: number }
@@ -41,7 +45,7 @@ export interface SkirtPanelHooks {
 }
 
 /** `data-field` of each slider's line (its input follows it), for a probe. */
-export const SKIRT_PANEL_FIELD = Object.freeze({ length: 'sarahlab-skirt-length', fit: 'sarahlab-skirt-fit', flare: 'sarahlab-skirt-flare' });
+export const SKIRT_PANEL_FIELD = Object.freeze({ length: 'sarahlab-skirt-length', fit: 'sarahlab-skirt-fit', flare: 'sarahlab-skirt-flare', tight: 'sarahlab-skirt-tight' });
 /** `data-action` of each button: `${lengthStop}<id>`, `${fitStop}<id>`, `${anchor}<front|back|left|right>`. */
 export const SKIRT_PANEL_ACTION = Object.freeze({ lengthStop: 'sarahlab:skirt:length:', fitStop: 'sarahlab:skirt:fit:', anchor: 'sarahlab:skirt:anchor:', defaults: 'sarahlab:skirt:defaults' });
 /** The panel's `data-role`. */
@@ -98,6 +102,11 @@ export function fitLine(fit: number, dragging = false): string {
   return `FIT · ${p}% · ${p < 50 ? 'close to her' : p > 50 ? 'loose' : 'half-way'}${tail}`;
 }
 /** FLARE at `flare` (0..1). */
+/** TIGHTNESS at `tight` (0..1): the cord's own length against the ring as cut. */
+export function tightLine(tight: number): string {
+  const p = Math.round(tight * 100), d = Math.round(SKIRT_CORD.tight * 100), longer = Math.round(SKIRT_CORD.slack * (1 - 2 * tight) * 1000) / 10;
+  return `TIGHTNESS · ${p}% · ${p === d ? 'just holds' : p < d ? `looser, ${longer}% longer · sits lower` : `tighter, ${-longer}% shorter · sits higher`}`;
+}
 export function flareLine(flare: number, dragging = false): string {
   const p = percent(flare);
   return `FLARE · ${p <= 0 ? 'none · falls straight' : p >= 100 ? '100% · a full skirt' : `${p}%`}${dragging ? LET_GO_TO_CUT : ''}`;
@@ -117,8 +126,9 @@ const SLIDERS: Readonly<Record<SliderKey, SliderSpec>> = Object.freeze({
   length: { name: 'Skirt length', get: (s) => s.length, set: (s, x) => ({ ...s, length: x }), line: (x, _s, m, d) => lengthLine(x, m, d), presets: { stops: SKIRT_LENGTH_STOPS, action: SKIRT_PANEL_ACTION.lengthStop } },
   fit: { name: 'Skirt fit', get: (s) => fitOf(s), set: (s, x) => ({ ...s, fit: x }), line: (x, _s, _m, d) => fitLine(x, d), presets: { stops: SKIRT_FIT_STOPS, action: SKIRT_PANEL_ACTION.fitStop } },
   flare: { name: 'Skirt flare', get: (s) => s.flare, set: (s, x) => ({ ...s, flare: x }), line: (x, _s, _m, d) => flareLine(x, d) },
+  tight: { name: 'Waist cord tightness', get: (s) => tightOf(s), set: (s, x) => ({ ...s, tight: x }), line: (x) => tightLine(x) },
 });
-const ORDER: readonly SliderKey[] = ['length', 'fit', 'flare'];
+const ORDER: readonly SliderKey[] = ['length', 'fit', 'flare', 'tight'];
 
 // ------------------------------------------------------------------------------------------------ the look
 // (the new tee's panel's, `garmentPanel.ts`: the room's own controls in the theme's tokens, held to a narrow column)
