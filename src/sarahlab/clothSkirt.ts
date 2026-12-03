@@ -86,8 +86,8 @@ export const SHEET_FLOOR = Object.freeze({ deep: 0.06, behind: 0.5 });
  */
 export const SKIRT_BACK = Object.freeze({ full: 0.04, none: 0.14, back: Object.freeze([50, 90] as const) });
 /** Each of a draft's points' share of the ring's carry behind her (`SKIRT_BACK`): 0 for the ring itself and all but her back's top. */
-export function backShares(d: { readonly count: number; readonly columns: number; readonly ringY: ArrayLike<number>; readonly hug: ArrayLike<number> | null }): Float32Array {
-  const out = new Float32Array(d.count), H = d.hug, cols = d.columns, B = SKIRT_BACK, ease = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+export function backShares(d: { readonly count: number; readonly columns: number; readonly ringY: ArrayLike<number>; readonly hug: ArrayLike<number> | null }, B: { readonly full: number; readonly none: number; readonly back: readonly [number, number] } = SKIRT_BACK): Float32Array {
+  const out = new Float32Array(d.count), H = d.hug, cols = d.columns, ease = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
   if (!H) return out;
   for (let c = 0; c < cols; c++) {
     // (its way round her from her back's middle: column 0 is her front)
@@ -376,6 +376,17 @@ export class ClothSkirt {
    * share a point, worked out once (`backShare`). GAME TUNING.
    */
   private backShare: Float32Array | null = null;
+  /** (a probe's) its back's reach (`SKIRT_BACK`'s numbers), or none of it (`off`): what it is now. */
+  backTune(tune?: { readonly full?: number; readonly none?: number; readonly back?: readonly [number, number]; readonly off?: boolean }): { full: number; none: number; back: readonly [number, number]; off: boolean } {
+    const was = this.backNow;
+    if (tune) {
+      this.backNow = { full: tune.full ?? was.full, none: tune.none ?? was.none, back: tune.back ?? was.back, off: tune.off ?? was.off };
+      const d = this.draft;
+      this.backShare = d.hug && d.latched && !this.backNow.off ? backShares(d, this.backNow) : null;
+    }
+    return { ...this.backNow };
+  }
+  private backNow: { full: number; none: number; back: readonly [number, number]; off: boolean } = { full: SKIRT_BACK.full, none: SKIRT_BACK.none, back: SKIRT_BACK.back, off: false };
   private restScaleWorld = 0;
   private primed = false;
   private warm = 0;

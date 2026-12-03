@@ -14626,6 +14626,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return { latched: skirtRoom.draft.latched, wave: w ? { meanCm: cm(w.mean), mostCm: cm(w.most), heightSpreadCm: cm(w.heightSpread) } : null, sideBendCm: b ? { front: cm(b.front), back: cm(b.back) } : null, ringYcm: Array.from(skirtRoom.draft.ringY, (v) => +(v * 100).toFixed(1)) }; },
         teeOverSkirt: (on?: boolean) => { if (on !== undefined) { teeRidesSkirt = on; if (!on) { teeRaised = 0; } else skirtRoom?.hide(null); } return teeRidesSkirt; },
         skirtRestart: () => { skirtRoom?.restart(); return !!skirtRoom; },
+        // (its back hanging from its ring, `SKIRT_BACK`: its numbers, or off)
+        skirtBack: (tune?: { full?: number; none?: number; back?: [number, number]; off?: boolean }) => skirtRoom ? skirtRoom.backTune(tune) : null,
         // (a probe's) the sheet's points as it is drawn now (`ClothSkirt.shown`), metres in the room's frame as `bodyPoints('posed')`
         // is, base64 Float32 triples: row by row from its ring, `columns` a row
         // (a probe's) her skin as the skirt's own walk poses it this frame (her soft body's moves among them), metres, base64 Float32
