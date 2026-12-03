@@ -19,6 +19,7 @@ import { aheadFiles, deviceLine, deviceNote, startOnDevice } from './pwa/onDevic
 import { BUILD_INFO } from './ui/buildInfo';
 import type { SkinDevice } from './sarahlab/skinChoice';
 import { graphicsInForce, readGraphics, storeGraphics, type GraphicsSettings } from './sarahlab/graphicsSettings';
+import { FrameTimes } from './sarahlab/perfCheck';
 
 const MAX_STEP = 1 / 20;
 
@@ -81,7 +82,12 @@ async function start(): Promise<void> {
   if (PREVIEW) document.title = `WORK PREVIEW · ${document.title}`;
   // THE BAKE ROOM (`?bakeroom`, sarahlab/bakeRoom.ts; Joshua, 2026-12-02): the room's checks run on this device, its
   // pictures pinned with notes and handed back as a zip
-  if (asked.has('bakeroom')) void import('./sarahlab/bakeRoom').then((m) => m.mountBakeRoom({ host: document.body, build: BUILD_INFO, preview: PREVIEW }));
+  // (its PERFORMANCE check reads each frame's time off the loop below, and turns the screen's sharpness for a try)
+  const timing = asked.has('bakeroom') ? new FrameTimes() : null;
+  if (asked.has('bakeroom')) void import('./sarahlab/bakeRoom').then((m) => m.mountBakeRoom({
+    host: document.body, build: BUILD_INFO, preview: PREVIEW, frames: timing,
+    sharpness: { get: () => renderer.gl.getPixelRatio(), set: (ratio: number) => renderer.gl.setPixelRatio(ratio) },
+  }));
   const fit = () => { const { width, height } = renderer.size(); scene.resize(width, height); };
   renderer.onResize(fit);
   fit();
@@ -93,8 +99,16 @@ async function start(): Promise<void> {
     const simDt = document.hidden ? 0 : Math.min(MAX_STEP, rawDt);
     elapsed += simDt;
     const info: FrameInfo = { rawDt, simDt, elapsed };
+    const t0 = timing ? performance.now() : 0;
     scene.update(info);
+    const t1 = timing ? performance.now() : 0;
     renderer.render(scene.three, scene.camera);
+    if (timing) {
+      // (the PERFORMANCE check's stress: the room drawn again, so a try's saving shows on a phone at its screen's top speed)
+      for (let k = 0; k < timing.extraDraws; k++) renderer.render(scene.three, scene.camera);
+      const drawn = renderer.gl.info.render;
+      timing.push(rawDt * 1000, t1 - t0, performance.now() - t1, drawn.triangles, drawn.calls);
+    }
     scene.renderOverlays?.();
     requestAnimationFrame(frame);
   };

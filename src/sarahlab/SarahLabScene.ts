@@ -34,6 +34,7 @@ import { SkinPainter, standingSourceOf, tilePattern, type SkinImage, type SkinPa
 import { ACTIVITY, ACTIVITIES, HEART_KEYS, HEART_RANGE, LUNG_KEYS, LUNG_RANGE, breathDepth, breathFlare, chestShare, diaphragmRise, heartDefault, lungsDefault, readHeart, readLungs, restingVitals, sameHeart, sameLungs, stepVitals, vitalsFor, type Activity, type Heart, type Lungs, type VitalsNow } from '../actor/vitals';
 import { BREATH_SLICES, BREATH_SPAN, breathAt, breathVolumes, layBreathTable, type BreathMarks } from './breathSkin';
 import { MOTION_SHAPES, LEVEL_LINE_OFFERED, lineModeLine, lineModeNote, nextLineMode, standingShape, type LineMode } from './levelLine';
+import { lighterTriangles, pointsOf } from './lighterSkin';
 import { ensureRest, ensureSkinFabric, fabricFieldState, setFabricFieldLevels, fabricLookKey, setFabricLowGusset } from './fabricMaterial';
 import { GUSSET, gussetUniform } from './bottomCut';
 import { BodyCrease, CREASE_SETTLE_MS, unitBefore } from './bodyCrease';
@@ -12002,6 +12003,81 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     if (f) f.textContent = birthOpenLine(birthOpenPct, vulva?.heldTo ?? null, legsShown, inBirth);
     if (birthOpenInput) { birthOpenInput.disabled = inBirth; birthOpenInput.style.opacity = inBirth ? '.4' : '1'; }
   }
+  // ---- THE PERFORMANCE CHECK'S SWITCHES (the bake room's PERFORMANCE, perfCheck.ts) ----------------------------------
+  // Each changes how she is drawn for the few seconds the check measures it, and is put back after; none is a setting.
+  /** The shapes a lock-in keeps live (GDM `shapedBody.ts`: her motion's, which move every frame, `applyMotion`). */
+  const PERF_LIVE_SHAPES: ReadonlySet<string> = new Set([...MOTION_SHAPES, BELLY_MOTION.tilt, BELLY_MOTION.bob, BELLY_MOTION.sway, BREAST_TARGETS.bob, SEAT_TARGET, SEAT_V2_TARGET]);
+  /**
+   * HER SHAPES HELD OFF, AS A LOCK-IN WOULD HOLD THEM: every shape of hers but her motion's at nothing, each frame, after
+   * the room has laid them. three's shader fetches no shape whose weight is nothing, so the graphics chip does what it
+   * would with her shapes baked into her points -- and she looks wrong while it is on (her body file's own shape): the
+   * weights she had are kept and put back exactly.
+   */
+  let perfShapesKept: Map<THREE.Mesh, { readonly was: number[]; readonly off: readonly number[] }> | null = null;
+  function perfHoldShapes(): void {
+    if (!perfShapesKept) return;
+    for (const [mesh, { off }] of perfShapesKept) { const inf = mesh.morphTargetInfluences; if (inf) for (const k of off) inf[k] = 0; }
+  }
+  function perfShapes(off: boolean): { held: number; shapes: number } {
+    if (off && !perfShapesKept) {
+      perfShapesKept = new Map();
+      for (const mesh of new Set<THREE.Mesh>([...skinned, ...hairMeshes])) {
+        const dict = mesh.morphTargetDictionary, inf = mesh.morphTargetInfluences;
+        if (!dict || !inf) continue;
+        perfShapesKept.set(mesh, { was: [...inf], off: Object.entries(dict).filter(([name]) => !PERF_LIVE_SHAPES.has(name)).map(([, k]) => k) });
+      }
+      perfHoldShapes();
+    } else if (!off && perfShapesKept) {
+      for (const [mesh, { was, off: ks }] of perfShapesKept) { const inf = mesh.morphTargetInfluences; if (inf) for (const k of ks) inf[k] = was[k] ?? 0; }
+      perfShapesKept = null;
+    }
+    let held = 0, shapes = 0;
+    for (const v of perfShapesKept?.values() ?? []) { held += v.off.length; shapes += v.was.length; }
+    return { held, shapes };
+  }
+  /**
+   * HER TRIANGLES AT A LOWER DETAIL (lighterSkin.ts): her skin drawn by a lighter list over the same points, in place of
+   * the one she is drawn by (which is kept and put back). What reads her triangles reads `allIndices` (the room's own way
+   * when what she wears hides some of them), which is set to the list she had if nothing had set it yet.
+   */
+  let perfDetailLaid: { readonly was: THREE.BufferAttribute; readonly lighter: THREE.BufferAttribute } | null = null;
+  async function perfDetail(percent: number | null): Promise<{ triangles: number; of: number; ms: number } | null> {
+    const b = bodyOf(), g = b?.mesh.geometry;
+    if (!b || !g?.index) return null;
+    if (perfDetailLaid && g.index === perfDetailLaid.lighter) g.setIndex(perfDetailLaid.was);
+    const was = perfDetailLaid?.was ?? g.index;
+    perfDetailLaid = null;
+    if (percent === null || !(percent < 100)) return { triangles: g.index.count / 3, of: g.index.count / 3, ms: 0 };
+    b.mesh.userData.allIndices ??= (was.array as Uint32Array | Uint16Array).slice();
+    const t0 = performance.now(), lighter = await lighterTriangles(was.array as ArrayLike<number>, pointsOf(g.getAttribute('position')), percent), ms = Math.round(performance.now() - t0);
+    // (her skin's list changed meanwhile -- an outfit put on -- and that one is hers now)
+    if (g.index !== was) return null;
+    const attr = new THREE.BufferAttribute(lighter, 1);
+    g.setIndex(attr);
+    perfDetailLaid = { was, lighter: attr };
+    return { triangles: lighter.length / 3, of: was.count / 3, ms };
+  }
+  /** Her hair, or all of her, not drawn (her hair as HAIR · ON has it when shown again). */
+  function perfHide(what: { readonly hair?: boolean; readonly her?: boolean }): { hair: boolean; her: boolean } {
+    if (what.hair !== undefined) for (const m of hairMeshes) m.visible = what.hair ? false : hairOn;
+    if (what.her !== undefined && model) model.visible = !what.her;
+    return { hair: hairMeshes.some((m) => m.visible), her: !!model?.visible };
+  }
+  /** What she is drawn with now: the check's first reading, and the report's. */
+  function perfInfo(): Record<string, unknown> {
+    const b = bodyOf(), g = b?.mesh.geometry, dict = b?.mesh.morphTargetDictionary ?? {}, inf = b?.mesh.morphTargetInfluences ?? [];
+    const names = Object.keys(dict), on = names.filter((n) => inf[dict[n]]);
+    const gl = ctx.renderer.gl, triOf = (m: THREE.Mesh) => (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3;
+    return {
+      model: SARAH_LAB_MODELS[modelIndex].id, skin: lightBodyOn ? 'light' : 'full', outfit: OUTFITS[outfit]?.name ?? null, pose, belly: bump,
+      points: g?.getAttribute('position').count ?? 0, triangles: g?.index ? g.index.count / 3 : 0, allTriangles: ((b?.mesh.userData.allIndices as ArrayLike<number> | undefined)?.length ?? g?.index?.count ?? 0) / 3,
+      shapes: names.length, shapesOn: on.length, shapesLiveOn: on.filter((n) => PERF_LIVE_SHAPES.has(n)).length,
+      hair: { shown: hairMeshes.some((m) => m.visible), triangles: hairMeshes.reduce((s, m) => s + triOf(m), 0) },
+      pixelRatio: gl.getPixelRatio(), canvas: [gl.domElement.width, gl.domElement.height],
+      programs: gl.info.programs?.length ?? 0, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries,
+    };
+  }
+
   function advance(dt: number): void {
       seconds += dt;
       if (pose === 'walk') walked += WALK_SPEED * dt;
@@ -14727,6 +14803,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return shootDataUrl(ctx.renderer.gl, three, camera, { ...(width && height ? { width, height } : width ? { width } : {}), quality, ...(inStage ? { region: stageShare } : {}) });
         },
         stageShare: () => ({ ...stageShare }),
+        // THE PERFORMANCE CHECK's switches (bakeRoom.ts, perfCheck.ts): each put back by the check after it is measured
+        perfInfo: () => perfInfo(),
+        perfShapes: (off: boolean) => perfShapes(off),
+        perfDetail: (percent: number | null) => perfDetail(percent),
+        perfHide: (what: { hair?: boolean; her?: boolean } = {}) => perfHide(what),
         // a style's picture as the bake takes it (`bakeStylePictures`): what she wears now, framed as that kind of piece
         partPicture: (kind: PieceKind) => partPicture(kind),
         // every mesh drawn now (name, material, vertices): to tell what is what on screen
@@ -14783,6 +14864,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       placeCamera();
       frameMs += (frame.rawDt * 1000 - frameMs) / 20;
       advance(dt);
+      // (the PERFORMANCE check's lock-in try: her shapes held off after the room has laid them this frame)
+      perfHoldShapes();
       if (gameFilesLive && gameFilesFollow && dt > 0) { gameFilesFollow(); if (gameSwing.length) swingOnce(Math.min(dt, 1 / 20)); }
       stepGameSkin();
       followModelledWeights();

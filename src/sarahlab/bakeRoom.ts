@@ -8,6 +8,13 @@
  * (CLAUDE.md "Verification"), on his phone or laptop a fraction of one. So the same checks the lead runs through the
  * probe's hooks (`__sarahLabCloth`, which the room hands this page too) are run here, on his device, by a button each:
  *
+ *   PERFORMANCE    how fast the room draws her on his device, standing and walking, and what each of the ways to draw
+ *                  her lighter would buy there (perfCheck.ts: the screen at 1x, her shapes locked in, DETAIL at 50 and
+ *                  25%, her hair off, her hidden), each switched on for a few seconds and put back
+ *
+ * and, PARKED with the 9K and 20K game skins (Joshua, 2026-12-02: "I rather just one… Still sharing as it did work… but
+ * will hold off"):
+ *
  *   GAME FILES     the game skin worn, EXPORT DRESSED, every file read back against the room, the files drawn beside her
  *   WALK + SWING   her walk, the files following her live with their cloth swinging as a game's spring bones swing it
  *   POSES          each pose clip in the body's file played as a game plays it, against her in the same pose
@@ -23,6 +30,7 @@
 import type { BuildInfo } from '../ui/buildInfo';
 import { clock, dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
 import { parseGlb } from './gameSkin/dressedFile';
+import { gainOf, perfVerdict, readFrames, screenCap, type FrameTimes, type PerfReading, type PerfTry } from './perfCheck';
 
 type Hook = (...args: unknown[]) => unknown;
 type GameSize = '8k' | '20k';
@@ -49,7 +57,21 @@ const VIEWS = Object.freeze({
 /** The room's own poses, by the button that puts each on (the rest of the clips are the library's). */
 const ROOM_POSES = new Set(['stand', 'tpose', 'sit', 'apart', 'squat', 'recline']);
 
-export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; preview: boolean }): void {
+/** A try of the PERFORMANCE check: offered here (true) or why not, switched on (what it said) and off again. */
+interface PerfSwitch {
+  readonly id: string;
+  readonly label: string;
+  offered(info: Record<string, unknown>): true | string;
+  on(): Promise<string | undefined>;
+  off(): Promise<void>;
+}
+
+export function mountBakeRoom(opts: {
+  host: HTMLElement; build: BuildInfo; preview: boolean;
+  /** The page's frame times (main.ts), and the screen's sharpness: what the PERFORMANCE check reads and turns. */
+  frames?: FrameTimes | null;
+  sharpness?: { get(): number; set(ratio: number): void };
+}): void {
   const started = new Date().toISOString();
   const errors: string[] = [];
   const noteError = (s: string) => { if (errors.length < 60) errors.push(`${new Date().toISOString()} ${s}`.slice(0, 600)); };
@@ -77,6 +99,8 @@ export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; previ
   let stopAsked = false;
   let overall = '';
   let withFiles = false;
+  /** The last PERFORMANCE check's verdict and tries, as shown in the panel. */
+  let perfShown: { verdict: string[]; tries: PerfTry[] } | null = null;
 
   // ---- the panel -----------------------------------------------------------------------------------------------
   const css = document.createElement('style');
@@ -137,6 +161,7 @@ export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; previ
   const status = el('div', { className: 'bake-status', dataset: { field: 'bake-status' } }, 'Waiting for the room…');
   const say = (s: string) => { status.textContent = s; };
   const checkBox = el('div');
+  const perfBox = el('div', { dataset: { field: 'bake-performance' } });
   const liveBox = el('div', { className: 'bake-row' });
   const shotBox = el('div');
   const saveBox = el('div');
@@ -153,7 +178,7 @@ export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; previ
       .finally(() => setTimeout(() => { snapFloat.textContent = '📷 SNAPSHOT'; snapFloat.disabled = running !== null; }, 1200));
   });
   panel.append(header, status,
-    el('h3', { textContent: 'CHECKS' }), checkBox,
+    el('h3', { textContent: 'CHECKS' }), checkBox, perfBox,
     el('h3', { textContent: 'VIEW' }), liveBox,
     el('h3', { textContent: 'PICTURES · tap one to pin a note' }), shotBox,
     el('h3', { textContent: 'REPORT' }), saveBox);
@@ -311,12 +336,112 @@ export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; previ
     }
   });
 
+  // ---- PERFORMANCE (perfCheck.ts) --------------------------------------------------------------------------------
+  /** Waits, hearing STOP every quarter second. */
+  async function settle(ms: number): Promise<void> { const t0 = performance.now(); while (performance.now() - t0 < ms) { checkpoint(); await wait(250); } }
+  /** The page's frames over `ms`, read. */
+  async function framesFor(ms: number): Promise<PerfReading> {
+    const f = opts.frames;
+    if (!f) throw new Error('this page keeps no frame times');
+    const mark = f.count;
+    await settle(ms);
+    return readFrames(f.since(mark));
+  }
+  const ratio = opts.sharpness?.get() ?? 1;
+  const switches: readonly PerfSwitch[] = [
+    { id: 'sharp', label: 'Screen at 1×',
+      offered: () => (!opts.sharpness ? 'this page cannot turn it' : ratio <= 1.05 ? 'the screen is drawn at 1× already' : true),
+      on: async () => { opts.sharpness!.set(1); return `from ${+ratio.toFixed(2)}×`; },
+      off: async () => { opts.sharpness?.set(ratio); } },
+    { id: 'shapes', label: 'Shapes locked in',
+      offered: (i) => (Number(i.shapesOn) > Number(i.shapesLiveOn) ? true : 'no shape of hers is on'),
+      on: async () => { const h = await call<{ held: number; shapes: number }>('perfShapes', true); return `${h.held} of ${h.shapes} shapes held off (she looks odd while it is on)`; },
+      off: async () => { await call('perfShapes', false); } },
+    ...[50, 25].map((pct): PerfSwitch => ({ id: `detail${pct}`, label: `Detail ${pct}%`,
+      offered: () => true,
+      on: async () => { const d = await call<{ triangles: number; of: number; ms: number } | null>('perfDetail', pct); if (!d) throw new Error('her triangles could not be lightened'); return `${d.triangles.toLocaleString('en-US')} of ${d.of.toLocaleString('en-US')} triangles, made in ${d.ms} ms`; },
+      off: async () => { await call('perfDetail', null); } })),
+    { id: 'hair', label: 'Hair off',
+      offered: (i) => ((i.hair as { shown?: boolean } | undefined)?.shown ? true : 'her hair is off already'),
+      on: async () => { await call('perfHide', { hair: true }); return undefined; },
+      off: async () => { await call('perfHide', { hair: false }); } },
+    { id: 'her', label: 'Her hidden',
+      offered: () => true,
+      on: async () => { await call('perfHide', { her: true }); return 'the room without her'; },
+      off: async () => { await call('perfHide', { her: false }); } },
+  ];
+
+  const perfCheck = () => runCheck('Performance', async (r) => {
+    const f = opts.frames;
+    if (!f) throw new Error('this page keeps no frame times');
+    const info = await call<Record<string, unknown>>('perfInfo');
+    r.readings.setup = info;
+    await snap('Performance · her as measured');
+    const tries: PerfTry[] = [], read: Record<string, PerfReading> = {};
+    r.readings.read = read;
+    let draws = 1;
+    try {
+      await r.step('standing still', async () => { press('sarahlab:stand'); await settle(2500); });
+      const standing = await r.step('standing, 5 s', () => framesFor(5000));
+      await r.step('her walk', async () => { press('sarahlab:walk'); await settle(2500); });
+      const walking = await r.step('walking, 5 s', () => framesFor(5000));
+      read.standing = standing; read.walking = walking;
+      const cap = screenCap([standing, walking]);
+      // at the screen's top speed no saving shows: the room drawn 4 times a frame, then 8
+      let base = walking;
+      for (const n of [4, 8]) {
+        if (cap === null || base.fps < 0.9 * cap) break;
+        draws = n; f.extraDraws = n - 1;
+        await settle(1500);
+        base = await r.step(`walking, the room drawn ${n} times a frame, 4 s`, () => framesFor(4000));
+      }
+      read.base = base;
+      for (const sw of switches) {
+        const offered = sw.offered(info);
+        if (offered !== true) { tries.push({ id: sw.id, label: sw.label, gain: null, note: offered }); continue; }
+        let note: string | undefined, tried: PerfReading;
+        try {
+          note = await r.step(`${sw.label}: on`, () => sw.on());
+          await settle(1500);
+          tried = await r.step(`${sw.label}, 4 s`, () => framesFor(4000));
+        } finally { await sw.off(); }
+        read[sw.id] = tried;
+        await settle(1500);
+        const after = await r.step(`walking as she was, 4 s`, () => framesFor(4000));
+        tries.push({ id: sw.id, label: sw.label, gain: gainOf(tried, base, after), ...(note ? { note } : {}) });
+        base = after;
+        perfShown = { verdict: ['…'], tries: [...tries] }; renderPerf();
+      }
+      const summary = { cap, standing, walking, drawsAFrame: draws, tries };
+      r.readings.performance = summary;
+      perfShown = { verdict: perfVerdict(summary), tries };
+      r.readings.verdict = perfShown.verdict;
+    } finally {
+      f.extraDraws = 0;
+      for (const sw of switches) { try { await sw.off(); } catch (e) { noteError(`${sw.label} off: ${String(e)}`); } }
+      press('sarahlab:stand');
+      renderPerf();
+    }
+  });
+
+  function renderPerf(): void {
+    if (!perfShown) { perfBox.replaceChildren(); return; }
+    const rows = perfShown.tries.map((t) => el('div', { className: 'bake-small' },
+      `${t.label}: ${t.gain ? `${t.gain.fps} fps (${t.gain.gainPct >= 0 ? '+' : ''}${t.gain.gainPct}%, against ${t.gain.baseFps})` : 'not run'}${t.note ? ` · ${t.note}` : ''}`));
+    perfBox.replaceChildren(el('div', { className: 'bake-status' }, perfShown.verdict.join('\n')), ...rows);
+  }
+
   function framesPerSecond(ms: number): Promise<number> {
     return new Promise((done) => { let n = 0; const t0 = performance.now(); const tick = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(tick); else done(+(n / ((performance.now() - t0) / 1000)).toFixed(1)); }; requestAnimationFrame(tick); });
   }
 
   function renderChecks(): void {
     const busy = running !== null;
+    const perfRow = el('div', { className: 'bake-row' },
+      button('PERFORMANCE', 'performance', () => void perfCheck()),
+      button('STOP', 'stop', () => { stopAsked = true; say('stopping after this step…'); }));
+    for (const b of perfRow.querySelectorAll('button')) b.disabled = b.dataset.action === 'bake:stop' ? !busy : busy || !hooks() || !opts.frames;
+    const parked = el('div', { className: 'bake-small', textContent: 'PARKED · the 9K and 20K game skins' });
     const sizes = el('div', { className: 'bake-row' },
       el('span', { className: 'bake-small', textContent: 'GAME SKIN' }),
       button('9K', 'size-9k', () => { size = '8k'; renderChecks(); }, size === '8k'),
@@ -325,13 +450,11 @@ export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; previ
       button('GAME FILES', 'game-files', () => void gameFiles()),
       button('WALK + SWING', 'walk-swing', () => void walkSwing()),
       button('POSES', 'poses', () => void poses()),
-      button('OPENING (bare)', 'opening', () => void opening()),
-      button('STOP', 'stop', () => { stopAsked = true; say('stopping after this step…'); }));
-    for (const b of row.querySelectorAll('button')) if (b.dataset.action !== 'bake:stop') b.disabled = busy || !hooks();
-    (row.querySelector('[data-action="bake:stop"]') as HTMLButtonElement).disabled = !busy;
+      button('OPENING (bare)', 'opening', () => void opening()));
+    for (const b of row.querySelectorAll('button')) b.disabled = busy || !hooks();
     for (const b of sizes.querySelectorAll('button')) b.disabled = busy;
-    const done = el('div', { className: 'bake-small', textContent: checks.length ? checks.map((c) => `${c.name}: ${c.error ? 'went wrong' : c.stopped ? 'stopped' : 'done'}, ${(c.ms / 1000).toFixed(1)} s`).join(' · ') : 'Set her up as you like in the room first (outfit, belly, body), then run a check.' });
-    checkBox.replaceChildren(sizes, row, done);
+    const done = el('div', { className: 'bake-small', textContent: checks.length ? checks.map((c) => `${c.name}: ${c.error ? 'went wrong' : c.stopped ? 'stopped' : 'done'}, ${(c.ms / 1000).toFixed(1)} s`).join(' · ') : 'Set her up as you like in the room first (outfit, belly, body, the view), then run a check.' });
+    checkBox.replaceChildren(perfRow, done, parked, sizes, row);
   }
 
   function renderLive(): void {
@@ -430,7 +553,7 @@ export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; previ
   const ready = setInterval(() => {
     if (!hooks() || !statusLine()?.dataset.model) return;
     clearInterval(ready);
-    say('Ready. Set her up in the room, then run a check (GAME FILES first).');
+    say('Ready. Set her up in the room, then run PERFORMANCE (about 2 minutes: keep the phone still and the screen on).');
     renderChecks(); renderLive();
   }, 500);
 }

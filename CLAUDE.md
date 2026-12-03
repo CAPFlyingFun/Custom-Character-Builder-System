@@ -530,6 +530,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - READ THE FILES WITH THE ROOM'S CLOCK HELD (`hold(true)` before EXPORT, until the pictures are taken): between EXPORT and a
     picture her bones go on moving, and a tee read back after showed her shoulder through it (MEASURED: the tee 1.5 mm off
     where it was drawn at p50, 2.5 at most, with the clock running; 0.00 held, 2026-11-30).
+- **DROPPED FOR ONE MODEL WITH A LIVE DETAIL** (Joshua, 2026-12-02, of his phone's first bake report, the 9K dressed and read
+  back in 49 s: "I am wanting to not have 3 models total… I rather just one, and we already have "Detail" in our games that
+  do basically the same thing without needing to bake each outfit 3 times per model"; to his other games' agents: "Disregard
+  all about the lower models, we already have it working well"). Nothing below is built on; the room is made faster
+  instead ("Running smoother: one model, a live DETAIL", below).
 - **THE 9K AND 20K POSTPONED** (Joshua, 2026-12-02: "Let's stop and postpone the 9K and 20 K models"), part-way through
   finishing four parts of the dressed files ("finishing up the shoes, poses, cloth swing, and opening"). ON `claude-work`,
   NOT ON `main`, NOT YET SHOWN TO HIM:
@@ -3325,6 +3330,51 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   whole as on screen (pictured); GAME FILES' clock 0:06 and 0:12 on the pill, then STOP.
 - After anything changes them: `tests/bakeReport.test.ts`; then the room at `?bakeroom` (`QUERY='?bakeroom'` for
   `scripts/room/room.mjs`): a check run by its button, a picture pinned, SAVE REPORT unzipped.
+
+## Running smoother: one model, a live DETAIL
+
+- **THE ROOM IS MADE FASTER ON ONE MODEL, AS HIS GAMES DRAW IT** (Joshua, 2026-12-02: "maybe you can looks at GDM and
+  Anthill Airways to see what they did, and apply the same in room to run smoother but keeping max detail when close"; of
+  the order put to him -- a check on his phone first, then her shapes locked in, then DETAIL with AUTO -- "Yeah, looks
+  good!"). Three steps:
+  1. THE PERFORMANCE CHECK (done, below): what slows the room on his phone, before anything is built.
+  2. LOCK-IN (NOT BEGUN): her shapes summed into her points once she has rested (GDM `heroine/fast/shapedBody.ts`), her
+     motion's shapes, her breath and her springs live.
+  3. DETAIL (NOT BEGUN): lighter triangle lists over her same points (GDM `detailWorker.ts`, `detailLevels.ts`,
+     `otherDetail.ts`, `autoDetail.ts`, `fastHeroine.ts`; GDM's CLAUDE.md "STAY SHARP", "iPHONE AUDIT", "MEMORY"), with
+     AUTO by her height on screen and the frame rate. WHAT GDM LEARNED, his summary of 2026-12-02: (1) the lightening in a
+     web worker (meshoptimizer's `simplifyWithAttributes`), never on the main thread; (2) her head and face, bust, belly
+     and navel, hands and arms LOCKED at 100% while the rest is lightened (at 1% her face and belly looked bad, her fingers
+     round a bar wrong, an arm "flat like a pancake"); (3) a part can have its own percent, lightened in passes -- the
+     band of her shoulders and neck at 60% near and 30% far (under 30% the top of each shoulder folds into a slab with a
+     hard corner); (4) two sets of levels, the sharp one within 12 m of the camera and the plain one past 12.5 (the gap
+     stops flicker); (5) MEMORY, what closed the page on his iPhone: no level may carry her shapes (a lighter LIST over
+     her same points carries none), a level made only when wanted, the last 3 and 100% kept, a level she has left let go;
+     (6) AUTO follows the frame rate, a second character a level at a time by distance, never a snap.
+- **THE PERFORMANCE CHECK** (the bake room's PERFORMANCE; `perfCheck.ts`, pure; the room's `perfInfo`, `perfShapes`,
+  `perfDetail`, `perfHide`; `lighterSkin.ts`). The page's loop (main.ts, only with `?bakeroom`) keeps each frame's time
+  (`FrameTimes`): the whole frame, the room's JavaScript (`scene.update`), the handing of it to the graphics (`render`'s CPU
+  side) and what three drew. The check takes her as he has set her up and his view, takes a picture, then reads 5 s
+  standing and 5 s walking; at the screen's top speed (`screenCap`: the nearest screen rate to its fastest frames; none
+  read from under 20 frames) the room is drawn 4 times a frame, then 8 (`extraDraws`), so a saving can show. Then each try
+  is switched on for 4 s between two readings of her as she was (`gainOf`: against their mean, a phone warming is not a
+  try's doing), and put back:
+  - SCREEN AT 1× (`setPixelRatio`, by the page's hook);
+  - SHAPES LOCKED IN: every shape of hers but her motion's (`PERF_LIVE_SHAPES`) at nothing each frame after the room lays
+    them -- three's shader fetches no shape at nothing, so the graphics chip does as with them baked; she shows her body
+    file's own shape while it is on (her weights kept and put back exactly);
+  - DETAIL 50% and 25%: her skin drawn by a lighter list over her same points (meshoptimizer's `simplify`, plain, nothing
+    kept sharp: a measurement of the triangles' cost, not a look), her list put back; `allIndices` set first if nothing had;
+  - HAIR OFF; HER HIDDEN (what the rest of the room costs: the most anything done to her could buy).
+  `perfVerdict` says it in a few lines, shown in the panel and kept in the report with every reading.
+  MEASURED in the room 2026-12-02 (software renderer, 900 x 900 at 1x, the room as it opens): it runs through and puts
+  everything back -- her 139,335 triangles, her one shape on (of 20 on her skin; 80 held off over her skin, her clothes and
+  hair), her hair; no error on the page; the check 4:06 there. Her skin at 50% 69,662 triangles, at 25% 34,832 (made in
+  5.3 to 15.9 s on the build machine's main thread); PICTURED at 25% from the room's view: to the eye her as she is. Her
+  skin has 115,710 points. Its frame-rate numbers there mean nothing (a frame is seconds): HIS DEVICE'S REPORT IS THE
+  MEASUREMENT.
+- After anything changes it: `tests/perfCheck.test.ts`, `tests/lighterSkin.test.ts`, `tests/bakeReport.test.ts`; then the
+  room at `?bakeroom`: PERFORMANCE run through, and `perfInfo()` the same after as before.
 
 ## Verification
 
