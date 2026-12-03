@@ -3419,6 +3419,14 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   listeners and nine look-up lists left a room; AFTER, six rooms opened and closed, none kept, no listener or list left,
   the heap after each 30.2, 31.7, 33.0, 33.4, 33.5, 34.0 MB (levelling: the first room's compiled code and the modules'
   own caches) and ArrayBuffers 24.5 MB every time (405 MB with a room open). A phone NOT MEASURED: PocketForge's to say.
+- MEASURED BY GDM 2026-12-03 on 8f9e511 (its own copy of the game, Chrome, built; her hidden live body switched off and on
+  4 times, GDM's own listener safety net OFF): memory with the room closed 257, 261, 261, 262 MB, the page's pointerup /
+  pointercancel listeners back to 0 each time; on v0.9.79 the same way 540 then 854 MB, 1 then 2 listeners left, some
+  300 MB kept a room. An iPhone NOT MEASURED.
+- **A GAME THAT BUNDLES THE ROOM NEEDS `meshoptimizer`** (^1.3.0, the builder's own dependency): the room imports it
+  (`meshoptimizer/simplifier` in `lighterSkin.ts`, the PERFORMANCE check's; `meshoptimizer` for the game files' shoes),
+  and DETAIL will (GDM's `detailWorker.ts` does already). Both are loaded only when used, but a bundler resolves them as it
+  builds: GDM aliased the two names to v1.3.0; added to the game's own package.json does the same.
 - `tests/roomLetsGo.test.ts`: every panel class that listens on the page is disposed in `dispose()`, every look-up list is
   let go, the pose builder takes off what it put on the page, a frame has no accessor.
 
