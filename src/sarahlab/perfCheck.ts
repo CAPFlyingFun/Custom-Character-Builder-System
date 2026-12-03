@@ -7,7 +7,7 @@
  * Before anything is built to make the room faster, his phone says what slows it. The page's frame loop (main.ts) keeps
  * each frame's time here: the whole frame, the room's own JavaScript (`scene.update`) and the handing of the frame to the
  * graphics (`render`, its CPU side; what the graphics chip then takes is the rest of the frame). The check reads them a
- * few seconds at a time -- standing, walking, then with each candidate switched on in turn: the screen at 1x, her shapes
+ * few seconds at a time -- standing, walking, then with each candidate switched on in turn: the screen at 1x (and at 3x: what it costs), her shapes
  * held off as a lock-in would hold them, her triangles at 50% and 25% as DETAIL would draw them, her hair off, and her
  * hidden (what the rest of the room costs) -- each try between two readings of her as she was, so a phone warming up
  * over the check is not read as a try's doing.
@@ -174,6 +174,9 @@ export function perfVerdict(s: PerfSummary): string[] {
   const same = run.filter((t) => t.id !== 'her' && Math.abs(t.gain!.gainPct) < PERF_SAME_PCT);
   out.push(helps.length ? `Helps most: ${helps.map((t) => `${t.label} (+${t.gain!.gainPct}%)`).join(', ')}.` : 'None of the tries bought frames.');
   if (same.length) out.push(`No difference: ${same.map((t) => t.label).join(', ')}.`);
+  // (a try that draws MORE -- the screen at 3x -- says what it would cost)
+  const costs = run.filter((t) => t.id !== 'her' && t.gain!.gainPct <= -PERF_SAME_PCT).sort((a, b) => a.gain!.gainPct - b.gain!.gainPct);
+  if (costs.length) out.push(`Costs frames: ${costs.map((t) => `${t.label} (${t.gain!.gainPct}%)`).join(', ')}.`);
   const her = run.find((t) => t.id === 'her');
   if (her) out.push(`With her hidden the room goes ${her.gain!.gainPct >= 0 ? '+' : ''}${her.gain!.gainPct}%: the most anything done to her alone could buy.`);
   return out;

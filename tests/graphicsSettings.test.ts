@@ -32,6 +32,9 @@ describe('the graphics settings', () => {
     expect(setByHand(mix)).toBe(2);
     expect(graphicsInForce({ mode: 'visuals', skin: null, sharpness: 1, smoothing: null }, pc)).toEqual({ lightSkin: false, sharpness: 1, smoothing: true });
     expect(graphicsInForce({ mode: 'auto', skin: 'light', sharpness: null, smoothing: false }, pc)).toEqual({ lightSkin: true, sharpness: 2, smoothing: false });
+    // up to 3x by hand (2026-12-02), over any mode; no mode picks it
+    expect(graphicsInForce({ mode: 'performance', skin: null, sharpness: 3, smoothing: null }, phone).sharpness).toBe(3);
+    expect(graphicsInForce(withMode('visuals'), phone).sharpness).toBe(2);
     // a mode picked gives the three back to the mode
     expect(setByHand(withMode('visuals'))).toBe(0);
   });
@@ -61,6 +64,8 @@ describe('the graphics settings', () => {
     kept.set(GRAPHICS_KEY, '{not json');
     expect(readGraphics(store)).toEqual(GRAPHICS_DEFAULT);
     expect(sanitizeGraphics({ mode: 'turbo', skin: 3, sharpness: 4, smoothing: 'yes' })).toEqual(GRAPHICS_DEFAULT);
+    // up to 3x, by hand (2026-12-02): kept, and in force over any mode; no mode picks it
+    expect(sanitizeGraphics({ mode: 'auto', sharpness: 3 }).sharpness).toBe(3);
     expect(sanitizeGraphics(null)).toEqual(GRAPHICS_DEFAULT);
     const broken = { getItem: () => { throw new Error('private'); }, setItem: () => { throw new Error('private'); } };
     expect(readGraphics(broken)).toEqual(GRAPHICS_DEFAULT);

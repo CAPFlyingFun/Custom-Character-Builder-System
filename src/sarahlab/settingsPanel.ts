@@ -5,7 +5,7 @@
  * did, the version, which skin is on). Opened by the ⚙ at the stage's top right, where LIGHT / DARK was.
  *
  *   PERFORMANCE   AUTO · MAX PERFORMANCE · MAX VISUALS, then three rows a mode sets and a hand may set over it:
- *                 HER SKIN (light / full), SCREEN SHARPNESS (1× / 2×), EDGE SMOOTHING (off / on) -- each row's first
+ *                 HER SKIN (light / full), SCREEN SHARPNESS (1× / 2× / 3×), EDGE SMOOTHING (off / on) -- each row's first
  *                 chip is the mode's own and says what that is
  *   LOAD AGAIN    there only while what is kept is not what the page was started with (`graphicsSettings.ts`: the
  *                 graphics are made with all three)
@@ -16,7 +16,7 @@
  *
  * The room owns everything: the panel keeps no copy and draws what its hooks say on `refresh()`. Plain DOM.
  */
-import { GRAPHICS_MODES, GRAPHICS_MODE_NAMES, sameInForce, setByHand, withMode, type GraphicsInForce, type GraphicsMode, type GraphicsSettings } from './graphicsSettings';
+import { GRAPHICS_MODES, GRAPHICS_MODE_NAMES, sameInForce, setByHand, withMode, type GraphicsInForce, type GraphicsMode, type GraphicsSettings, type Sharpness } from './graphicsSettings';
 import type { StudioTheme } from './studioTheme';
 import { updateLine, type UpdateAnswer } from '../pwa/onDevice';
 
@@ -84,7 +84,7 @@ export interface SettingsPanelHooks {
 export interface SettingsPanel { readonly element: HTMLElement; refresh(): void }
 
 const skinName = (light: boolean) => (light ? 'LIGHT' : 'FULL');
-const sharpName = (n: 1 | 2) => (n === 1 ? '1×' : 'UP TO 2×');
+const sharpName = (n: Sharpness) => (n === 1 ? '1×' : `UP TO ${n}×`);
 const smoothName = (on: boolean) => (on ? 'ON' : 'OFF');
 
 export const SETTINGS_CSS = `
@@ -151,9 +151,10 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
     return { own, picks };
   }
   const skinRow = row<'light' | 'full'>('HER SKIN', SETTINGS_ACTION.skin, [['light', 'light', 'LIGHT'], ['full', 'full', 'FULL']], (s, v) => ({ ...s, skin: v }));
-  const sharpRow = row<1 | 2>('SCREEN SHARPNESS', SETTINGS_ACTION.sharpness, [[1, '1', '1×'], [2, '2', 'UP TO 2×']], (s, v) => ({ ...s, sharpness: v }));
+  // (UP TO 3×: by hand alone, for a screen that has it -- graphicsSettings.ts)
+  const sharpRow = row<Sharpness>('SCREEN SHARPNESS', SETTINGS_ACTION.sharpness, [[1, '1', '1×'], [2, '2', 'UP TO 2×'], [3, '3', 'UP TO 3×']], (s, v) => ({ ...s, sharpness: v }));
   const smoothRow = row<boolean>('EDGE SMOOTHING', SETTINGS_ACTION.smoothing, [[false, 'off', 'OFF'], [true, 'on', 'ON']], (s, v) => ({ ...s, smoothing: v }));
-  const tip = el('div', 'sl-set-note', 'Light skin: fewer triangles, the same shape. 1× sharpness and no smoothing draw fewer pixels: faster, a little softer and rougher at the edges.');
+  const tip = el('div', 'sl-set-note', 'Light skin: fewer triangles, the same shape. 1× sharpness and no smoothing draw fewer pixels: faster, a little softer and rougher at the edges. Up to 3× is the sharpest a 3× screen can show, and draws over twice the pixels of 2×.');
   tip.style.marginTop = '9px';
   perf.appendChild(tip);
 

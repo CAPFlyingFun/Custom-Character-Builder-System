@@ -53,12 +53,14 @@ describe('the PERFORMANCE check: its verdict', () => {
         { id: 'sharp', label: 'Screen at 1×', gain: gainOf(at(52), base, base) },
         { id: 'shapes', label: 'Shapes locked in', gain: gainOf(at(44), base, base) },
         { id: 'hair', label: 'Hair off', gain: gainOf(at(40.4), base, base) },
+        { id: 'sharp3', label: 'Screen at 3×', gain: gainOf(at(30), base, base) },
         { id: 'detail50', label: 'Detail 50%', gain: null, note: 'not run' },
         { id: 'her', label: 'Her hidden', gain: gainOf(at(60), base, base) },
       ],
     }).join('\n');
     expect(lines).toMatch(/Helps most: Screen at 1× \(\+30%\), Shapes locked in \(\+10%\)/);
-    expect(lines).toMatch(/No difference: Hair off/);
+    expect(lines).toMatch(/No difference: Hair off\./);
+    expect(lines).toMatch(/Costs frames: Screen at 3× \(-25%\)/);
     expect(lines).toMatch(/With her hidden the room goes \+50%/);
     expect(lines).toMatch(/graphics chip/);
   });

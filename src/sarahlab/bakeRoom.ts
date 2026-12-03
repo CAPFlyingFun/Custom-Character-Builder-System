@@ -10,7 +10,8 @@
  *
  *   PERFORMANCE    how fast the room draws her on his device, standing and walking, and what each of the ways to draw
  *                  her lighter would buy there (perfCheck.ts: the screen at 1x, her shapes locked in, DETAIL at 50 and
- *                  25%, her hair off, her hidden), each switched on for a few seconds and put back
+ *                  25%, her hair off, her hidden) -- and the screen at 3x, what it would cost -- each switched on for a
+ *                  few seconds and put back
  *
  * and, PARKED with the 9K and 20K game skins (Joshua, 2026-12-02: "I rather just one… Still sharing as it did work… but
  * will hold off"):
@@ -352,6 +353,11 @@ export function mountBakeRoom(opts: {
     { id: 'sharp', label: 'Screen at 1×',
       offered: () => (!opts.sharpness ? 'this page cannot turn it' : ratio <= 1.05 ? 'the screen is drawn at 1× already' : true),
       on: async () => { opts.sharpness!.set(1); return `from ${+ratio.toFixed(2)}×`; },
+      off: async () => { opts.sharpness?.set(ratio); } },
+    // (SETTINGS' UP TO 3×, Joshua, 2026-12-02: what it costs, on a screen that has it)
+    { id: 'sharp3', label: 'Screen at 3×',
+      offered: () => (!opts.sharpness ? 'this page cannot turn it' : Math.min(3, globalThis.devicePixelRatio || 1) <= ratio + 0.05 ? 'the screen is drawn as sharp as it goes already' : true),
+      on: async () => { const to = Math.min(3, globalThis.devicePixelRatio || 1); opts.sharpness!.set(to); return `from ${+ratio.toFixed(2)}× to ${+to.toFixed(2)}×`; },
       off: async () => { opts.sharpness?.set(ratio); } },
     { id: 'shapes', label: 'Shapes locked in',
       offered: (i) => (Number(i.shapesOn) > Number(i.shapesLiveOn) ? true : 'no shape of hers is on'),

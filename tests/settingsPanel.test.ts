@@ -79,6 +79,10 @@ describe('the settings panel', () => {
     expect(r.kept().skin).toBeNull();
     r.button(`${SETTINGS_ACTION.sharpness}2`).click();
     expect(r.kept().sharpness).toBe(2);
+    // UP TO 3× (2026-12-02), by hand alone
+    r.button(`${SETTINGS_ACTION.sharpness}3`).click();
+    expect(r.kept().sharpness).toBe(3);
+    expect(r.button(`${SETTINGS_ACTION.sharpness}3`).textContent).toContain('UP TO 3×');
     // a mode picked gives all three back
     r.button(`${SETTINGS_ACTION.mode}auto`).click();
     expect(r.kept()).toEqual(GRAPHICS_DEFAULT);

@@ -2806,8 +2806,14 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   again it folds away. `settingsPanel.ts`, plain DOM, keeps no copy:
   - PERFORMANCE: AUTO · MAX PERFORMANCE · MAX VISUALS, then three rows a mode sets and a hand may set over it ("Make
     these with manual overrides from the default for mix and match… Her Skin, Screen Sharpness, Edge Smoothing"):
-    HER SKIN (light / full), SCREEN SHARPNESS (1× / up to 2×), EDGE SMOOTHING (off / on). Each row's first chip is
-    BY MODE and says what the mode picks; a mode picked gives all three back to it.
+    HER SKIN (light / full), SCREEN SHARPNESS (1× / up to 2× / up to 3×), EDGE SMOOTHING (off / on). Each row's first
+    chip is BY MODE and says what the mode picks; a mode picked gives all three back to it.
+  - UP TO 3× (Joshua, 2026-12-02: "on my iPhone 15 plus at least, the pixels or sharpness can go up to x3… vs x1 or x2";
+    "Yes, go ahead and add it"): BY HAND ALONE -- no mode picks it, MAX VISUALS stays at 2× (`graphicsSettings.ts`
+    `Sharpness`; `Renderer.ts` draws up to 2 unless asked, up to 3 when asked). 3× draws 2.25 times the pixels of 2×: the
+    bake room's PERFORMANCE check tries it on a screen that has it ('Screen at 3×', said as what it costs). MEASURED in the
+    built room as a 3× phone (430 x 932, touch, `?bakeroom`): the row's four chips 91 x 38 px; UP TO 3× pressed, kept, LOAD
+    THE ROOM AGAIN -- the canvas 860 x 1864 before, 1290 x 2796 after; no error on the page.
   - THEME (LIGHT / DARK, at once; its button keeps `sarahlab:theme`), THIS DEVICE (what is kept here -- the Library's
     last line until now, still `[data-field="sarahlab-device"]` -- and what the phone did; the notice under her name
     stays as well), ABOUT (the version and commit, and what is drawn now).
