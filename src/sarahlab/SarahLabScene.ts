@@ -14636,7 +14636,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         skirtBack: (tune?: { full?: number; none?: number; back?: [number, number]; off?: boolean }) => skirtRoom ? skirtRoom.backTune(tune) : null,
         // (its WAIST CORD, `skirt/waistCord.ts`: its TIGHTNESS set as the panel does, and how it lies -- its own length,
         // how long it lies on her, the ring as cut, and how far under (+) where it was cut each column is, cm)
-        skirtCord: (tight?: number | null, fall?: boolean | null) => { if (!skirtRoom) return null; if (typeof tight === 'number') skirtRoom.setTight(tight); if (typeof fall === 'boolean') skirtRoom.setFalling(fall); const c = skirtRoom.cord; if (!c) return { cord: false }; const cm = (v: number) => +(v * 100).toFixed(2); return { cord: true, falling: c.falling, tight: c.tight, ownCm: cm(c.length), lyingCm: cm(c.lying()), cutCm: cm(c.cut), dropCm: Array.from({ length: c.columns }, (_, i) => cm(c.dropAt(i))) }; },
+        // (and what it collides with: `mode`, and `picture` the columns to draw it for -- `ClothSkirt.cordPicture`)
+        skirtCordPicture: (of?: number[]) => skirtRoom?.cordPicture(of ?? [0, 9, 18, 27, 36]) ?? null,
+        skirtCord: (tight?: number | null, fall?: boolean | null, mode?: 'outline' | 'skin' | null) => { if (!skirtRoom) return null; if (typeof tight === 'number') skirtRoom.setTight(tight); if (typeof fall === 'boolean') skirtRoom.setFalling(fall); if (mode) skirtRoom.setCordMode(mode); const c = skirtRoom.cord; if (!c) return { cord: false }; const cm = (v: number) => +(v * 100).toFixed(2); return { cord: true, mode: c.mode, falling: c.falling, tight: c.tight, ownCm: cm(c.length), lyingCm: cm(c.lying()), cutCm: cm(c.cut), dropCm: Array.from({ length: c.columns }, (_, i) => cm(c.dropAt(i))) }; },
         // (a probe's) the sheet's points as it is drawn now (`ClothSkirt.shown`), metres in the room's frame as `bodyPoints('posed')`
         // is, base64 Float32 triples: row by row from its ring, `columns` a row
         // (a probe's) her skin as the skirt's own walk poses it this frame (her soft body's moves among them), metres, base64 Float32

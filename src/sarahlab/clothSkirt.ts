@@ -21,7 +21,9 @@ import { SARAH_V2_ARM_BONES, SARAH_V2_JOINTS } from './garment/bodyInput';
 import type { BodyInput } from './garment/types';
 import { SKIRT_CUT, SKIRT_FIT, draftSkirt, heldSpans, hemOf, type SkirtDraft, type SkirtSettings } from './skirt/skirtDraft';
 import { CLOTH_LAYERS, ClothUnder, raiseOver } from './clothLayers';
-import { SKIRT_CORD, WaistCord, cordFollow, cordTubePoints, cordTubeTriangles, tightOf } from './skirt/waistCord';
+import { SKIRT_CORD, WaistCord, cordFollow, cordTubePoints, cordTubeTriangles, tightOf, type CordOutline } from './skirt/waistCord';
+import { dressForm } from './garment/measure';
+import { reachOf } from './skirt/skirtDraft';
 
 /**
  * GAME TUNING: a woven skirt -- worn at the size it is cut (restScale 1), folding more easily than a tee's knit, slipping
@@ -225,6 +227,27 @@ export interface ClothSkirtOptions {
 export interface SkirtStool { readonly x: number; readonly z: number; readonly radius: number; readonly top: number }
 
 export interface ClothSkirtStats { readonly worldPerMetre: number; readonly skinMs: number; readonly simMs: number; readonly particles: number; readonly contacts: number; readonly jumps: number; readonly rows: number; readonly columns: number; /** rows held to her whole, and held points that are over a gap (`SKIRT_FIT`) */ readonly heldRows: number; readonly spanned: number; /** points of the sheet put out of her skin this frame, and the furthest one was moved, metres (`outOfHer`: under FIT 1) */ readonly skinPut: number; readonly skinPutMost: number; /** ...and brought out across a crease of her (`tautColumns`), and the furthest, metres */ readonly tautPut: number; readonly tautMost: number }
+
+/**
+ * HER OUTLINE ROUND HER WHERE ITS CORD CAN BE (`waistCord.ts` `CordOutline`): her dress form (her trunk and legs, her arms
+ * left out) from 25 cm under its ring's lowest to 8 cm over its highest, 5 mm a step, read in each column's way round her
+ * from the skirt's axis; between two steps, between their reaches. Her rest frame, as the skirt was cut on her.
+ */
+export function cordOutline(body: BodyInput, d: SkirtDraft): CordOutline | null {
+  const cols = d.columns, [cx, cz] = d.axis;
+  let lo = Infinity, hi = -Infinity;
+  for (let c = 0; c < cols; c++) { if (d.ringY[c] < lo) lo = d.ringY[c]; if (d.ringY[c] > hi) hi = d.ringY[c]; }
+  const step = 0.005, form = dressForm(body, lo - 0.25, hi + 0.08, step), levels = form.hulls.length;
+  if (!levels) return null;
+  const table = new Float64Array(levels * cols).fill(NaN);
+  for (let i = 0; i < levels; i++) { const h = form.hulls[i]; if (h.length >= 6) for (let c = 0; c < cols; c++) table[i * cols + c] = reachOf(h, cx, cz, (c / cols) * Math.PI * 2); }
+  return {
+    reach(c: number, y: number): number {
+      const f = Math.min(levels - 1, Math.max(0, (y - form.y0) / form.step)), i = Math.min(levels - 1, Math.floor(f)), j = Math.min(levels - 1, i + 1), p = table[i * cols + c], q = table[j * cols + c];
+      return p !== p ? (q !== q ? 0 : q) : q !== q ? p : p + (f - i) * (q - p);
+    },
+  };
+}
 
 export class ClothSkirt {
   readonly mesh: THREE.Mesh;
@@ -437,6 +460,26 @@ export class ClothSkirt {
     if (!on) this.restart();
   }
   get falling(): boolean { return !!this.cord?.falling; }
+  /**
+   * (a probe's) WHAT ITS CORD COLLIDES WITH, in her rest frame (metres) and each column's half-plane (how far out from the
+   * skirt's axis, how high): each point's place and where it was cut; for the columns `of`, her outline from 18 cm under
+   * its cut to 8 cm over it, and the nearest of her skin it was set against last (its place and facing; null: none).
+   */
+  cordPicture(of: readonly number[]): unknown {
+    const cord = this.cord, d = this.draft;
+    if (!cord) return null;
+    const C = d.columns, [cx, cz] = d.axis, P = this.cordSkin.point, N = this.cordSkin.normal, o = cord.outline;
+    const col = (c: number) => {
+      const s = Math.sin((c / C) * Math.PI * 2), co = Math.cos((c / C) * Math.PI * 2), y0 = cord.y[c] + cord.dropAt(c), prof: number[][] = [];
+      if (o) for (let y = y0 - 0.18; y <= y0 + 0.08; y += 0.005) prof.push([+o.reach(c, y).toFixed(4), +y.toFixed(4)]);
+      const has = N[c * 3] !== 0 || N[c * 3 + 1] !== 0 || N[c * 3 + 2] !== 0;
+      return { c, cord: [+cord.r[c].toFixed(4), +cord.y[c].toFixed(4)], cut: +y0.toFixed(4), outline: prof,
+        skin: has ? { at: [+((P[c * 3] - cx) * s + (P[c * 3 + 2] - cz) * co).toFixed(4), +P[c * 3 + 1].toFixed(4)], facing: [+(N[c * 3] * s + N[c * 3 + 2] * co).toFixed(3), +N[c * 3 + 1].toFixed(3)] } : null };
+    };
+    return { mode: cord.mode, columns: of.map(col), all: Array.from({ length: C }, (_, c) => [+cord.r[c].toFixed(4), +cord.y[c].toFixed(4), +(cord.y[c] + cord.dropAt(c)).toFixed(4)]) };
+  }
+  /** (a probe's) what its cord collides with: her outline and her skin facing up ('outline'), or her nearest skin alone ('skin'). */
+  setCordMode(mode: 'outline' | 'skin'): void { if (this.cord && (mode === 'skin' || this.cord.outline)) this.cord.mode = mode; }
   /** Its cord's TIGHTNESS (0..1), at once: no cut. */
   setTight(t: number): void { if (this.cord) this.cord.tight = t; }
   /** Its cord's tube laid along the sheet's top as drawn (`cordTubePoints`). */
@@ -585,7 +628,7 @@ export class ClothSkirt {
     this.latchNow = new Float32Array(cols * 3); this.latchWas = new Float32Array(cols * 3);
     this.cordSkin = { point: new Float32Array(cols * 3), normal: new Float32Array(cols * 3) };
     if (d.latched) {
-      this.cord = new WaistCord(d.axis, d.rest, cols, tightOf(options.settings));
+      this.cord = new WaistCord(d.axis, d.rest, cols, tightOf(options.settings), cordOutline(input, d));
       const H = d.hug ?? d.rest, f = this.cordShare = new Float32Array(d.count);
       for (let p = cols; p < d.count; p++) f[p] = cordFollow(d.ringY[p % cols] - H[p * 3 + 1]);
     }

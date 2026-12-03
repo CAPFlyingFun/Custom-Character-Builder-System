@@ -60,6 +60,10 @@ export const SKIRT_CORD = Object.freeze({
   mostDrop: 0.04, mostRise: 0.01,
   /** ...nor further out from the skirt's axis than it was cut (metres): seated at her 200% her thighs, come up under her bump, carried its front out along them, and it lay a third as long again as its own, in teeth (MEASURED in the room) */
   mostOut: 0.03,
+  /** rounds of a half its start's heights are evened round the loop (with her outline) */
+  startEven: 24,
+  /** her skin under it pushes it only where that skin faces no further down than this (her rest frame's facing's height) */
+  ceiling: -0.3,
   /** how much each point's height goes toward its neighbours' a step, and how many times (GAME TUNING) */
   even: 0.3, evenRounds: 2,
   /** LET IT FALL (his: "Loose should allow it to fall off completely… but like, only if you allow it (a toggle or button)"): its length this many times its own, no grip and no limit, to the floor */
@@ -77,6 +81,12 @@ export const cordLength = (cut: number, tight: number): number => cut * (1 - SKI
 
 /** What the cord is told each step: for each of its points, the nearest of her skin (a point and its facing, her rest frame), or a zero facing for none. */
 export interface CordContacts { readonly point: ArrayLike<number>; readonly normal: ArrayLike<number> }
+/**
+ * HER OUTLINE ROUND HER AT EACH HEIGHT, as the skirt was cut on her (`garment/measure.ts` dressForm: the convex outline of
+ * her trunk and legs, her arms left out, her rest frame): how far out from the skirt's axis it reaches in column `c`'s way
+ * at height `y` (metres). A cord stretched round her spans every hollow of hers, as this outline does.
+ */
+export interface CordOutline { reach(c: number, y: number): number }
 
 export class WaistCord {
   readonly columns: number;
@@ -103,7 +113,15 @@ export class WaistCord {
   private readonly press: Float64Array;
   private readonly nr2: Float64Array;
   private readonly ny2: Float64Array;
-  constructor(readonly axis: readonly [number, number], ring: ArrayLike<number>, columns: number, tight: number = SKIRT_CORD.tight) {
+  /**
+   * What it collides with (Joshua, 2026-12-03: "what does the collision mask look like?"): 'outline' (with an outline
+   * given), HER OUTLINE AT ITS HEIGHT, and her skin under it only where that skin does not face down; 'skin', the nearest
+   * of her skin under each point alone, whichever way it faces (the first build: under a bump the nearest of her to its
+   * front is the bump's underside, which faces down and pushed it down her, and it went slack and slid to its limit).
+   */
+  mode: 'outline' | 'skin';
+  constructor(readonly axis: readonly [number, number], ring: ArrayLike<number>, columns: number, tight: number = SKIRT_CORD.tight, readonly outline: CordOutline | null = null) {
+    this.mode = outline ? 'outline' : 'skin';
     const C = this.columns = columns;
     this.sin = new Float64Array(C); this.cos = new Float64Array(C);
     this.r = new Float64Array(C); this.y = new Float64Array(C); this.pr = new Float64Array(C); this.py = new Float64Array(C);
@@ -115,6 +133,17 @@ export class WaistCord {
       const a = (c / C) * Math.PI * 2, dx = ring[c * 3] - axis[0], dz = ring[c * 3 + 2] - axis[1];
       this.sin[c] = Math.sin(a); this.cos[c] = Math.cos(a);
       this.r0[c] = Math.max(0.01, dx * this.sin[c] + dz * this.cos[c]); this.y0[c] = ring[c * 3 + 1];
+    }
+    // ITS START, SMOOTH ROUND HER (his: "It looks a little pointed and not like at 0% belly"): with her outline, the ring's
+    // heights as cut evened round the loop (`startEven` rounds of a half) -- the latch's two straight runs meet at her hips
+    // in a corner -- and each point laid on her outline there
+    if (outline) {
+      const t = new Float64Array(C);
+      for (let k = 0; k < SKIRT_CORD.startEven; k++) {
+        for (let c = 0; c < C; c++) t[c] = (this.y0[(c + C - 1) % C] + this.y0[(c + 1) % C]) / 2 - this.y0[c];
+        for (let c = 0; c < C; c++) this.y0[c] += t[c] * 0.5;
+      }
+      for (let c = 0; c < C; c++) this.r0[c] = Math.max(this.r0[c] - 0.02, outline.reach(c, this.y0[c]) + SKIRT_CORD.standOff);
     }
     // (its length as cut, as the loop measures itself: each point on its own way round her)
     for (let c = 0; c < C; c++) { const n = (c + 1) % C, dy = this.y0[n] - this.y0[c]; cut += Math.sqrt(this.r0[c] ** 2 + this.r0[n] ** 2 - 2 * this.r0[c] * this.r0[n] * this.cosStep + dy * dy); }
@@ -153,7 +182,7 @@ export class WaistCord {
     const { r, y, pr, py, sin, cos } = this, N = skin.normal, P = skin.point;
     for (let s = 0; s < K.steps; s++) {
       for (let c = 0; c < C; c++) {
-        const has = N[c * 3] !== 0 || N[c * 3 + 1] !== 0 || N[c * 3 + 2] !== 0;
+        const has = (this.mode === 'outline' && !!this.outline) || N[c * 3] !== 0 || N[c * 3 + 1] !== 0 || N[c * 3 + 2] !== 0;
         const vr = (r[c] - pr[c]) * keep, vy = (y[c] - py[c]) * keep;
         pr[c] = r[c]; py[c] = y[c];
         r[c] += vr + (has ? g * (down[0] * sin[c] + down[2] * cos[c]) : 0);
@@ -182,10 +211,23 @@ export class WaistCord {
           for (let c = 0; c < C; c++) q += gr[c] * gr[c] + gy[c] * gy[c];
           if (q > 1e-12) { const k = over / q; for (let c = 0; c < C; c++) { r[c] -= k * gr[c]; y[c] -= k * gy[c]; } }
         }
-        // HER SKIN: out of the plane of the nearest of her, along that plane's facing as it lies in its half-plane
+        // HER OUTLINE AT ITS HEIGHT: out to it, along its own facing in the half-plane (its slope over her height)
+        const O = this.mode === 'outline' ? this.outline : null;
+        if (O) for (let c = 0; c < C; c++) {
+          const R = O.reach(c, y[c]);
+          if (!(R > 0)) continue;
+          const C0 = r[c] - R - off;
+          if (C0 >= 0) continue;
+          const dR = (O.reach(c, y[c] + 0.005) - O.reach(c, y[c] - 0.005)) / 0.01, q = 1 + dR * dR;
+          r[c] -= C0 / q; y[c] -= (C0 * -dR) / q;
+          press[c] -= C0 / Math.sqrt(q); nr2[c] = 1 / Math.sqrt(q); ny2[c] = -dR / Math.sqrt(q);
+        }
+        // HER SKIN: out of the plane of the nearest of her, along that plane's facing as it lies in its half-plane (with her
+        // outline, never where that skin faces down: `ceiling`)
         for (let c = 0; c < C; c++) {
           const nx = N[c * 3], ny = N[c * 3 + 1], nz = N[c * 3 + 2];
           if (nx === 0 && ny === 0 && nz === 0) continue;
+          if (O && ny < K.ceiling) continue;
           const s2 = (this.xAt(c) - P[c * 3]) * nx + (y[c] - P[c * 3 + 1]) * ny + (this.zAt(c) - P[c * 3 + 2]) * nz - off;
           if (s2 >= 0) continue;
           const nr = nx * sin[c] + nz * cos[c], q = nr * nr + ny * ny;
