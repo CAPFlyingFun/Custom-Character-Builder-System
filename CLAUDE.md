@@ -107,10 +107,13 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   rendered picture and the measurement, and change it only once he says so; then on `claude-work`, as a small change of
   its own with its test. Measure before calling something a fault (her bowel looked slow over three days from her resting
   start and was right over two weeks: left as it was). `main` still moves only on his approval.
-- **Heavy rendering is his device's, through the bake room** (Joshua, 2026-12-03, of the lead's room batches -- an hour on
-  the build machine, a minute on his phone: "If this works, let's try doing any baking or heavy rendering directly on my
-  phone or computer when on it… and will make that the standing rule"): A TRIAL until he says it works. The lead writes
-  the cases (`bakeCases.ts`, "The bake room and the work preview"), publishes the work preview, and reads his report.
+- **A large batch is his device's, through the bake room; one or two outfits and fine tuning are the lead's** (Joshua,
+  2026-12-03, of the lead's room batches -- an hour on the build machine, a minute on his phone: "let's try doing any
+  baking or heavy rendering directly on my phone or computer"; then, busy: "if it's a large batch, let me do it, if it is
+  one or two outfits and like fine tuning stuff, you do it… once they are bottom related, just do a painted top and then
+  skirt for faster rendering on your side"). For a large batch the lead writes the cases (`bakeCases.ts`, "The bake room
+  and the work preview"), publishes the work preview, and reads his report; for fine tuning it renders in its own room
+  (one outfit, a painted top over the piece being tuned), and sends him the pictures.
 - Every number is labelled MEASURED, BIOLOGICAL SHAPE or GAME TUNING.
 - No unrelated refactoring. Measure rather than assume: render and look.
 

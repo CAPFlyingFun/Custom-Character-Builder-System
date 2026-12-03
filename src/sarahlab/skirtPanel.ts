@@ -7,6 +7,9 @@
  *   FIT        his red lines: 0% on her all the way to its hem, 100% straight from her hips, and between them that
  *              share of the way from her to the cloth (`skirtDraft.SKIRT_FIT`)
  *   FLARE      how far it opens from where it is let go: 0% falls straight, 100% a full skirt
+ *   BELT       its HEIGHT (0.5 to 5 cm, an inch to start) and THICKNESS (0.1 to 1 mm) (2026-12-03, his: "Thickness
+ *              (min-0.1mm, max-1mm) Height (min-0.5mm, max-5mm)", the height read in cm; `skirt/skirtBelt.ts`): the band over its top, laid again as a finger
+ *              drags (no cut); its colour is the skirt's EDGING in the outfit editor
  *   HELD AT    her two hips, each on or off (2026-12-03, his: "try only the side hip points… and not front and back":
  *              a skirt's top is latched there, `skirtDraft.SKIRT_LATCH`; both off, it falls)
  *   SKIRT DEFAULTS   the outfit's own skirt again
@@ -24,6 +27,7 @@
  * 30 px tall. Colours are the room's `--sl-*` tokens. Plain DOM: it reads the skirt's constants, never the room.
  */
 import { SKIRT_CUT, anchorsOf, clampSkirt, fitOf, type SkirtAnchors, type SkirtSettings } from './skirt/skirtDraft';
+import { SKIRT_BELT, beltThickOf, beltWidthOf } from './skirt/skirtBelt';
 
 /** Her own heights, metres from the floor as she stands at rest: her hip, knee and ankle joints. */
 export interface SkirtMeasures { readonly hip: number; readonly knee: number; readonly ankle: number }
@@ -41,7 +45,7 @@ export interface SkirtPanelHooks {
 }
 
 /** `data-field` of each slider's line (its input follows it), for a probe. */
-export const SKIRT_PANEL_FIELD = Object.freeze({ length: 'sarahlab-skirt-length', fit: 'sarahlab-skirt-fit', flare: 'sarahlab-skirt-flare' });
+export const SKIRT_PANEL_FIELD = Object.freeze({ length: 'sarahlab-skirt-length', fit: 'sarahlab-skirt-fit', flare: 'sarahlab-skirt-flare', beltWidth: 'sarahlab-skirt-belt-height', beltThick: 'sarahlab-skirt-belt-thick' });
 /** `data-action` of each button: `${lengthStop}<id>`, `${fitStop}<id>`, `${anchor}<front|back|left|right>`. */
 export const SKIRT_PANEL_ACTION = Object.freeze({ lengthStop: 'sarahlab:skirt:length:', fitStop: 'sarahlab:skirt:fit:', anchor: 'sarahlab:skirt:anchor:', defaults: 'sarahlab:skirt:defaults' });
 /** The panel's `data-role`. */
@@ -103,6 +107,18 @@ export function flareLine(flare: number, dragging = false): string {
   return `FLARE · ${p <= 0 ? 'none · falls straight' : p >= 100 ? '100% · a full skirt' : `${p}%`}${dragging ? LET_GO_TO_CUT : ''}`;
 }
 
+/** BELT HEIGHT at `metres` (how tall it is), in centimetres and inches. */
+export function beltWidthLine(metres: number): string {
+  return `BELT HEIGHT · ${(metres * 100).toFixed(1)} cm (${(metres / 0.0254).toFixed(1)} in)`;
+}
+/** BELT THICKNESS at `metres`, in millimetres. */
+export function beltThickLine(metres: number): string {
+  return `BELT THICKNESS · ${(metres * 1000).toFixed(2)} mm`;
+}
+/** A number in `range` as a slider's share of it, and back. */
+const shareIn = (v: number, [lo, hi]: readonly [number, number]) => (v - lo) / (hi - lo);
+const fromShare = (x: number, [lo, hi]: readonly [number, number]) => lo + x * (hi - lo);
+
 // ------------------------------------------------------------------------------------------------ the sliders
 
 type SliderKey = keyof typeof SKIRT_PANEL_FIELD;
@@ -117,8 +133,11 @@ const SLIDERS: Readonly<Record<SliderKey, SliderSpec>> = Object.freeze({
   length: { name: 'Skirt length', get: (s) => s.length, set: (s, x) => ({ ...s, length: x }), line: (x, _s, m, d) => lengthLine(x, m, d), presets: { stops: SKIRT_LENGTH_STOPS, action: SKIRT_PANEL_ACTION.lengthStop } },
   fit: { name: 'Skirt fit', get: (s) => fitOf(s), set: (s, x) => ({ ...s, fit: x }), line: (x, _s, _m, d) => fitLine(x, d), presets: { stops: SKIRT_FIT_STOPS, action: SKIRT_PANEL_ACTION.fitStop } },
   flare: { name: 'Skirt flare', get: (s) => s.flare, set: (s, x) => ({ ...s, flare: x }), line: (x, _s, _m, d) => flareLine(x, d) },
+  beltWidth: { name: 'Belt height', get: (s) => shareIn(beltWidthOf(s), SKIRT_BELT.widthRange), set: (s, x) => ({ ...s, beltWidth: fromShare(x, SKIRT_BELT.widthRange) }), line: (x) => beltWidthLine(fromShare(x, SKIRT_BELT.widthRange)) },
+  beltThick: { name: 'Belt thickness', get: (s) => shareIn(beltThickOf(s), SKIRT_BELT.thickRange), set: (s, x) => ({ ...s, beltThick: fromShare(x, SKIRT_BELT.thickRange) }), line: (x) => beltThickLine(fromShare(x, SKIRT_BELT.thickRange)) },
 });
 const ORDER: readonly SliderKey[] = ['length', 'fit', 'flare'];
+const BELT_ORDER: readonly SliderKey[] = ['beltWidth', 'beltThick'];
 
 // ------------------------------------------------------------------------------------------------ the look
 // (the new tee's panel's, `garmentPanel.ts`: the room's own controls in the theme's tokens, held to a narrow column)
@@ -176,6 +195,11 @@ export class SkirtPanel {
     head.textContent = 'SKIRT';
     body.appendChild(head);
     for (const key of ORDER) body.append(...this.slider(key));
+    const belt = el('div', HEAD_CSS);
+    belt.textContent = 'BELT';
+    belt.style.marginTop = '6px';
+    body.appendChild(belt);
+    for (const key of BELT_ORDER) body.append(...this.slider(key));
     const hold = el('div', HEAD_CSS);
     hold.textContent = 'HELD AT';
     hold.style.marginTop = '6px';

@@ -1348,11 +1348,14 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     // its EDGING, the top's own fabric a touch darker while MATCH is on, or one colour of their own (`edgingOf`)
     const edged = onLayer && !!fam && !!templates[i] && (isCutTop(templates[i]!.params) || isDrawnBottom(templates[i]!.params));
     const trimmed = !onLayer && wornTrim();
-    trimHeading.textContent = edged ? 'EDGING' : 'TRIM';
+    // ...and a skirt's BELT (`skirt/skirtBelt.ts`, its material 'skirtTrim'): its EDGING, the skirt's own fabric while MATCH is on
+    const belted = !onLayer && garmentName() === 'skirt' && trimmed;
+    trimHeading.textContent = edged || belted ? 'EDGING' : 'TRIM';
     trimBox.style.display = (!onLayer && fam && (wornTrim() || isShirt)) || edged ? 'flex' : 'none';
     matchRow.style.display = trimmed || edged ? '' : 'none';
     trimOwn.style.display = (trimmed || edged) && !c.match ? 'flex' : 'none';
-    trimNote.textContent = edged ? (c.match ? "The collar and bands are the top's own fabric, a touch darker." : "The collar and bands take this colour on the top's own knit. FLAT makes them a flat colour.")
+    trimNote.textContent = belted ? (c.match ? "The belt is the skirt's own fabric." : 'The belt takes this fabric and colour.')
+      : edged ? (c.match ? "The collar and bands are the top's own fabric, a touch darker." : "The collar and bands take this colour on the top's own knit. FLAT makes them a flat colour.")
       : isShirt && !wornTrim() ? "This shirt's edging is part of its own texture, so it takes the shirt's fabric." : '';
     press(match, c.match);
     for (const [id, b] of trimFamilyButtons) press(b, tp?.family === id);

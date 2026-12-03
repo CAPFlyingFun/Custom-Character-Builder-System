@@ -11,7 +11,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  LET_GO_TO_CUT, SKIRT_FIT_STOPS, SKIRT_LENGTH_STOPS, SKIRT_PANEL_ACTION as A, SKIRT_PANEL_FIELD as F, SKIRT_PANEL_ROLE, SkirtPanel, fitLine, flareLine, hemAt, lengthLine,
+  LET_GO_TO_CUT, SKIRT_FIT_STOPS, SKIRT_LENGTH_STOPS, SKIRT_PANEL_ACTION as A, SKIRT_PANEL_FIELD as F, SKIRT_PANEL_ROLE, SkirtPanel, beltThickLine, beltWidthLine, fitLine, flareLine, hemAt, lengthLine,
   type SkirtMeasures, type SkirtPanelHooks,
 } from '../src/sarahlab/skirtPanel';
 import { SKIRT_CUT, anchorsOf, clampSkirt, fitOf, hemOf, type SkirtSettings } from '../src/sarahlab/skirt/skirtDraft';
@@ -92,6 +92,18 @@ describe('the panel', () => {
     expect(chip(root, A.defaults).textContent).toBe('SKIRT DEFAULTS');
     expect(chip(root, `${A.fitStop}straight`).getAttribute('aria-pressed')).toBe('true'); expect(chip(root, `${A.fitStop}tight`).getAttribute('aria-pressed')).toBe('false');
     for (const b of root.querySelectorAll('button')) expect(parseInt(b.style.minHeight, 10)).toBeGreaterThanOrEqual(30);
+  });
+  it('BELT: its HEIGHT (an inch, 0.5 to 5 cm) and THICKNESS (0.5 mm, 0.1 to 1 mm), each a line and a slider, reported as the room\'s numbers with only its own changed (2026-12-03)', () => {
+    const { root, change } = setup();
+    expect(line(root, F.beltWidth).textContent).toBe('BELT HEIGHT · 2.5 cm (1.0 in)');
+    expect(line(root, F.beltThick).textContent).toBe('BELT THICKNESS · 0.50 mm');
+    expect(slider(root, F.beltWidth).value).toBe(String(Math.round(((0.0254 - 0.005) / 0.045) * 100)));
+    expect(slider(root, F.beltThick).value).toBe(String(Math.round(((0.0005 - 0.0001) / 0.0009) * 100)));
+    slide(slider(root, F.beltWidth), 100, 'change');
+    expect(change).toHaveBeenLastCalledWith({ ...OWN, beltWidth: 0.05 }, true);
+    slide(slider(root, F.beltThick), 0, 'change');
+    expect(change).toHaveBeenLastCalledWith({ ...OWN, beltThick: 0.0001 }, true);
+    expect(beltWidthLine(0.005)).toBe('BELT HEIGHT · 0.5 cm (0.2 in)'); expect(beltThickLine(0.001)).toBe('BELT THICKNESS · 1.00 mm');
   });
   it('its stops are the room\'s own two outfits\' at their ends', () => {
     const by = (n: string) => SKIRTS.find(([name]) => name.includes(n))![2].length;
