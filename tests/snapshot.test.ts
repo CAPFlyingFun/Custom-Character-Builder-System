@@ -10,7 +10,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { centreCrop, fitDistance, frameBox, savePicture, shoot, shootBlob, shootDataUrl } from '../src/sarahlab/snapshot';
+import { centreCrop, fitDistance, frameBox, regionRect, savePicture, shoot, shootBlob, shootDataUrl } from '../src/sarahlab/snapshot';
 
 const deg = (d: number) => d * Math.PI / 180;
 /** Her bounding box, near enough: 0.4 m wide, 1.7 m tall, 0.3 m deep. */
@@ -59,6 +59,18 @@ describe('centreCrop', () => {
     expect(centreCrop(100, 100, 3)).toEqual({ x: 0, y: 33, w: 100, h: 33 });
     // 101 * 0.5 = 50.5 -> 50; (101 - 50) / 2 = 25.5 -> 25.
     expect(centreCrop(101, 101, 0.5)).toEqual({ x: 25, y: 0, w: 50, h: 101 });
+  });
+});
+
+describe('regionRect', () => {
+  it('is the part of the image given as shares, in whole pixels: the stage over a phone\'s controls', () => {
+    expect(regionRect(860, 1478, { x: 0, y: 0.08, w: 1, h: 0.5 })).toEqual({ x: 0, y: 118, w: 860, h: 739 });
+    expect(regionRect(1600, 900, { x: 0.2, y: 0, w: 0.55, h: 1 })).toEqual({ x: 320, y: 0, w: 880, h: 900 });
+  });
+  it('keeps inside the image, and is all of it when nothing is left', () => {
+    expect(regionRect(100, 100, { x: -0.5, y: 0.9, w: 1, h: 0.5 })).toEqual({ x: 0, y: 90, w: 50, h: 10 });
+    expect(regionRect(100, 100, { x: 1, y: 0, w: 0.5, h: 1 })).toEqual({ x: 0, y: 0, w: 100, h: 100 });
+    expect(regionRect(100, 100, { x: Number.NaN, y: 0, w: 1, h: 1 })).toEqual({ x: 0, y: 0, w: 100, h: 100 });
   });
 });
 
@@ -276,6 +288,14 @@ describe('shoot', () => {
     expect(ctx.drawImage).toHaveBeenLastCalledWith(fake.renderer.domElement, 462, 0, 675, 900, 0, 0, 240, 320);
     expect(ctx.imageSmoothingQuality).toBe('high');
     expect(order).toEqual(['render', 'copy', 'render', 'copy']);
+
+    // the stage alone (a region), scaled to a width and keeping the stage's shape: the bake room's pictures
+    const staged = shoot(fake.renderer, scene, camera, { width: 440, region: { x: 0.2, y: 0, w: 0.55, h: 1 } })!;
+    expect([staged.width, staged.height]).toEqual([440, 450]);
+    expect(ctx.drawImage).toHaveBeenLastCalledWith(fake.renderer.domElement, 320, 0, 880, 900, 0, 0, 440, 450);
+    // and a centre crop within it
+    shoot(fake.renderer, scene, camera, { width: 100, height: 100, region: { x: 0.2, y: 0, w: 0.55, h: 1 } });
+    expect(ctx.drawImage).toHaveBeenLastCalledWith(fake.renderer.domElement, 320, 10, 880, 880, 0, 0, 100, 100);
   });
 
   it('encodes the copy: a JPEG data URL for a card, a PNG blob for a photo, null when the canvas refuses', async () => {

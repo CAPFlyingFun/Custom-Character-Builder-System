@@ -3313,6 +3313,16 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   'DEV Bake Room'"; `settingsPanel.ts` `devBakeRoomUrl`, on `main` since that day). Its build registers no worker (`main.ts`: the
   site's own, one folder up, keeps the site, and a second would share its cache store) and its title says WORK PREVIEW.
   A run by hand is a deploy: his rule of a deploy done and 5 minutes between pushes holds for it.
+- **ITS PICTURES ARE OF THE STAGE, AS HE SEES HER; IT MINIMIZES; A CHECK SHOWS ITS CLOCK** (Joshua, 2026-12-02, the first
+  time he opened it on his phone: "the camera was too low and the tab window wasn't minimize to adjust it… Would be nice to
+  have a minimize option"; "Is there a timer when I start"). A picture was a square from the canvas's middle (`centreCrop`);
+  on a phone held upright the room draws her above its controls (`frame`'s view offset), so it was cut low. Now a picture
+  is the stage's part of the canvas (the room's `stageShare`, kept by `frame`; `snapshot.ts` `regionRect`, ShotOptions
+  `region`; the `picture` hook's `inStage`), at most 1024 on its longer side, and a check's view is fitted to the stage's
+  shape (`aim`). MINIMIZE ▴ in its header (or the pill) folds the panel away and a 📷 SNAPSHOT floats under the pill;
+  while a check runs its time and step are in the panel and on the pill each second (`bakeReport.ts` `clock`). MEASURED
+  in the room as a phone (430 x 932, touch): the stage 6% to 46% down the canvas, the floating SNAPSHOT 430 x 371 of her
+  whole as on screen (pictured); GAME FILES' clock 0:06 and 0:12 on the pill, then STOP.
 - After anything changes them: `tests/bakeReport.test.ts`; then the room at `?bakeroom` (`QUERY='?bakeroom'` for
   `scripts/room/room.mjs`): a check run by its button, a picture pinned, SAVE REPORT unzipped.
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
-import { BAKE_REPORT_FORMAT, cleanPins, dataUrlBytes, packBakeReport, shotFile, slug, type BakeReport } from '../src/sarahlab/bakeReport';
+import { BAKE_REPORT_FORMAT, clock, cleanPins, dataUrlBytes, packBakeReport, shotFile, slug, type BakeReport } from '../src/sarahlab/bakeReport';
 
 const report: BakeReport = {
   builder: { version: '0.9.90', commit: 'abc1234', date: '2026-12-02', url: 'https://example.test/work/?bakeroom', preview: true },
@@ -45,6 +45,11 @@ describe('the bake room\'s report', () => {
     expect(json.files).toEqual(['files/female-base-model-8k.glb', 'files/odd_name.glb']);
     expect(json.checks[0].readings.tee.offMm.most).toBe(0);
     expect(json.builder.preview).toBe(true);
+  });
+
+  it('tells a check\'s time as a clock', () => {
+    expect(clock(0)).toBe('0:00'); expect(clock(7_400)).toBe('0:07'); expect(clock(102_000)).toBe('1:42');
+    expect(clock(3_725_000)).toBe('1:02:05'); expect(clock(-5)).toBe('0:00'); expect(clock(Number.NaN)).toBe('0:00');
   });
 
   it('reads a data URL\'s bytes, and refuses anything else', () => {

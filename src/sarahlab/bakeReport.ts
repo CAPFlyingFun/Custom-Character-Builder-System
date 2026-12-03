@@ -57,6 +57,13 @@ export function slug(label: string): string {
   return s || 'picture';
 }
 
+/** A check's time as a clock: 0:07, 1:42, 1:02:05. */
+export function clock(ms: number): string {
+  const t = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  const two = (n: number) => String(n).padStart(2, '0');
+  return h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
+}
+
 /** The zip's name for the Nth picture (1 on). */
 export function shotFile(index: number, label: string): string {
   return `snapshots/${String(index).padStart(2, '0')}-${slug(label)}.jpg`;

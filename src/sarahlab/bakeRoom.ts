@@ -21,7 +21,7 @@
  * preview (the site's /work/, built from claude-work) at `work/?bakeroom`.
  */
 import type { BuildInfo } from '../ui/buildInfo';
-import { dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
+import { clock, dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
 import { parseGlb } from './gameSkin/dressedFile';
 
 type Hook = (...args: unknown[]) => unknown;
@@ -97,14 +97,32 @@ export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; previ
     .bake-pinrow{display:flex;gap:6px;align-items:center;margin-top:6px}
     .bake-pinrow b{min-width:22px;color:#e74c3c}
     .bake-small{color:#9aa;font-size:11px}
+    .bake-snap{position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:2147483000;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #ffffff60;background:#14161aE6;color:#fff;font:600 14px system-ui,sans-serif}
+    .bake-snap:disabled{opacity:.4}
+    .bake-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
   `;
   document.head.appendChild(css);
   const pill = document.createElement('button');
   pill.className = 'bake-pill'; pill.textContent = 'BAKE ROOM ▾'; pill.dataset.action = 'bake:toggle';
   const panel = document.createElement('div');
   panel.className = 'bake-panel'; panel.dataset.role = 'bake-room';
-  opts.host.append(pill, panel);
-  pill.addEventListener('click', () => { const shown = panel.style.display !== 'none'; panel.style.display = shown ? 'none' : ''; pill.textContent = shown ? 'BAKE ROOM ▸' : 'BAKE ROOM ▾'; });
+  // MINIMIZED (Joshua, 2026-12-02: "the tab window wasn't minimize to adjust it… Would be nice to have a minimize option"):
+  // the panel folds away so the room can be turned and zoomed, a SNAPSHOT button floats under the pill, and the pill
+  // carries a running check's clock
+  const snapFloat = document.createElement('button');
+  snapFloat.className = 'bake-snap'; snapFloat.textContent = '📷 SNAPSHOT'; snapFloat.dataset.action = 'bake:snap-float'; snapFloat.style.display = 'none';
+  opts.host.append(pill, panel, snapFloat);
+  let minimized = false;
+  let pillNote = '';
+  const renderPill = () => { pill.textContent = minimized ? `BAKE ROOM ▸${pillNote ? ` · ${pillNote}` : ''}` : 'BAKE ROOM ▾'; };
+  const setMinimized = (m: boolean) => {
+    minimized = m;
+    panel.style.display = m ? 'none' : '';
+    snapFloat.style.display = m ? '' : 'none';
+    if (!m && running === null) pillNote = '';
+    renderPill();
+  };
+  pill.addEventListener('click', () => setMinimized(!minimized));
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { dataset?: Record<string, string> } = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
     const e = document.createElement(tag);
@@ -123,7 +141,17 @@ export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; previ
   const shotBox = el('div');
   const saveBox = el('div');
 
-  const header = el('div', {}, el('b', { textContent: 'BAKE ROOM' }), el('span', { className: 'bake-small', textContent: ` · v${opts.build.version} · ${opts.build.commit}${opts.preview ? ' · WORK PREVIEW' : ''}` }));
+  const header = el('div', { className: 'bake-head' },
+    el('div', {}, el('b', { textContent: 'BAKE ROOM' }), el('span', { className: 'bake-small', textContent: ` · v${opts.build.version} · ${opts.build.commit}${opts.preview ? ' · WORK PREVIEW' : ''}` })),
+    button('MINIMIZE ▴', 'minimize', () => setMinimized(true)));
+  snapFloat.addEventListener('click', () => {
+    if (running !== null) return;
+    snapFloat.disabled = true;
+    void snap(`Snapshot ${shots.length + 1}`)
+      .then(() => { snapFloat.textContent = `📷 TAKEN (${shots.length})`; })
+      .catch((e) => { snapFloat.textContent = '📷 FAILED'; say(String(e)); })
+      .finally(() => setTimeout(() => { snapFloat.textContent = '📷 SNAPSHOT'; snapFloat.disabled = running !== null; }, 1200));
+  });
   panel.append(header, status,
     el('h3', { textContent: 'CHECKS' }), checkBox,
     el('h3', { textContent: 'VIEW' }), liveBox,
@@ -135,37 +163,57 @@ export function mountBakeRoom(opts: { host: HTMLElement; build: BuildInfo; previ
   interface Run { step: <T>(what: string, fn: () => Promise<T> | T) => Promise<T>; readings: Record<string, unknown> }
   async function runCheck(name: string, body: (r: Run) => Promise<void>): Promise<void> {
     if (running) return;
-    running = name; stopAsked = false; renderChecks();
+    running = name; stopAsked = false; renderChecks(); snapFloat.disabled = true;
     const t0 = performance.now(), steps: BakeStep[] = [], readings: Record<string, unknown> = {}, at = new Date().toISOString();
     let error: string | undefined, stopped = false;
+    // A CLOCK while it runs (Joshua, 2026-12-02: "Is there a timer when I start or just wait"): the check's time so far and
+    // the step it is on, each second, in the panel and on the pill when the panel is minimized
+    let stepNow = 'starting';
+    const showRun = () => { const t = clock(performance.now() - t0); say(`${name} · ${t} · ${stepNow}…`); pillNote = `${name} ${t}`; renderPill(); };
+    showRun();
+    const tick = setInterval(showRun, 1000);
     const step = async <T,>(what: string, fn: () => Promise<T> | T): Promise<T> => {
-      checkpoint(); say(`${name} · ${what}…`);
+      checkpoint(); stepNow = what; showRun();
       const t = performance.now(), out = await fn();
       steps.push({ what, ms: Math.round(performance.now() - t) });
       return out;
     };
     try { await body({ step, readings }); }
     catch (e) { if (e instanceof Stopped) stopped = true; else error = e instanceof Error ? e.message : String(e); }
+    finally { clearInterval(tick); }
     const ms = Math.round(performance.now() - t0);
     checks.push({ name, started: at, ms, steps, readings, ...(error ? { error } : {}), ...(stopped ? { stopped } : {}) });
-    say(`${name}: ${error ? `went wrong (${error})` : stopped ? 'stopped' : 'done'} in ${(ms / 1000).toFixed(1)} s`);
-    running = null; renderChecks(); renderLive();
+    say(`${name}: ${error ? `went wrong (${error})` : stopped ? 'stopped' : 'done'} in ${clock(ms)}`);
+    pillNote = `${name} ${error ? '✗' : stopped ? 'stopped' : '✓'} ${clock(ms)}`;
+    running = null; renderChecks(); renderLive(); renderPill(); snapFloat.disabled = false;
   }
 
   /** The view a picture is taken in: the lead's views, as far back as a tall screen needs to show as much across. */
   async function aim(view: readonly number[]): Promise<void> {
-    const c = roomCanvas(), aspect = c && c.height ? c.width / c.height : 1;
+    const c = roomCanvas(), st = await stage(), aspect = c && c.height ? (c.width * st.w) / (c.height * st.h) : 1;
     const [yaw, pitch, cm, dx, dy] = view;
     await call('aim', yaw, pitch, cm / Math.min(1, aspect), dx, dy, 0);
     await call('frames', 3);
   }
-  /** A picture of what the room's camera sees now, square, at most 1024 a side. */
+  /** The part of the canvas the room's stage shows her in (shares of it): all of it from a room without the hook. */
+  async function stage(): Promise<{ x: number; y: number; w: number; h: number }> {
+    const h = hooks();
+    const st = h && typeof h.stageShare === 'function' ? await call<{ x: number; y: number; w: number; h: number }>('stageShare') : null;
+    return st && st.w > 0 && st.h > 0 ? st : { x: 0, y: 0, w: 1, h: 1 };
+  }
+  /**
+   * A picture of what he sees of her: the room's STAGE, at most 1024 on its longer side. A square from the canvas's middle
+   * was too low on a phone held upright, where the room draws her above its controls (Joshua, 2026-12-02: "the camera was
+   * too low").
+   */
   async function snap(label: string): Promise<void> {
-    const c = roomCanvas(), side = Math.min(1024, c ? Math.min(c.width, c.height) : 1024);
-    const url = await call<string | null>('picture', side, side, 0.9);
+    const c = roomCanvas(), st = await stage();
+    const sw = (c?.width ?? 1024) * st.w, sh = (c?.height ?? 1024) * st.h, k = Math.min(1, 1024 / Math.max(1, sw, sh));
+    const width = Math.max(1, Math.round(sw * k)), height = Math.max(1, Math.round(sh * k));
+    const url = await call<string | null>('picture', width, undefined, 0.9, true);
     if (!url) { noteError(`no picture for ${label}`); return; }
     const sl = statusLine();
-    shots.push({ label, at: new Date().toISOString(), url, width: side, height: side, pins: [], note: '', view: { status: sl?.textContent?.trim().slice(0, 200) ?? null, model: sl?.dataset.model ?? null, skin: sl?.dataset.skin ?? null, gameBody: sl?.dataset.gameBody ?? null, belly: await call('bump').catch(() => null) } });
+    shots.push({ label, at: new Date().toISOString(), url, width, height, pins: [], note: '', view: { status: sl?.textContent?.trim().slice(0, 200) ?? null, model: sl?.dataset.model ?? null, skin: sl?.dataset.skin ?? null, gameBody: sl?.dataset.gameBody ?? null, belly: await call('bump').catch(() => null) } });
     renderShots();
   }
   const fileOf = (ex: Exported, end: RegExp): string | null => { const k = Object.keys(ex.files).find((n) => end.test(n)); return k ? ex.files[k] : null; };

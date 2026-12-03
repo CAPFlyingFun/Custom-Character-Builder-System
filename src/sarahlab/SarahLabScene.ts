@@ -1816,6 +1816,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   let theme: StudioTheme = readTheme(localStore());
   /** Her name over the stage: the CHARACTERS panel's name. */
   let nameLine: HTMLElement | null = null;
+  /** The part of the canvas the stage shows her in, as shares of it from its top left (`frame`): the bake room's pictures are of it. */
+  let stageShare = { x: 0, y: 0, w: 1, h: 1 };
   function frame(width: number, height: number, lay = true): void {
     camera.aspect = width / Math.max(1, height);
     if (lay) studio?.setPortrait(height > width);
@@ -1828,9 +1830,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       const middleX = c.left / cssWidth + shownX / 2, middleY = top / cssHeight + shownY / 2;
       camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(LANDSCAPE_FOV / 2)) / shownY));
       camera.setViewOffset(width, height, width * (0.5 - middleX), height * (0.5 - middleY), width, height);
+      stageShare = { x: c.left / cssWidth, y: top / cssHeight, w: shownX, h: shownY };
     } else {
       camera.fov = LANDSCAPE_FOV;
       camera.clearViewOffset();
+      stageShare = { x: 0, y: 0, w: 1, h: 1 };
     }
     camera.updateProjectionMatrix();
   }
@@ -14718,9 +14722,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         },
         // the room as its own camera sees it now, as a picture: drawn and copied in this call (a software renderer's
         // screenshot through the page costs some ten frames; this is one). `width` x `height` of the stage's own shape
-        picture: (width?: number, height?: number, quality = 0.9) => {
-          return shootDataUrl(ctx.renderer.gl, three, camera, { ...(width && height ? { width, height } : {}), quality });
+        // `inStage`: of the stage alone, as he sees her (the bake room's pictures; `width` alone keeps the stage's shape)
+        picture: (width?: number, height?: number, quality = 0.9, inStage = false) => {
+          return shootDataUrl(ctx.renderer.gl, three, camera, { ...(width && height ? { width, height } : width ? { width } : {}), quality, ...(inStage ? { region: stageShare } : {}) });
         },
+        stageShare: () => ({ ...stageShare }),
         // a style's picture as the bake takes it (`bakeStylePictures`): what she wears now, framed as that kind of piece
         partPicture: (kind: PieceKind) => partPicture(kind),
         // every mesh drawn now (name, material, vertices): to tell what is what on screen
