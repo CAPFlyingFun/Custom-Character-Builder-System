@@ -82,9 +82,12 @@ export const SHEET_FLOOR = Object.freeze({ deep: 0.06, behind: 0.5 });
 /**
  * GAME TUNING (metres under the ring, degrees off her back's middle): behind her, under a latched ring, her places go with
  * the ring all of the way to `full` under it and none of it by `none`, eased between; all of it within `back[0]` of her
- * back's middle, none past `back[1]` (`ClothSkirt.backShare`).
+ * back's middle, none past `back[1]` (`ClothSkirt.backShare`). MEASURED 2026-12-03 in the room, the pencil seated (her
+ * crop tee painted): with all of it to 4 cm and none by 14, its rows behind her 2.0, 4.1, 7.4, 12.3, 17.5 and 20.6 cm under
+ * the ring -- 5 cm apart where it eases off, and her seat through it in two specks there (at 0%, larger at 100%); from the
+ * ring itself to none by 20 cm, no speck at 0 or 100%.
  */
-export const SKIRT_BACK = Object.freeze({ full: 0.04, none: 0.14, back: Object.freeze([50, 90] as const) });
+export const SKIRT_BACK = Object.freeze({ full: 0, none: 0.2, back: Object.freeze([50, 90] as const) });
 /** Each of a draft's points' share of the ring's carry behind her (`SKIRT_BACK`): 0 for the ring itself and all but her back's top. */
 export function backShares(d: { readonly count: number; readonly columns: number; readonly ringY: ArrayLike<number>; readonly hug: ArrayLike<number> | null }, B: { readonly full: number; readonly none: number; readonly back: readonly [number, number] } = SKIRT_BACK): Float32Array {
   const out = new Float32Array(d.count), H = d.hug, cols = d.columns, ease = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
@@ -371,7 +374,7 @@ export class ClothSkirt {
    * 2026-12-03, the pencil at 0%: its first row under the ring at her back 12.3 cm under it seated, 2 cm standing) -- held by
    * her skin, the ring went down with it in a U, ragged; held by her pelvis, the run from the ring to that row went straight
    * through her seat, her skin through it in two patches. So behind her the places under the ring are carried by her
-   * pelvis as the ring is, all of them to `full` under it and none by `none`, and from `back[0]` degrees off her back's
+   * pelvis as the ring is, by less the further under it (`SKIRT_BACK`), and from `back[0]` degrees off her back's
    * middle to none at `back[1]` (her sides and her front as they were); her skin puts them out of her (`outOfHer`). Its
    * share a point, worked out once (`backShare`). GAME TUNING.
    */

@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { SKIRT_BACK, backShares } from '../src/sarahlab/clothSkirt';
 
 describe('its back hangs from its ring', () => {
-  // eight columns round her (column 0 her front, 4 her back), five rows: the ring at 1 m, then 3, 7, 9 and 20 cm under it
-  const cols = 8, drops = [0, 0.03, 0.07, 0.09, 0.2], rows = drops.length, count = cols * rows;
+  // eight columns round her (column 0 her front, 4 her back), five rows: the ring at 1 m, then 2, 7, 12 and 25 cm under it
+  const cols = 8, drops = [0, 0.02, 0.07, 0.12, 0.25], rows = drops.length, count = cols * rows;
   const hug = new Float32Array(count * 3), ringY = new Float32Array(cols).fill(1);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) hug[(r * cols + c) * 3 + 1] = 1 - drops[r];
   const s = backShares({ count, columns: cols, ringY, hug });
@@ -21,8 +21,8 @@ describe('its back hangs from its ring', () => {
   });
   it('behind her: all of it near the ring, less further down, none past its reach', () => {
     for (const c of [3, 4, 5]) {
-      expect(at(1, c)).toBe(1);
-      expect(at(2, c)).toBeGreaterThan(0); expect(at(2, c)).toBeLessThan(1);
+      expect(at(1, c)).toBeGreaterThan(0.95);
+      expect(at(2, c)).toBeGreaterThan(0); expect(at(2, c)).toBeLessThan(at(1, c));
       expect(at(3, c)).toBeLessThan(at(2, c));
       expect(at(4, c)).toBe(0);
     }
