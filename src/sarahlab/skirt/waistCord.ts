@@ -58,6 +58,8 @@ export const SKIRT_CORD = Object.freeze({
    * afresh, where her seat spreads) and its front was pushed up between her bump and her thighs, 6.7 cm over its cut.
    */
   mostDrop: 0.04, mostRise: 0.01,
+  /** ...nor further out from the skirt's axis than it was cut (metres): seated at her 200% her thighs, come up under her bump, carried its front out along them, and it lay a third as long again as its own, in teeth (MEASURED in the room) */
+  mostOut: 0.03,
   /** how much each point's height goes toward its neighbours' a step, and how many times (GAME TUNING) */
   even: 0.3, evenRounds: 2,
   /** LET IT FALL (his: "Loose should allow it to fall off completely… but like, only if you allow it (a toggle or button)"): its length this many times its own, no grip and no limit, to the floor */
@@ -197,6 +199,7 @@ export class WaistCord {
           if (r[c] < 0.02) r[c] = 0.02;
           if (this.falling) { if (y[c] < this.floor) y[c] = this.floor; continue; }
           if (y[c] < this.y0[c] - K.mostDrop) y[c] = this.y0[c] - K.mostDrop; else if (y[c] > this.y0[c] + K.mostRise) y[c] = this.y0[c] + K.mostRise;
+          if (r[c] > this.r0[c] + K.mostOut) r[c] = this.r0[c] + K.mostOut;
         }
       }
       // HER SKIN HOLDS IT (his: "her hips would naturally hold it in place"): what a point moved along her this step is
@@ -221,6 +224,7 @@ export class WaistCord {
       for (let c = 0; c < C; c++) {
         if (this.falling) { if (y[c] < this.floor) y[c] = this.floor; continue; }
         if (y[c] < this.y0[c] - K.mostDrop) y[c] = this.y0[c] - K.mostDrop; else if (y[c] > this.y0[c] + K.mostRise) y[c] = this.y0[c] + K.mostRise;
+          if (r[c] > this.r0[c] + K.mostOut) r[c] = this.r0[c] + K.mostOut;
       }
     }
   }
