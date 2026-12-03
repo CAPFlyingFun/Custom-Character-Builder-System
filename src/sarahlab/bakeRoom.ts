@@ -12,6 +12,10 @@
  *                  her lighter would buy there (perfCheck.ts: the screen at 1x, her shapes locked in, DETAIL at 50 and
  *                  25%, her hair off, her hidden) -- and the screen at 3x, what it would cost -- each switched on for a
  *                  few seconds and put back
+ *   SKIRTS         a list of CASES (bakeCases.ts: an outfit, her belly, a pose, a hook or two, the pictures to take), run
+ *                  one after another, each read as the lead's room batches read it (Joshua, 2026-12-03: "set up a
+ *                  script in your DEV room that will automatically run each one after the other so I can view and
+ *                  render myself"); RUN ALL runs every check here in turn, as a batch
  *
  * and, PARKED with the 9K and 20K game skins (Joshua, 2026-12-02: "I rather just one… Still sharing as it did work… but
  * will hold off"):
@@ -31,6 +35,7 @@
 import type { BuildInfo } from '../ui/buildInfo';
 import { clock, dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
 import { parseGlb } from './gameSkin/dressedFile';
+import { SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
 import { gainOf, perfVerdict, readFrames, screenCap, type FrameTimes, type PerfReading, type PerfTry } from './perfCheck';
 
 type Hook = (...args: unknown[]) => unknown;
@@ -337,6 +342,90 @@ export function mountBakeRoom(opts: {
     }
   });
 
+  // ---- CASES (bakeCases.ts) ---------------------------------------------------------------------------------------
+  /** The outfit she has on now, by name (`wearOutfitNamed` of no outfit puts nothing on and says what she wears). */
+  const wearing = () => call<string>('wearOutfitNamed', '\u0000');
+  /** Her clothes put on and let hang, the clock running: her outfit's name worn, a cloth tee tailored, a skirt cut. */
+  async function waitDressed2(name: string | null): Promise<void> {
+    for (let k = 0; k < 600; k++) { checkpoint(); if (name === null || (await wearing()) === name) break; await wait(250); }
+    for (let k = 0; k < 600; k++) {
+      checkpoint();
+      const g = await call<{ tailoring: boolean; tailorKey: string; committed: string } | null>('garmentWorn');
+      if (!g || (!g.tailoring && g.tailorKey === g.committed)) break;
+      await wait(250);
+    }
+    await settle(2500);
+  }
+  /** Her skin's folds repaired (`crease`), so a picture is of her as she is drawn at rest. */
+  async function creaseLaid(): Promise<void> {
+    for (let k = 0; k < 60; k++) { checkpoint(); const c = await call<{ pending: boolean }>('crease'); if (!c?.pending) break; await wait(250); }
+    await wait(300);
+  }
+  async function readCase(c: BakeCase, into: Record<string, unknown>): Promise<void> {
+    const want = c.read ?? [];
+    if (want.includes('skirt')) {
+      const s = await call<Record<string, any> | null>('skirt'), t = await call<Record<string, any> | null>('skirtTop');
+      into.skirt = s ? { hemCm: s.hem, ringCm: s.ring, lineFound: s.lineFound, teeRides: s.teeRides, teeFloorsRaised: s.teeFloorsRaised, skirtHiddenUnderTee: s.skirtUnderTee, jumps: s.stats?.jumps, skinPut: s.stats?.skinPut, skinPutMostMm: s.stats ? +(s.stats.skinPutMost * 1000).toFixed(1) : null } : null;
+      into.top = t ? { anchors: t.anchors, movedCm: t.movedCm, wave: t.wave } : null;
+    }
+    if (want.includes('teeOverSkirt')) {
+      const sp = await call<{ columns: number; rows: number; data: string } | null>('skirtPoints'), tp = await call<{ count: number; liftM: number; data: string } | null>('teePoints');
+      into.throughTee = sp && tp ? skirtThroughTee(pointsOf(sp.data), sp.columns, sp.rows, pointsOf(tp.data), tp.liftM) : 'no skirt or no cloth tee';
+    }
+  }
+  async function shoot(c: BakeCase, also = ''): Promise<void> {
+    await creaseLaid();
+    for (const [label, view] of c.views) { checkpoint(); await aim(view); await snap(`${c.label}${also} · ${label}`); }
+  }
+  async function runCase(r: Run, c: BakeCase, read: Record<string, unknown>): Promise<void> {
+    const got: Record<string, unknown> = {};
+    read[c.id] = got;
+    await call('hold', false);
+    if (c.outfit) await r.step(`${c.id}: dressed`, async () => { if ((await wearing()) !== c.outfit) await call('wearOutfitNamed', c.outfit); await waitDressed2(c.outfit!); });
+    if (c.belly !== undefined) await r.step(`${c.id}: belly ${c.belly}%`, async () => { if ((await call<number>('bump')) !== c.belly) { await call('bump', c.belly); await settle(1500); await waitDressed2(null); } });
+    for (const [name, ...args] of c.set ?? []) got[`set ${name}`] = await call(name, ...args);
+    const pose = c.pose ?? 'stand';
+    await r.step(`${c.id}: posed, the clock held`, async () => {
+      press('sarahlab:stand'); await call('hold', true); await call('animate', 1.5, 1 / 30);
+      if (pose === 'sit') { press('sarahlab:sit'); await call('animate', 4, 1 / 30); }
+      else if (pose === 'stand') await call('animate', 2.5, 1 / 30);
+    });
+    if (typeof pose === 'object') {
+      press('sarahlab:walk');
+      let t = 0;
+      for (const m of pose.walk) {
+        await r.step(`${c.id}: ${m} s into her walk`, () => call('animate', m - t, 1 / 30)); t = m;
+        const at: Record<string, unknown> = {}; got[`walk ${m}s`] = at;
+        await readCase(c, at); await shoot(c, ` · ${m} s`);
+      }
+    } else { await readCase(c, got); await r.step(`${c.id}: pictures`, () => shoot(c)); }
+    press('sarahlab:stand'); await call('animate', 1, 1 / 30); await call('hold', false);
+  }
+  /** A list of cases, one after another; her outfit, belly and the hooks they move put back after. */
+  const casesCheck = (name: string, cases: readonly BakeCase[]) => runCheck(name, async (r) => {
+    const was = { outfit: await wearing(), belly: await call<number>('bump') };
+    r.readings.was = was;
+    const read: Record<string, unknown> = {};
+    r.readings.cases = read;
+    try { for (const c of cases) await runCase(r, c, read); }
+    finally {
+      await call('hold', false);
+      for (const [name, ...args] of [['teeOverSkirt', true], ['skirtTop', 8]] as const) { try { await call(name, ...args); } catch (e) { noteError(`${name}: ${String(e)}`); } }
+      press('sarahlab:stand');
+      if ((await call<number>('bump')) !== was.belly) await call('bump', was.belly);
+      if (was.outfit && (await wearing()) !== was.outfit) await call('wearOutfitNamed', was.outfit);
+    }
+  });
+  const skirtsCheck = () => casesCheck('Skirts', SKIRT_CASES);
+  /** RUN ALL: every check here, one after another (the parked ones aside); STOP ends the batch. */
+  async function runAll(): Promise<void> {
+    for (const run of [skirtsCheck, perfCheck]) {
+      await run();
+      const last = checks[checks.length - 1];
+      if (!last || last.stopped) break;
+    }
+  }
+
   // ---- PERFORMANCE (perfCheck.ts) --------------------------------------------------------------------------------
   /** Waits, hearing STOP every quarter second. */
   async function settle(ms: number): Promise<void> { const t0 = performance.now(); while (performance.now() - t0 < ms) { checkpoint(); await wait(250); } }
@@ -444,9 +533,11 @@ export function mountBakeRoom(opts: {
   function renderChecks(): void {
     const busy = running !== null;
     const perfRow = el('div', { className: 'bake-row' },
+      button('RUN ALL', 'run-all', () => void runAll()),
+      button(`SKIRTS (${SKIRT_CASES.length} cases)`, 'skirts', () => void skirtsCheck()),
       button('PERFORMANCE', 'performance', () => void perfCheck()),
       button('STOP', 'stop', () => { stopAsked = true; say('stopping after this step…'); }));
-    for (const b of perfRow.querySelectorAll('button')) b.disabled = b.dataset.action === 'bake:stop' ? !busy : busy || !hooks() || !opts.frames;
+    for (const b of perfRow.querySelectorAll('button')) b.disabled = b.dataset.action === 'bake:stop' ? !busy : busy || !hooks() || (b.dataset.action === 'bake:performance' && !opts.frames);
     const parked = el('div', { className: 'bake-small', textContent: 'PARKED · the 9K and 20K game skins' });
     const sizes = el('div', { className: 'bake-row' },
       el('span', { className: 'bake-small', textContent: 'GAME SKIN' }),
@@ -560,7 +651,7 @@ export function mountBakeRoom(opts: {
   const ready = setInterval(() => {
     if (!hooks() || !statusLine()?.dataset.model) return;
     clearInterval(ready);
-    say('Ready. Set her up in the room, then run PERFORMANCE (about 2 minutes: keep the phone still and the screen on).');
+    say('Ready. RUN ALL runs every check in turn (SKIRTS dresses her itself, then PERFORMANCE); keep the phone still and the screen on, then SAVE REPORT.');
     renderChecks(); renderLive();
   }, 500);
 }
