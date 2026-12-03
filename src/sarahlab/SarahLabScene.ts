@@ -44,7 +44,7 @@ import { DRAW_LIFT, REST_SCALE, RoomGarment } from './garment/roomGarment';
 import { ClothSkirt } from './clothSkirt';
 import { CLOTH_LAYERS, ClothUnder, besideCloth, cinchUnder, coveredBy, holdInside, raiseOver, underTop } from './clothLayers';
 import { SKIRT_RECORD_VERSION, anchorsOf, clampSkirt, fitOf, sameSkirt, type SkirtRecord, type SkirtSettings } from './skirt/skirtDraft';
-import { ringWave } from './skirt/ringCurve';
+import { ringWave, sideBend } from './skirt/ringCurve';
 import { SkirtPanel } from './skirtPanel';
 import { bodyInputOf, rigOf } from './garment/bodyInput';
 import type { BodyInput } from './garment/types';
@@ -3909,6 +3909,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   const teeOver = new ClothUnder(); let skirtHidden = new Uint8Array(0), skirtUnderTee = 0, skirtHeldIn = 0;
   /** A tee over a skirt RIDES it (2026-12-03): the skirt as drawn, its floors raised over it (`raiseOver`). False: the 2026-11-17 hiding, a probe's to compare. */
   const skirtLayer = new ClothUnder(); let teeRaised = 0, teeRidesSkirt = true;
+  /** A skirt under her belly is LATCHED AT HER HIPS (`skirtDraft.SKIRT_LATCH`, 2026-12-03). False: its ring held spot by spot on her skin, as before (a probe's, to compare). */
+  let skirtLatchOn = true;
   let skirtRoom: ClothSkirt | null = null, skirtKey = '', skirtPoseKey = '', skirtProbe: SkirtSettings | null = null, skirtColour = '';
   /**
    * HER SKIRT'S NUMBERS AS SHE WEARS THEM (Joshua, 2026-11-17: "is the length adjustable yet or not yet? Setting preset
@@ -5208,7 +5210,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // (named as the garment it is: its fabric is the editor's choice for 'skirt', laid by `fabricPanel`'s sync)
     material.name = 'skirt';
     const every = skinTrianglesOf(body), skin = every && every !== body.geometry.index?.array ? (every instanceof Uint32Array ? every : Uint32Array.from(every)) : null;
-    skirtRoom = new ClothSkirt({ body, input, settings: want, line, skin, material, unitsPerMetre: M, scale: FACE_REST_SCALE, offset: FACE_REST_OFFSET });
+    skirtRoom = new ClothSkirt({ body, input, settings: want, line, skin, material, unitsPerMetre: M, scale: FACE_REST_SCALE, offset: FACE_REST_OFFSET, latch: skirtLatchOn });
     skirtOnLine = !!line; skirtJoints = input.joints;
     skirtKey = key; skirtColour = colour; skirtPoseKey = clothPoseNow(); skirtShapeKey = shapeKeyNow(); skirtRecut = false;
     skirtCutMs = performance.now() - t0;
@@ -14616,10 +14618,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // a skirt as cloth (clothSkirt.ts): put one on by its three numbers (null: the outfit's own again), and read it
         skirt: (settings?: Partial<SkirtSettings> | null) => { if (settings !== undefined) { skirtProbe = settings ? clampSkirt(settings) : null; syncSkirt(); } return skirtRoom ? { settings: skirtRoom.settings, stats: skirtRoom.stats(), cutMs: Math.round(skirtCutMs), skirtFloorsRaised: skirtRoom.floorsRaised, teeCinched, teeUnderSkirt, skirtUnderTee, skirtHeldIn, teeRides: teeRidesSkirt, teeFloorsRaised: teeRaised, onLine: skirtOnLine, lineFound: +skirtRoom.draft.lineFound.toFixed(3), ring: (() => { const d = skirtRoom.draft, c = d.columns, cm = (k: number) => +(d.ringY[k] * 100).toFixed(1); return [cm(0), cm(c >> 2), cm(c >> 1)]; })(), hem: +(skirtRoom.draft.hemY * 100).toFixed(1) } : null; },
         // (2026-12-03) a tee over a skirt rides it (true) or hides the skirt under it as from 2026-11-17 until then (false)
-        // (2026-12-03) the skirt's top edge: one smooth curve through `anchors` (4 to 8; 0 each point held to its own spot,
-        // as before), and how wavy its drawn ring is now (`ringWave`: cm, each point off the middle of its two neighbours)
-        skirtTop: (anchors?: number) => { if (!skirtRoom) return null; if (anchors !== undefined) skirtRoom.topAnchors = anchors; const x = skirtRoom.shown, c = skirtRoom.draft.columns, w = x ? ringWave(x, 0, c) : null, cm = (v: number) => +(v / M * 100).toFixed(3);
-          return { anchors: skirtRoom.topAnchors, movedCm: cm(skirtRoom.topMoved), wave: w ? { meanCm: cm(w.mean), mostCm: cm(w.most), heightSpreadCm: cm(w.heightSpread) } : null, ring: x ? Array.from(x.subarray(0, c * 3), (v) => +(v / M * 100).toFixed(2)) : null }; },
+        // (2026-12-03) the skirt's top edge: LATCHED AT HER HIPS, straight to her front and her back (true), or held spot by
+        // spot on her skin as before (false: cut again), and how wavy its drawn ring is now (`ringWave`: cm, each point off
+        // the middle of its two neighbours) and how far from straight seen from her side (`sideBend`: cm, the most a ring
+        // point stands off the straight line from her side's latch through her front's, or her back's)
+        skirtTop: (latch?: boolean) => { if (latch !== undefined && latch !== skirtLatchOn) { skirtLatchOn = latch; skirtKey = ''; syncSkirt(); } if (!skirtRoom) return null; const x = skirtRoom.shown, c = skirtRoom.draft.columns, w = x ? ringWave(x, 0, c) : null, b = x ? sideBend(x, 0, c) : null, cm = (v: number) => +(v / M * 100).toFixed(3);
+          return { latched: skirtRoom.draft.latched, wave: w ? { meanCm: cm(w.mean), mostCm: cm(w.most), heightSpreadCm: cm(w.heightSpread) } : null, sideBendCm: b ? { front: cm(b.front), back: cm(b.back) } : null, ringYcm: Array.from(skirtRoom.draft.ringY, (v) => +(v * 100).toFixed(1)) }; },
         teeOverSkirt: (on?: boolean) => { if (on !== undefined) { teeRidesSkirt = on; if (!on) { teeRaised = 0; } else skirtRoom?.hide(null); } return teeRidesSkirt; },
         skirtRestart: () => { skirtRoom?.restart(); return !!skirtRoom; },
         // (a probe's) the sheet's points as it is drawn now (`ClothSkirt.shown`), metres in the room's frame as `bodyPoints('posed')`

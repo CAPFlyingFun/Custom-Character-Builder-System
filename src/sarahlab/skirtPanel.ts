@@ -7,7 +7,8 @@
  *   FIT        his red lines: 0% on her all the way to its hem, 100% straight from her hips, and between them that
  *              share of the way from her to the cloth (`skirtDraft.SKIRT_FIT`)
  *   FLARE      how far it opens from where it is let go: 0% falls straight, 100% a full skirt
- *   HELD AT    its four anchors, each on or off (his: "front/back/both sides"; all off, it falls)
+ *   HELD AT    her two hips, each on or off (2026-12-03, his: "try only the side hip points… and not front and back":
+ *              a skirt's top is latched there, `skirtDraft.SKIRT_LATCH`; both off, it falls)
  *   SKIRT DEFAULTS   the outfit's own skirt again
  *
  * A SKIRT IS CUT AGAIN FOR EVERY ONE OF THEM, so a slider reports every move with `final` false -- the room shows it,
@@ -61,7 +62,9 @@ export const SKIRT_LENGTH_STOPS: readonly SkirtStop[] = Object.freeze([
 export const SKIRT_FIT_STOPS: readonly SkirtStop[] = Object.freeze([
   { id: 'tight', label: 'TIGHT', at: 0 }, { id: 'half', label: 'HALF', at: 0.5 }, { id: 'straight', label: 'STRAIGHT', at: 1 },
 ]);
-const ANCHORS: readonly (readonly [keyof SkirtAnchors, string])[] = [['front', 'FRONT'], ['back', 'BACK'], ['left', 'LEFT'], ['right', 'RIGHT']];
+// (her front and back were anchors too until 2026-12-03: a skirt's top is latched at her two hips now, and a save that
+//  let one of them go keeps it, read by nothing)
+const ANCHORS: readonly (readonly [keyof SkirtAnchors, string])[] = [['left', 'LEFT'], ['right', 'RIGHT']];
 
 // ------------------------------------------------------------------------------------------------ the lines
 

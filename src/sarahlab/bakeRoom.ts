@@ -366,7 +366,7 @@ export function mountBakeRoom(opts: {
     if (want.includes('skirt')) {
       const s = await call<Record<string, any> | null>('skirt'), t = await call<Record<string, any> | null>('skirtTop');
       into.skirt = s ? { hemCm: s.hem, ringCm: s.ring, lineFound: s.lineFound, teeRides: s.teeRides, teeFloorsRaised: s.teeFloorsRaised, skirtHiddenUnderTee: s.skirtUnderTee, jumps: s.stats?.jumps, skinPut: s.stats?.skinPut, skinPutMostMm: s.stats ? +(s.stats.skinPutMost * 1000).toFixed(1) : null } : null;
-      into.top = t ? { anchors: t.anchors, movedCm: t.movedCm, wave: t.wave } : null;
+      into.top = t ? { latched: t.latched, wave: t.wave, sideBendCm: t.sideBendCm, ringYcm: t.ringYcm } : null;
     }
     if (want.includes('teeOverSkirt')) {
       const sp = await call<{ columns: number; rows: number; data: string } | null>('skirtPoints'), tp = await call<{ count: number; liftM: number; data: string } | null>('teePoints');
@@ -412,7 +412,7 @@ export function mountBakeRoom(opts: {
     try { for (const c of cases) await runCase(r, c, read); }
     finally {
       await call('hold', false);
-      for (const [name, ...args] of [['teeOverSkirt', true], ['skirtTop', 8]] as const) { try { await call(name, ...args); } catch (e) { noteError(`${name}: ${String(e)}`); } }
+      for (const [name, ...args] of [['teeOverSkirt', true], ['skirtTop', true]] as const) { try { await call(name, ...args); } catch (e) { noteError(`${name}: ${String(e)}`); } }
       press('sarahlab:stand');
       if ((await call<number>('bump')) !== was.belly) await call('bump', was.belly);
       if (was.outfit && (await wearing()) !== was.outfit) await call('wearOutfitNamed', was.outfit);

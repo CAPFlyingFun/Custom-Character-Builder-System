@@ -970,6 +970,33 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 
 ## The skirts (paint and cloth together): the pilot
 
+- **2026-12-03: EVERY SKIRT BUT THE PENCIL OFF THE MENU, THE TEE RIDES THE SKIRT, AND ITS TOP IS LATCHED AT HER HIPS.**
+  - OFF THE MENU while they are fixed (Joshua: "hide all the other skirts while we fix it, leave the pencil skirt"):
+    `sarahLabTool.ts` `OUTFITS_OFF_MENU`, `onMenu`, `menuOutfits` -- the A-line, mini and maxi and the three tee + skirt
+    outfits are not on the cards nor stepped by OUTFIT, and are still OFFERED (a save in one opens in it). `TEE_PENCIL`:
+    the cloth tee over the pencil skirt, put after everything there was.
+  - THE CLOTH TEE OVER A SKIRT RIDES IT, AND NONE OF THE SKIRT IS HIDDEN (his: "the cloth shirt was above the skirts at one
+    point which looked fine… not sure why you chose to hide it… that's not how it works"; of it riding: "the shirt looks
+    fine as it can lay over like that"): the tee's floors raised over the skirt AS DRAWN (`raiseOver`), the skirt stepped
+    first. The hiding of 2026-11-17 (`holdInside`, `besideCloth`, below) is the probe's `teeOverSkirt(false)`. MEASURED on
+    his device (the bake room, 2026-12-03): the skirt through the tee, 66 points and 22.6 mm at the most with the hiding,
+    0 to 6 points and 7.4 mm riding, over the pencil, the mini, the A-line and the maxi at 0, 100 and 200%, walking and seated.
+  - ITS TOP IS LATCHED AT HER HIPS (his: "All skirts should be a straight line all around… not bow up… try only the side
+    hip points… and not front and back… then, don't have to worry about trying to link or not link front and back to
+    different poses"; with a picture of a bikini latched at each hip, `docs/reference/gdm-outfits/03-…`: "that bottom
+    would be like the top of the skirt and it would be held on at the sides"). `skirtDraft.ts` `SKIRT_LATCH`,
+    `latchedHeights`, `latchShare`: the latches where the under-belly waistband's line crosses her sides; IN FRONT one
+    straight line (seen from her side) down from them, as steep as it needs to stay at or under that line over all of
+    her front; BEHIND one straight line level with them (`backDrop` 0); each column's point found ON those lines at her
+    own reach there (`ringReach`: the line's reach on the line, her skin's 3 cm and more under it). `clothSkirt.ts`
+    `holdTop`: the ring's places carried WHOLE BY HER PELVIS each frame, not each by its own spot of her skin. HELD AT is
+    LEFT and RIGHT alone (each holds its half). The 8-anchor smoothing of the same morning is gone with it.
+    MEASURED on her body file (`tests/skirtLine.test.ts`), cm over her hip joints, front / side / back: at 0% 4.3, 10.8,
+    10.8 (the line's 4.7, 10.9, 16.5); at 100% -2.4, 10.3, 10.3 (-1.8, 10.4, 16.5); at 200% -4.5, 9.3, 9.3 (-4.1, 9.4,
+    16.6); seen from her side straight to 1.5 mm; never inside her skin under the line; at 200% tucked under her belly in
+    20 of its front columns, where the line itself is in 25. Seated on his device before it (8 anchors): its edge 1.2 mm
+    wavy on the mean, 2.9 at the most; held spot by spot 2.7 and 9.8, in a U at her back.
+  - NOT YET SEEN: the latched ring in the room (the bake room's SKIRTS cases, his device).
 - **NO PAINT UNDER A SKIRT BUT HER UNDERWEAR -- THE SHEET IS THE SKIRT, A SHELL ROUND HER** (Joshua, 2026-11-17: "I would do
   0% fit for the pencil skirt. Did you remove all the paint under the skirts? That would allow more flexibility for
   undergarments or none for birth, etc…"; "basically create a shell around the body as the skirt"; 2026-11-19: "maybe for

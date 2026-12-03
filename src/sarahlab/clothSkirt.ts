@@ -21,7 +21,6 @@ import { SARAH_V2_ARM_BONES, SARAH_V2_JOINTS } from './garment/bodyInput';
 import type { BodyInput } from './garment/types';
 import { SKIRT_CUT, SKIRT_FIT, draftSkirt, heldSpans, hemOf, type SkirtDraft, type SkirtSettings } from './skirt/skirtDraft';
 import { CLOTH_LAYERS, ClothUnder, raiseOver } from './clothLayers';
-import { RING_ANCHORS, smoothRing } from './skirt/ringCurve';
 
 /**
  * GAME TUNING: a woven skirt -- worn at the size it is cut (restScale 1), folding more easily than a tee's knit, slipping
@@ -180,6 +179,8 @@ export interface ClothSkirtOptions {
   readonly settings: SkirtSettings;
   /** for a skirt under her belly: how far inside the under-belly waistband each of `input`'s points is (`skirtDraft.SKIRT_LINE`; metres) */
   readonly line?: ArrayLike<number> | null;
+  /** its ring LATCHED AT HER HIPS where it is under her belly (`skirtDraft.SKIRT_LATCH`): true unless said (false: each ring point held to its own spot of her skin, as until 2026-12-03; a probe's) */
+  readonly latch?: boolean;
   /**
    * ALL of her skin's triangles, where her own drawn list leaves some out (her opening's area is drawn by a patch of its
    * own, `vulvaMesh.ts`): what the skirt is drafted on, bound to and walks over, in place of `input`'s -- as her cloth
@@ -315,20 +316,24 @@ export class ClothSkirt {
   /** (a probe's) her legs' capsules, her skin's floor, the drawn sheet put out of her skin (`outOfHer`) and drawn taut across her creases (`tautColumns`), each switched off to tell which does what */
   readonly probe = { capsules: true, skin: true, floor: true, taut: true };
   /**
-   * ITS TOP EDGE IS ONE SMOOTH CURVE THROUGH THIS MANY ANCHORS (`skirt/ringCurve.ts`; Joshua, 2026-12-03: "4 minimum… a max
-   * of 8 points"): its ring's places on her, the cloth's and her own under FIT 1, replaced each frame by the curve nearest
-   * them, before what hangs from the ring is laid. 0: each held to its own spot of her skin, as until 2026-12-03 (a probe's).
+   * ITS TOP IS LATCHED AT HER HIPS (`skirtDraft.ts` `SKIRT_LATCH`; Joshua, 2026-12-03: "maybe try only the side hip
+   * points… and not front and back… then, don't have to worry about trying to link or not link front and back to
+   * different poses"): a latched ring's places -- the cloth's, and her own under FIT 1 -- are where it was cut, carried
+   * WHOLE BY HER PELVIS each frame, not each by its own spot of her skin, before what hangs from the ring is laid. Seen
+   * from her side it stays the two straight lines it was cut as, however she sits, walks or bends; her skin is still its
+   * floor (a held point is put out of her as any is: `clothSim.ts`).
    */
-  topAnchors: number = RING_ANCHORS.default;
-  /** How far the curve moved the furthest of its ring's places this frame (units; a probe's). */
-  topMoved = 0;
-  private smoothTop(t: Float32Array): void {
-    if (!this.topAnchors) { this.topMoved = 0; return; }
-    const cols = this.draft.columns;
-    let most = 0;
-    if (!this.only) most = smoothRing(t, 0, cols, this.topAnchors);
-    if (this.fitted) most = Math.max(most, smoothRing(t, this.base, cols, this.topAnchors));
-    this.topMoved = most;
+  private holdTop(t: Float32Array): void {
+    const d = this.draft;
+    if (!d.latched) return;
+    const o = this.options, body = o.body, pelvis = SARAH_V2_JOINTS.pelvis, v = this.v, cols = d.columns;
+    this.m.multiplyMatrices(body.skeleton.bones[pelvis].matrixWorld, body.skeleton.boneInverses[pelvis]).multiply(body.bindMatrix);
+    for (let c = 0; c < cols; c++) {
+      v.set((d.rest[c * 3] - o.offset[0]) / o.scale, (d.rest[c * 3 + 1] - o.offset[1]) / o.scale, (d.rest[c * 3 + 2] - o.offset[2]) / o.scale).applyMatrix4(this.m);
+      // (her own places' ring is the cloth's ring: `draftSkirt` lays row 0 of `hug` on `rest`)
+      if (!this.only) { t[c * 3] = v.x; t[c * 3 + 1] = v.y; t[c * 3 + 2] = v.z; }
+      if (this.fitted) { const k = (this.base + c) * 3; t[k] = v.x; t[k + 1] = v.y; t[k + 2] = v.z; }
+    }
   }
   private restScaleWorld = 0;
   private primed = false;
@@ -344,7 +349,7 @@ export class ClothSkirt {
     this.settings = options.settings;
     this.cloth = { ...SKIRT_CLOTH_SETTINGS, ...(options.cloth ?? {}) };
     const input = options.skin ? { ...options.input, triangles: options.skin } : options.input;
-    const d = this.draft = draftSkirt(input, options.settings, options.line ?? null), M = options.unitsPerMetre;
+    const d = this.draft = draftSkirt(input, options.settings, options.line ?? null, options.latch !== false), M = options.unitsPerMetre;
     const region = new Uint8Array(d.count).fill(BIND_TRUNK), bind = { scale: options.scale, offset: options.offset, minOffset: SKIRT_BODY.clearance, maxOffset: 3 };
     const cloth = bindParticles(input, d.rest, region, bind);
     // UNDER FIT 1 ITS ON-HER CUT IS BOUND TO HER SKIN AS WELL, as a second set of particles after the cloth's own (`fitted`)
@@ -454,7 +459,7 @@ export class ClothSkirt {
     const d = this.draft, o = this.options, x = this.scratch, body = o.body;
     // (her skin's walk starts again from each point's bound place; the ring's points are laid on their holds)
     this.skin.initial(x);
-    this.smoothTop(x);
+    this.holdTop(x);
     const pelvis = SARAH_V2_JOINTS.pelvis;
     this.m.multiplyMatrices(body.skeleton.bones[pelvis].matrixWorld, body.skeleton.boneInverses[pelvis]).multiply(body.bindMatrix);
     const v = this.v;
@@ -493,7 +498,7 @@ export class ClothSkirt {
     const sim = this.sim!, n = this.draft.count;
     sim.settings = this.cloth;
     let skinMs = this.skin.update(sim.positions, this.after);
-    this.smoothTop(this.after.pinTarget);
+    this.holdTop(this.after.pinTarget);
     this.legs(this.capsNow, stool);
     // (under FIT 1, her places: where her skin has them now, the gaps spanned)
     if (this.fitted) this.place(this.after.pinTarget);
@@ -506,7 +511,7 @@ export class ClothSkirt {
       // (its RING's places: on her hips. A skirt held further down her has held points on her knees and her shins,
       // which a walk swings faster than any jump's measure)
       for (let p = 0; p < this.draft.columns; p++) { if (pin[p] < 1) continue; const i = p * 3, q = (a[i] - b[i]) ** 2 + (a[i + 1] - b[i + 1]) ** 2 + (a[i + 2] - b[i + 2]) ** 2; if (q > most) most = q; }
-      if (most > jump * jump) { this.jumps++; this.restart(); skinMs += this.skin.update(sim.positions, this.after); this.smoothTop(this.after.pinTarget); if (this.fitted) this.place(this.after.pinTarget); this.floors(sim.positions, this.after); }
+      if (most > jump * jump) { this.jumps++; this.restart(); skinMs += this.skin.update(sim.positions, this.after); this.holdTop(this.after.pinTarget); if (this.fitted) this.place(this.after.pinTarget); this.floors(sim.positions, this.after); }
     }
     if (!this.primed) { copyContacts(this.after, this.before); this.copyCaps(this.capsNow, this.capsWas); this.primed = true; }
     if (this.warm > 0) { this.warm -= dt; sim.settings = { ...this.cloth, damping: Math.max(this.cloth.damping, WARM_DAMPING) }; }

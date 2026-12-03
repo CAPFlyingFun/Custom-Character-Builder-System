@@ -13,7 +13,8 @@ import { FACE_REST_OFFSET, FACE_REST_SCALE } from '../src/sarahlab/faceRig';
 import { bodyInputOf } from '../src/sarahlab/garment/bodyInput';
 import { dressForm } from '../src/sarahlab/garment/measure';
 import type { BodyInput } from '../src/sarahlab/garment/types';
-import { SKIRT_CUT, SKIRT_LINE, SKIRT_TOPS, draftSkirt, hemOf, reachOf, ringOn, underLine } from '../src/sarahlab/skirt/skirtDraft';
+import { SKIRT_CUT, SKIRT_LATCH, SKIRT_LINE, SKIRT_TOPS, draftSkirt, hemOf, reachOf, ringOn, underLine } from '../src/sarahlab/skirt/skirtDraft';
+import { sideBend } from '../src/sarahlab/skirt/ringCurve';
 import { OUTFITS, SKIRT_UNDER_BAND } from '../src/sarahlab/sarahLabTool';
 import { loadHerBody, type HerBody } from './herBodyMap';
 
@@ -88,7 +89,7 @@ describe('a line found on a body: what is under it, and the line', () => {
 describe('a skirt drafted on that line', () => {
   it('has its ring on the line and its hem where it always was', () => {
     const body = post(() => 0.15), inside = underPlane(body, 0.97, 0.5), settings = { top: 'under', length: 0.3, flare: 0.5, tucked: false } as const;
-    const plain = draftSkirt(body, settings), d = draftSkirt(body, settings, inside), cols = d.columns;
+    const plain = draftSkirt(body, settings), d = draftSkirt(body, settings, inside, false), cols = d.columns;
     expect(d.hemY).toBe(plain.hemY);
     // without the line: the three heights on her trunk; with it: the line's own, lower in front than behind
     expect(plain.ringY[0]).toBeCloseTo(0.9 + SKIRT_TOPS.under.front * 0.55, 5);
@@ -131,7 +132,7 @@ describe('a skirt drafted on that line', () => {
 describe('the skirts on the menu', () => {
   it('all sit under her belly, their ring on the under-belly leggings\' line -- the style\'s line, which none of them wears', () => {
     const worn = OUTFITS.filter((o) => o.skirt);
-    expect(worn.length).toBe(7);
+    expect(worn.length).toBe(8); // (with the cloth tee over the pencil since 2026-12-03)
     for (const o of worn) {
       expect(o.skirt!.top, o.name).toBe('under');
       expect((o.paint ?? []).some((l) => l.template === SKIRT_UNDER_BAND), o.name).toBe(false);
@@ -173,7 +174,7 @@ describe('on her own skin, at her body file\'s 0%, 100% and 200% bellies', () =>
   it('lays the ring on that line: under her belly in front, over her hips at her sides, at the small of her back behind', () => {
     const settings = { top: 'under', length: 0.17, flare: 0.55, tucked: false } as const, fronts: number[] = [];
     for (const size of ['none', 'full', 'twice'] as const) {
-      const { input, inside, hipY } = at(size), d = draftSkirt(input, settings, inside), plain = draftSkirt(input, settings), cols = d.columns;
+      const { input, inside, hipY } = at(size), d = draftSkirt(input, settings, inside, false), plain = draftSkirt(input, settings), cols = d.columns;
       const cm = (c: number) => (d.ringY[c] - hipY) * 100;
       fronts.push(cm(0));
       // one sweep up from her front to her back, the same on her two sides (within a centimetre)
@@ -206,9 +207,9 @@ describe('on her own skin, at her body file\'s 0%, 100% and 200% bellies', () =>
       const { input, inside, hipY } = at('none'), kneeY = (input.joints.knee[0][1] + input.joints.knee[1][1]) / 2;
       expect((hipY - hemOf(input.joints, 0)) * 100).toBeGreaterThan(7); expect((hipY - hemOf(input.joints, 0)) * 100).toBeLessThan(9);
       expect((kneeY - hemOf(input.joints, 0.5)) * 100).toBeGreaterThan(7); expect((kneeY - hemOf(input.joints, 0.5)) * 100).toBeLessThan(11);
-      expect(draftSkirt(input, { ...settings, length: 0 }, inside).hemY).toBeCloseTo(hemOf(input.joints, 0), 9);
+      expect(draftSkirt(input, { ...settings, length: 0 }, inside, false).hemY).toBeCloseTo(hemOf(input.joints, 0), 9);
       // ...and a hem is never nearer the lowest of its ring than `leastDrop`: the shortest skirt under her biggest belly
-      const big = at('twice'), d = draftSkirt(big.input, { ...settings, length: 0 }, big.inside), lowest = Math.min(...d.ringY);
+      const big = at('twice'), d = draftSkirt(big.input, { ...settings, length: 0 }, big.inside, false), lowest = Math.min(...d.ringY);
       expect(d.hemY).toBeLessThanOrEqual(lowest - SKIRT_CUT.leastDrop + 1e-6);
       expect(d.hemY).toBeLessThanOrEqual(hemOf(big.input.joints, 0) + 1e-9);
     }
@@ -218,5 +219,49 @@ describe('on her own skin, at her body file\'s 0%, 100% and 200% bellies', () =>
     expect(fronts[1]).toBeLessThan(-0.5); expect(fronts[1]).toBeGreaterThan(-4);
     expect(fronts[2]).toBeLessThan(fronts[1] - 1);
     expect(SKIRT_TOPS.under.front * 52.6).toBeGreaterThan(fronts[1] + 5);
+  });
+
+  // LATCHED AT HER HIPS (Joshua, 2026-12-03: "All skirts should be a straight line all around… not bow up"; "held on at
+  // the sides"): straight from the latches to her front and to her back seen from her side, at or under the waistband's
+  // line, and never on her belly
+  it('latched: straight from her hips to her front and to her back, under her belly at every size, never inside her', () => {
+    const settings = { top: 'under', length: 0.17, flare: 0.55, tucked: false } as const, out: Record<string, unknown> = {};
+    for (const size of ['none', 'full', 'twice'] as const) {
+      const { input, inside, hipY } = at(size), line = draftSkirt(input, settings, inside, false), d = draftSkirt(input, settings, inside), cols = d.columns, q = cols / 4;
+      expect(d.latched, size).toBe(true); expect(line.latched).toBe(false);
+      const cm = (y: number) => +((y - hipY) * 100).toFixed(1);
+      out[size] = { front: cm(d.ringY[0]), side: cm(d.ringY[q]), back: cm(d.ringY[2 * q]), lineFront: cm(line.ringY[0]), lineSide: cm(line.ringY[q]), lineBack: cm(line.ringY[2 * q]) };
+      // seen from her side: straight (the ring as cut, a millimetre at the most)
+      const bend = sideBend(d.rest, 0, cols);
+      expect(bend.front, size).toBeLessThan(0.0015); expect(bend.back, size).toBeLessThan(0.0015);
+      // the latches where the waistband's line crosses her sides; her back level with them (`SKIRT_LATCH.backDrop` 0)
+      expect(Math.abs(d.ringY[q] - (line.ringY[q] + line.ringY[3 * q]) / 2), size).toBeLessThan(0.006);
+      expect(Math.abs(d.ringY[2 * q] - d.ringY[q]), size).toBeLessThan(0.006 + SKIRT_LATCH.backDrop);
+      // her front at or under the waistband's line all over her front (never up onto her belly)
+      for (let c = -q + 1; c < q; c++) { const k = (c + cols) % cols; expect(d.ringY[k], `${size} col ${k}`).toBeLessThanOrEqual(line.ringY[k] + 0.006); }
+      // held at her two hips: each its half, both all of it
+      for (let c = 0; c < cols; c++) expect(d.pin[c]).toBeCloseTo(1, 6);
+      // and never inside her: each ring point as far out as her skin under the line reaches there, and as her whole
+      // skin does at its height in front (where her belly is)
+      const { covered } = underLine(input, inside, SKIRT_LINE.inside);
+      const form = dressForm(covered, d.hemY - 0.02, Math.max(...d.ringY) + 0.02, SKIRT_CUT.formStep), whole = dressForm(input, d.hemY - 0.02, Math.max(...d.ringY) + 0.02, SKIRT_CUT.formStep);
+      const reachIn = (f: typeof form, c: number, y: number) => { const g = (y - f.y0) / f.step, lo = f.hulls[Math.floor(g)], hi = f.hulls[Math.min(f.hulls.length - 1, Math.floor(g) + 1)]; if (!lo || !hi || lo.length < 6 || hi.length < 6) return NaN; const a = (c / cols) * Math.PI * 2, p = reachOf(lo, 0, d.axis[1], a), r = reachOf(hi, 0, d.axis[1], a); return p + (g - Math.floor(g)) * (r - p); };
+      let onBelly = 0, insideHer = 0;
+      for (let c = 0; c < cols; c++) {
+        const R = Math.hypot(d.rest[c * 3], d.rest[c * 3 + 2] - d.axis[1]), y = d.ringY[c], under = reachIn(form, c, y), all = reachIn(whole, c, y);
+        if (under === under && R < under + SKIRT_CUT.ease - 1e-3) insideHer++;
+        const a = (c / cols) * Math.PI * 2;
+        if (Math.cos(a) > 0.5 && all === all && all > R + 0.01) onBelly++;
+      }
+      // (tucked under her belly where it hangs over the ring: at her body file's 200% the waistband's own line is, in 25
+      // of its front columns -- MEASURED; the latched ring no more than the line)
+      let lineUnder = 0;
+      for (let c = 0; c < cols; c++) { const R = Math.hypot(line.rest[c * 3], line.rest[c * 3 + 2] - line.axis[1]), all = reachIn(whole, c, line.ringY[c]); if (Math.cos((c / cols) * Math.PI * 2) > 0.5 && all === all && all > R + 0.01) lineUnder++; }
+      expect(insideHer, size).toBe(0); expect(onBelly, size).toBeLessThanOrEqual(lineUnder);
+      if (size !== 'twice') expect(onBelly, size).toBe(0);
+    }
+    // (front, side and back, cm over her hip joints: none 4.3, 10.8, 10.8; full -2.4, 10.3, 10.3; twice -4.5, 9.3, 9.3 --
+    // the line's 4.7, 10.9, 16.5; -1.8, 10.4, 16.5; -4.1, 9.4, 16.6)
+    expect(Object.keys(out)).toHaveLength(3);
   });
 });

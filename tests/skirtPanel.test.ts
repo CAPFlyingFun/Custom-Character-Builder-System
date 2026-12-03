@@ -86,7 +86,9 @@ describe('the panel', () => {
     expect(line(root, F.fit).textContent).toBe('FIT · 100% · straight from her hips');
     for (const s of SKIRT_LENGTH_STOPS) expect(chip(root, `${A.lengthStop}${s.id}`).textContent).toBe(s.label);
     for (const s of SKIRT_FIT_STOPS) expect(chip(root, `${A.fitStop}${s.id}`).textContent).toBe(s.label);
-    for (const k of ['front', 'back', 'left', 'right']) expect(chip(root, `${A.anchor}${k}`).getAttribute('aria-pressed')).toBe('true');
+    // (her two hips alone since 2026-12-03: a skirt's top is latched there)
+    for (const k of ['left', 'right']) expect(chip(root, `${A.anchor}${k}`).getAttribute('aria-pressed')).toBe('true');
+    for (const k of ['front', 'back']) expect(root.querySelector(`[data-action="${A.anchor}${k}"]`)).toBeNull();
     expect(chip(root, A.defaults).textContent).toBe('SKIRT DEFAULTS');
     expect(chip(root, `${A.fitStop}straight`).getAttribute('aria-pressed')).toBe('true'); expect(chip(root, `${A.fitStop}tight`).getAttribute('aria-pressed')).toBe('false');
     for (const b of root.querySelectorAll('button')) expect(parseInt(b.style.minHeight, 10)).toBeGreaterThanOrEqual(30);
