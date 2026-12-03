@@ -46,7 +46,7 @@ function settle(tight: number, seconds = 4) {
 describe('its numbers', () => {
   it('50% where a skirt says nothing; its length the ring as cut there, longer looser and shorter tighter', () => {
     expect(tightOf({})).toBe(0.5); expect(tightOf({ tight: 2 })).toBe(1); expect(tightOf({ tight: -1 })).toBe(0);
-    expect(cordLength(1, 0.5)).toBeCloseTo(1, 9); expect(cordLength(1, 0)).toBeCloseTo(1 + SKIRT_CORD.slack, 9); expect(cordLength(1, 1)).toBeCloseTo(1 - SKIRT_CORD.slack, 9);
+    expect(cordLength(1, 0.5)).toBeCloseTo(1 - SKIRT_CORD.grip, 9); expect(cordLength(1, 0)).toBeCloseTo(1 - SKIRT_CORD.grip + SKIRT_CORD.slack, 9); expect(cordLength(1, 1)).toBeCloseTo(1 - SKIRT_CORD.grip - SKIRT_CORD.slack, 9);
     expect(SKIRT_CORD.diameter).toBe(0.0005);
   });
   it('a skirt that says nothing of it is the skirt it was; one that does keeps it, and a save reads it back', () => {
@@ -84,10 +84,10 @@ describe('let go on her stand-in, it falls onto her hips and rests where it fits
     expect(Math.abs(s.mean - 1)).toBeLessThan(0.006);
     expect(s.spread).toBeLessThan(0.002); expect(s.inside).toBe(0);
   });
-  it('looser sits lower on her hips, tighter higher toward her waist', () => {
+  it('looser slides lower on her hips and stops where they grip it; tighter stays put', () => {
     const loose = settle(0), snug = settle(1), own = settle(0.5);
-    // (6% longer: where she is 6% wider round, 4.6 cm lower on this stand-in; 6% shorter, 4.6 cm higher)
-    expect(loose.mean).toBeLessThan(own.mean - 0.03); expect(snug.mean).toBeGreaterThan(own.mean + 0.03);
+    // (4% longer than the ring as cut: where she is 4% wider round and more, 3 cm and more lower on this stand-in)
+    expect(loose.mean).toBeLessThan(own.mean - 0.02); expect(Math.abs(snug.mean - 1)).toBeLessThan(0.006);
     expect(loose.inside).toBe(0); expect(snug.inside).toBe(0);
     expect(loose.spread).toBeLessThan(0.003); expect(snug.spread).toBeLessThan(0.003);
     console.log('cord at rest (m over the floor): loose', loose.mean.toFixed(4), 'own', own.mean.toFixed(4), 'snug', snug.mean.toFixed(4));
@@ -97,6 +97,7 @@ describe('let go on her stand-in, it falls onto her hips and rests where it fits
     for (let t = 0; t < 240; t++) cord.step(1 / 60, down, contacts(cord));
     let inside = 0; for (let c = 0; c < C; c++) if (cord.r[c] < R(cord.y[c]) - 1e-4) inside++;
     expect(inside).toBe(0);
-    expect(Math.abs(cord.lying() - cord.length) / cord.length).toBeLessThan(0.01);
+    // (gripping her: as long as she is round there, its own length and its grip more)
+    expect(Math.abs(cord.lying() - cord.length) / cord.length).toBeLessThan(SKIRT_CORD.grip + 0.01);
   });
 });

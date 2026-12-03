@@ -14,11 +14,13 @@
  *   On her hips, which widen downward, the elastic's pull inward turns into a lift up her skin, and the cord comes to rest
  *   where her hips are just too wide for it to go lower. Under a bump it drops under the belly in front, where she narrows
  *   going down, and rests over her seat behind.
- * - ITS LENGTH is the length of the skirt's ring as it was cut (`SKIRT_LATCH`'s line round her, which it fits exactly) at
- *   TIGHTNESS 50%, the default ("just enough to stop it from falling"); looser is longer (lower on her hips), tighter
- *   shorter (higher, toward her waist), `slack` either way at the slider's ends. It never goes more than `mostDrop` under
- *   where it was cut (a cord let out further would leave the skirt hanging from nothing).
- * - ROUND, `diameter` across (his 0.5 mm), drawn as a tube along the skirt's top edge (`cordTubePoints`).
+ * - ITS LENGTH at TIGHTNESS 50%, the default ("just enough to stop it from falling"), is `grip` shorter than the skirt's
+ *   ring as it was cut (`SKIRT_LATCH`'s line round her): it presses on her there, and HER SKIN HOLDS IT by that press
+ *   (`friction`). Looser is longer, `slack` at the slider's end: it presses less, slides down her, and stops lower where
+ *   her hips are wide enough to grip it again; tighter is shorter: it presses harder and stays put. It never goes more
+ *   than `mostDrop` under where it was cut (a cord let out further would leave the skirt hanging from nothing).
+ * - ROUND, `diameter` across (his 0.5 mm), and drawn as the skirt's top wrapped round it: a tube `casing` across along the
+ *   skirt's top edge, in the skirt's colour (`cordTubePoints`).
  *
  * Pure: no three. Metres; her rest frame (the skirt draft's).
  */
@@ -27,10 +29,20 @@
 export const SKIRT_CORD = Object.freeze({
   /** his: "a 0.5mm round cord" (metres) */
   diameter: 0.0005,
+  /**
+   * the skirt's top wrapped round it, as it is drawn: its fabric round the cord, in the skirt's own colour, this far across
+   * (his: "or even 1mm would be big enough and not visible…. The best is to somehow wrap the top fabric around it like real
+   * cloth with sewing… but it can be faked")
+   */
+  casing: 0.001,
   /** TIGHTNESS where a skirt says nothing: the cord exactly the length of the ring as cut */
   tight: 0.5,
-  /** at TIGHTNESS 0 the cord is this share longer than the ring as cut, at 1 this share shorter */
+  /** at TIGHTNESS 50% the cord is this share shorter than the ring as cut: it grips her there, and her skin holds it */
+  grip: 0.02,
+  /** ...and at TIGHTNESS 0 this share longer than that, at 1 this share shorter */
   slack: 0.06,
+  /** her skin's hold on it: a point slides along her only as far as it goes past this share of how hard it presses on her */
+  friction: 0.5,
   /** metres a second squared */
   gravity: 9.81,
   /** of its speed lost a second (it settles, it does not bounce on her) */
@@ -50,7 +62,7 @@ export const SKIRT_CORD = Object.freeze({
 /** A skirt's TIGHTNESS, 0..1: the cord's own where it says nothing. */
 export const tightOf = (s: { readonly tight?: number | undefined }): number => (Number.isFinite(s.tight) ? Math.min(1, Math.max(0, s.tight!)) : SKIRT_CORD.tight);
 /** The cord's own length for a ring cut `cut` long, at `tight`. */
-export const cordLength = (cut: number, tight: number): number => cut * (1 + SKIRT_CORD.slack * (1 - 2 * Math.min(1, Math.max(0, tight))));
+export const cordLength = (cut: number, tight: number): number => cut * (1 - SKIRT_CORD.grip + SKIRT_CORD.slack * (1 - 2 * Math.min(1, Math.max(0, tight))));
 
 /** What the cord is told each step: for each of its points, the nearest of her skin (a point and its facing, her rest frame), or a zero facing for none. */
 export interface CordContacts { readonly point: ArrayLike<number>; readonly normal: ArrayLike<number> }
@@ -76,12 +88,17 @@ export class WaistCord {
   private readonly cosStep: number;
   private readonly gr: Float64Array;
   private readonly gy: Float64Array;
+  /** how hard each point pressed on her this step, and the facing of her skin there in its half-plane (scratch) */
+  private readonly press: Float64Array;
+  private readonly nr2: Float64Array;
+  private readonly ny2: Float64Array;
   constructor(readonly axis: readonly [number, number], ring: ArrayLike<number>, columns: number, tight: number = SKIRT_CORD.tight) {
     const C = this.columns = columns;
     this.sin = new Float64Array(C); this.cos = new Float64Array(C);
     this.r = new Float64Array(C); this.y = new Float64Array(C); this.pr = new Float64Array(C); this.py = new Float64Array(C);
     this.r0 = new Float64Array(C); this.y0 = new Float64Array(C);
     this.cosStep = Math.cos((Math.PI * 2) / C); this.gr = new Float64Array(C); this.gy = new Float64Array(C);
+    this.press = new Float64Array(C); this.nr2 = new Float64Array(C); this.ny2 = new Float64Array(C);
     let cut = 0;
     for (let c = 0; c < C; c++) {
       const a = (c / C) * Math.PI * 2, dx = ring[c * 3] - axis[0], dz = ring[c * 3 + 2] - axis[1];
@@ -124,6 +141,8 @@ export class WaistCord {
         r[c] += vr + (has ? g * (down[0] * sin[c] + down[2] * cos[c]) : 0);
         y[c] += vy + (has ? g * down[1] : 0);
       }
+      const press = this.press, nr2 = this.nr2, ny2 = this.ny2;
+      press.fill(0);
       for (let k = 0; k < K.rounds; k++) {
         // ITS ELASTIC: a frictionless cord is as taut all along as anywhere, so its stretch is taken back as ONE: the
         // loop's length over its own, moved off along the loop's length's own slope in every point's height and reach
@@ -154,9 +173,20 @@ export class WaistCord {
           const nr = nx * sin[c] + nz * cos[c], q = nr * nr + ny * ny;
           if (q < 0.05) continue;
           r[c] -= (s2 * nr) / q; y[c] -= (s2 * ny) / q;
+          press[c] -= s2 / Math.sqrt(q); nr2[c] = nr / Math.sqrt(q); ny2[c] = ny / Math.sqrt(q);
         }
         // (never through her middle, nor further under where it was cut than `mostDrop`)
         for (let c = 0; c < C; c++) { if (r[c] < 0.02) r[c] = 0.02; if (y[c] < this.y0[c] - K.mostDrop) y[c] = this.y0[c] - K.mostDrop; }
+      }
+      // HER SKIN HOLDS IT (his: "her hips would naturally hold it in place"): what a point moved along her this step is
+      // taken back by `friction` of how hard it pressed on her (all its pushes out of her skin this step). Frictionless,
+      // a cord just long enough to hold slid down her front 6 cm standing at her 0% (MEASURED in the room), where she
+      // narrows going down, and its elastic would carry a tight one up her hips to her waist.
+      for (let c = 0; c < C; c++) {
+        if (press[c] <= 0) continue;
+        const tr = -ny2[c], ty = nr2[c], dr = r[c] - pr[c], dy = y[c] - py[c], along = dr * tr + dy * ty, hold = K.friction * press[c];
+        const keep2 = Math.abs(along) <= hold ? 0 : along - Math.sign(along) * hold;
+        r[c] += (keep2 - along) * tr; y[c] += (keep2 - along) * ty;
       }
     }
   }

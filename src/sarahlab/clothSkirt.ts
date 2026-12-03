@@ -432,7 +432,7 @@ export class ClothSkirt {
     for (let c = 0; c < cols; c++) { mx += x[c * 3]; mz += x[c * 3 + 2]; }
     mx /= cols; mz /= cols;
     for (let c = 0; c < cols; c++) { const ox = x[c * 3] - mx, oz = x[c * 3 + 2] - mz, l = Math.hypot(ox, oz) || 1; out[c * 3] = ox / l; out[c * 3 + 1] = 0; out[c * 3 + 2] = oz / l; }
-    cordTubePoints(x, out, cols, (SKIRT_CORD.diameter / 2) * this.options.unitsPerMetre, P.array as Float32Array, N.array as Float32Array);
+    cordTubePoints(x, out, cols, (SKIRT_CORD.casing / 2) * this.options.unitsPerMetre, P.array as Float32Array, N.array as Float32Array);
     P.needsUpdate = true; N.needsUpdate = true;
   }
   private readonly cordOut: Float32Array;

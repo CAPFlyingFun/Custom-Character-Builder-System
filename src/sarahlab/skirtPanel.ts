@@ -8,8 +8,8 @@
  *              share of the way from her to the cloth (`skirtDraft.SKIRT_FIT`)
  *   FLARE      how far it opens from where it is let go: 0% falls straight, 100% a full skirt
  *   TIGHTNESS  its waist cord (2026-12-03, his: "you can adjust how tight or loose to set it, but the default is just
- *              enough to stop it from falling"; `skirt/waistCord.ts`): 50% just holds, looser sits lower on her hips,
- *              tighter higher toward her waist -- no cut: the cord's length changes as a finger drags
+ *              enough to stop it from falling"; `skirt/waistCord.ts`): 50% just holds, looser slides lower on her hips,
+ *              tighter grips harder -- no cut: the cord's length changes as a finger drags
  *   HELD AT    her two hips, each on or off (2026-12-03, his: "try only the side hip points… and not front and back":
  *              a skirt's top is latched there, `skirtDraft.SKIRT_LATCH`; both off, it falls)
  *   SKIRT DEFAULTS   the outfit's own skirt again
@@ -27,7 +27,7 @@
  * 30 px tall. Colours are the room's `--sl-*` tokens. Plain DOM: it reads the skirt's constants, never the room.
  */
 import { SKIRT_CUT, anchorsOf, clampSkirt, fitOf, type SkirtAnchors, type SkirtSettings } from './skirt/skirtDraft';
-import { SKIRT_CORD, tightOf } from './skirt/waistCord';
+import { SKIRT_CORD, cordLength, tightOf } from './skirt/waistCord';
 
 /** Her own heights, metres from the floor as she stands at rest: her hip, knee and ankle joints. */
 export interface SkirtMeasures { readonly hip: number; readonly knee: number; readonly ankle: number }
@@ -104,8 +104,8 @@ export function fitLine(fit: number, dragging = false): string {
 /** FLARE at `flare` (0..1). */
 /** TIGHTNESS at `tight` (0..1): the cord's own length against the ring as cut. */
 export function tightLine(tight: number): string {
-  const p = Math.round(tight * 100), d = Math.round(SKIRT_CORD.tight * 100), longer = Math.round(SKIRT_CORD.slack * (1 - 2 * tight) * 1000) / 10;
-  return `TIGHTNESS · ${p}% · ${p === d ? 'just holds' : p < d ? `looser, ${longer}% longer · sits lower` : `tighter, ${-longer}% shorter · sits higher`}`;
+  const p = Math.round(tight * 100), d = Math.round(SKIRT_CORD.tight * 100), than = Math.round((cordLength(1, tight) / cordLength(1, SKIRT_CORD.tight) - 1) * 1000) / 10;
+  return `TIGHTNESS · ${p}% · ${p === d ? 'just holds' : p < d ? `looser, ${than}% longer · slides lower` : `tighter, ${-than}% shorter · grips harder`}`;
 }
 export function flareLine(flare: number, dragging = false): string {
   const p = percent(flare);
