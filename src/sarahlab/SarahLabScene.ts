@@ -696,7 +696,8 @@ export interface SarahLabHooks {
    * (the page was loaded again by the phone, a newer version is ready). Without it the room says nothing of either.
    */
   readonly device?: {
-    line(): string; note(): string; watch(changed: () => void): void;
+    /** `watch` may hand back a way to stop watching: the room calls it as it is disposed (a room opened and closed again and again, as PocketForge does, is let go). */
+    line(): string; note(): string; watch(changed: () => void): (() => void) | void;
     /** SETTINGS' CHECK FOR UPDATE: ask the server for a newer build; take it (the page is loaded again); one is known to be kept already */
     check?(): Promise<UpdateAnswer>; update?(): Promise<void>; newer?(): boolean;
   };
@@ -1821,6 +1822,14 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   // until its middle is the stage's middle, and widens until what a landscape screen shows of her, top to bottom, fits
   // the stage's height. The camera's own place and the orbit are as they were.
   let studio: StudioLayout | null = null;
+  /**
+   * WHAT THE ROOM HANGS OUTSIDE ITSELF, LET GO AS IT CLOSES (a fault PocketForge's agent found, 2026-12-02: PocketForge
+   * opens a hidden room for each live body, bake and live character, and a closed room stayed in memory through the page
+   * -- some 285 MB a room, four opened and closed took his iPhone from 184 MB to 1.3 GB). The look-up lists typed values
+   * open in (valueLookup.ts: a list on the page's own body, its rows' clicks closing over the room) and the device's
+   * watcher (`SarahLabHooks.device.watch`, when it hands back a way to stop): each `dispose()` lets go of.
+   */
+  const letGoOnClose: (() => void)[] = [];
   /** LIGHT or DARK, as this device last chose (studioTheme.ts). */
   let theme: StudioTheme = readTheme(localStore());
   /** Her name over the stage: the CHARACTERS panel's name. */
@@ -5536,7 +5545,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       // (Enter, or the box left, takes a whole number typed: 76, or 76%)
       i.addEventListener('change', () => { const v = Number(i.value.trim().replace(/%$/, '')); if (i.value.trim() && Number.isFinite(v)) take(v); else i.value = ''; });
       i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); });
-      attachLookup(i, { min: 0, max: BUMP_MAX_PERCENT, unit: '%', now: () => bump, pick: take });
+      letGoOnClose.push(attachLookup(i, { min: 0, max: BUMP_MAX_PERCENT, unit: '%', now: () => bump, pick: take }));
       bumpExact = i;
       row.append('EXACT', i);
       right.appendChild(row);
@@ -5586,7 +5595,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         i.addEventListener('change', () => { const v = typedNumber(i.value, range); if (v === undefined) refresh(); else set(v); });
         i.addEventListener('keydown', (e) => e.stopPropagation());
         // (and the same look-up list as BELLY's: what begins with what is typed, a value tapped is typed)
-        attachLookup(i, { min: Math.ceil(range[0]), max: Math.floor(range[1]), now: () => { const v = Number(i.value || i.placeholder); return Number.isFinite(v) ? v : null; }, pick: () => i.dispatchEvent(new Event('change')) });
+        letGoOnClose.push(attachLookup(i, { min: Math.ceil(range[0]), max: Math.floor(range[1]), now: () => { const v = Number(i.value || i.placeholder); return Number.isFinite(v) ? v : null; }, pick: () => i.dispatchEvent(new Event('change')) }));
         weekBoxes.set(field, i);
         return i;
       };
@@ -6038,7 +6047,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     spritePanel.element.dataset.slWhole = '';
     right.appendChild(spritePanel.element);
     // (what of the room is kept on this device is SETTINGS' to say since 2026-11-16: `settingsPanel.ts`, below)
-    if (hooks.device) hooks.device.watch(() => { if (!disposed) refreshDevice(); });
+    if (hooks.device) { const stop = hooks.device.watch(() => { if (!disposed) refreshDevice(); }); if (typeof stop === 'function') letGoOnClose.push(stop); }
     // BREAST & NAVEL DETAIL through her clothes: the outfit editor's own setting, shown here too (filled in once the
     // editor exists, below), so the BODY tab and BODY PAINT can never disagree (Joshua, 2026-10-22)
     const bodyDetail = document.createElement('details');
@@ -14912,6 +14921,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       // (her head's panel holds the page's pointerup / pointercancel while a slider is held: let go, or the closed room
       // stays in memory through it -- a fault another game's agent found, 2026-11-20)
       headPanel?.dispose(); headPanel = null;
+      // (and the pose builder's, which listens on the page the same way: not let go, it kept the whole closed room --
+      // PocketForge's agent, 2026-12-02, some 285 MB a room)
+      builderPanel?.dispose(); builderPanel = null; builderShown = false;
+      studio?.dispose(); studio = null;
+      for (const off of letGoOnClose.splice(0)) { try { off(); } catch { /* already gone */ } }
+      if (bodyTimer) { clearTimeout(bodyTimer); bodyTimer = null; }
+      if (overlayTimer) { clearTimeout(overlayTimer); overlayTimer = 0; }
       hud?.remove();
       hud = null;
       thorax?.dispose(); thorax = null; abdomen?.dispose(); abdomen = null; organs?.dispose(); organs = null;

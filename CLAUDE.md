@@ -544,8 +544,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   characters"): GAME BODY (FULL · 20K · 8K) and EXPORT DRESSED in SETTINGS are kept and not taken out; only the parked
   parts above wait. In the room a game skin carries her kicks, her womb's and baby's push, her springs and her breath
   (`wearGameSkin`: her jiggle program on its material; `stepGameSkin`: her `jiggle` and push attributes carried through
-  the link) -- by the code; a kick on a game skin NOT PICTURED. Its exported file has none of them (they are the room's
-  live body): a game draws its own.
+  the link). MEASURED 2026-12-02 in the room (her 73%, the bikini, the 8K; the clock held): a kick held at its height
+  (18 mm, on her left side under her ribs) pictured from her front on the 8K and on her full skin, and with it over -- the
+  same bump on both, its lower edge a little sharper on the 8K (its triangles); the 20K not pictured (the same code). Its
+  exported file has none of them (they are the room's live body): a game draws its own.
 - **THE 9K AND 20K POSTPONED** (Joshua, 2026-12-02: "Let's stop and postpone the 9K and 20 K models"), part-way through
   finishing four parts of the dressed files ("finishing up the shoes, poses, cloth swing, and opening"). ON `claude-work`,
   NOT ON `main`, NOT YET SHOWN TO HIM:
@@ -868,7 +870,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       is her rest height. TRIED in her T-pose: her rest place and slip carried by her bones (a tab rose up the front of her
       arm: her raised arms' shapes were left out); and her arm's skin carried out past her trunk's reach (read in the
       vertex stage) put over it too (a notch into her armpit, toothed a triangle at a time).
-    - ITS ARMS ARE HERS: nothing of it further out from her middle than HER TRUNK REACHES there (`TopFrame.reach`, laid the
+    - ITS ARMS ARE HERS: nothing of it further out from her middle than HER TRUNK REACHES there (`topCut.frameReach`, laid the
       first time a bandeau asks -- a third of a second on the build machine -- from her trunk's vertices and the places of
       the row of triangles joining her arm's skin to her trunk's that keep any of her trunk's share, spread, taken across
       between the creases of her armpit, evened and 5 mm more: `SIDE_REACH`), read in a picture of her side at her rest
@@ -3392,6 +3394,33 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   MEASUREMENT.
 - After anything changes it: `tests/perfCheck.test.ts`, `tests/lighterSkin.test.ts`, `tests/bakeReport.test.ts`; then the
   room at `?bakeroom`: PERFORMANCE run through, and `perfInfo()` the same after as before.
+
+## A room opened and closed in code is let go
+
+- **POCKETFORGE OPENS A HIDDEN ROOM FOR EACH LIVE BODY, BAKE AND LIVE CHARACTER, AND DISPOSES IT** (its agent, relayed by
+  Joshua, 2026-12-02: two leaks, "about 285 MB kept per room; four opens and disposes went from 184 MB to 1.3 GB and
+  crashed my iPhone"). Fixed on `claude-work`:
+  - `SarahLabScene.dispose()` lets go of every panel that listens on the page -- the pose builder's was never disposed
+    (`builderPanel`; the head's, the tee's and the skirt's were) -- and of what the room hangs outside itself
+    (`letGoOnClose`): each typed value's look-up list, which sits on the page's own body (valueLookup.ts: nine a room,
+    left behind, their rows' clicks closing over the room), and the device's watcher (`SarahLabHooks.device.watch` may
+    hand back a way to stop; onDevice.ts's does); the studio's ResizeObserver; two timers.
+  - A top's frame has no accessor of its own (`topCut.ts` `frameReach`, a WeakMap beside the frame). It was
+    `Object.defineProperty(frame, 'reach', { get })`: the browser keeps the first accessor in the hidden class later frames
+    share, and through it the first room's fabric panel (their heap snapshot: Map -> DescriptorArray -> AccessorPair ->
+    get -> armSkin -> the fabric panel's hooks), some 300 MB for the page's life. LAY NO ACCESSOR ON AN OBJECT AFTER IT
+    IS MADE (`Object.defineProperty` with `get`) where the getter closes over a room.
+- `node scripts/room/leak.mjs [rounds]` (OUT=<dir>; SNAPSHOT=1 a heap snapshot after): the dev server's
+  `scripts/room/leakRoom.html` opens a room in code on its own renderer, draws it until she is shown, disposes it, takes
+  it off the page, collects the garbage and reads what is left -- each closed room's scene, its own object and its
+  controls by WeakRef, the page's listeners on `document` and `window` (Playwright's own are among them), what is left on
+  the page's body, the heap. MEASURED 2026-12-02 (software renderer, 600 x 600): BEFORE, each closed room kept whole
+  (JS heap 19 MB at the start, 93 after one room closed, 152 after two; ArrayBuffers 20.5, 269, 513 MB), two page
+  listeners and nine look-up lists left a room; AFTER, six rooms opened and closed, none kept, no listener or list left,
+  the heap after each 30.2, 31.7, 33.0, 33.4, 33.5, 34.0 MB (levelling: the first room's compiled code and the modules'
+  own caches) and ArrayBuffers 24.5 MB every time (405 MB with a room open). A phone NOT MEASURED: PocketForge's to say.
+- `tests/roomLetsGo.test.ts`: every panel class that listens on the page is disposed in `dispose()`, every look-up list is
+  let go, the pose builder takes off what it put on the page, a frame has no accessor.
 
 ## Verification
 

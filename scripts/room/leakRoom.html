@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- A ROOM OPENED AND CLOSED IN CODE, AGAIN AND AGAIN, as PocketForge does (its agent, 2026-12-02: "PocketForge opens a
+     hidden room for each Live body, bake and live character"): scripts/room/leak.mjs drives it on the dev server and says
+     whether a closed room is let go. Not part of the site. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="/" />
+    <title>Room open and close</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #16201d; overflow: hidden; font-family: system-ui, sans-serif; }
+      .room-host, .room-ui { position: fixed; inset: 0; }
+      .room-host canvas { display: block; width: 100%; height: 100%; }
+      .room-ui { z-index: 10; pointer-events: none; }
+      .room-ui > * { pointer-events: auto; }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/scripts/room/leakRoom.ts"></script>
+  </body>
+</html>

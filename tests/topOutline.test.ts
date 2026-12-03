@@ -415,7 +415,7 @@ describe('a top\'s outline on her own rest skin (the room\'s body file)', () => 
 
   it('MEASURED: a bandeau is a tube on her: all of her trunk from its top edge to its hem, her armpits between their creases, her arms not, and no edge along the row that joins her arm\'s skin to her trunk\'s', async () => {
     // on her as the room maps her (her points' places, her arm's skin by her bones: what the panel hands the frame).
-    // MEASURED 2026-11-24, the tube (`BANDEAU`, `TopFrame.reach`): her areolas 18.9 mm inside it; her trunk 4.8 mm and
+    // MEASURED 2026-11-24, the tube (`BANDEAU`, `frameReach`): her areolas 18.9 mm inside it; her trunk 4.8 mm and
     // more inside its edge at her arms; the row's places with any of her trunk's share 2.6 mm and more inside it.
     // (2026-11-23, its top edge down round her bust to 19 cm under her neck joint at her sides: 19.2 mm)
     const her = await loadHerBody(), m = her.map, J = m.joints!, U = her.unitsPerMetre, P = m.rest!, isArm = (v: number) => Number.isFinite(m.arm[v]);

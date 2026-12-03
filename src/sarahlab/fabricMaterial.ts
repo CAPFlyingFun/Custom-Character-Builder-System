@@ -147,7 +147,7 @@ export const SKIN_HEM_ROUND = 0.02;
  * back's drawing is rounded over (`topCut.smoothMax`); `start`, a camisole's line besides (nothing of the armscye over a
  * height out to a distance from her middle, lower by a slope for each unit further out); absent or null, a top with no
  * armscye. A BANDEAU (`topCut.BANDEAU`, a tube) says so by `side`'s fourth number under 0: its first, her shoulder
- * joints' depth as she faces (where its picture of her side is hung: her trunk's reach either side, `TopFrame.reach`, in
+ * joints' depth as she faces (where its picture of her side is hung: her trunk's reach either side, `frameReach`, in
  * the picture's alpha and green), its second, the out from her middle those bytes' middle stands for; and its `armL`
  * (and `armR`) is the level of its top edge -- (0, 1, 0, minus its height), her rest shape's -- which the shader measures
  * where her bones carry each point as her shapes and her morphs have put it (her raised arms' shapes among them), taken
