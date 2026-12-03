@@ -58,6 +58,8 @@ export const SKIRT_CORD = Object.freeze({
    * afresh, where her seat spreads) and its front was pushed up between her bump and her thighs, 6.7 cm over its cut.
    */
   mostDrop: 0.04, mostRise: 0.01,
+  /** how much each point's height goes toward its neighbours' a step, and how many times (GAME TUNING) */
+  even: 0.3, evenRounds: 2,
   /** LET IT FALL (his: "Loose should allow it to fall off completely… but like, only if you allow it (a toggle or button)"): its length this many times its own, no grip and no limit, to the floor */
   fallLength: 1.5,
   /** the sheet's rows under it go with it, all of it at the ring and none by `follow` under it (metres, at rest) */
@@ -206,6 +208,19 @@ export class WaistCord {
         const tr = -ny2[c], ty = nr2[c], dr = r[c] - pr[c], dy = y[c] - py[c], along = dr * tr + dy * ty, hold = this.falling ? 0 : K.friction * press[c];
         const keep2 = Math.abs(along) <= hold ? 0 : along - Math.sign(along) * hold;
         r[c] += (keep2 - along) * tr; y[c] += (keep2 - along) * ty;
+      }
+      // ITS ELASTIC KEEPS IT SMOOTH ALONG ITSELF: how far each point is from where it was cut is drawn toward its
+      // neighbours' (`even`, `evenRounds`; its own shape as cut kept).
+      // Squeezed between her bump and her thighs seated at her 200%, it was pushed up and down from one point to the next
+      // and lay half as long again as its own, in teeth (MEASURED in the room). Then its limits again, last.
+      for (let e = 0; e < K.evenRounds; e++) {
+        const t = this.gy;
+        for (let c = 0; c < C; c++) { const p = (c + C - 1) % C, n = (c + 1) % C; t[c] = (y[p] - this.y0[p] + y[n] - this.y0[n]) / 2 - (y[c] - this.y0[c]); }
+        for (let c = 0; c < C; c++) y[c] += t[c] * K.even;
+      }
+      for (let c = 0; c < C; c++) {
+        if (this.falling) { if (y[c] < this.floor) y[c] = this.floor; continue; }
+        if (y[c] < this.y0[c] - K.mostDrop) y[c] = this.y0[c] - K.mostDrop; else if (y[c] > this.y0[c] + K.mostRise) y[c] = this.y0[c] + K.mostRise;
       }
     }
   }

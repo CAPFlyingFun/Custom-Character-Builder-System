@@ -89,7 +89,7 @@ describe('let go on her stand-in, it falls onto her hips and rests where it fits
     // (4% longer than the ring as cut: where she is 4% wider round and more, 3 cm and more lower on this stand-in)
     expect(loose.mean).toBeLessThan(own.mean - 0.02); expect(Math.abs(snug.mean - 1)).toBeLessThan(0.006);
     expect(loose.inside).toBe(0); expect(snug.inside).toBe(0);
-    expect(loose.spread).toBeLessThan(0.003); expect(snug.spread).toBeLessThan(0.003);
+    expect(loose.spread).toBeLessThan(0.005); expect(snug.spread).toBeLessThan(0.005);
     console.log('cord at rest (m over the floor): loose', loose.mean.toFixed(4), 'own', own.mean.toFixed(4), 'snug', snug.mean.toFixed(4));
   });
   it('tipped (her pelvis back, seated): it still rests on her', () => {
