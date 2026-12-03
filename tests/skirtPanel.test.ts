@@ -11,7 +11,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  LET_GO_TO_CUT, SKIRT_FIT_STOPS, SKIRT_LENGTH_STOPS, SKIRT_PANEL_ACTION as A, SKIRT_PANEL_FIELD as F, SKIRT_PANEL_ROLE, SkirtPanel, fitLine, flareLine, hemAt, lengthLine,
+  FALL_LABEL, LET_GO_TO_CUT, SKIRT_FIT_STOPS, SKIRT_LENGTH_STOPS, SKIRT_PANEL_ACTION as A, SKIRT_PANEL_FIELD as F, SKIRT_PANEL_ROLE, SkirtPanel, fitLine, flareLine, hemAt, lengthLine, tightLine,
   type SkirtMeasures, type SkirtPanelHooks,
 } from '../src/sarahlab/skirtPanel';
 import { SKIRT_CUT, anchorsOf, clampSkirt, fitOf, hemOf, type SkirtSettings } from '../src/sarahlab/skirt/skirtDraft';
@@ -160,5 +160,27 @@ describe('the panel', () => {
     document.body.addEventListener('pointerdown', heard); document.body.addEventListener('keydown', heard); document.body.addEventListener('wheel', heard);
     slider(root, F.length).dispatchEvent(new Event('pointerdown', { bubbles: true })); root.dispatchEvent(new Event('keydown', { bubbles: true })); root.dispatchEvent(new Event('wheel', { bubbles: true }));
     expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+describe('its waist cord (2026-12-03: "you can adjust how tight or loose to set it"; "only if you allow it (a toggle or button)")', () => {
+  it('TIGHTNESS: a slider of its own, 50% just holds; dragged it reports at once, with only its number changed', () => {
+    const { root, change } = setup();
+    expect(line(root, F.tight).textContent).toContain('50% · just holds');
+    slide(slider(root, F.tight), 20);
+    const [next, final] = change.mock.calls.at(-1)!;
+    expect(final).toBe(false); expect(next.tight).toBeCloseTo(0.2, 6); expect(next.length).toBe(OWN.length);
+    expect(tightLine(0)).toContain('longer · slides lower'); expect(tightLine(1)).toContain('shorter · grips harder');
+  });
+  it('LET IT FALL and PUT IT BACK ON, where the room offers it; never a change of the skirt numbers', () => {
+    let on = false;
+    const hooks: SkirtPanelHooks = { settings: () => OWN, own: () => OWN, change: vi.fn(), measures: () => HER, fall: { on: () => on, set: (x) => { on = x; } } };
+    const panel = new SkirtPanel(hooks); panels.push(panel); document.body.appendChild(panel.element); panel.refresh();
+    const b = chip(panel.element, A.fall);
+    expect(b.textContent).toBe(FALL_LABEL.off);
+    b.click(); expect(on).toBe(true); expect(b.textContent).toBe(FALL_LABEL.on);
+    b.click(); expect(on).toBe(false); expect(b.textContent).toBe(FALL_LABEL.off);
+    expect(hooks.change).not.toHaveBeenCalled();
+    const { root } = setup(); expect(chip(root, A.fall)).toBeNull();
   });
 });

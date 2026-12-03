@@ -51,8 +51,15 @@ export const SKIRT_CORD = Object.freeze({
   rounds: 12, steps: 2,
   /** how far off the plane of her skin each point keeps (metres) */
   standOff: 0.002,
-  /** never further under where it was cut (metres) */
-  mostDrop: 0.15,
+  /**
+   * never further under where it was cut, nor over it (metres). MEASURED 2026-12-03 in the room (the pencil, no bikini
+   * bottom): standing at 0% it settles at most 3.1 cm under where it was cut (in front, where she narrows going down);
+   * seated at 100%, with 15 cm, it was caught under her seat behind (as she sits down from standing it is laid on her
+   * afresh, where her seat spreads) and its front was pushed up between her bump and her thighs, 6.7 cm over its cut.
+   */
+  mostDrop: 0.04, mostRise: 0.01,
+  /** LET IT FALL (his: "Loose should allow it to fall off completely… but like, only if you allow it (a toggle or button)"): its length this many times its own, no grip and no limit, to the floor */
+  fallLength: 1.5,
   /** the sheet's rows under it go with it, all of it at the ring and none by `follow` under it (metres, at rest) */
   follow: 0.1,
   /** sides round its tube */
@@ -115,7 +122,14 @@ export class WaistCord {
   reset(): void { this.r.set(this.r0); this.y.set(this.y0); this.pr.set(this.r0); this.py.set(this.y0); }
   /** Its TIGHTNESS now (0..1). */
   get tight(): number { return this.tightNow; }
-  set tight(t: number) { this.tightNow = Math.min(1, Math.max(0, t)); this.seg = cordLength(this.cut, this.tightNow) / this.columns; }
+  set tight(t: number) { this.tightNow = Math.min(1, Math.max(0, t)); this.setLength(); }
+  private setLength(): void { this.seg = (cordLength(this.cut, this.tightNow) * (this.falling ? SKIRT_CORD.fallLength : 1)) / this.columns; }
+  /** LET FALL: wide enough to go over her hips, her skin's hold off, and no limit but the floor (`floor`, her rest frame's height of it). */
+  get falling(): boolean { return this.fallingNow; }
+  set falling(on: boolean) { this.fallingNow = on; this.setLength(); }
+  private fallingNow = false;
+  /** the floor's height in her rest frame (set each frame by whoever steps it; let fall, it stops there) */
+  floor = -Infinity;
   /** Its own length now, and how long it is as it lies (metres). */
   get length(): number { return this.seg * this.columns; }
   lying(): number { let s = 0; const C = this.columns; for (let c = 0; c < C; c++) { const n = (c + 1) % C; s += Math.hypot(this.xAt(n) - this.xAt(c), this.y[n] - this.y[c], this.zAt(n) - this.zAt(c)); } return s; }
@@ -175,8 +189,13 @@ export class WaistCord {
           r[c] -= (s2 * nr) / q; y[c] -= (s2 * ny) / q;
           press[c] -= s2 / Math.sqrt(q); nr2[c] = nr / Math.sqrt(q); ny2[c] = ny / Math.sqrt(q);
         }
-        // (never through her middle, nor further under where it was cut than `mostDrop`)
-        for (let c = 0; c < C; c++) { if (r[c] < 0.02) r[c] = 0.02; if (y[c] < this.y0[c] - K.mostDrop) y[c] = this.y0[c] - K.mostDrop; }
+        // (never through her middle, nor further under where it was cut than `mostDrop` or over it than `mostRise`; let
+        // fall, no further down than the floor)
+        for (let c = 0; c < C; c++) {
+          if (r[c] < 0.02) r[c] = 0.02;
+          if (this.falling) { if (y[c] < this.floor) y[c] = this.floor; continue; }
+          if (y[c] < this.y0[c] - K.mostDrop) y[c] = this.y0[c] - K.mostDrop; else if (y[c] > this.y0[c] + K.mostRise) y[c] = this.y0[c] + K.mostRise;
+        }
       }
       // HER SKIN HOLDS IT (his: "her hips would naturally hold it in place"): what a point moved along her this step is
       // taken back by `friction` of how hard it pressed on her (all its pushes out of her skin this step). Frictionless,
@@ -184,7 +203,7 @@ export class WaistCord {
       // narrows going down, and its elastic would carry a tight one up her hips to her waist.
       for (let c = 0; c < C; c++) {
         if (press[c] <= 0) continue;
-        const tr = -ny2[c], ty = nr2[c], dr = r[c] - pr[c], dy = y[c] - py[c], along = dr * tr + dy * ty, hold = K.friction * press[c];
+        const tr = -ny2[c], ty = nr2[c], dr = r[c] - pr[c], dy = y[c] - py[c], along = dr * tr + dy * ty, hold = this.falling ? 0 : K.friction * press[c];
         const keep2 = Math.abs(along) <= hold ? 0 : along - Math.sign(along) * hold;
         r[c] += (keep2 - along) * tr; y[c] += (keep2 - along) * ty;
       }

@@ -12,6 +12,8 @@
  *              tighter grips harder -- no cut: the cord's length changes as a finger drags
  *   HELD AT    her two hips, each on or off (2026-12-03, his: "try only the side hip points… and not front and back":
  *              a skirt's top is latched there, `skirtDraft.SKIRT_LATCH`; both off, it falls)
+ *   LET IT FALL  the skirt let fall off her to the floor, and PUT IT BACK ON (2026-12-03, his: "only if you allow it (a
+ *              toggle or button)"): its cord let out wide, her skin's hold off -- a game's moment, not kept with her
  *   SKIRT DEFAULTS   the outfit's own skirt again
  *
  * A SKIRT IS CUT AGAIN FOR EVERY ONE OF THEM, so a slider reports every move with `final` false -- the room shows it,
@@ -42,12 +44,20 @@ export interface SkirtPanelHooks {
   readonly change: (next: SkirtSettings, final: boolean) => void;
   /** Her landmarks for the lines; null until a skirt is cut for her. */
   readonly measures: () => SkirtMeasures | null;
+  /**
+   * LET IT FALL (2026-12-03, his: "Loose should allow it to fall off completely… but like, only if you allow it (a toggle
+   * or button)… so like in games where they have a bikini under their outfits, the skirt can drop"): whether it is let
+   * fall now, and to let it fall or put it back on her. Absent: no such button.
+   */
+  readonly fall?: { readonly on: () => boolean; readonly set: (on: boolean) => void };
 }
 
 /** `data-field` of each slider's line (its input follows it), for a probe. */
 export const SKIRT_PANEL_FIELD = Object.freeze({ length: 'sarahlab-skirt-length', fit: 'sarahlab-skirt-fit', flare: 'sarahlab-skirt-flare', tight: 'sarahlab-skirt-tight' });
 /** `data-action` of each button: `${lengthStop}<id>`, `${fitStop}<id>`, `${anchor}<front|back|left|right>`. */
-export const SKIRT_PANEL_ACTION = Object.freeze({ lengthStop: 'sarahlab:skirt:length:', fitStop: 'sarahlab:skirt:fit:', anchor: 'sarahlab:skirt:anchor:', defaults: 'sarahlab:skirt:defaults' });
+export const SKIRT_PANEL_ACTION = Object.freeze({ lengthStop: 'sarahlab:skirt:length:', fitStop: 'sarahlab:skirt:fit:', anchor: 'sarahlab:skirt:anchor:', defaults: 'sarahlab:skirt:defaults', fall: 'sarahlab:skirt:fall' });
+/** The LET IT FALL button's words, let fall or not. */
+export const FALL_LABEL = Object.freeze({ on: 'PUT IT BACK ON', off: 'LET IT FALL' });
 /** The panel's `data-role`. */
 export const SKIRT_PANEL_ROLE = 'sarahlab-skirt-panel';
 /** Ends a line while a finger drags its slider. */
@@ -198,6 +208,13 @@ export class SkirtPanel {
     body.append(hold, row);
     const foot = el('div', ROW_CSS);
     foot.style.marginTop = '6px';
+    const fall = this.hooks.fall;
+    if (fall) {
+      const b = this.fallButton = el('button', CHIP_CSS);
+      b.type = 'button'; b.dataset.action = SKIRT_PANEL_ACTION.fall; b.textContent = FALL_LABEL.off; b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (this.disposed) return; fall.set(!fall.on()); this.refresh(); });
+      foot.appendChild(b);
+    }
     foot.appendChild(this.button('SKIRT DEFAULTS', SKIRT_PANEL_ACTION.defaults, () => this.hooks.own(), false));
     body.appendChild(foot);
     this.element.appendChild(body);
@@ -219,7 +236,10 @@ export class SkirtPanel {
     const m = this.hooks.measures();
     for (const c of this.sliders.values()) this.show(c, s, m);
     this.light(s);
+    const f = this.hooks.fall, b = this.fallButton;
+    if (f && b) { const on = f.on(); b.textContent = on ? FALL_LABEL.on : FALL_LABEL.off; b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   }
+  private fallButton: HTMLButtonElement | null = null;
 
   dispose(): void {
     this.disposed = true;

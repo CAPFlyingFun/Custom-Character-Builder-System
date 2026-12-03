@@ -100,4 +100,13 @@ describe('let go on her stand-in, it falls onto her hips and rests where it fits
     // (gripping her: as long as she is round there, its own length and its grip more)
     expect(Math.abs(cord.lying() - cord.length) / cord.length).toBeLessThan(SKIRT_CORD.grip + 0.01);
   });
+  it('let fall: down past her hips, to where nothing holds it or to the floor; put back, where it was cut', () => {
+    const cord = new WaistCord([0, 0], ringAt(1), C, 0.5);
+    cord.falling = true; cord.floor = 0.7;
+    for (let t = 0; t < 300; t++) cord.step(1 / 60, [0, -1, 0], contacts(cord));
+    const mean = Array.from(cord.y).reduce((a, b) => a + b, 0) / C;
+    expect(mean).toBeLessThan(0.8); expect(Math.min(...cord.y)).toBeGreaterThanOrEqual(0.7 - 1e-9);
+    cord.falling = false; cord.reset();
+    expect(Math.max(...Array.from(cord.y, (y) => Math.abs(y - 1)))).toBe(0);
+  });
 });

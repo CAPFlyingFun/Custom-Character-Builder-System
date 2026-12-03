@@ -375,10 +375,11 @@ export class ClothSkirt {
       const k = (this.base + p) * 3;
       t[k] += (v.x - t[k]) * s; t[k + 1] += (v.y - t[k + 1]) * s; t[k + 2] += (v.z - t[k + 2]) * s;
     }
-    // ...and all round her, her places just under the ring go where the cord has taken it (`SKIRT_CORD.follow`)
-    const follow = this.cordShare;
+    // ...and all round her, her places just under the ring go where the cord has taken it (`SKIRT_CORD.follow`); let
+    // fall, all of it
+    const follow = this.cordShare, all = !!cord?.falling;
     if (cord && follow) for (let p = cols; p < d.count; p++) {
-      const f = follow[p];
+      const f = all ? 1 : follow[p];
       if (f <= 0) continue;
       const c = p % cols, k = (this.base + p) * 3;
       t[k] += move[c * 3] * f; t[k + 1] += move[c * 3 + 1] * f; t[k + 2] += move[c * 3 + 2] * f;
@@ -419,8 +420,22 @@ export class ClothSkirt {
       N[i] = v.x; N[i + 1] = v.y; N[i + 2] = v.z;
     }
     const down = this.down.set(0, -1, 0).transformDirection(inv);
+    // (the floor in her rest frame, under the skirt's middle: let fall, it stops there)
+    if (cord.falling) {
+      const x = this.position.array as Float32Array;
+      let mx = 0, mz = 0; for (let c = 0; c < cols; c++) { mx += x[c * 3]; mz += x[c * 3 + 2]; }
+      v.set(mx / cols, GROUND_CLEAR * o.unitsPerMetre + (SKIRT_CORD.casing / 2) * o.unitsPerMetre, mz / cols).applyMatrix4(inv);
+      cord.floor = v.y * o.scale + o.offset[1];
+    }
     cord.step(dt, [down.x, down.y, down.z], this.cordSkin);
   }
+  /** LET IT FALL off her to the floor (true), or put it back on her (false: laid on her afresh). A game's moment: no cut. */
+  setFalling(on: boolean): void {
+    if (!this.cord || this.cord.falling === on) return;
+    this.cord.falling = on;
+    if (!on) this.restart();
+  }
+  get falling(): boolean { return !!this.cord?.falling; }
   /** Its cord's TIGHTNESS (0..1), at once: no cut. */
   setTight(t: number): void { if (this.cord) this.cord.tight = t; }
   /** Its cord's tube laid along the sheet's top as drawn (`cordTubePoints`). */
@@ -653,7 +668,7 @@ export class ClothSkirt {
     this.floors(sim.positions, this.after);
     this.raised = 0;
     if (this.under) { this.layer.build(this.under.x, this.under.n, CLOTH_LAYERS.cell * this.options.unitsPerMetre); this.raised = raiseOver(this.layer, this.after, n, this.options.unitsPerMetre, { most: CLOTH_LAYERS.tuckedMost, held: this.draft.pin, lift: this.under.lift ?? 0 }); }
-    if (this.primed) {
+    if (this.primed && !this.cord?.falling) {
       const a = this.after.pinTarget, b = this.before.pinTarget, jump = Math.max(JUMP_M, JUMP_SPEED * span) * this.options.unitsPerMetre, pin = this.draft.pin;
       let most = 0;
       // (its RING's places: on her hips. A skirt held further down her has held points on her knees and her shins,
@@ -692,6 +707,8 @@ export class ClothSkirt {
       this.skinPut = 0; this.skinPutMost = 0; this.tautPut = 0; this.tautMost = 0;
       if ((this.between || this.only) && this.probe.floor) skinMs += this.outOfHer(shown);
     } else shown.set(sim.positions.subarray(0, n * 3));
+    // (let fall: none of it through the floor -- what reaches it lies on it)
+    if (this.cord?.falling) { const low = GROUND_CLEAR * this.options.unitsPerMetre; for (let i = 1; i < n * 3; i += 3) if (shown[i] < low) shown[i] = low; }
     clothNormals(shown, this.draft.triangles, n, this.normal.array as Float32Array);
     this.position.needsUpdate = true; this.normal.needsUpdate = true;
     this.layCord();
