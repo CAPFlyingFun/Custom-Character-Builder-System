@@ -999,7 +999,24 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     16.6); seen from her side straight to 1.5 mm; never inside her skin under the line; at 200% tucked under her belly in
     20 of its front columns, where the line itself is in 25. Seated on his device before it (8 anchors): its edge 1.2 mm
     wavy on the mean, 2.9 at the most; held spot by spot 2.7 and 9.8, in a U at her back.
-  - NOT YET SEEN: the latched ring in the room (the bake room's SKIRTS cases, his device).
+  - SEEN ON HIS DEVICE (his bake report of 2026-12-03): "Looks good"; seated in the pencil, her skin through it, and in a
+    few pictures her underwear over its top.
+  - ITS BACK HANGS LOOSE FROM ITS RING (his, of his phone's pictures of the site seated, its top at her back dragged down
+    in a jagged dip: "just fix the back part and let it be loose so it can span the gap without distortion… I like the
+    side, front, and everything is good… just the back… why make it more complicated than it needs to be").
+    `clothSkirt.ts` `SKIRT_BACK`, `backShares`, `holdTop`: behind her (all of it within 50 degrees of her back's middle,
+    none past 90) her places under the latched ring are carried by her pelvis as the ring is, by less the further under it
+    (none by 20 cm), and put out of her by her skin (`outOfHer`). Seated, her seat's skin slides some 11 cm down her:
+    held by her skin the ring went down with it in a U; held by her pelvis alone the run from the ring to the first row
+    (12.3 cm under it seated, 2 cm standing) went straight through her seat, her skin through it in two patches; carried
+    to 4 cm and none by 14, its rows were 5 cm apart where it eased off and her seat showed in specks there. MEASURED in
+    the room 2026-12-03 (light skin, 1x, the pencil under a painted crop tee): seated at 0, 100 and 200% from her back, at
+    0 and 100% from her back three-quarter, standing and in two moments of a stride from her back -- its top straight
+    behind her, none of her through it. The probe's `skirtBack({ full, none, back, off })`. `tests/skirtBack.test.ts`.
+  - A BELT OVER ITS TOP (a solid band an inch tall, held as its ring is: his, the same morning, "more like a belt (like in
+    GDM)") was built and TAKEN OUT ("why make it more complicated"): git has it (5c5d3b5, 7c70605).
+  - FOUND, NOT FIXED (shown to him): seated at 100 and 200%, in front of her side under her belly, a notch in its top
+    with her underwear in it -- its rows there stand up to 3 cm OVER the latched ring (her belly's skin carries them).
 - **NO PAINT UNDER A SKIRT BUT HER UNDERWEAR -- THE SHEET IS THE SKIRT, A SHELL ROUND HER** (Joshua, 2026-11-17: "I would do
   0% fit for the pencil skirt. Did you remove all the paint under the skirts? That would allow more flexibility for
   undergarments or none for birth, etc…"; "basically create a shell around the body as the skirt"; 2026-11-19: "maybe for
