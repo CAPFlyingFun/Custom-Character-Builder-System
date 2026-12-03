@@ -100,11 +100,17 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - A save that holds an outfit's old name ("Sarah · red raglan tee + charcoal leggings") still opens in that outfit
     (`outfitNamed`, `OUTFIT_FORMER_NAMES`). An outfit's card picture is of the base model as the room opens her
     (`scripts/bakeOutfitThumbs.mjs`): bake them again when what the room opens on changes.
-- **A fault found is fixed, and he is told at once** (Joshua, 2026-11-13, of her thirst coming on twice too early: "if
-  you see any future issues, please plan to automatically fix them and let me know so if I want to hold off, I can"): on
-  `claude-work`, as a small change of its own with its test, and reported with what it changes so he can hold it.
-  Measure before calling something a fault (her bowel looked slow over three days from her resting start and was right
-  over two weeks: left as it was). `main` still moves only on his approval.
+- **A fault found is SHOWN AND ASKED ABOUT BEFORE IT IS FIXED, and nothing extra is built unasked** (Joshua, 2026-12-03,
+  replacing his rule of 2026-11-13 that a fault was fixed at once and told: "Don't do extra stuff without asking first… if
+  you think something should be fixed, share the rendered image and ask first… you "Fixing" something that maybe really
+  doesn't need to be fixed, and then me telling you to put it back like it was, that's double the work"). Send him the
+  rendered picture and the measurement, and change it only once he says so; then on `claude-work`, as a small change of
+  its own with its test. Measure before calling something a fault (her bowel looked slow over three days from her resting
+  start and was right over two weeks: left as it was). `main` still moves only on his approval.
+- **Heavy rendering is his device's, through the bake room** (Joshua, 2026-12-03, of the lead's room batches -- an hour on
+  the build machine, a minute on his phone: "If this works, let's try doing any baking or heavy rendering directly on my
+  phone or computer when on it… and will make that the standing rule"): A TRIAL until he says it works. The lead writes
+  the cases (`bakeCases.ts`, "The bake room and the work preview"), publishes the work preview, and reads his report.
 - Every number is labelled MEASURED, BIOLOGICAL SHAPE or GAME TUNING.
 - No unrelated refactoring. Measure rather than assume: render and look.
 

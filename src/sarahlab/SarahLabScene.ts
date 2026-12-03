@@ -3909,8 +3909,6 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   const teeOver = new ClothUnder(); let skirtHidden = new Uint8Array(0), skirtUnderTee = 0, skirtHeldIn = 0;
   /** A tee over a skirt RIDES it (2026-12-03): the skirt as drawn, its floors raised over it (`raiseOver`). False: the 2026-11-17 hiding, a probe's to compare. */
   const skirtLayer = new ClothUnder(); let teeRaised = 0, teeRidesSkirt = true;
-  /** How the tee reads the skirt's height under it (`raiseOver`'s `even`, `beside`): a probe's to tune. */
-  let teeRide: { even?: boolean; beside?: number } = {};
   let skirtRoom: ClothSkirt | null = null, skirtKey = '', skirtPoseKey = '', skirtProbe: SkirtSettings | null = null, skirtColour = '';
   /**
    * HER SKIRT'S NUMBERS AS SHE WEARS THEM (Joshua, 2026-11-17: "is the length adjustable yet or not yet? Setting preset
@@ -12281,7 +12279,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           // did not ride it (`holdInside`, `besideCloth`): riding a skirt that sat HIGH, in the crease under her bust, it
           // stood in darts from her armpits and a ridge across her back; every skirt sits low, under her belly, since the
           // same day, and the hiding stayed when it was no longer wanted. (`teeRidesSkirt` false: the hiding, a probe's.)
-          if (tee) tee.over = skirt.settings.tucked || !teeRidesSkirt ? null : (contacts, n) => { const x = skirt.shown ?? skirt.positions; if (!x) return; skirtLayer.build(x, skirt.draft.count, CLOTH_LAYERS.cell * M); teeRaised = raiseOver(skirtLayer, contacts, n, M, teeRide); };
+          if (tee) tee.over = skirt.settings.tucked || !teeRidesSkirt ? null : (contacts, n) => { const x = skirt.shown ?? skirt.positions; if (!x) return; skirtLayer.build(x, skirt.draft.count, CLOTH_LAYERS.cell * M); teeRaised = raiseOver(skirtLayer, contacts, n, M); };
           model.updateMatrixWorld(true);
           const pieces = dt > 1 / 40 ? 2 : 1;
           const seat = sitAmount > 0 && stool.visible ? { x: stool.position.x, z: stool.position.z, radius: 0.21 * M, top: stool.scale.y } : null;
@@ -14617,12 +14615,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         },
         // a skirt as cloth (clothSkirt.ts): put one on by its three numbers (null: the outfit's own again), and read it
         skirt: (settings?: Partial<SkirtSettings> | null) => { if (settings !== undefined) { skirtProbe = settings ? clampSkirt(settings) : null; syncSkirt(); } return skirtRoom ? { settings: skirtRoom.settings, stats: skirtRoom.stats(), cutMs: Math.round(skirtCutMs), skirtFloorsRaised: skirtRoom.floorsRaised, teeCinched, teeUnderSkirt, skirtUnderTee, skirtHeldIn, teeRides: teeRidesSkirt, teeFloorsRaised: teeRaised, onLine: skirtOnLine, lineFound: +skirtRoom.draft.lineFound.toFixed(3), ring: (() => { const d = skirtRoom.draft, c = d.columns, cm = (k: number) => +(d.ringY[k] * 100).toFixed(1); return [cm(0), cm(c >> 2), cm(c >> 1)]; })(), hem: +(skirtRoom.draft.hemY * 100).toFixed(1) } : null; },
-        // (2026-12-03) a tee over a skirt rides it (true) or hides the skirt under it as from 2026-11-17 to now (false)
+        // (2026-12-03) a tee over a skirt rides it (true) or hides the skirt under it as from 2026-11-17 until then (false)
         // (2026-12-03) the skirt's top edge: one smooth curve through `anchors` (4 to 8; 0 each point held to its own spot,
         // as before), and how wavy its drawn ring is now (`ringWave`: cm, each point off the middle of its two neighbours)
         skirtTop: (anchors?: number) => { if (!skirtRoom) return null; if (anchors !== undefined) skirtRoom.topAnchors = anchors; const x = skirtRoom.shown, c = skirtRoom.draft.columns, w = x ? ringWave(x, 0, c) : null, cm = (v: number) => +(v / M * 100).toFixed(3);
           return { anchors: skirtRoom.topAnchors, movedCm: cm(skirtRoom.topMoved), wave: w ? { meanCm: cm(w.mean), mostCm: cm(w.most), heightSpreadCm: cm(w.heightSpread) } : null, ring: x ? Array.from(x.subarray(0, c * 3), (v) => +(v / M * 100).toFixed(2)) : null }; },
-        teeOverSkirt: (on?: boolean, tune?: { even?: boolean; beside?: number }) => { if (tune) teeRide = { ...tune }; if (on !== undefined) { teeRidesSkirt = on; if (!on) { teeRaised = 0; } else skirtRoom?.hide(null); } return { rides: teeRidesSkirt, ...teeRide }; },
+        teeOverSkirt: (on?: boolean) => { if (on !== undefined) { teeRidesSkirt = on; if (!on) { teeRaised = 0; } else skirtRoom?.hide(null); } return teeRidesSkirt; },
         skirtRestart: () => { skirtRoom?.restart(); return !!skirtRoom; },
         // (a probe's) the sheet's points as it is drawn now (`ClothSkirt.shown`), metres in the room's frame as `bodyPoints('posed')`
         // is, base64 Float32 triples: row by row from its ring, `columns` a row

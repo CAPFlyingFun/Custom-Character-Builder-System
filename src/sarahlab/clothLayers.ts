@@ -122,13 +122,9 @@ function hash(cx: number, cy: number, cz: number): number { return (Math.imul(cx
  * Raise the outer cloth's floors over the inner cloth: `contacts` are the outer cloth's (its first `n` slots), `inner`
  * the inner cloth as built this frame, `unitsPerMetre` the world's. Returns how many floors were raised.
  */
-export function raiseOver(inner: ClothUnder, contacts: SkinContacts, n: number, unitsPerMetre: number, options: { readonly most?: number; readonly held?: ArrayLike<number>; readonly lift?: number; readonly even?: boolean; readonly beside?: number } = {}): number {
+export function raiseOver(inner: ClothUnder, contacts: SkinContacts, n: number, unitsPerMetre: number, options: { readonly most?: number; readonly held?: ArrayLike<number>; readonly lift?: number } = {}): number {
   if (!inner.count) return 0;
-  // `even`: the inner cloth's height read as the mean of its points round the line (`heightMean`), not the furthest of
-  // them (`heightAt`): over a skirt that flares, the furthest within `beside` of the line is a point lower down and
-  // further out, and the tee over it was put out past the skirt at its own height (2026-12-03). `beside` (metres): how
-  // near the line a point of it is looked for.
-  const L = CLOTH_LAYERS, M = unitsPerMetre, reach = L.reach * M, beside = (options.beside ?? L.beside) * M, under = L.under * M, even = !!options.even;
+  const L = CLOTH_LAYERS, M = unitsPerMetre, reach = L.reach * M, beside = L.beside * M, under = L.under * M;
   // `lift` (metres): how far out of where it is simulated the inner cloth is DRAWN (the tee: 3 mm, `roomGarment.DRAW_LIFT`).
   // Without it the tee was drawn exactly at the skirt's floor, and over a bump showed through it in bands (MEASURED 2026-11-17, 100%)
   const gap = (L.gap + (options.lift ?? 0)) * M;
@@ -144,8 +140,7 @@ export function raiseOver(inner: ClothUnder, contacts: SkinContacts, n: number, 
     if (py < lo || py > hi) continue;
     const nx = N[i3], ny = N[i3 + 1], nz = N[i3 + 2];
     if (nx * nx + ny * ny + nz * nz < 0.5) continue;
-    const h = even ? inner.heightMean(P[i3], py, P[i3 + 2], nx, ny, nz, reach, beside, under) : inner.heightAt(P[i3], py, P[i3 + 2], nx, ny, nz, reach, beside, under);
-    if (!(h > -under)) continue;
+    const h = inner.heightAt(P[i3], py, P[i3 + 2], nx, ny, nz, reach, beside, under);
     const want = Math.min(h, most) + gap;
     if (want > S[i]) { S[i] = want; raised++; }
   }
