@@ -36,6 +36,7 @@ import type { BuildInfo } from '../ui/buildInfo';
 import { clock, dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
 import { parseGlb } from './gameSkin/dressedFile';
 import { SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
+import { checkForUpdate, pageEntry } from '../pwa/onDevice';
 import { gainOf, perfVerdict, readFrames, screenCap, type FrameTimes, type PerfReading, type PerfTry } from './perfCheck';
 
 type Hook = (...args: unknown[]) => unknown;
@@ -50,6 +51,9 @@ interface Shot { label: string; at: string; url: string; width: number; height: 
 interface Exported { name: string; said: string; files: Record<string, string> }
 
 class Stopped extends Error { constructor() { super('stopped'); } }
+
+/** GAME TUNING: as the bake room opens, a newer one is opened in its place at most once in this many ms (`checkUpdate`). */
+export const BAKE_UPDATE = Object.freeze({ again: 60_000 });
 
 /** GAME TUNING: where the camera stands for a check's pictures (the lead's own batches' views: yaw, pitch, cm, m). */
 const VIEWS = Object.freeze({
@@ -175,6 +179,41 @@ export function mountBakeRoom(opts: {
   const header = el('div', { className: 'bake-head' },
     el('div', {}, el('b', { textContent: 'BAKE ROOM' }), el('span', { className: 'bake-small', textContent: ` · v${opts.build.version} · ${opts.build.commit}${opts.preview ? ' · WORK PREVIEW' : ''}` })),
     button('MINIMIZE ▴', 'minimize', () => setMinimized(true)));
+  // CHECK FOR UPDATE (Joshua, 2026-12-03, of an hour-old bake room his browser kept: "It should update the PWA when there
+  // is a change or can you add a check updates for the Bake Room?"): the server's page asked for afresh, past every copy
+  // (a never-asked address, `no-store`), its bundle set beside this page's own (`pageEntry`); another is another build,
+  // and this page is opened again at a never-asked address, so no kept copy can answer it. Asked by itself as the bake
+  // room opens (`BAKE_UPDATE`), and by the button.
+  const updateRow = el('div', { className: 'bake-row' });
+  let lossSaid = false;
+  const ownEntry = (() => { for (const sc of Array.from(document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'))) { const e = pageEntry(sc.outerHTML); if (e) return e; } return null; })();
+  async function checkUpdate(auto: boolean): Promise<void> {
+    if (running) { if (!auto) say('a check is running: look for an update once it is done'); return; }
+    if (!auto) say('asking for the newest bake room…');
+    const fresh = () => `${location.pathname}?bakeroom&v=${Date.now().toString(36)}`;
+    const answer = await checkForUpdate({ entry: ownEntry, online: navigator.onLine !== false, fetchPage: async () => {
+      const r = await fetch(`${location.pathname}?bakeroom&check=${Date.now().toString(36)}`, { cache: 'no-store' });
+      return r.ok ? r.text() : null;
+    } });
+    if (answer === 'newer') {
+      if (auto && !mayReloadNow()) return;
+      if (shots.length && !lossSaid) { lossSaid = true; say('A newer bake room is out. SAVE REPORT first if you want these pictures, then tap CHECK FOR UPDATE again.'); return; }
+      say('A newer bake room is out: opening it…');
+      location.replace(fresh());
+      return;
+    }
+    if (!auto) say(answer === 'current' ? `This is the newest bake room (v${opts.build.version} · ${opts.build.commit}).` : answer === 'offline' ? 'Could not ask: no connection just now. Try again in a moment.' : 'Not a published page: there is nothing to check here.');
+  }
+  /** Opened again by itself at most once in `BAKE_UPDATE.again` ms (a server that answered two ways in a row must not keep it reloading). */
+  function mayReloadNow(): boolean {
+    try {
+      const last = Number(sessionStorage.getItem('ccbs-bake-update') ?? 0), now = Date.now();
+      if (now - last < BAKE_UPDATE.again) return false;
+      sessionStorage.setItem('ccbs-bake-update', String(now));
+    } catch { /* no storage: once, as far as this page knows */ }
+    return true;
+  }
+  updateRow.append(button('CHECK FOR UPDATE', 'update', () => void checkUpdate(false).catch((e) => say(`could not check: ${String(e)}`))));
   snapFloat.addEventListener('click', () => {
     if (running !== null) return;
     snapFloat.disabled = true;
@@ -183,7 +222,7 @@ export function mountBakeRoom(opts: {
       .catch((e) => { snapFloat.textContent = '📷 FAILED'; say(String(e)); })
       .finally(() => setTimeout(() => { snapFloat.textContent = '📷 SNAPSHOT'; snapFloat.disabled = running !== null; }, 1200));
   });
-  panel.append(header, status,
+  panel.append(header, updateRow, status,
     el('h3', { textContent: 'CHECKS' }), checkBox, perfBox,
     el('h3', { textContent: 'VIEW' }), liveBox,
     el('h3', { textContent: 'PICTURES · tap one to pin a note' }), shotBox,
@@ -649,6 +688,8 @@ export function mountBakeRoom(opts: {
   }
 
   renderChecks(); renderLive(); renderShots(); renderSave();
+  // (as it opens: a newer bake room, if there is one, before anything is run here)
+  void checkUpdate(true).catch(() => { /* no answer: this one stands */ });
   // the room's hooks are there once she is: look until they are
   const ready = setInterval(() => {
     if (!hooks() || !statusLine()?.dataset.model) return;
