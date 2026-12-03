@@ -461,7 +461,7 @@ export class ClothSkirt {
       this.beltMesh.name = 'cloth-skirt-belt'; this.beltMesh.frustumCulled = false; this.beltMesh.matrixAutoUpdate = false;
       this.beltMesh.castShadow = options.body.castShadow; this.beltMesh.receiveShadow = options.body.receiveShadow;
       this.beltLayer = new Float32Array((d.count + L * C) * 3);
-      this.beltRest(); }
+      this.beltRest(); this.beltNearOf(); }
   }
 
   /** Its belt's rest places (the weave's, `fabricRest`) from its lines as drafted. */
@@ -484,7 +484,7 @@ export class ClothSkirt {
   setBelt(width: number, thick: number): void {
     const w = beltWidthOf({ beltWidth: width }), t = beltThickOf({ beltThick: thick });
     if (Math.abs(w - this.beltDraft.width) < 1e-6 && Math.abs(t - this.beltThick) < 1e-7) return;
-    if (Math.abs(w - this.beltDraft.width) >= 1e-6) this.beltDraft = draftBelt(this.beltInput, this.draft, w);
+    if (Math.abs(w - this.beltDraft.width) >= 1e-6) { this.beltDraft = draftBelt(this.beltInput, this.draft, w); this.beltNearOf(); }
     this.beltThick = t;
     this.beltRest();
     if (this.sim) this.layBelt();
@@ -492,6 +492,29 @@ export class ClothSkirt {
   /** Its belt's height and thickness now, metres, and how far its top is over the skirt's at each column. */
   get belt(): { readonly width: number; readonly thick: number; readonly lift: Float32Array } { return { width: this.beltDraft.width, thick: this.beltThick, lift: this.beltDraft.lift }; }
 
+  /**
+   * HER SKIN WHERE HER BELT IS (`layBelt`): of her points round her from 4 cm under its lowest to 6 cm over its highest,
+   * the outermost in each column's way round her and each 5 mm of height (as she rests), posed each frame -- about two
+   * thousand. Seated, her skin moves past a belt carried by her hips (her belly's fold forward over it, her seat down);
+   * where her skin is now further out than a line of the belt, the line is put out to `standOff` off it.
+   */
+  private beltNear: Int32Array = new Int32Array(0);
+  private beltNeed: Float32Array | null = null;
+  private readonly beltAt = new Float32Array(3);
+  private beltNearOf(): void {
+    const d = this.draft, b = this.beltDraft, P = this.beltInput.positions, A = this.beltInput.arm, C = d.columns, [ax, az] = d.axis;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < b.rest.length; i += 3) { if (b.rest[i + 1] < lo) lo = b.rest[i + 1]; if (b.rest[i + 1] > hi) hi = b.rest[i + 1]; }
+    lo -= 0.04; hi += 0.06;
+    const bins = Math.ceil((hi - lo) / 0.005), best = new Int32Array(C * bins).fill(-1), far = new Float64Array(C * bins);
+    for (let v = 0; v < P.length / 3; v++) {
+      const y = P[v * 3 + 1];
+      if (y < lo || y > hi || A[v] >= 0.5) continue;
+      const x = P[v * 3] - ax, z = P[v * 3 + 2] - az, r = Math.hypot(x, z), c = ((Math.round((Math.atan2(x, z) / (Math.PI * 2)) * C) % C) + C) % C, k = c * bins + Math.min(bins - 1, Math.floor((y - lo) / 0.005));
+      if (r > far[k]) { far[k] = r; best[k] = v; }
+    }
+    this.beltNear = Int32Array.from(best.filter((v) => v >= 0));
+  }
   private beltInput!: BodyInput;
   private beltLayer!: Float32Array;
   private readonly beltUp = new THREE.Vector3();
@@ -520,6 +543,18 @@ export class ClothSkirt {
       out[c * 3] = ox / l; out[c * 3 + 1] = oy / l; out[c * 3 + 2] = oz / l;
     }
     const gap = SKIRT_BELT.gap * M;
+    // (her skin where the belt is, now: how far out from each column's ring point it stands at each line's height)
+    const need = this.beltNeed ??= new Float32Array(L * C), at = this.beltAt, band = 0.005 * M, standOff = SKIRT_BELT.standOff * M;
+    need.fill(-Infinity);
+    { const fx = out[0], fy = out[1], fz = out[2], sx = up.y * fz - up.z * fy, sy = up.z * fx - up.x * fz, sz = up.x * fy - up.y * fx;
+      for (let j = 0; j < this.beltNear.length; j++) {
+        this.skin.posedVertex(this.beltNear[j], at, 0);
+        const px = at[0] - mx, py = at[1] - my, pz = at[2] - mz;
+        // (its way round her from her front toward her left: the ring's columns' way)
+        const c = ((Math.round((Math.atan2(px * sx + py * sy + pz * sz, px * fx + py * fy + pz * fz) / (Math.PI * 2)) * C) % C) + C) % C;
+        const rx = at[0] - x[c * 3], ry = at[1] - x[c * 3 + 1], rz = at[2] - x[c * 3 + 2], h = rx * up.x + ry * up.y + rz * up.z, o = rx * out[c * 3] + ry * out[c * 3 + 1] + rz * out[c * 3 + 2] + standOff;
+        for (let k = 0; k < L; k++) { const i = k * C + c; if (Math.abs(h - b.dy[i] * M) <= band && o > need[i]) need[i] = o; }
+      } }
     for (let k = 0; k < L; k++) for (let c = 0; c < C; c++) {
       const i = k * C + c, rx = x[c * 3], ry = x[c * 3 + 1], rz = x[c * 3 + 2], ux = out[c * 3], uy = out[c * 3 + 1], uz = out[c * 3 + 2];
       const h = b.dy[i] * M;
@@ -537,6 +572,7 @@ export class ClothSkirt {
           break;
         }
       }
+      if (need[i] > o) o = need[i];
       inside[i * 3] = rx + up.x * h + ux * o; inside[i * 3 + 1] = ry + up.y * h + uy * o; inside[i * 3 + 2] = rz + up.z * h + uz * o;
     }
     const g = this.beltMesh.geometry, P = g.getAttribute('position') as THREE.BufferAttribute, N = g.getAttribute('normal') as THREE.BufferAttribute, n = P.count;
