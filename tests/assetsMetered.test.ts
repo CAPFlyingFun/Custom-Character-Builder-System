@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { assetBytes, fetchBytes, loadModel } from '../src/assets/assets';
 import { LoadMeter } from '../src/assets/loadMeter';
-import { recoveredPartPath, recoveredPartsFor, wornGarments, GARMENTS, RECOVERED_SHIRTS, OUTFITS, PAINTED_DEFAULT_OUTFIT, SARAH_DEFAULT_OUTFIT, SARAH_V2_BODY_MODEL, RECOVERED_GARMENTS, nextOutfit, outfitWorn, type Garment } from '../src/sarahlab/sarahLabTool';
+import { recoveredPartPath, recoveredPartsFor, wornGarments, GARMENTS, RECOVERED_SHIRTS, OUTFITS, PAINTED_DEFAULT_OUTFIT, SARAH_DEFAULT_OUTFIT, SARAH_V2_BODY_MODEL, RECOVERED_GARMENTS, nextOutfit, outfitWorn, onMenu, type Garment } from '../src/sarahlab/sarahLabTool';
 import * as THREE from 'three';
 
 /**
@@ -166,7 +166,10 @@ describe('the room opens with only what she has on', () => {
     for (let i = 59; i < 62; i++) { expect(OUTFITS[i].his).toBe(true); expect(OUTFITS[i].procedural).toBe('raglan'); expect(recoveredPartsFor(wornGarments(i, all))).toEqual([]); }
     // ...and HIS true briefs (2026-11-30): paint, fetching nothing
     expect(OUTFITS[62].his).toBe(true); expect(OUTFITS[62].paint?.[0]?.template).toBe('briefsMale'); expect(recoveredPartsFor(wornGarments(62, all))).toEqual([]);
-    expect(OUTFITS).toHaveLength(63);
+    // ...and the cloth tee over the pencil skirt (2026-12-03), fetching the light tee alone
+    expect(OUTFITS[63].name).toBe('cloth tee over pencil skirt (under belly)'); expect(OUTFITS[63].skirt?.fit).toBe(0); expect(OUTFITS[63].procedural).toBe('raglan');
+    expect(recoveredPartsFor(wornGarments(63, all))).toEqual(recoveredPartsFor(wornGarments(7, all)));
+    expect(OUTFITS).toHaveLength(64);
   });
 
   it('cycles through the painted outfits, the light tee, the bikini and none on the slim v2 body, never the big modelled shirts and leggings', () => {
@@ -178,7 +181,8 @@ describe('the room opens with only what she has on', () => {
     // the painted ones (the light tee is the one outfit with both a garment and paint)
     // (the bikini's bottom is painted now: it is among the painted ones as well -- Joshua, 2026-11-12)
     // (and the three with the cloth tee and a skirt, which paint nothing since 2026-11-17 and are offered all the same)
-    expect([...new Set(seen)].sort((a, b) => a - b)).toEqual([...new Set([2, 4, ...OUTFITS.map((o, i) => ((o.paint || o.skirt) && !o.his ? i : -1)).filter((i) => i >= 0)])].sort((a, b) => a - b));
+    // (and since 2026-12-03 not the skirts kept off the menu while they are fixed: `OUTFITS_OFF_MENU`)
+    expect([...new Set(seen)].sort((a, b) => a - b)).toEqual([...new Set([2, 4, ...OUTFITS.map((o, i) => ((o.paint || o.skirt) && !o.his && onMenu(i) ? i : -1)).filter((i) => i >= 0)])].sort((a, b) => a - b));
     expect(seen).toContain(SARAH_DEFAULT_OUTFIT);
   });
 
@@ -195,8 +199,9 @@ describe('the room opens with only what she has on', () => {
     for (const i of [0, 1, 5, 6]) expect(outfitWorn(i, slim), OUTFITS[i].name).toBe(SARAH_DEFAULT_OUTFIT);
     const hersLast = OUTFITS.length - 1 - [...OUTFITS].reverse().findIndex((o) => !o.his);
     for (const i of [2, 4, SARAH_DEFAULT_OUTFIT, PAINTED_DEFAULT_OUTFIT, hersLast]) expect(outfitWorn(i, slim), OUTFITS[i].name).toBe(i);
-    // (the last outfit is his: on her it is her own)
-    expect(outfitWorn(-1, slim)).toBe(SARAH_DEFAULT_OUTFIT);
+    // (an outfit of his: on her it is her own; -1 is the last outfit, hers since 2026-12-03)
+    expect(outfitWorn(OUTFITS.findIndex((o) => o.his), slim)).toBe(SARAH_DEFAULT_OUTFIT);
+    expect(outfitWorn(-1, slim)).toBe(hersLast);
     // a model without her painted outfits keeps its own first outfit, and is put in it from a painted one
     expect(outfitWorn(0, ['shirtAthletic', 'leggings'])).toBe(0);
     expect(outfitWorn(SARAH_DEFAULT_OUTFIT, ['shirtAthletic', 'leggings'])).toBe(0);

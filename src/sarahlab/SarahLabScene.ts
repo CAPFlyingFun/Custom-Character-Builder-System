@@ -42,8 +42,9 @@ import { FACE_REST_OFFSET, FACE_REST_SCALE, HER_FACE, faceHasDetails, faceNeedsD
 import { MALE_FACE } from './maleFace';
 import { DRAW_LIFT, REST_SCALE, RoomGarment } from './garment/roomGarment';
 import { ClothSkirt } from './clothSkirt';
-import { CLOTH_LAYERS, ClothUnder, besideCloth, cinchUnder, coveredBy, holdInside, underTop } from './clothLayers';
+import { CLOTH_LAYERS, ClothUnder, besideCloth, cinchUnder, coveredBy, holdInside, raiseOver, underTop } from './clothLayers';
 import { SKIRT_RECORD_VERSION, anchorsOf, clampSkirt, fitOf, sameSkirt, type SkirtRecord, type SkirtSettings } from './skirt/skirtDraft';
+import { ringWave } from './skirt/ringCurve';
 import { SkirtPanel } from './skirtPanel';
 import { bodyInputOf, rigOf } from './garment/bodyInput';
 import type { BodyInput } from './garment/types';
@@ -487,7 +488,7 @@ import { UNITS_PER_METRE } from './units';
 import { LIGHT_BODY_TRIANGLES,
   SARAH_V2_HAIR_MODEL, BELLY_MOTION, BELLY_TARGET, BELLY_KEYS, trimShown, BREAST_TARGETS, BUMP_MAX_PERCENT, GARMENTS, RECOVERED_SHIRTS, followingGarment, OUTFITS, outfitLine, modelLine, nextModel, openingLine, refineLine, refineWeight, nextOutfit, wornGarments, coverMask, bodyNeverHidden, uncoveredSkinIndices, UNDER_TOP_GARMENT, BELLY_REFINE_TARGET, SEAT_TARGET, seatCorrectiveWeight, SARAH_LAB_MODELS, SARAH_LAB_DEFAULT_MODEL, SARAH_SKELETON_MODEL, levelArmsModel, fleshlessModel, SARAH_LAB_ACTION, SARAH_LAB_FIELD, birthOpenLine, foldBackLine, xrayLine, birthBulgeLine, SARAH_LAB_HUD_ROLE, SARAH_LAB_SCENE_ID, shirtLengthLine, sarahModelPath, BODY_RANDOM_SPECS, CLOTH_SHIRT_PATH, teeLengthLine, teeLengthParts, sleevesLine, necklineLine, neckShapeLine, CLOTH_NECKLINE_DEFAULT, clothLine, CLOTH_DIALS, CLOTH_TUNE_DEFAULT, CLOTH_TEE_LENGTH_DEFAULT, clothTuning, clothRestScale, type ClothTune,
   labTitle, CLOTH_SEATED_LINE, bellyMotionWeights, bellyWeights, breastWeightsForShape, bodyShapeFieldWeights, SIZE_TILT_PRESETS_DEG, effectiveTiltDeg, stepSeated, bustVolume, BREAST_GROW_TARGET, settledSitFor, bellyUpperWeight, BELLY_UPPER_TARGET, navelWeights, NAVEL_FLAT_TARGET, NAVEL_INNIE_EXTRA, NAVEL_OUTIE_EXTRA, tPoseTurns, ARM_SIDES, armsLine, ARM_RAISE_TARGETS, armRaiseWeight, SEAT_V2_TARGET, seatCorrectiveV2Weight, fingerBend, THUMB_TO_PALM, bumpLine, fingersLine, restingBellySpring, statusLine, walkBounceAccel, walkSwayAccel,
-  offeredOutfits, outfitThumbPath, HIS_DEFAULT_OUTFIT, MODELLED_SETS, type ModelledSet,
+  offeredOutfits, menuOutfits, outfitThumbPath, HIS_DEFAULT_OUTFIT, MODELLED_SETS, type ModelledSet,
   type Garment, type SarahLabPose, isBirthPose, recoveredPartsFor, recoveredPartPath, isShirtPart, shirtOfPart, type RecoveredPart, SARAH_DEFAULT_OUTFIT, SIM_TEE_OUTFIT, RECOVERED_GARMENTS, outfitWorn, outfitNamed, modelName, modelsOnMenu, isMaleModel,
   BIKINI_BOTTOM_FROM_SKIN, BIKINI_BOTTOM_SOURCE, SKIRT_UNDER_BAND,
 } from './sarahLabTool';
@@ -3906,6 +3907,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   const skirtBand = new ClothUnder(); let teeCinched = 0;
   const skirtCover = new ClothUnder(); let teeHidden = new Uint8Array(0), teeUnderSkirt = 0;
   const teeOver = new ClothUnder(); let skirtHidden = new Uint8Array(0), skirtUnderTee = 0, skirtHeldIn = 0;
+  /** A tee over a skirt RIDES it (2026-12-03): the skirt as drawn, its floors raised over it (`raiseOver`). False: the 2026-11-17 hiding, a probe's to compare. */
+  const skirtLayer = new ClothUnder(); let teeRaised = 0, teeRidesSkirt = true;
   let skirtRoom: ClothSkirt | null = null, skirtKey = '', skirtPoseKey = '', skirtProbe: SkirtSettings | null = null, skirtColour = '';
   /**
    * HER SKIRT'S NUMBERS AS SHE WEARS THEM (Joshua, 2026-11-17: "is the length adjustable yet or not yet? Setting preset
@@ -6068,7 +6071,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       characterName: () => characters?.name() ?? '',
       builtins: () => OUTFITS.filter((o) => (o.his ? isMaleModel(SARAH_LAB_MODELS[modelIndex].id) : o.paint ? recovered : o.name !== 'none')).map((o) => o.name),
       // her own outfit first, then the rest in the room's order
-      wearable: () => offeredOutfits(garments, isMaleModel(SARAH_LAB_MODELS[modelIndex].id)).sort((a, b) => Number(b === SARAH_DEFAULT_OUTFIT) - Number(a === SARAH_DEFAULT_OUTFIT)).map((i) => ({ name: OUTFITS[i].name, thumb: assetUrl(outfitThumbPath(OUTFITS[i].name)) })),
+      wearable: () => menuOutfits(garments, isMaleModel(SARAH_LAB_MODELS[modelIndex].id)).sort((a, b) => Number(b === SARAH_DEFAULT_OUTFIT) - Number(a === SARAH_DEFAULT_OUTFIT)).map((i) => ({ name: OUTFITS[i].name, thumb: assetUrl(outfitThumbPath(OUTFITS[i].name)) })),
       thumbnail: () => thumbnail(),
       wearBuiltin: (name) => {
         const index = outfitNamed(name);
@@ -12268,14 +12271,21 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             if (teeHidden.length < n) teeHidden = new Uint8Array(n);
             teeUnderSkirt = coveredBy(skirtCover, contacts, x, n, M, teeHidden) + underTop(sx, skirt.draft.columns, x, n, M, teeHidden, skirtBand); tee.hidden = teeHidden; };
           if (tee && !skirt.settings.tucked) tee.hidden = null;
-          // (a tee OVER the skirt does not ride it: `holdInside` and `besideCloth`, below)
-          if (tee) tee.over = null;
+          // A TEE OVER THE SKIRT RIDES IT, AND NONE OF THE SKIRT IS HIDDEN (Joshua, 2026-12-03, of the cloth tee over the
+          // mini, the skirt cut off under its hem and a gap of her legs beside it: "the cloth shirt was above the skirts
+          // at one point which looked fine during your renderings, but not sure why you chose to hide it… it looks
+          // weird… that's not how it works"). Untucked, the tee's floors are raised over the skirt AS IT IS DRAWN
+          // (`raiseOver`: its height off her there, 3 mm more), the skirt stepped first this frame. From 2026-11-17 the tee
+          // did not ride it (`holdInside`, `besideCloth`): riding a skirt that sat HIGH, in the crease under her bust, it
+          // stood in darts from her armpits and a ridge across her back; every skirt sits low, under her belly, since the
+          // same day, and the hiding stayed when it was no longer wanted. (`teeRidesSkirt` false: the hiding, a probe's.)
+          if (tee) tee.over = skirt.settings.tucked || !teeRidesSkirt ? null : (contacts, n) => { const x = skirt.shown ?? skirt.positions; if (!x) return; skirtLayer.build(x, skirt.draft.count, CLOTH_LAYERS.cell * M); teeRaised = raiseOver(skirtLayer, contacts, n, M); };
           model.updateMatrixWorld(true);
           const pieces = dt > 1 / 40 ? 2 : 1;
           const seat = sitAmount > 0 && stool.visible ? { x: stool.position.x, z: stool.position.z, radius: 0.21 * M, top: stool.scale.y } : null;
           for (let k = 0; k < pieces; k++) skirtRoom.frame(dt / pieces, seat, dt);
-          // ...and what of the SKIRT is under that tee is not drawn (his: "can hide clothing"; never her skin)
-          if (tee && !skirt.settings.tucked && skirt.positions) {
+          // ...(the probe's old way, `teeRidesSkirt` false: what of the SKIRT is under that tee is not drawn)
+          if (tee && !skirt.settings.tucked && skirt.positions && !teeRidesSkirt) {
             const sx = skirt.positions, count = skirt.draft.count;
             teeOver.build(tee.wornPositions, tee.active, CLOTH_LAYERS.cell * M);
             // THE TEE DOES NOT RIDE THE SKIRT (`clothLayers.ts` `holdInside`): the skirt is brought in under it a little a
@@ -14604,7 +14614,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return out;
         },
         // a skirt as cloth (clothSkirt.ts): put one on by its three numbers (null: the outfit's own again), and read it
-        skirt: (settings?: Partial<SkirtSettings> | null) => { if (settings !== undefined) { skirtProbe = settings ? clampSkirt(settings) : null; syncSkirt(); } return skirtRoom ? { settings: skirtRoom.settings, stats: skirtRoom.stats(), cutMs: Math.round(skirtCutMs), skirtFloorsRaised: skirtRoom.floorsRaised, teeCinched, teeUnderSkirt, skirtUnderTee, skirtHeldIn, onLine: skirtOnLine, lineFound: +skirtRoom.draft.lineFound.toFixed(3), ring: (() => { const d = skirtRoom.draft, c = d.columns, cm = (k: number) => +(d.ringY[k] * 100).toFixed(1); return [cm(0), cm(c >> 2), cm(c >> 1)]; })(), hem: +(skirtRoom.draft.hemY * 100).toFixed(1) } : null; },
+        skirt: (settings?: Partial<SkirtSettings> | null) => { if (settings !== undefined) { skirtProbe = settings ? clampSkirt(settings) : null; syncSkirt(); } return skirtRoom ? { settings: skirtRoom.settings, stats: skirtRoom.stats(), cutMs: Math.round(skirtCutMs), skirtFloorsRaised: skirtRoom.floorsRaised, teeCinched, teeUnderSkirt, skirtUnderTee, skirtHeldIn, teeRides: teeRidesSkirt, teeFloorsRaised: teeRaised, onLine: skirtOnLine, lineFound: +skirtRoom.draft.lineFound.toFixed(3), ring: (() => { const d = skirtRoom.draft, c = d.columns, cm = (k: number) => +(d.ringY[k] * 100).toFixed(1); return [cm(0), cm(c >> 2), cm(c >> 1)]; })(), hem: +(skirtRoom.draft.hemY * 100).toFixed(1) } : null; },
+        // (2026-12-03) a tee over a skirt rides it (true) or hides the skirt under it as from 2026-11-17 to now (false)
+        // (2026-12-03) the skirt's top edge: one smooth curve through `anchors` (4 to 8; 0 each point held to its own spot,
+        // as before), and how wavy its drawn ring is now (`ringWave`: cm, each point off the middle of its two neighbours)
+        skirtTop: (anchors?: number) => { if (!skirtRoom) return null; if (anchors !== undefined) skirtRoom.topAnchors = anchors; const x = skirtRoom.shown, c = skirtRoom.draft.columns, w = x ? ringWave(x, 0, c) : null, cm = (v: number) => +(v / M * 100).toFixed(3);
+          return { anchors: skirtRoom.topAnchors, movedCm: cm(skirtRoom.topMoved), wave: w ? { meanCm: cm(w.mean), mostCm: cm(w.most), heightSpreadCm: cm(w.heightSpread) } : null, ring: x ? Array.from(x.subarray(0, c * 3), (v) => +(v / M * 100).toFixed(2)) : null }; },
+        teeOverSkirt: (on?: boolean) => { if (on !== undefined) { teeRidesSkirt = on; if (!on) { teeRaised = 0; } else skirtRoom?.hide(null); } return teeRidesSkirt; },
         skirtRestart: () => { skirtRoom?.restart(); return !!skirtRoom; },
         // (a probe's) the sheet's points as it is drawn now (`ClothSkirt.shown`), metres in the room's frame as `bodyPoints('posed')`
         // is, base64 Float32 triples: row by row from its ring, `columns` a row

@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_BOOK, THUMB_MAX_CHARS, exportBook, importBook, readThumb, saveInto, saveOutfit, sameClothes, type SavedBody, type SavedClothes } from '../src/sarahlab/characterSaves';
 import { NO_RULES } from '../src/actor/bodyRandom';
-import { OUTFITS, PAINTED_DEFAULT_OUTFIT, SARAH_DEFAULT_OUTFIT, SARAH_LEGGINGS, SARAH_RED, nextOutfit, offeredOutfits, outfitThumbPath, recoveredPartsFor, wornGarments, RECOVERED_SHIRTS, type Garment } from '../src/sarahlab/sarahLabTool';
+import { OUTFITS, PAINTED_DEFAULT_OUTFIT, SARAH_DEFAULT_OUTFIT, SARAH_LEGGINGS, SARAH_RED, nextOutfit, offeredOutfits, menuOutfits, OUTFITS_OFF_MENU, outfitNamed, outfitThumbPath, recoveredPartsFor, wornGarments, RECOVERED_SHIRTS, type Garment } from '../src/sarahlab/sarahLabTool';
 import { COVERAGE_TEMPLATES } from '../src/sarahlab/paintTemplates';
 import { sanitizeBuilt } from '../src/sarahlab/strapData';
 
@@ -71,7 +71,8 @@ describe('a custom colour in a save', () => {
 describe('the WEAR cards', () => {
   const v2: Garment[] = ['leggings', 'leggingsLow', 'bikini', 'swimsuit', ...RECOVERED_SHIRTS];
   it('offer what OUTFIT steps through, without "none"', () => {
-    const offered = offeredOutfits(v2);
+    // (the cards are the outfits on the menu: offered, less those kept off it while they are fixed -- `OUTFITS_OFF_MENU`)
+    const offered = menuOutfits(v2);
     const stepped = new Set<number>();
     for (let i = 0, at = 0; i < OUTFITS.length * 2; i++) { at = nextOutfit(at, v2); stepped.add(at); }
     expect(new Set(offered)).toEqual(new Set([...stepped].filter((i) => OUTFITS[i].name !== 'none')));
@@ -109,5 +110,21 @@ describe('Sarah\'s own outfit (Joshua, 2026-10-23, from his reference picture)',
     const v2: Garment[] = ['leggings', 'leggingsLow', 'bikini', 'swimsuit', ...RECOVERED_SHIRTS];
     expect(recoveredPartsFor(wornGarments(PAINTED_DEFAULT_OUTFIT, v2))).toEqual([]);
     expect(offeredOutfits(v2)).toContain(PAINTED_DEFAULT_OUTFIT);
+  });
+});
+
+describe('the skirts kept off the menu while they are fixed (Joshua, 2026-12-03)', () => {
+  const v2: Garment[] = ['leggings', 'leggingsLow', 'bikini', 'swimsuit', ...RECOVERED_SHIRTS];
+  const names = (list: readonly number[]) => list.map((i) => OUTFITS[i].name);
+  it('shows the pencil skirt and the tee over it, and not the other skirts', () => {
+    const menu = names(menuOutfits(v2));
+    expect(menu).toContain('cloth pencil skirt (under belly)');
+    expect(menu).toContain('cloth tee over pencil skirt (under belly)');
+    for (const off of OUTFITS_OFF_MENU) expect(menu).not.toContain(off);
+    expect(OUTFITS_OFF_MENU.size).toBe(6);
+  });
+  it('still offers them, so a character saved in one opens in it', () => {
+    const offered = names(offeredOutfits(v2));
+    for (const off of OUTFITS_OFF_MENU) { expect(offered).toContain(off); expect(outfitNamed(off)).toBeGreaterThanOrEqual(0); }
   });
 });
