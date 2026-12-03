@@ -138,11 +138,14 @@ export class WaistCord {
     // heights as cut evened round the loop (`startEven` rounds of a half) -- the latch's two straight runs meet at her hips
     // in a corner
     if (outline) {
-      const t = new Float64Array(C);
+      const t = new Float64Array(C), was = Float64Array.from(this.y0);
       for (let k = 0; k < SKIRT_CORD.startEven; k++) {
         for (let c = 0; c < C; c++) t[c] = (this.y0[(c + C - 1) % C] + this.y0[(c + 1) % C]) / 2 - this.y0[c];
         for (let c = 0; c < C; c++) this.y0[c] += t[c] * 0.5;
       }
+      // (never higher than cut: evened alone it rose in front into the underside of her bump at her 200%, where her
+      // outline is her bump, and the cord's own length was 22 cm more than the ring as cut -- MEASURED)
+      for (let c = 0; c < C; c++) if (this.y0[c] > was[c]) this.y0[c] = was[c];
       // ...ON her outline, and so its own length is HER girth there, spanning her hollows (its grip is on her, not on the
       // ring as cut, which stands off her: at her 200% its front spanned the air 9 cm in front of her under her bump, the
       // cord was slack at its own length, and it slid to its limit all round -- MEASURED, `skirtCordPicture`)
