@@ -539,6 +539,13 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   shoes' file, her poses as clips, the cloth's swing bones and her opening's shapes for how open are put in EXPORT DRESSED's
   files in the work preview alone (`__CCBS_PREVIEW__`), and the bake room shows its parked checks there alone; on the site
   EXPORT DRESSED is as v0.9.89 has it. `docs/GAME_EXPORT.md` says PARKED at each.
+  WHAT IS ON THE SITE STAYS (Joshua, 2026-12-02, the same evening: "I do like we still have the lower export in the CCBS
+  settings, definitely keep that feature as it also bakes the outfits in the lower model if I want for custom
+  characters"): GAME BODY (FULL · 20K · 8K) and EXPORT DRESSED in SETTINGS are kept and not taken out; only the parked
+  parts above wait. In the room a game skin carries her kicks, her womb's and baby's push, her springs and her breath
+  (`wearGameSkin`: her jiggle program on its material; `stepGameSkin`: her `jiggle` and push attributes carried through
+  the link) -- by the code; a kick on a game skin NOT PICTURED. Its exported file has none of them (they are the room's
+  live body): a game draws its own.
 - **THE 9K AND 20K POSTPONED** (Joshua, 2026-12-02: "Let's stop and postpone the 9K and 20 K models"), part-way through
   finishing four parts of the dressed files ("finishing up the shoes, poses, cloth swing, and opening"). ON `claude-work`,
   NOT ON `main`, NOT YET SHOWN TO HIM:
