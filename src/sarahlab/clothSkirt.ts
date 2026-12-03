@@ -357,6 +357,7 @@ export class ClothSkirt {
     for (let c = 0; c < cols; c++) {
       v.set((d.rest[c * 3] - o.offset[0]) / o.scale, (d.rest[c * 3 + 1] - o.offset[1]) / o.scale, (d.rest[c * 3 + 2] - o.offset[2]) / o.scale).applyMatrix4(this.m);
       if (cord) {
+        this.latchNow[c * 3] = v.x; this.latchNow[c * 3 + 1] = v.y; this.latchNow[c * 3 + 2] = v.z;
         const w = this.w.set((at[c * 3] - o.offset[0]) / o.scale, (at[c * 3 + 1] - o.offset[1]) / o.scale, (at[c * 3 + 2] - o.offset[2]) / o.scale).applyMatrix4(this.m);
         move[c * 3] = w.x - v.x; move[c * 3 + 1] = w.y - v.y; move[c * 3 + 2] = w.z - v.z;
         v.copy(w);
@@ -451,6 +452,9 @@ export class ClothSkirt {
     P.needsUpdate = true; N.needsUpdate = true;
   }
   private readonly cordOut: Float32Array;
+  /** where the ring was cut, as her pelvis carries it, this frame and the one before (the jump check's, with a cord: what the cord does on her is no jump) */
+  private readonly latchNow: Float32Array;
+  private readonly latchWas: Float32Array;
   /**
    * ITS BACK HANGS LOOSE FROM ITS RING, SPANNING THE HOLLOW OF HER BACK (Joshua, 2026-12-03, of the pencil skirt seated,
    * its top at her back dragged down into a jagged dip: "just fix the back part and let it be loose so it can span the gap
@@ -578,6 +582,7 @@ export class ClothSkirt {
     // ITS WAIST CORD (a latched skirt's): from its ring as cut, at its TIGHTNESS; the sheet's places under it follow it
     const cols = d.columns, sides = SKIRT_CORD.sides;
     this.cordAt = new Float32Array(cols * 3); this.cordMove = new Float32Array(cols * 3); this.cordOut = new Float32Array(cols * 3);
+    this.latchNow = new Float32Array(cols * 3); this.latchWas = new Float32Array(cols * 3);
     this.cordSkin = { point: new Float32Array(cols * 3), normal: new Float32Array(cols * 3) };
     if (d.latched) {
       this.cord = new WaistCord(d.axis, d.rest, cols, tightOf(options.settings));
@@ -669,7 +674,8 @@ export class ClothSkirt {
     this.raised = 0;
     if (this.under) { this.layer.build(this.under.x, this.under.n, CLOTH_LAYERS.cell * this.options.unitsPerMetre); this.raised = raiseOver(this.layer, this.after, n, this.options.unitsPerMetre, { most: CLOTH_LAYERS.tuckedMost, held: this.draft.pin, lift: this.under.lift ?? 0 }); }
     if (this.primed && !this.cord?.falling) {
-      const a = this.after.pinTarget, b = this.before.pinTarget, jump = Math.max(JUMP_M, JUMP_SPEED * span) * this.options.unitsPerMetre, pin = this.draft.pin;
+      // (with a cord, where the ring was cut as her pelvis carries it: the cord sliding on her moves the ring, and is no jump)
+      const a = this.cord ? this.latchNow : this.after.pinTarget, b = this.cord ? this.latchWas : this.before.pinTarget, jump = Math.max(JUMP_M, JUMP_SPEED * span) * this.options.unitsPerMetre, pin = this.draft.pin;
       let most = 0;
       // (its RING's places: on her hips. A skirt held further down her has held points on her knees and her shins,
       // which a walk swings faster than any jump's measure)
@@ -677,6 +683,7 @@ export class ClothSkirt {
       if (most > jump * jump) { this.jumps++; this.restart(); skinMs += this.skin.update(sim.positions, this.after); this.holdTop(this.after.pinTarget); if (this.fitted) this.place(this.after.pinTarget); this.floors(sim.positions, this.after); }
     }
     if (!this.primed) { copyContacts(this.after, this.before); this.copyCaps(this.capsNow, this.capsWas); this.primed = true; }
+    this.latchWas.set(this.latchNow);
     if (this.warm > 0) { this.warm -= dt; sim.settings = { ...this.cloth, damping: Math.max(this.cloth.damping, WARM_DAMPING) }; }
     if (!this.probe.skin) { this.after.normal.fill(0); this.before.normal.fill(0); }
     const stats = this.probe.capsules ? sim.step(dt, this.before, this.after, { before: this.capsWas, after: this.capsNow }) : sim.step(dt, this.before, this.after);
