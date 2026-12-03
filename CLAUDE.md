@@ -1056,8 +1056,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     pencil under a painted crop tee, standing at 100%): her belly brought up from 0%, its front's middle starts 3.5 cm up
     and rests 1.8 over its cut (it was 2 under), no gap under her bump; brought DOWN from 200%, the skirt is cut 122.2 cm
     round where from 0% it is 111.6 (116.7 on an earlier run from 200%), its middle starts 1.3 up and rests 0.7 under --
-    a smaller dip in the middle of its front (FOUND, NOT LOOKED INTO). At 0% its front rests 2.1 over its cut (1.1
-    before). WHAT IT COLLIDES WITH (his: "what does the collision mask look like?"; the probe's `skirtCordPicture`,
+    a smaller dip in the middle of its front (FOUND; Joshua, 2026-12-03: "Leave it for now"). At 0% its front rests 2.1
+    over its cut (1.1 before; his: "1cm is not noticeable and realistic as it does shift around a little bit"). PASSED
+    (his, of the three at 100%: "Looks good to me"). WHAT IT COLLIDES WITH (his: "what does the collision mask look like?"; the probe's `skirtCordPicture`,
     drawn by `scripts/room/`-style plots): the one nearest point of her skin under each of its 72 points, 2 mm off it --
     at 200% its front lies in the corner under her bump, its back spans the hollow of her lower back. TRIED AND NOT THE
     DEFAULT (`SKIRT_CORD.collide` 'outline', `cordOutline`): her outline at its height and her skin facing up, started in
