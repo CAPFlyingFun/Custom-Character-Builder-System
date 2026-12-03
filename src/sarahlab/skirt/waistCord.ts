@@ -57,11 +57,15 @@ export const SKIRT_CORD = Object.freeze({
    * seated at 100%, with 15 cm, it was caught under her seat behind (as she sits down from standing it is laid on her
    * afresh, where her seat spreads) and its front was pushed up between her bump and her thighs, 6.7 cm over its cut.
    */
-  mostDrop: 0.04, mostRise: 0.01,
+  mostDrop: 0.02, mostRise: 0.01,
+  /** what it collides with where a skirt gives it her outline: 'skin' (the nearest of her under each point) or 'outline' (`WaistCord.mode`) */
+  collide: 'skin' as 'skin' | 'outline',
   /** ...nor further out from the skirt's axis than it was cut (metres): seated at her 200% her thighs, come up under her bump, carried its front out along them, and it lay a third as long again as its own, in teeth (MEASURED in the room) */
   mostOut: 0.03,
   /** rounds of a half its start's heights are evened round the loop (with her outline) */
   startEven: 24,
+  /** how far under where it was cut it may start, in the crease under her bump, and what a centimetre lower costs there in centimetres in (with her outline) */
+  crease: 0.06, creaseCost: 0.3,
   /** her skin under it pushes it only where that skin faces no further down than this (her rest frame's facing's height) */
   ceiling: -0.3,
   /** how much each point's height goes toward its neighbours' a step, and how many times (GAME TUNING) */
@@ -121,7 +125,7 @@ export class WaistCord {
    */
   mode: 'outline' | 'skin';
   constructor(readonly axis: readonly [number, number], ring: ArrayLike<number>, columns: number, tight: number = SKIRT_CORD.tight, readonly outline: CordOutline | null = null) {
-    this.mode = outline ? 'outline' : 'skin';
+    this.mode = outline && SKIRT_CORD.collide === 'outline' ? 'outline' : 'skin';
     const C = this.columns = columns;
     this.sin = new Float64Array(C); this.cos = new Float64Array(C);
     this.r = new Float64Array(C); this.y = new Float64Array(C); this.pr = new Float64Array(C); this.py = new Float64Array(C);
@@ -134,21 +138,27 @@ export class WaistCord {
       this.sin[c] = Math.sin(a); this.cos[c] = Math.cos(a);
       this.r0[c] = Math.max(0.01, dx * this.sin[c] + dz * this.cos[c]); this.y0[c] = ring[c * 3 + 1];
     }
-    // ITS START, SMOOTH ROUND HER (his: "It looks a little pointed and not like at 0% belly"): with her outline, the ring's
-    // heights as cut evened round the loop (`startEven` rounds of a half) -- the latch's two straight runs meet at her hips
-    // in a corner
-    if (outline) {
+    // ITS START, SMOOTH ROUND HER (his: "It looks a little pointed and not like at 0% belly"): the ring's heights as cut
+    // evened round the loop (`startEven` rounds of a half) -- the latch's two straight runs meet at her hips in a corner --
+    // never higher than cut (evened alone it rose in front into the underside of her bump at her 200%)
+    {
       const t = new Float64Array(C), was = Float64Array.from(this.y0);
       for (let k = 0; k < SKIRT_CORD.startEven; k++) {
         for (let c = 0; c < C; c++) t[c] = (this.y0[(c + C - 1) % C] + this.y0[(c + 1) % C]) / 2 - this.y0[c];
         for (let c = 0; c < C; c++) this.y0[c] += t[c] * 0.5;
       }
-      // (never higher than cut: evened alone it rose in front into the underside of her bump at her 200%, where her
-      // outline is her bump, and the cord's own length was 22 cm more than the ring as cut -- MEASURED)
       for (let c = 0; c < C; c++) if (this.y0[c] > was[c]) this.y0[c] = was[c];
-      // ...ON her outline, and so its own length is HER girth there, spanning her hollows (its grip is on her, not on the
-      // ring as cut, which stands off her: at her 200% its front spanned the air 9 cm in front of her under her bump, the
-      // cord was slack at its own length, and it slid to its limit all round -- MEASURED, `skirtCordPicture`)
+    }
+    // ...and, colliding with her outline (`mode` 'outline', a probe's), under her bump in its crease and ON her outline:
+    // in each column, the height within `crease` under that where her outline comes in furthest (each centimetre lower
+    // counted as `creaseCost` of a centimetre in), and its own length her girth there. TRIED 2026-12-03 and not the
+    // default: on her body file it started with a 10 cm step at her hips (`tests/waistCordOnHer.test.ts`).
+    if (outline && this.mode === 'outline') {
+      for (let c = 0; c < C; c++) {
+        let best = this.y0[c], score = outline.reach(c, best);
+        for (let d = 0.005; d <= SKIRT_CORD.crease + 1e-9; d += 0.005) { const y = this.y0[c] - d, R = outline.reach(c, y), v = R + d * SKIRT_CORD.creaseCost; if (R > 0 && v < score) { score = v; best = y; } }
+        this.y0[c] = best;
+      }
       for (let c = 0; c < C; c++) { const R = outline.reach(c, this.y0[c]); if (R > 0) this.r0[c] = R + SKIRT_CORD.standOff; }
     }
     // (its length as cut, as the loop measures itself: each point on its own way round her)
