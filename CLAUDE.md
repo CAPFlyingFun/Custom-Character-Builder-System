@@ -535,6 +535,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   do basically the same thing without needing to bake each outfit 3 times per model"; to his other games' agents: "Disregard
   all about the lower models, we already have it working well"). Nothing below is built on; the room is made faster
   instead ("Running smoother: one model, a live DETAIL", below).
+  ITS UNFINISHED PARTS ARE SWITCHED OFF ON THE SITE (v0.9.90, as the PERFORMANCE check went to main; `GAME_PARKED_ON`): her
+  shoes' file, her poses as clips, the cloth's swing bones and her opening's shapes for how open are put in EXPORT DRESSED's
+  files in the work preview alone (`__CCBS_PREVIEW__`), and the bake room shows its parked checks there alone; on the site
+  EXPORT DRESSED is as v0.9.89 has it. `docs/GAME_EXPORT.md` says PARKED at each.
 - **THE 9K AND 20K POSTPONED** (Joshua, 2026-12-02: "Let's stop and postpone the 9K and 20 K models"), part-way through
   finishing four parts of the dressed files ("finishing up the shoes, poses, cloth swing, and opening"). ON `claude-work`,
   NOT ON `main`, NOT YET SHOWN TO HIM:

@@ -789,6 +789,14 @@ function findFingers(bind: readonly BindJoint[], measure: HumanMeasure): Finger[
 
 // ------------------------------------------------------------------- the scene
 
+/**
+ * THE 9K AND 20K'S UNFINISHED PARTS, PARKED (Joshua, 2026-12-02: "I rather just one… Still sharing as it did work… but will
+ * hold off"; CLAUDE.md "The game skins"): her shoes' file, her poses as clips, the cloth's swing bones and her opening's
+ * shapes for how open are put in EXPORT DRESSED's files in the work preview alone (the site's /work/, built from
+ * claude-work), where the bake room's parked checks read them; on the site, EXPORT DRESSED is as he approved it.
+ */
+const GAME_PARKED_ON = typeof __CCBS_PREVIEW__ !== 'undefined' && __CCBS_PREVIEW__;
+
 export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): AppScene {
   const three = new THREE.Scene();
   three.background = new THREE.Color(0x1b2028);
@@ -2284,19 +2292,20 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const opening = male ? null : await openingGameFile(builtGlb, Math.max(256, d.size / 4), { ccbs: { ...extras.ccbs, part: 'opening' } });
     if (opening) { files[`${stem}-${g.size}.glb`] = replaceIndices(files[`${stem}-${g.size}.glb`], opening.kept); files[`${stem}-opening.glb`] = opening.bytes; }
     // HER SHOES (`shoesGameFile`): a file of their own, and the game skin they cover left out of its file
-    const shoes = await shoesGameFile(builtGlb, g.pos, opening ? opening.kept : g.mesh.geometry.index!.array, { ccbs: { ...extras.ccbs, part: 'shoes' } }, g.size);
+    // (PARKED with the 9K and 20K: the work preview's export alone -- `GAME_PARKED_ON`)
+    const shoes = !GAME_PARKED_ON ? null : await shoesGameFile(builtGlb, g.pos, opening ? opening.kept : g.mesh.geometry.index!.array, { ccbs: { ...extras.ccbs, part: 'shoes' } }, g.size);
     if (shoes) {
       files[`${stem}-${g.size}.glb`] = replaceIndices(files[`${stem}-${g.size}.glb`], shoes.kept, (json) => { json.asset.extras = { ...json.asset.extras, ccbs: { ...json.asset.extras?.ccbs, shoes: { file: `${stem}-shoes.glb`, liftM: +shoes.liftM.toFixed(4), trianglesUnderThem: shoes.removed } } }; });
       files[`${stem}-shoes.glb`] = shoes.bytes;
     }
     // HER GEOMETRY TO THE WORLD AT HER BIND, for the cloth's swing bones: the bare file's nodes (no build) against her inverse binds
-    const swingS = (() => { const sk = g.her.skeleton, ibm = new Float32Array(sk.bones.length * 16); sk.boneInverses.forEach((m, k) => ibm.set(m.elements, k * 16)); const r = bindMatrixOf(glb, ibm); return r.worst < 1e-3 ? r.S : undefined; })();
+    const swingS = !GAME_PARKED_ON ? undefined : (() => { const sk = g.her.skeleton, ibm = new Float32Array(sk.bones.length * 16); sk.boneInverses.forEach((m, k) => ibm.set(m.elements, k * 16)); const r = bindMatrixOf(glb, ibm); return r.worst < 1e-3 ? r.S : undefined; })();
     const tee = await teeGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth tee' } }, swingS);
     if (tee) files[`${stem}-tee.glb`] = tee.bytes;
     const skirt = await skirtGameFile(builtGlb, d.size, { ccbs: { ...extras.ccbs, garment: 'cloth skirt' } }, swingS);
     if (skirt) files[`${stem}-skirt.glb`] = skirt.bytes;
     // HER POSES (`poseClipsNow`): one-frame clips in every file, bound by her bones' names
-    const posed = (() => { const { json } = parseGlb(builtGlb); return poseClipsNow(json.skins[0].joints.map((j: number) => json.nodes[j].name as string)); })();
+    const posed = !GAME_PARKED_ON ? null : (() => { const { json } = parseGlb(builtGlb); return poseClipsNow(json.skins[0].joints.map((j: number) => json.nodes[j].name as string)); })();
     // (in the game skin's file alone: a clip binds by its bones' names, so a game plays the same clip on every file -- in each
     // file they were 0.3 to 0.6 MB of JSON, MEASURED 2026-12-02; written small, `addPoseClips`)
     let clipsMissing: string[] = [], clipsSaid = '';
@@ -2312,7 +2321,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       '',
       built.moved.length ? `${male ? 'His' : 'Her'} build (HEIGHT & PROPORTIONS) is on every file's joints: ${built.moved.length} of them moved (their rest translation and size, the files' inverse binds as they were). A game that sets those joints' translations itself (an animation that moves more than the hips) undoes it.` : `${male ? 'His' : 'Her'} build is the base model's: no joint moved.`,
       `${male ? 'His' : 'Her'} face's sliders are shapes of the game skin's own, "face:<slider>", set to ${male ? 'his' : 'her'} numbers (-1 to 1: a game may set any of them, negative too).`,
-      opening ? `${stem}-opening.glb: ${male ? 'his' : 'her'} skin round ${male ? 'his' : 'her'} opening and ${male ? 'his' : 'her'} opening's area as the room drew it (${opening.said}), on the same skeleton, carrying ${male ? 'his' : 'her'} shapes; the game skin's triangles over it are left out of ${stem}-${g.size}.glb, and it lies a little under the game skin where the two meet, so draw both.${opening.keys ? ` How open it is: its shapes "opening:<key>" (BIRTH OPENING %, 100 a 10 cm circle), each 0 as exported -- set one to 1, or blend the two either side of what you want; her legs apart open her 12%, squatting and reclining 20% (asset.extras.ccbs.opening has the keys and her legs' table). A birth's passing baby is the game's.` : ' It is drawn closed, as she was dressed over it: export her bare for its shapes for how open.'}` : '',
+      opening ? `${stem}-opening.glb: ${male ? 'his' : 'her'} skin round ${male ? 'his' : 'her'} opening and ${male ? 'his' : 'her'} opening's area as the room drew it (${opening.said}), on the same skeleton, carrying ${male ? 'his' : 'her'} shapes; the game skin's triangles over it are left out of ${stem}-${g.size}.glb, and it lies a little under the game skin where the two meet, so draw both.${opening.keys ? ` How open it is: its shapes "opening:<key>" (BIRTH OPENING %, 100 a 10 cm circle), each 0 as exported -- set one to 1, or blend the two either side of what you want; her legs apart open her 12%, squatting and reclining 20% (asset.extras.ccbs.opening has the keys and her legs' table). A birth's passing baby is the game's.` : GAME_PARKED_ON ? ' It is drawn closed, as she was dressed over it: export her bare for its shapes for how open.' : ''}` : '',
       shoes ? `${stem}-shoes.glb: ${male ? 'his' : 'her'} sneakers as the room has them on ${male ? 'him' : 'her'} (${shoes.said}), on the same skeleton. They stand ${male ? 'him' : 'her'} ${(shoes.liftM * 100).toFixed(1)} cm higher: lift the whole character by ${shoes.liftM.toFixed(4)} m (asset.extras.ccbs.liftM) so their soles are on the floor. The game skin's ${shoes.removed} triangles under them are left out of ${stem}-${g.size}.glb (its feet are inside the shoes): for bare feet, export again with SNEAKERS off.` : 'No shoes: the game skin\'s feet are bare.',
       posed ? `${male ? 'His' : 'Her'} poses are clips in ${stem}-${g.size}.glb (${posed.said}; ${clipsSaid}): "pose:<id>", one keyframe each (STEP), the turn of each of ${male ? 'his' : 'her'} bones and ${male ? 'his' : 'her'} hips' bone's place -- play one, or read its frame, to put ${male ? 'him' : 'her'} in it, and play the same clip on every other file here (a clip finds its bones by name; they share them); the bones no pose turns are in none of them; "pose:<id>@200" is the same pose at ${male ? 'his' : 'her'} 200% belly where it differs (blend the two by ${male ? 'his' : 'her'} belly). They are the room's own (stand, tpose, sit, apart, squat, recline) and the pose library's${clipsMissing.length ? ` (bones a file has not got: ${clipsMissing.join(', ')})` : ''}. Each clip's extras say what holds ${male ? 'him' : 'her'} (feet, seat and its height, floor, mat, a bed's edge) and onFeet: they are placed barefoot, so in the shoes raise the character by liftM in a clip that is onFeet. How a game moves from one to the next is the game's.` : 'No pose clips (not during a birth).',
       asExported ? `Its shape "${AS_EXPORTED}" (on, at 1) is ${male ? 'his' : 'her'} shape as the room had ${male ? 'him' : 'her'}, less what the file's own shapes make of ${male ? 'him' : 'her'} at their weights here: the room's smoothings the file has no shape for${missing.length ? ` (${missing.join(', ')})` : ''}, ${(asExported.mostMm).toFixed(1)} mm at the most. Change ${male ? 'his' : 'her'} shapes in the game and turn it down as they move away from these, or it carries this export's into the new.` : missing.length ? `Shapes the room laid that the file has not got: ${missing.join(', ')}.` : 'Every shape the room laid is in the file.',
@@ -2592,6 +2601,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       // (under what she wears her opening is drawn closed, her own skin's shape -- vulvaMesh.ts `setDressed` -- so it has no
       // shapes for how open: MEASURED 2026-12-02, none of the keys moved a point in the cloth tee over the A-line)
       if (v.dressed) openSaid.push('closed under what she wears, so no shapes for how open (export her bare for them)');
+      else if (!GAME_PARKED_ON) { /* (PARKED: the work preview's export alone) */ }
       else try {
         v.setNatural(0, true);
         for (const key of OPENING_KEYS) {
@@ -2610,7 +2620,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           if (mm >= 0.05) { opens.push({ name: `opening:${key}`, position, normal: nd }); openSaid.push(`${key}% ${mm.toFixed(1)} mm`); }
         }
       } finally { v.setOpen(wantWas); v.setNatural(legsOpenSet, true); v.settle(); }
-      if (!v.dressed && !opens.length && !openSaid.length) openSaid.push('no key moved a point, so no shapes for how open'); }
+      if (GAME_PARKED_ON && !v.dressed && !opens.length && !openSaid.length) openSaid.push('no key moved a point, so no shapes for how open'); }
     // under the game skin where it is drawn over the patch: its kept triangles, its points as exported (her shape as the room has it, her bind pose)
     const sunk = sinkBand(back.position, normal, rest, index, hole, { grow: -kept.reach, unitsPerMetre: GEOMETRY_PER_METRE, over: { rest: gameRest, index: kept.index, position: g.pos } });
     // its picture: laid out in one piece, her skin and the area drawn into it by their own programs

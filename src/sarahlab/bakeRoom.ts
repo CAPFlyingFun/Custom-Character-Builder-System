@@ -454,7 +454,8 @@ export function mountBakeRoom(opts: {
     for (const b of row.querySelectorAll('button')) b.disabled = busy || !hooks();
     for (const b of sizes.querySelectorAll('button')) b.disabled = busy;
     const done = el('div', { className: 'bake-small', textContent: checks.length ? checks.map((c) => `${c.name}: ${c.error ? 'went wrong' : c.stopped ? 'stopped' : 'done'}, ${(c.ms / 1000).toFixed(1)} s`).join(' · ') : 'Set her up as you like in the room first (outfit, belly, body, the view), then run a check.' });
-    checkBox.replaceChildren(perfRow, done, parked, sizes, row);
+    // (the parked checks read what EXPORT DRESSED puts in its files in the work preview alone: `GAME_PARKED_ON`)
+    checkBox.replaceChildren(perfRow, done, ...(opts.preview ? [parked, sizes, row] : []));
   }
 
   function renderLive(): void {
