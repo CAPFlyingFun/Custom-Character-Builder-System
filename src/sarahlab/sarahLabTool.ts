@@ -1,3 +1,4 @@
+import { SPACE_OUTFITS } from './spaceOutfits';
 /**
  * THE SARAH LAB'S HUB ENTRY and every name the scene answers to. Pure: no
  * three, no DOM, so a probe and a test can read the names without a renderer.
@@ -795,7 +796,7 @@ export const skirtUnderwear = (tint: string): readonly PaintedLayer[] => Object.
   { template: 'athleticBottomEdge', fabric: { family: 'athletic' as const, colour: 0, tint } },
   { template: 'athleticBottom', fabric: { family: 'athletic' as const, colour: 0, tint } },
 ]);
-export interface BuiltInOutfit { readonly name: string; readonly garments: readonly Garment[]; readonly paint?: readonly PaintedLayer[]; readonly fabrics?: Partial<Record<Garment, OutfitFabric>>; readonly trims?: Partial<Record<Garment, OutfitFabric>>; readonly procedural?: 'raglan' | 'setIn';
+export interface BuiltInOutfit { readonly name: string; readonly description?: string; readonly garments: readonly Garment[]; readonly paint?: readonly PaintedLayer[]; readonly fabrics?: Partial<Record<Garment, OutfitFabric>>; readonly trims?: Partial<Record<Garment, OutfitFabric>>; readonly procedural?: 'raglan' | 'setIn';
   /** A procedural tee's own settings where they are not the approved tee's (`garment/settings.ts`): its neckline, its sleeves, its length. */
   readonly cut?: Partial<GarmentSettings>;
   /** A SKIRT (`skirt/skirtDraft.ts`): its top, its length, its flare, its fit. */
@@ -940,6 +941,7 @@ export const OUTFITS: readonly BuiltInOutfit[] = [
     name, garments: ['shirtSpandexLite'], skirt, skirtTint: tint, procedural: 'raglan', cut,
     fabrics: { shirtSpandexLite: { family: 'jersey', colour: 0 } }, paint: skirtUnderwear(tint),
   })),
+  ...SPACE_OUTFITS,
 ];
 /**
  * OUTFITS KEPT OFF THE MENU (Joshua, 2026-12-03, of the A-line, the mini and the maxi, the cloth tee over them cut off and

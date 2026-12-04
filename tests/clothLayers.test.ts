@@ -73,7 +73,7 @@ describe('one cloth over another', () => {
     // (and over the pencil since 2026-12-03, put after everything there was: his own outfits came between)
     const all = [...TEE_SKIRTS, TEE_PENCIL];
     expect(worn.map((o) => o.name)).toEqual(all.map(([name]) => name));
-    expect(OUTFITS.filter((o) => !o.his).slice(-all.length).map((o) => o.name)).toEqual(all.map(([name]) => name));
+    expect(OUTFITS.slice(0, outfitNamed('Crimson Relay')).filter((o) => !o.his).slice(-all.length).map((o) => o.name)).toEqual(all.map(([name]) => name));
     expect(worn.map((o) => `${o.skirt!.top}/${o.skirt!.tucked}`)).toEqual(['under/false', 'under/false', 'under/false', 'under/false']);
     // and no skirt on the menu sits over her belly; a name one had still finds its outfit
     expect(OUTFITS.filter((o) => o.skirt?.top === 'over')).toEqual([]);
