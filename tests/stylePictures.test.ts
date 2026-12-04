@@ -194,10 +194,11 @@ describe('his sheet of bottoms\' tight ones, as outfits', () => {
     // (and after them only the ten cloth tops of 2026-11-16, which were put after everything in their turn)
     expect(OUTFITS.slice(first + SIX.length, first + SIX.length + 10).every((o) => o.name.startsWith('cloth ') && !!o.procedural)).toBe(true);
     // (...and the skirts' pilot after those: `tests/skirtDraft.test.ts`)
-    expect(OUTFITS.slice(first + SIX.length + 10).every((o) => !!o.skirt || !!o.his)).toBe(true);
+    const spaceStart = outfitNamed('Crimson Relay');
+    expect(OUTFITS.slice(first + SIX.length + 10, spaceStart).every((o) => !!o.skirt || !!o.his)).toBe(true);
     // (then his true briefs of 2026-11-30, and the cloth tee over the pencil skirt of 2026-12-03, each after everything in its turn)
-    expect(OUTFITS[OUTFITS.length - 2].name).toBe('his briefs');
-    expect(OUTFITS[OUTFITS.length - 1].name).toBe('cloth tee over pencil skirt (under belly)');
-    expect(OUTFITS.length - (first + SIX.length)).toBe(28);
+    expect(OUTFITS[spaceStart - 2].name).toBe('his briefs');
+    expect(OUTFITS[spaceStart - 1].name).toBe('cloth tee over pencil skirt (under belly)');
+    expect(spaceStart - (first + SIX.length)).toBe(28);
   });
 });

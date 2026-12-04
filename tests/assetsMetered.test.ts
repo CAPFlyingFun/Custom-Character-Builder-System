@@ -169,7 +169,15 @@ describe('the room opens with only what she has on', () => {
     // ...and the cloth tee over the pencil skirt (2026-12-03), fetching the light tee alone
     expect(OUTFITS[63].name).toBe('cloth tee over pencil skirt (under belly)'); expect(OUTFITS[63].skirt?.fit).toBe(0); expect(OUTFITS[63].procedural).toBe('raglan');
     expect(recoveredPartsFor(wornGarments(63, all))).toEqual(recoveredPartsFor(wornGarments(7, all)));
-    expect(OUTFITS).toHaveLength(64);
+    // MEASURED: the legacy catalog has 64 entries; the space collection appends 13 female and 3 male sets.
+    const space = OUTFITS.slice(64);
+    expect(space.filter(o => !o.his)).toHaveLength(13);
+    expect(space.filter(o => o.his)).toHaveLength(3);
+    for (const o of space) {
+      expect(o.description).toBeTruthy();
+      expect(o.garments).toEqual([]);
+      expect(o.paint?.length).toBeGreaterThan(0);
+    }
   });
 
   it('cycles through the painted outfits, the light tee, the bikini and none on the slim v2 body, never the big modelled shirts and leggings', () => {
@@ -201,7 +209,7 @@ describe('the room opens with only what she has on', () => {
     for (const i of [2, 4, SARAH_DEFAULT_OUTFIT, PAINTED_DEFAULT_OUTFIT, hersLast]) expect(outfitWorn(i, slim), OUTFITS[i].name).toBe(i);
     // (an outfit of his: on her it is her own; -1 is the last outfit, hers since 2026-12-03)
     expect(outfitWorn(OUTFITS.findIndex((o) => o.his), slim)).toBe(SARAH_DEFAULT_OUTFIT);
-    expect(outfitWorn(-1, slim)).toBe(hersLast);
+    expect(outfitWorn(-1, slim)).toBe(SARAH_DEFAULT_OUTFIT); // Last entry now belongs to the male base.
     // a model without her painted outfits keeps its own first outfit, and is put in it from a painted one
     expect(outfitWorn(0, ['shirtAthletic', 'leggings'])).toBe(0);
     expect(outfitWorn(SARAH_DEFAULT_OUTFIT, ['shirtAthletic', 'leggings'])).toBe(0);
