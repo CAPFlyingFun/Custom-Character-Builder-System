@@ -35,6 +35,7 @@
 import type { BuildInfo } from '../ui/buildInfo';
 import { clock, dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
 import { parseGlb } from './gameSkin/dressedFile';
+import { SPACE_OUTFITS } from './spaceOutfits';
 import { SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
 import { checkForUpdate, pageEntry } from '../pwa/onDevice';
 import { gainOf, perfVerdict, readFrames, screenCap, type FrameTimes, type PerfReading, type PerfTry } from './perfCheck';
@@ -451,13 +452,24 @@ export function mountBakeRoom(opts: {
     try { for (const c of cases) await runCase(r, c, read); }
     finally {
       await call('hold', false);
-      for (const [name, ...args] of [['teeOverSkirt', true], ['skirtTop', true]] as const) { try { await call(name, ...args); } catch (e) { noteError(`${name}: ${String(e)}`); } }
+      if (cases === SKIRT_CASES) for (const [name, ...args] of [['teeOverSkirt', true], ['skirtTop', true]] as const) { try { await call(name, ...args); } catch (e) { noteError(`${name}: ${String(e)}`); } }
       press('sarahlab:stand');
       if ((await call<number>('bump')) !== was.belly) await call('bump', was.belly);
       if (was.outfit && (await wearing()) !== was.outfit) await call('wearOutfitNamed', was.outfit);
     }
   });
   const skirtsCheck = () => casesCheck('Skirts', SKIRT_CASES);
+  // One suit per report keeps the review small enough to share from a phone.
+  async function wornSpaceCheck(): Promise<void> {
+    const outfit = await wearing();
+    if (!SPACE_OUTFITS.some(o => o.name === outfit)) { say('Put on a space outfit in the room first, then press CHECK WORN SPACE OUTFIT.'); return; }
+    // GAME TUNING: requested belly checkpoints and full-body camera framing, metres for the offset, cm for distance.
+    const cases: BakeCase[] = [0, 100, 200].flatMap(belly => (['stand', 'sit'] as const).map(pose => ({
+      id: `${outfit}-${pose}-${belly}`, label: `${outfit} · ${pose} · ${belly}%`, pose, belly,
+      views: [['front', [0, 0.04, 380, 0, 0]], ['side', [Math.PI / 2, 0.04, 380, 0, 0]]],
+    })));
+    await casesCheck(outfit, cases);
+  }
   /** RUN ALL: every check here, one after another (the parked ones aside); STOP ends the batch. */
   async function runAll(): Promise<void> {
     for (const run of [skirtsCheck, perfCheck]) {
@@ -576,6 +588,7 @@ export function mountBakeRoom(opts: {
     const perfRow = el('div', { className: 'bake-row' },
       button('RUN ALL', 'run-all', () => void runAll()),
       button(`SKIRTS (${SKIRT_CASES.length} cases)`, 'skirts', () => void skirtsCheck()),
+      button('CHECK WORN SPACE OUTFIT', 'space-outfit', () => void wornSpaceCheck()),
       button('PERFORMANCE', 'performance', () => void perfCheck()),
       button('STOP', 'stop', () => { stopAsked = true; say('stopping after this step…'); }));
     for (const b of perfRow.querySelectorAll('button')) b.disabled = b.dataset.action === 'bake:stop' ? !busy : busy || !hooks() || (b.dataset.action === 'bake:performance' && !opts.frames);
