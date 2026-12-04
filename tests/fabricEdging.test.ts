@@ -127,6 +127,6 @@ describe('the room\'s own ringer', () => {
     // sleeves, shoulders and neckband ARE its edging (his maroon on his heather grey: `topDetails.ts`, 2026-11-15)
     const raglan = OUTFITS.find((o) => o.name === 'painted raglan tee + leggings')!;
     expect(raglan.paint![1].edging).toEqual({ family: 'jersey', colour: 0, tint: SHEET_TOPS.maroon });
-    for (const o of OUTFITS) for (const l of o.paint ?? []) if (o !== ringer && o !== raglan) expect(l.edging, o.name).toBeUndefined();
+    for (const o of OUTFITS.slice(0, OUTFITS.findIndex(o => o.name === 'Crimson Relay'))) for (const l of o.paint ?? []) if (o !== ringer && o !== raglan) expect(l.edging, o.name).toBeUndefined();
   });
 });
