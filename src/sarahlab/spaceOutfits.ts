@@ -13,7 +13,7 @@ const look = (name: string, description: string, paint: PaintedLayer[], his = fa
 export const SPACE_OUTFITS = [
   // Reference sheets in docs/reference/gdm-outfits, in filename and panel order.
   look('Crimson Relay', 'A cropped wine flight jacket over charcoal low-slung leggings.', [
-    piece('leggingsUnder', ink, wine), piece('teeLong', wine, ice, { hem: 0.58, neckline: 1.04 }), piece('socks', wine, steel)]),
+    piece('leggingsUnder', ink, wine), piece('cropTee', wine, ice, { hem: 0.58, sleeve: 1, neckline: 1.04 }), piece('socks', wine, steel)]),
   look('Polar Courier', 'An ice-white flight suit with wine shoulder panels and dark waist binding.', [
     piece('bodysuitFull', ice, wine), piece('teeRaglan', ice, wine, { sleeve: 0.2, hem: 0.12 }), piece('socks', ice, steel)]),
   look('Latchwing', 'A steel-blue harness set with pale bindings and matching thigh highs.', [
