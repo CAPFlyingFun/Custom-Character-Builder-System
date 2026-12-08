@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SIDE_REACH, armSide, cutAt, frameReach, teeArmholeAt, topCut, topCutSpec, topFrame } from '../src/sarahlab/topCut';
+import { SIDE_REACH, cutAt, frameReach, topCut, topCutSpec, topFrame } from '../src/sarahlab/topCut';
 import { COVERAGE_TEMPLATES, withDial } from '../src/sarahlab/paintTemplates';
 import { seamDepth } from '../src/sarahlab/bodyRegions';
 import { loadHerBody } from './herBodyMap';
@@ -27,22 +27,27 @@ describe("a tee's armhole at her trunk's reach", () => {
     for (let k = 0; k < L.length; k++) if (Number.isFinite(L[k]) && Number.isFinite(R[k])) apart = Math.max(apart, Math.abs(L[k] - R[k]));
     console.log(`her two sides' reach at most ${(apart / U / MM).toFixed(1)} mm apart`);
     const inTop = (y: number) => y < f.neckY - SIDE_REACH.top * U && y > Math.max(cut.spec.hemY, f.neckY - SIDE_REACH.bottom * U) + 0.005 * U;
-    // NO EDGE ALONG HER TRIANGLES, on her full skin and her light one: every place of the row joining her arm's skin to
-    // her trunk's with any of her trunk's share is inside the armhole
+    // NO EDGE ALONG HER TRIANGLES, on her full skin and her light one: at every place of the row joining her arm's skin
+    // to her trunk's under her neck (`TEE_ARMHOLE.down`), whatever the mix of her two skins there, the cut says the same
     const buf = readFileSync('public/models/sarah-v2-body-light.bin'), light = new Uint32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    const A = cut.spec.armhole!;
     for (const Lst of [her.index, light]) {
-      let near = Infinity;
+      let n = 0, differ = 0, most = 0;
       for (let k = 0; k + 2 < Lst.length; k += 3) {
         const v = [Lst[k], Lst[k + 1], Lst[k + 2]], a = v.map((i) => (isArm(i) ? 1 : 0)), s = a[0] + a[1] + a[2];
         if (s === 0 || s === 3) continue;
         for (let p = 0; p <= 12; p++) for (let q = 0; p + q <= 12; q++) {
           const w = [p / 12, q / 12, 1 - p / 12 - q / 12], at = (c: number) => w[0] * P[v[0] * 3 + c] + w[1] * P[v[1] * 3 + c] + w[2] * P[v[2] * 3 + c];
-          if (armSide(w[0] * a[0] + w[1] * a[1] + w[2] * a[2]) > 0.999 || !inTop(at(1))) continue;
-          near = Math.min(near, teeArmholeAt(cut, at(0), at(1), at(2))!);
+          const share = w[0] * a[0] + w[1] * a[1] + w[2] * a[2];
+          if (at(1) < A.topY + 0.001 * U || at(1) < cut.spec.hemY + 0.01 * U) continue;
+          const d = cutAt(cut, at(0), at(1), at(2), share), d0 = cutAt(cut, at(0), at(1), at(2), 0), d1 = cutAt(cut, at(0), at(1), at(2), 1);
+          n++; most = Math.max(most, Math.abs(d - d0), Math.abs(d - d1));
+          if (Math.abs(d0) > 0.001 * U && Math.sign(d) !== Math.sign(d0)) differ++;
         }
       }
-      console.log(`${Lst === her.index ? 'full' : 'light'}: the row ${(near / U / MM).toFixed(1)} mm and more inside`);
-      expect(near / U / MM, Lst === her.index ? 'full' : 'light').toBeGreaterThan(1);
+      console.log(`${Lst === her.index ? 'full' : 'light'}: ${n} places of the row, the mix moving the cut ${(most / U / MM).toFixed(2)} mm at the most`);
+      expect(n, Lst === her.index ? 'full' : 'light').toBeGreaterThan(1000);
+      expect(differ, Lst === her.index ? 'full' : 'light').toBe(0);
     }
     // her arm, by her bones, 3 cm and more under her armpit, is bare; her trunk under her neck opening covered
     let arm = 0, armCovered = 0, trunk = 0, trunkBare = 0;

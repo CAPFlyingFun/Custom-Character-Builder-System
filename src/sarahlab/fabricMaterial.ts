@@ -572,15 +572,19 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
             float lim = fabricCutSide.y + ((vFabricPos.x >= fabricCutLimb.x ? fr.a : fr.g) * 255.0 - 127.5) / 127.5 * fabricCutDepth.w - abs(vFabricPos.x - fabricCutLimb.x);
             return vec3(clamp(-vFabricAlong, -fabricCutDepth.w, fabricCutDepth.w), min(hd, lim), step(lim, hd));
           }
-          // (A TEE'S ARMHOLE -- topCut.ts TEE_ARMHOLE, teeArmholeAt: her arm's skin is covered as far out as her trunk reaches
-          // as well as to its sleeve's end, rounded where they cross, fabricCutSide.z, read at her rest place in her side's
-          // view hung at fabricCutSide.x, about fabricCutSide.y, fabricCutStart.x either way -- the picture's alpha; its
-          // sleeve's band only where the sleeve's end is the edge. fabricCutStart.z says it is laid)
-          if (fabricCutStart.z > 0.5) {
+          // (A TEE'S ARMHOLE -- topCut.ts TEE_ARMHOLE, teeArmholeAt, teeTrunk: her arm's skin is covered as far out as her
+          // trunk reaches -- read at her rest place in her side's view hung at fabricCutSide.x, about fabricCutSide.y,
+          // fabricCutStart.x either way, the picture's alpha -- and no further than the plane over her shoulder,
+          // fabricCutStart.z out from her middle, rounded into it; as well as to its sleeve's end, rounded where they
+          // cross, fabricCutSide.z. Over fabricCutStart.y her trunk's skin takes the same edge. Its sleeve's band only where
+          // the sleeve's end is the edge. fabricCutStart.z over 0 says it is laid)
+          if (fabricCutStart.z > 0.0) {
             float hr = texture2D(fabricCutMap, (vec2(fabricCutLimb.x + vFabricPos.z * fabricCutLimb.w - fabricCutSide.x, vFabricPos.y) - fabricCutRect.xy) * fabricCutRect.zw).a;
-            float hl = fabricCutSide.y + (hr * 255.0 - 127.5) / 127.5 * fabricCutStart.x - abs(vFabricPos.x - fabricCutLimb.x);
+            float hq = fabricCutSide.y + (hr * 255.0 - 127.5) / 127.5 * fabricCutStart.x, hc = 3.0 * fabricCutSide.z;
+            float hm = max(hc - abs(hq - fabricCutStart.z), 0.0) / hc, hl = min(hq, fabricCutStart.z) - hm * hm * hc * 0.25 - abs(vFabricPos.x - fabricCutLimb.x);
             float hk = max(fabricCutSide.z - abs(hl - sd), 0.0) / fabricCutSide.z, hs = max(hl, sd) + hk * hk * fabricCutSide.z * 0.25;
-            return vec3(neck, mix(hd, hs, a), a * smoothstep(-fabricCutSide.z, fabricCutSide.z, sd - hl));
+            float hw = smoothstep(fabricCutStart.y - 4.0 * fabricCutSide.z, fabricCutStart.y, vFabricPos.y);
+            return vec3(neck, mix(mix(hd, min(hd, hs), hw), hs, a), a * smoothstep(-fabricCutSide.z, fabricCutSide.z, sd - hl));
           }
           return vec3(neck, mix(hd, sd, a), a);
         }`

@@ -386,7 +386,7 @@ export interface TopCutSpec {
    * her arm's skin to her trunk's. As a bandeau's: read in her side's view hung at `z0`, `base` the out from her middle its
    * picture's middle byte stands for. Absent: the sleeve's end alone, as before.
    */
-  readonly armhole?: { readonly z0: number; readonly base: number; readonly scale: number };
+  readonly armhole?: { readonly z0: number; readonly base: number; readonly scale: number; readonly cap: number; readonly topY: number };
 }
 /**
  * A TEE'S ARMHOLE (Joshua, 2026-12-04, his Breezy's crop top at SLEEVE's least: "You can see around the armpits and
@@ -400,8 +400,16 @@ export interface TopCutSpec {
  * her rest place, so it rides her skin as her arm lifts. GAME TUNING: `join` as an outline's (`ARMSCYE.join`).
  * Its picture keeps the reach about `base` out from her middle, `scale` either way (metres): over her shoulders her trunk
  * reaches 19 to 20 cm (MEASURED 2026-12-08), past the bandeau's `BANDEAU.reach` and the drawings' range.
+ *
+ * OVER HER SHOULDER IT IS A PLANE, `out` past her shoulder joint, rounded into her reach by `join` three times over
+ * (`teeArmholeAt`). Her reach is read in her side's view, and over the top of her shoulder her skin lies along that
+ * view's line of sight: an edge found by it there turns on a millimetre. PICTURED 2026-12-08 in the room (the crop top,
+ * her 100%, arms down and out): that edge in notches about a centimetre apart over her shoulder and down its back.
+ * AND UNDER HER NECK, DOWN TO `down` UNDER HER NECK JOINT (eased over `join` four times over), HER TRUNK'S SKIN TAKES THE
+ * SAME EDGE AS HER ARM'S (`teeTrunk`): so where the edge lies on that row, or inside it, the row's mix of her two skins
+ * does not move it. Under that, her hem alone, as before.
  */
-export const TEE_ARMHOLE = Object.freeze({ join: 0.005, past: 0.004, rounds: 4, base: 0.165, scale: 0.06 });
+export const TEE_ARMHOLE = Object.freeze({ join: 0.005, past: 0.004, rounds: 4, base: 0.165, scale: 0.06, out: 0.01, down: 0.26 });
 /**
  * A BANDEAU IS A TUBE: ITS TOP EDGE LEVEL ROUND HER AS ITS HEM IS, UNDER HER ARMS AS WELL (Joshua, 2026-11-24, of the
  * bandeau drawn the day before, its top edge coming down round the side of her bust to under her arm: "the Bandeau should
@@ -602,7 +610,7 @@ export function topCutSpec(p: Pick<CoverageParams, 'neckFront' | 'neckStyle' | '
     sleeve: p.sleeve >= -0.04 ? p.sleeve * armLength : -U,
     hemY: hemTrunk === null ? -Infinity : frame.hipY + hemTrunk * trunk,
     bands: { neck: (p.band?.neck ?? TEE_BANDS.neck) * U, sleeve: (p.band?.sleeve ?? TEE_BANDS.sleeve) * U, hem: (p.band?.hem ?? TEE_BANDS.hem) * U },
-    armhole: { z0: shoulderDepth(frame), base: TEE_ARMHOLE.base * U, scale: TEE_ARMHOLE.scale * U },
+    armhole: { z0: shoulderDepth(frame), base: TEE_ARMHOLE.base * U, scale: TEE_ARMHOLE.scale * U, cap: (Math.abs(frame.arms[0].from[0] - frame.mid) + Math.abs(frame.arms[1].from[0] - frame.mid)) / 2 + TEE_ARMHOLE.out * U, topY: frame.neckY - TEE_ARMHOLE.down * U },
   };
 }
 /** A bandeau's spec on her: its top edge level round her at its NECKLINE / TOP EDGE, an armhole under each arm, its hem; no sleeves, no neck opening. */
@@ -1039,12 +1047,20 @@ export function teeArmReach(frame: TopFrame, base: number, scale: number): Float
 export function teeArmholeAt(cut: TopCut, x: number, y: number, z: number): number | null {
   const A = cut.spec.armhole, { frame } = cut;
   if (!A || !cut.armReach) return null;
-  return A.base + cellAt(frame, cut.armReach, frame.mid + z * frame.facing - A.z0, y) - Math.abs(x - frame.mid);
+  const reach = A.base + cellAt(frame, cut.armReach, frame.mid + z * frame.facing - A.z0, y);
+  return -smoothMax(-reach, -A.cap, 3 * TEE_ARMHOLE.join * frame.unitsPerMetre) - Math.abs(x - frame.mid);
 }
 /** A tee's arm's-skin distance (her units): its sleeve's, and as far out as her trunk reaches, rounded where they cross. */
 const teeSide = (cut: TopCut, x: number, y: number, z: number, sleeve: number): number => {
   const hole = teeArmholeAt(cut, x, y, z);
   return hole === null ? sleeve : smoothMax(hole, sleeve, TEE_ARMHOLE.join * cut.frame.unitsPerMetre);
+};
+/** A tee's trunk's-skin distance (her units): its hem's, and under her neck its arm's own as well (`TEE_ARMHOLE.down`). */
+const teeTrunk = (cut: TopCut, y: number, hem: number, side: number): number => {
+  const A = cut.spec.armhole;
+  if (!A || !cut.armReach) return hem;
+  const e = 4 * TEE_ARMHOLE.join * cut.frame.unitsPerMetre, w = smoothstep(A.topY - e, A.topY, y);
+  return hem + (Math.min(hem, side) - hem) * w;
 };
 /**
  * Her side's drawing at a place (her units; + covered): the armscye's say, come in over `ARMSCYE.feather` past `gate`;
@@ -1118,7 +1134,7 @@ export function cutAt(cut: TopCut, x: number, y: number, z: number, armShare: nu
   if (lim !== null) return Math.min(neck, hem, lim);
   const sleeve = teeSide(cut, x, y, z, spec.sleeve - alongArm(frame, x, y, z, spec.sleeve));
   const a = armSide(armShare);
-  return Math.min(neck, hem * (1 - a) + sleeve * a);
+  return Math.min(neck, teeTrunk(cut, y, hem, sleeve) * (1 - a) + sleeve * a);
 }
 /**
  * A bandeau's edge at her arms (`BANDEAU`; her units, + inside): no further out from her middle than her trunk reaches
@@ -1143,7 +1159,7 @@ export function cutEdgeAt(cut: TopCut, x: number, y: number, z: number, armShare
   const neck = neckAt(cut, x, y, z), lim = bandeauArms(cut, x, y, z), hem = spec.hemY === -Infinity ? Infinity : y - spec.hemY;
   // (a bandeau's edge at her arms is told as a sleeve's: no band)
   if (lim !== null) return neck <= Math.min(hem, lim) ? { distance: neck, edge: 0 } : lim < hem ? { distance: lim, edge: 1 } : { distance: hem, edge: 2 };
-  const a = armSide(armShare), limb = hem * (1 - a) + teeSide(cut, x, y, z, spec.sleeve - alongArm(frame, x, y, z, spec.sleeve)) * a;
+  const a = armSide(armShare), side = teeSide(cut, x, y, z, spec.sleeve - alongArm(frame, x, y, z, spec.sleeve)), limb = teeTrunk(cut, y, hem, side) * (1 - a) + side * a;
   return neck <= limb ? { distance: neck, edge: 0 } : { distance: limb, edge: a > 0.5 ? 1 : 2 };
 }
 

@@ -1085,9 +1085,10 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     return {
       texture, rect: [f.x0, f.y0, 1 / (f.cols * f.cell), 1 / (f.rows * f.cell)], depth: [f.zLo, f.zHi - f.zLo, cut.spec.sideBlend ?? TOP_CUT.sideBlend * U, TOP_CUT.range * U],
       armL: level ?? arm(f.arms[0]), armR: level ?? arm(f.arms[1]), limb: [f.mid, cut.spec.sleeve, Number.isFinite(cut.spec.hemY) ? cut.spec.hemY : -1e9, f.facing], seam: [CUT_SEAM.dark, CUT_SEAM.halfWidth * U],
-      // (a tee's armhole -- `topCut.TEE_ARMHOLE` -- in the side's numbers, its start's third saying it is laid)
+      // (a tee's armhole -- `topCut.TEE_ARMHOLE` -- in the side's numbers and its start's: the plane over her shoulder its
+      // third, which says it is laid)
       side: S ? [S.z0, S.gate, ARMSCYE.feather * U, ARMSCYE.join * U] : B ? [B.z0, B.base, 0, -1] : H ? [H.z0, H.base, TEE_ARMHOLE.join * U, 0] : null,
-      start: S && Number.isFinite(S.startY) ? [S.startX, S.startY, S.slope] : H ? [H.scale, 1e9, 1] : null,
+      start: S && Number.isFinite(S.startY) ? [S.startX, S.startY, S.slope] : H ? [H.scale, H.topY, H.cap] : null,
       ownHem: worn.ownHem, skinHem: worn.skinHem,
     };
   }
