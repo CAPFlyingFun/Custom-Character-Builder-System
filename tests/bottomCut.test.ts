@@ -593,7 +593,7 @@ describe('a bottom\'s cut in the shader', () => {
     // (2026-11-24: a hem's band in the top's own shade, `topCut.SHIRT_HEM_BAND`, and a painted shirt's hem on her skin, `FabricCut.skinHem`: c864c777… before)
     // (2026-11-24, later: the bandeau a tube, its line round her taken out, its top edge measured where her bones carry a point, `fabricCutSide.w` under 0: b85b55ce… before)
     // (2026-12-08: a sleeveless tee's rounded armhole, `topCut.TEE_ARMHOLE`, and legwear's slanted top, `fabricLowLeg.w`: 74635bb4… before)
-    expect(plain.hash).toBe('fbb9e08e4e3b5a3e442c19defda728414cc165badc181ca82c45c672519a1116');
+    expect(plain.hash).toBe('74619b603e7e590fc2de173bde9372185fa48c8f5849a4cc13a5e59a942e398e');
     expect(plain.key).not.toContain('-low');
     expect(plain.fragmentShader).not.toContain('fabricLow');
     expect(plain.vertexShader).not.toContain('vFabricLow');

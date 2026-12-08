@@ -539,9 +539,11 @@ describe('a one-piece\'s and the catsuit\'s neckline: from a low U or V to a tur
     expect(topCutSpec({ neckFront: 0.85, neckStyle: 'crew', neckShape: 'v', sleeve: 1 }, frame, -4).style).toBe('v');
     expect(topCutSpec({ neckFront: 0.85, neckStyle: 'u', neckShape: null, sleeve: 1 }, frame, -4).style).toBe('u');
   });
-  it('is offered on the catsuit, the leotard and the swimsuit alone, in place of NECKLINE', () => {
+  it('is offered on the catsuit, the leotard and the swimsuit, and since 2026-12-08 every drawn tee, in place of NECKLINE', () => {
     const offered = COVERAGE_TEMPLATES.filter((t) => takesTurtleneck(t.params)).map((t) => t.id);
-    expect(offered).toEqual(['bodysuitFull', 'catsuitCutout', 'bodysuit', 'swimsuit']);
+    for (const id of ['bodysuitFull', 'catsuitCutout', 'bodysuit', 'swimsuit', 'crop', 'cropTee', 'teeShort', 'teeV', 'sleeveless']) expect(offered, id).toContain(id);
+    // (not an outline's -- its straps and armholes are its own -- nor a bandeau's)
+    for (const id of ['tank', 'sportsBra', 'camisole', 'mockNeck', 'bandeau']) expect(offered, id).not.toContain(id);
     for (const id of offered) { const d = dialsFor(COVERAGE_TEMPLATES.find((t) => t.id === id)!.params); expect(d, id).toContain('neckline'); expect(d, id).toContain('neckWidth'); expect(d, id).not.toContain('neck'); }
     for (const t of COVERAGE_TEMPLATES.filter((x) => !takesTurtleneck(x.params))) expect(dialsFor(t.params), t.id).not.toContain('neckline');
     // the catsuit: a drawn top with no hem and no leg openings, its LEG LENGTH its own

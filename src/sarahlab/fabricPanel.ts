@@ -1047,7 +1047,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     // (everything a cut and what is drawn on it are laid from: a kind of its own -- an outline, the crop tee -- and a
     // hem of its own where a top has no LENGTH are among it since 2026-11-14. Without them a camisole whose NECKLINE
     // was moved to a tank's wore the tank's cut)
-    const key = JSON.stringify([params.neckStyle, params.neckShape ?? null, params.neckWide ?? null, params.cutout ?? null, params.neckFront, params.sleeve, params.length, params.band ?? null, params.top ?? null, params.length === null ? params.hemFront : null, params.detail ?? null]);
+    const key = JSON.stringify([params.neckStyle, params.neckShape ?? null, params.neckWide ?? null, params.cutout ?? null, params.neckFront, params.sleeve, params.length, params.band ?? null, params.top ?? null, params.length === null ? params.hemFront : null, params.detail ?? null, params.sleeve < -0.04 ? params.armOpening ?? null : null]);
     let made = cuts.get(key);
     if (made) cuts.delete(key);
     else {
@@ -1300,7 +1300,8 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       const shaped = !!tpl && takesTurtleneck(tpl.params);
       neckShapeBox.style.display = shaped ? 'flex' : 'none';
       if (shaped) { const on = neckShapeOf(tpl!.params); for (const [k, b] of neckShapeButtons) press(b, k === on); }
-      cutoutBox.style.display = shaped ? 'flex' : 'none';
+      // (a chest cutout is a one-piece's and the catsuit's: a drawn tee takes the turtleneck, not the cutout)
+      cutoutBox.style.display = shaped && hasNoHem(tpl!.params) ? 'flex' : 'none';
       if (shaped) { const on = tpl!.params.cutout?.shape ?? 'none'; for (const [k, b] of cutoutButtons) press(b, k === on); }
       const follows = !!tpl && canFollow(tpl.id);
       followBox.style.display = follows ? 'flex' : 'none';

@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { armSide, armholeArm, armholeAt, cutAt, topCut, topCutSpec, topFrame } from '../src/sarahlab/topCut';
+import { armSide, armholeArm, armholeAt, armholeOval, cutAt, topCut, topCutSpec, topFrame } from '../src/sarahlab/topCut';
 import { COVERAGE_TEMPLATES, withDial } from '../src/sarahlab/paintTemplates';
 import { seamDepth } from '../src/sarahlab/bodyRegions';
 import { loadHerBody } from './herBodyMap';
@@ -43,19 +43,23 @@ describe("a sleeveless tee's armhole", () => {
       expect(n, which).toBeGreaterThan(5000); expect(differ, which).toBe(0);
       expect(low, which).toBeGreaterThan(1000); expect(lowCovered, which).toBe(0);
     }
-    // her arm's skin under the oblong's middle bare, down to her hand; her trunk's skin covered across her chest, inside the
-    // gate, down to her hem
+    // her arm's skin outside the oblong bare, down to her hand; her trunk's skin covered across her chest, inside the gate,
+    // down to her hem
     let arm = 0, armCovered = 0, chest = 0, chestBare = 0;
     for (let v = 0; v < P.length / 3; v++) {
       const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], out = Math.abs(x - f.mid);
-      if (isArm(v)) { if (y < A.cv) { arm++; if (cutAt(cut, x, y, z, 1) > 0) armCovered++; } continue; }
+      if (isArm(v)) { if (armholeOval(A, z * f.facing, y) < 0) { arm++; if (cutAt(cut, x, y, z, 1) > 0) armCovered++; } continue; }
       if (y < cut.spec.hemY + 0.01 * U || y > f.neckY - 0.12 * U || out > A.gateBottom - 0.01 * U) continue;
       chest++; if (cutAt(cut, x, y, z, 0) <= 0) chestBare++;
     }
     expect(arm).toBeGreaterThan(5000); expect(armCovered).toBe(0);
     expect(chest).toBeGreaterThan(1500); expect(chestBare).toBe(0);
     // (her arm's own say and her trunk's are one over her shoulders: `armholeArm` is the armhole's own there)
-    expect(armholeArm(A, A.gateTop - 0.002 * U, A.cz, A.cv + A.hv * 0.8)).toBeCloseTo(-armholeAt(A, A.gateTop - 0.002 * U, A.cz, A.cv + A.hv * 0.8), 9);
+    expect(armholeArm(A, A.gateTop - 0.002 * U, A.cz, A.cv + A.hv * 0.5)).toBeCloseTo(-armholeAt(A, A.gateTop - 0.002 * U, A.cz, A.cv + A.hv * 0.5), 9);
+    // ITS SIZE: smaller, its gate further out over her shoulder and its foot nearer her armpit; the row in it at either
+    const small = topCut(topCutSpec({ ...least, armOpening: 0 }, f, least.hemFront), f).spec.armhole!, big = topCut(topCutSpec({ ...least, armOpening: 1 }, f, least.hemFront), f).spec.armhole!;
+    expect(small.gateTop).toBeGreaterThan(big.gateTop + 0.03 * U); expect(small.cv - small.hv).toBeGreaterThan(big.cv - big.hv); expect(small.wu).toBeLessThan(big.wu);
+    for (const [k, a] of [['small', small], ['big', big]] as const) console.log(`${k}: ${(2 * a.wu / U * 100).toFixed(1)} by ${(2 * a.hv / U * 100).toFixed(1)} cm, foot ${((f.neckY - (a.cv - a.hv)) / U * 100).toFixed(1)} cm under her neck joint, gate ${(a.gateTop / U * 100).toFixed(1)} to ${(a.gateBottom / U * 100).toFixed(1)}`);
   }, 120_000);
 
   it('a top with a sleeve has none, and its sleeve ends where it always did', async () => {

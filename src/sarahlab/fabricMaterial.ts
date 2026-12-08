@@ -574,18 +574,18 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
             return vec3(clamp(-vFabricAlong, -fabricCutDepth.w, fabricCutDepth.w), min(hd, lim), step(lim, hd));
           }
           // (A SLEEVELESS TEE'S ARMHOLE -- topCut.ts TEE_ARMHOLE, armholeAt, armholeArm: seen from her side at her rest place, a
-          // rounded oblong about fabricCutSide.x ahead and fabricCutSide.y high, fabricCutSide.z and fabricCutStart.x its
-          // half width and height, past a gate out from her middle from fabricCutStart.y at its top to fabricCutStart.z at its
-          // foot; her trunk's skin and her arm's alike take its edge. Laid where fabricCutSide.w is 0 and fabricCutStart.z
-          // over 0)
+          // rounded U about fabricCutSide.x ahead and fabricCutSide.y high (open above), fabricCutSide.z and fabricCutStart.x
+          // its half width and height, past a gate out from her middle from fabricCutStart.y at its top to fabricCutStart.z at its
+          // foot; her trunk's skin and her arm's alike take its edge, told as a hem's (no sleeve's band in patches over her
+          // shoulder where her arm's skin is). Laid where fabricCutSide.w is 0 and fabricCutStart.z over 0)
           if (fabricCutSide.w == 0.0 && fabricCutStart.z > 0.0) {
             float ho = abs(vFabricPos.x - fabricCutLimb.x), hu = vFabricPos.z * fabricCutLimb.w, hy = vFabricPos.y;
-            float he = pow(pow(abs(hu - fabricCutSide.x) / fabricCutSide.z, ${TEE_ARMHOLE.power.toFixed(1)}) + pow(abs(hy - fabricCutSide.y) / fabricCutStart.x, ${TEE_ARMHOLE.power.toFixed(1)}), ${(1 / TEE_ARMHOLE.power).toFixed(6)});
+            float he = pow(pow(abs(hu - fabricCutSide.x) / fabricCutSide.z, ${TEE_ARMHOLE.power.toFixed(1)}) + pow(max(0.0, fabricCutSide.y - hy) / fabricCutStart.x, ${TEE_ARMHOLE.power.toFixed(1)}), ${(1 / TEE_ARMHOLE.power).toFixed(6)});
             float hin = (1.0 - he) * min(fabricCutSide.z, fabricCutStart.x);
             float hg = mix(fabricCutStart.z, fabricCutStart.y, clamp((hy - (fabricCutSide.y - fabricCutStart.x)) / (2.0 * fabricCutStart.x), 0.0, 1.0)), hgo = ho - hg;
             float hk = ${TEE_ARMHOLE.round.toFixed(3)} * fabricCutSide.z, hm = max(hk - abs(hin - hgo), 0.0) / hk, hole = min(hin, hgo) - hm * hm * hk * 0.25;
-            float hArm = min(-hole, hg + ${TEE_ARMHOLE.armPast.toFixed(3)} * fabricCutSide.z - ho);
-            return vec3(neck, mix(min(hd, -hole), hArm, a), a);
+            float hArm = min(-hole, hin);
+            return vec3(neck, mix(min(hd, -hole), hArm, a), 0.0);
           }
           return vec3(neck, mix(hd, sd, a), a);
         }`

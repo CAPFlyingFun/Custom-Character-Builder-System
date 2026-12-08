@@ -17,7 +17,7 @@ import { BODY_REGIONS, type BodyMap } from './bodyRegions';
 import { leotardFrontStencil } from './leotardStencil';
 import { bikiniBottomField } from './bikiniBottomStencil';
 import { ATHLETIC_BOTTOM, athleticBottomCarry, athleticBottomField } from './athleticBottomStencil';
-import { CHEST_CUTOUT, NECK_RANGE, NECK_STYLES, SHIRT_HEM_BAND, type CutoutParams, TOP_OUTLINES, cutCoverage, hasNoHem, isCutTop, isOnePiece, takesTurtleneck, topCut, topCutSpec, type CutTopKind, type NeckStyle, type TopBands, type TopCut, type TopFrame } from './topCut';
+import { CHEST_CUTOUT, NECK_RANGE, NECK_STYLES, SHIRT_HEM_BAND, type CutoutParams, TOP_OUTLINES, armholeSize, cutCoverage, hasNoHem, isCutTop, isOnePiece, takesTurtleneck, topCut, topCutSpec, type CutTopKind, type NeckStyle, type TopBands, type TopCut, type TopFrame } from './topCut';
 import { waistLine, type LowBands } from './bottomCut';
 import { TOP_DETAIL_STYLES, topDetailSpec, type TopDetailName, type TopDetailSpec } from './topDetails';
 
@@ -54,6 +54,8 @@ export interface CoverageParams {
    * thigh, then the back, the front, lowest on the inside -- LEG TOP the mean of the four. Absent: 0.
    */
   readonly legSlant?: number | null;
+  /** A drawn tee's ARMHOLE with no sleeve (`topCut.armholeSize`): 0 the smallest, 1 the largest. Absent: its default. (Not `armhole`, an outline's own.) */
+  readonly armOpening?: number | null;
   /** Lower body: carry on over the feet. */
   readonly feet: boolean;
   /** Upper body: hem at front and back, neckline at front and back, on the trunk (null: no upper part). */
@@ -727,7 +729,7 @@ export const BAND_DIAL = Object.freeze({ min: 0.5, max: 12, unset: 3,
    * breaks up in the fold under her belly. Its cause is not looked for yet. */
   hoopMax: 1.5 });
 /** The sliders a template offers, and the parameter each moves. */
-export interface CoverageDial { readonly id: 'rise' | 'riseBack' | 'band' | 'legCut' | 'legEnd' | 'legStart' | 'legSlant' | 'hem' | 'length' | 'neck' | 'neckline' | 'neckWidth' | 'cutoutWidth' | 'cutoutHeight' | 'cutoutDrop' | 'sleeve'; readonly name: string; readonly min: number; readonly max: number }
+export interface CoverageDial { readonly id: 'rise' | 'riseBack' | 'band' | 'legCut' | 'legEnd' | 'legStart' | 'legSlant' | 'armOpening' | 'hem' | 'length' | 'neck' | 'neckline' | 'neckWidth' | 'cutoutWidth' | 'cutoutHeight' | 'cutoutDrop' | 'sleeve'; readonly name: string; readonly min: number; readonly max: number }
 export const COVERAGE_DIALS: readonly CoverageDial[] = Object.freeze([
   { id: 'rise', name: 'WAISTBAND (FRONT)', min: -0.2, max: 0.7 },
   { id: 'riseBack', name: 'HIPS & BACK RISE', min: 0, max: 0.6 },
@@ -750,6 +752,8 @@ export const COVERAGE_DIALS: readonly CoverageDial[] = Object.freeze([
   { id: 'cutoutHeight', name: 'CUTOUT HEIGHT (CM)', min: CHEST_CUTOUT.range.height[0] * 100, max: CHEST_CUTOUT.range.height[1] * 100 },
   { id: 'cutoutDrop', name: 'CUTOUT DROP (CM UNDER HER NECK)', min: CHEST_CUTOUT.range.drop[0] * 100, max: CHEST_CUTOUT.range.drop[1] * 100 },
   { id: 'sleeve', name: 'SLEEVE', min: -0.05, max: 1 },
+  // (a drawn tee's armhole with its SLEEVE at its least: `topCut.TEE_ARMHOLE`)
+  { id: 'armOpening', name: 'ARMHOLE · NO SLEEVE', min: 0, max: 1 },
 ].map((d) => Object.freeze(d)) as CoverageDial[]);
 
 /** Which dials a set of parameters uses. */
@@ -768,6 +772,8 @@ export function dialsFor(p: CoverageParams): CoverageDial['id'][] {
   if (takesTurtleneck(p) && p.cutout) out.push('cutoutWidth', 'cutoutHeight', 'cutoutDrop');
   // (a top of an outline is sleeveless: its armholes are its own)
   if (p.hemFront !== null && !(p.top && (p.top in TOP_OUTLINES || p.top === 'bandeau'))) out.push('sleeve');
+  // (and its armhole, for when its sleeve is at its least: a drawn tee's, `topCut.TEE_ARMHOLE`)
+  if (p.hemFront !== null && takesTurtleneck(p) && !hasNoHem(p)) out.push('armOpening');
   return out;
 }
 
@@ -790,6 +796,7 @@ export function dialValue(p: CoverageParams, dial: CoverageDial['id']): number {
     case 'cutoutHeight': return (p.cutout?.height ?? CHEST_CUTOUT.default.height) * 100;
     case 'cutoutDrop': return (p.cutout?.drop ?? CHEST_CUTOUT.default.drop) * 100;
     case 'sleeve': return p.sleeve;
+    case 'armOpening': return armholeSize(p.armOpening);
   }
 }
 export function withDial(p: CoverageParams, dial: CoverageDial['id'], value: number): CoverageParams {
@@ -812,6 +819,7 @@ export function withDial(p: CoverageParams, dial: CoverageDial['id'], value: num
     case 'cutoutHeight': return p.cutout ? { ...p, cutout: { ...p.cutout, height: value / 100 } } : p;
     case 'cutoutDrop': return p.cutout ? { ...p, cutout: { ...p.cutout, drop: value / 100 } } : p;
     case 'sleeve': return { ...p, sleeve: value };
+    case 'armOpening': return { ...p, armOpening: armholeSize(value) };
   }
 }
 

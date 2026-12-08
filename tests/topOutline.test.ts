@@ -529,8 +529,9 @@ describe('the outline tops\' templates', () => {
     expect(dialsFor(t('camisole'))).toEqual(['neck']);
     expect(dialsFor(t('mockNeck'))).toEqual([]);
     expect(dialsFor(t('sportsBra'))).toEqual(['hem', 'neck']);
-    expect(dialsFor(t('cropTee'))).toEqual(['hem', 'neck', 'sleeve']);
-    expect(dialsFor(t('maternity'))).toEqual(['hem', 'neck', 'sleeve']);
+    // (since 2026-12-08 a drawn tee's NECKLINE runs to a turtleneck, and it has an ARMHOLE for when its SLEEVE is at its least)
+    expect(dialsFor(t('cropTee'))).toEqual(['hem', 'neckline', 'neckWidth', 'sleeve', 'armOpening']);
+    expect(dialsFor(t('maternity'))).toEqual(['hem', 'neckline', 'neckWidth', 'sleeve', 'armOpening']);
     // (strapless: its TOP EDGE and its HEM, no SLEEVE)
     expect(dialsFor(t('bandeau'))).toEqual(['hem', 'neck']);
     expect(t('tank').neckFront).toBe(OUTLINE_NECK.tank);
