@@ -405,11 +405,14 @@ export interface TopCutSpec {
  * (`teeArmholeAt`). Her reach is read in her side's view, and over the top of her shoulder her skin lies along that
  * view's line of sight: an edge found by it there turns on a millimetre. PICTURED 2026-12-08 in the room (the crop top,
  * her 100%, arms down and out): that edge in notches about a centimetre apart over her shoulder and down its back.
- * AND UNDER HER NECK, DOWN TO `down` UNDER HER NECK JOINT (eased over `join` four times over), HER TRUNK'S SKIN TAKES THE
- * SAME EDGE AS HER ARM'S (`teeTrunk`): so where the edge lies on that row, or inside it, the row's mix of her two skins
- * does not move it. Under that, her hem alone, as before.
+ * AND OVER HER SHOULDERS, DOWN TO `down` UNDER HER NECK JOINT (none 2 cm under that), HER TRUNK'S SKIN TAKES THE SAME
+ * EDGE AS HER ARM'S (`teeTrunk`): the plane cuts into that row over her shoulder, and there the row's mix of her two
+ * skins does not move it. Not down past her armpit (18 to 19 cm under her neck joint): there her reach is the side of
+ * her trunk itself, a few millimetres out from her skin, and taken by her trunk's skin it drew a dotted line down her
+ * side (PICTURED 2026-12-08, arms out, the window to 26 cm). Under it, her hem alone, as before, and her reach held out
+ * past that row (`past`) so its edge is on her arm's skin alone.
  */
-export const TEE_ARMHOLE = Object.freeze({ join: 0.005, past: 0.004, rounds: 4, base: 0.165, scale: 0.06, out: 0.01, down: 0.26 });
+export const TEE_ARMHOLE = Object.freeze({ join: 0.005, past: 0.004, rounds: 4, base: 0.165, scale: 0.06, out: 0.01, down: 0.14 });
 /**
  * A BANDEAU IS A TUBE: ITS TOP EDGE LEVEL ROUND HER AS ITS HEM IS, UNDER HER ARMS AS WELL (Joshua, 2026-11-24, of the
  * bandeau drawn the day before, its top edge coming down round the side of her bust to under her arm: "the Bandeau should
