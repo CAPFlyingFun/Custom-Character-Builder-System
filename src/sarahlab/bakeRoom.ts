@@ -36,7 +36,7 @@ import type { BuildInfo } from '../ui/buildInfo';
 import { clock, dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
 import { parseGlb } from './gameSkin/dressedFile';
 import { SPACE_OUTFITS } from './spaceOutfits';
-import { SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
+import { BREEZY_CASES, SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
 import { checkForUpdate, pageEntry } from '../pwa/onDevice';
 import { gainOf, perfVerdict, readFrames, screenCap, type FrameTimes, type PerfReading, type PerfTry } from './perfCheck';
 
@@ -396,6 +396,12 @@ export function mountBakeRoom(opts: {
     }
     await settle(2500);
   }
+  /** The room's ARMS slider set (degrees: 0 straight down, 90 straight out), as a hand moves it. */
+  function armsTo(deg: number): void {
+    const label = document.querySelector('[data-field="sarahlab-arms"]'), input = (label?.querySelector('input') ?? label?.nextElementSibling) as HTMLInputElement | null;
+    if (!input) return;
+    input.value = String(deg); input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
   /** Her skin's folds repaired (`crease`), so a picture is of her as she is drawn at rest. */
   async function creaseLaid(): Promise<void> {
     for (let k = 0; k < 60; k++) { checkpoint(); const c = await call<{ pending: boolean }>('crease'); if (!c?.pending) break; await wait(250); }
@@ -430,6 +436,8 @@ export function mountBakeRoom(opts: {
       await call('hold', true); press('sarahlab:tpose'); await call('animate', 1, 1 / 30);
       press('sarahlab:stand'); await call('animate', 1.5, 1 / 30);
       if (pose === 'sit') { press('sarahlab:sit'); await call('animate', 4, 1 / 30); }
+      else if (pose === 'tpose') { press('sarahlab:tpose'); await call('animate', 2.5, 1 / 30); }
+      else if (pose === 'armsDown') { armsTo(0); await call('animate', 2.5, 1 / 30); }
       else if (pose === 'stand') await call('animate', 2.5, 1 / 30);
     });
     if (typeof pose === 'object') {
@@ -455,10 +463,12 @@ export function mountBakeRoom(opts: {
       if (cases === SKIRT_CASES) for (const [name, ...args] of [['teeOverSkirt', true], ['skirtTop', true]] as const) { try { await call(name, ...args); } catch (e) { noteError(`${name}: ${String(e)}`); } }
       press('sarahlab:stand');
       if ((await call<number>('bump')) !== was.belly) await call('bump', was.belly);
-      if (was.outfit && (await wearing()) !== was.outfit) await call('wearOutfitNamed', was.outfit);
+      // (a case that painted her itself -- Breezy's -- is undone by her outfit put on afresh)
+      if (was.outfit && ((await wearing()) !== was.outfit || cases.some((c) => c.set?.some(([n]) => n === 'paintWear')))) await call('wearOutfitNamed', was.outfit);
     }
   });
   const skirtsCheck = () => casesCheck('Skirts', SKIRT_CASES);
+  const breezyCheck = () => casesCheck('Breezy', BREEZY_CASES);
   // One suit per report keeps the review small enough to share from a phone.
   async function wornSpaceCheck(): Promise<void> {
     const outfit = await wearing();
@@ -588,6 +598,7 @@ export function mountBakeRoom(opts: {
     const perfRow = el('div', { className: 'bake-row' },
       button('RUN ALL', 'run-all', () => void runAll()),
       button(`SKIRTS (${SKIRT_CASES.length} cases)`, 'skirts', () => void skirtsCheck()),
+      button(`BREEZY (${BREEZY_CASES.length} cases)`, 'breezy', () => void breezyCheck()),
       button('CHECK WORN SPACE OUTFIT', 'space-outfit', () => void wornSpaceCheck()),
       button('PERFORMANCE', 'performance', () => void perfCheck()),
       button('STOP', 'stop', () => { stopAsked = true; say('stopping after this step…'); }));

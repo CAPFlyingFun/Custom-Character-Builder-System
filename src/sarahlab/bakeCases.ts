@@ -20,8 +20,8 @@ export interface BakeCase {
   readonly outfit?: string;
   /** Her belly, % (0 to 200). */
   readonly belly?: number;
-  /** STAND, WALK (moments: seconds into her walk, a picture set at each), SIT. */
-  readonly pose?: 'stand' | 'sit' | { readonly walk: readonly number[] };
+  /** STAND, WALK (moments: seconds into her walk, a picture set at each), SIT; T-POSE (her arms straight out) and STAND with ARMS at 0 (straight down). */
+  readonly pose?: 'stand' | 'sit' | 'tpose' | 'armsDown' | { readonly walk: readonly number[] };
   /** Probe hooks called before it is let settle, [name, ...args] (the tee riding the skirt, the skirt's top's anchors…). */
   readonly set?: readonly (readonly [string, ...unknown[]])[];
   /** What to read once it has settled: the skirt and its top, and the skirt against the cloth tee over it. */
@@ -68,6 +68,36 @@ export const SKIRT_CASES: readonly BakeCase[] = Object.freeze([
   { id: 'aline-0', label: 'Tee over A-line · NEW · 0% (off the menu)', outfit: 'cloth tee over A-line skirt (under belly)', belly: 0, pose: 'stand', read: ['skirt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side], ['back', V.back]] },
   { id: 'maxi-0', label: 'Tee over maxi · NEW · 0% (off the menu)', outfit: 'cloth tee over maxi skirt (under belly)', belly: 0, pose: 'stand', read: ['skirt', 'teeOverSkirt'], views: [['¾', V.q], ['side', V.side], ['back', V.back]] },
   { id: 'maxi-walk', label: 'Tee over maxi · NEW · walking (off the menu)', outfit: 'cloth tee over maxi skirt (under belly)', belly: 0, pose: { walk: [0.95, 1.4] }, read: ['skirt', 'teeOverSkirt'], views: [['side', V.walkSide], ['back', V.walkBack]] },
+]);
+
+/**
+ * HIS BREEZY (`docs/reference/gdm-outfits/03-breezy-*`; 2026-12-08: "to speed up the baking process, can I do it on my
+ * phone… It shouldn't be taking this long for one outfit"): her paint as he set her -- stockings with their top SLANTed,
+ * the crop top with no sleeve, its ARMHOLE at its smallest and a turtleneck, the athletic bikini bottom, medium grey
+ * athletic knit -- at her 100%, her arms straight down and straight out, her shoulders close. The room's cloth tee is
+ * taken off first (`takeOff`), her paint put on by `paintWear`.
+ */
+const BREEZY_GREY = Object.freeze({ family: 'athletic', colour: 2 });
+export const BREEZY_PAINT = Object.freeze([
+  { template: 'stockings', fabric: BREEZY_GREY, dials: { legStart: 0.21, legSlant: 1 } },
+  { template: 'crop', fabric: BREEZY_GREY, dials: { hem: 0.63, neckline: 1.1, sleeve: -0.05, armOpening: 0 } },
+  { template: 'athleticBottom', fabric: BREEZY_GREY },
+]);
+/** GAME TUNING: her whole body and close on her shoulders, as the lead's Breezy pictures have them. */
+export const BREEZY_VIEWS = Object.freeze({
+  front: [0, 0.05, 250, 0, -0.2] as CaseView,
+  side: [1.57, 0.05, 250, 0, -0.2] as CaseView,
+  back: [2.4, 0.05, 250, 0, -0.2] as CaseView,
+  shoulderFront: [0.5, 0.1, 110, 0, 0.38] as CaseView,
+  shoulderBack: [2.6, 0.1, 110, 0, 0.38] as CaseView,
+  outFront: [0.5, 0.1, 130, 0, 0.38] as CaseView,
+  outBack: [2.6, 0.1, 130, 0, 0.38] as CaseView,
+  underArm: [0.75, -0.15, 90, 0, 0.32] as CaseView,
+});
+const B = BREEZY_VIEWS, BREEZY_SET = [['takeOff', 'shirtSpandexLite'], ['paintWear', BREEZY_PAINT]] as const;
+export const BREEZY_CASES: readonly BakeCase[] = Object.freeze([
+  { id: 'breezy-down', label: 'Breezy · 100% · arms down', belly: 100, pose: 'armsDown', set: BREEZY_SET, views: [['front', B.front], ['side', B.side], ['back', B.back], ['shoulder front', B.shoulderFront], ['shoulder back', B.shoulderBack]] },
+  { id: 'breezy-out', label: 'Breezy · 100% · arms out', belly: 100, pose: 'tpose', set: BREEZY_SET, views: [['front', B.outFront], ['back', B.outBack], ['under her arm', B.underArm]] },
 ]);
 
 /** Float32 points from the hooks' base64. */
