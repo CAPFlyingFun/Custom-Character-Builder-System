@@ -951,6 +951,40 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `tests/bottomCut.test.ts`, `tests/topCut.test.ts`; then the room: the henley and a tee at 0, 100, 150 and 200% from her
   front, three-quarter, side and back, and seated.
 
+## Breezy: a stocking's slanted top, and a tee's armhole (in progress, on `claude-work`)
+
+- **HIS BREEZY** (`docs/reference/gdm-outfits/03-breezy-*`: his character, his notes, his picture of her in the room; the
+  reference `03-latched-bikini-harness-and-thigh-boots.png`). Joshua, 2026-12-08, of what is left: "need to do the side
+  belt/strap connector, adjust the leggings slanted shape, and colors/textures"; "Yes, also fix the edges around the arms
+  and make sure straight down and straight out (90°) looks good and doesn't show ragged edges". NOT DONE: the side straps,
+  the colours, the arched hem (asked), her outfit on the menu.
+- **SLANT · OUTSIDE HIGHER** on legwear (`paintTemplates.ts` `legSlant`, the dial `legSlant`; `bottomCut.ts` `LEG_SLANT`,
+  `legSlantOf`, `LowSpec.topOpen`): its top a curve round the thigh through four heights, as his briefs' leg opening is
+  (`legOpenOf`) -- at 1 the outside 0.10 of her leg higher than LEG TOP, behind 0.06 higher, in front 0.04 lower, inside
+  0.12 lower (GAME TUNING off his reference), LEG TOP their mean; 0 (and a look saved before) the flat ring it was. Its way
+  round read at the rest place, how far down as posed (a flat top's measure). In the shader it rides in the layer's
+  opening numbers (legwear has no leg's end to shape), `fabricLowLeg.w` saying so. PICTURED 2026-12-08 (light skin, 1x,
+  her 100%): 0 and 1 from her front, side and back. `tests/bottomCut.test.ts` ("legwear's top slanted").
+- **A TEE'S ARMHOLE** (`topCut.ts` `TEE_ARMHOLE`, `teeArmReach`, `teeArmholeAt`, `teeTrunk`; the shader's `fabricCutAt`,
+  `fabricCutStart.z` over 0): a sleeve cut short of her armpit -- SLEEVE at its least is none -- ended where the one row of
+  her triangles joining her arm's skin to her trunk's mixed its sleeve's distance with its hem's: ragged over her shoulder
+  and into her armpit, on every drawn tee (his screenshot, 2026-12-04). Now her arm's skin is covered as far out as her
+  trunk reaches (the bandeau's `frameReach`, the further of her two sides -- 5.3 mm apart at that row's median, 8.5 at the
+  most, MEASURED -- held 4 mm past that row and evened, `past`, `rounds`), and over her shoulder no further than a plane 1 cm
+  past her shoulder joint (`out`; her side's view looks along her skin there: notches a centimetre apart, PICTURED), the two
+  rounded into each other; over her shoulders (to 14 cm under her neck joint, `down`) her trunk's skin takes that edge
+  too, and down to her armpit that edge and the drawings' range more (a hem's hand against a few millimetres across one
+  row drew a dotted line by its antialiasing -- so it was read; the line stayed, below). A sleeve that reaches past her
+  armpit ends where it did (`tests/teeArmhole.test.ts`). Its picture's alpha keeps the reach about 16.5 cm out, 6 cm either
+  way (`base`, `scale`: her shoulders reach 19 to 20 cm, past the drawings' 3 cm range). PICTURED 2026-12-08 (light skin,
+  1x, her 100%, the crop top at SLEEVE -0.05): arms down from her front and back three-quarter, smooth; arms out (T-POSE)
+  the same, and two things left, shown to him: a grey wedge on the underside of her upper arm by her armpit (her arm's
+  skin inside her trunk's reach at rest, stretched as she lifts it); and A DOTTED LINE DOWN THE SIDE OF HER CHEST under her
+  arm, which a short-sleeve tee has as well and her bare skin has not (FOUND: as it was before this, NOT LOOKED INTO).
+- After anything changes them: `tests/teeArmhole.test.ts`, `tests/bottomCut.test.ts`, `tests/topCut.test.ts`,
+  `tests/topOutline.test.ts`, `tests/topDetails.test.ts`; then the room: the crop top at SLEEVE's least with her arms down
+  (STAND, ARMS 0) and out (T-POSE), from her front and back three-quarter, close on her shoulder and under her arm.
+
 ## The cloth tops
 
 - **Ten of the painted tops as the cloth tee, ADDED beside them** (Joshua, 2026-11-16: "Can we instead convert all the
