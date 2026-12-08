@@ -951,13 +951,14 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `tests/bottomCut.test.ts`, `tests/topCut.test.ts`; then the room: the henley and a tee at 0, 100, 150 and 200% from her
   front, three-quarter, side and back, and seated.
 
-## Breezy: a stocking's slanted top, and a tee's armhole (in progress, on `claude-work`)
+## Breezy: a stocking's slanted top, a tee's armhole and side straps (in progress, on `claude-work`)
 
 - **HIS BREEZY** (`docs/reference/gdm-outfits/03-breezy-*`: his character, his notes, his picture of her in the room; the
   reference `03-latched-bikini-harness-and-thigh-boots.png`). Joshua, 2026-12-08, of what is left: "need to do the side
   belt/strap connector, adjust the leggings slanted shape, and colors/textures"; "Yes, also fix the edges around the arms
-  and make sure straight down and straight out (90°) looks good and doesn't show ragged edges". NOT DONE: the side straps,
-  the colours, the arched hem (asked), her outfit on the menu.
+  and make sure straight down and straight out (90°) looks good and doesn't show ragged edges". NOT DONE: the colours, the
+  arched hem (asked), her outfit on the menu. HIS PHONE BAKES HER: the bake room's BREEZY (`bakeCases.ts` `BREEZY_CASES`:
+  her paint as he set it and the straps, 100% arms down and out, 0% and 200%), 10 s there (his report, 2026-12-08).
 - **SLANT · OUTSIDE HIGHER** on legwear (`paintTemplates.ts` `legSlant`, the dial `legSlant`; `bottomCut.ts` `LEG_SLANT`,
   `legSlantOf`, `LowSpec.topOpen`): its top a curve round the thigh through four heights, as his briefs' leg opening is
   (`legOpenOf`) -- at 1 the outside 0.10 of her leg higher than LEG TOP, behind 0.06 higher, in front 0.04 lower, inside
@@ -965,25 +966,44 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   round read at the rest place, how far down as posed (a flat top's measure). In the shader it rides in the layer's
   opening numbers (legwear has no leg's end to shape), `fabricLowLeg.w` saying so. PICTURED 2026-12-08 (light skin, 1x,
   her 100%): 0 and 1 from her front, side and back. `tests/bottomCut.test.ts` ("legwear's top slanted").
-- **A TEE'S ARMHOLE** (`topCut.ts` `TEE_ARMHOLE`, `teeArmReach`, `teeArmholeAt`, `teeTrunk`; the shader's `fabricCutAt`,
-  `fabricCutStart.z` over 0): a sleeve cut short of her armpit -- SLEEVE at its least is none -- ended where the one row of
-  her triangles joining her arm's skin to her trunk's mixed its sleeve's distance with its hem's: ragged over her shoulder
-  and into her armpit, on every drawn tee (his screenshot, 2026-12-04). Now her arm's skin is covered as far out as her
-  trunk reaches (the bandeau's `frameReach`, the further of her two sides -- 5.3 mm apart at that row's median, 8.5 at the
-  most, MEASURED -- held 4 mm past that row and evened, `past`, `rounds`), and over her shoulder no further than a plane 1 cm
-  past her shoulder joint (`out`; her side's view looks along her skin there: notches a centimetre apart, PICTURED), the two
-  rounded into each other; over her shoulders (to 14 cm under her neck joint, `down`) her trunk's skin takes that edge
-  too, and down to her armpit that edge and the drawings' range more (a hem's hand against a few millimetres across one
-  row drew a dotted line by its antialiasing -- so it was read; the line stayed, below). A sleeve that reaches past her
-  armpit ends where it did (`tests/teeArmhole.test.ts`). Its picture's alpha keeps the reach about 16.5 cm out, 6 cm either
-  way (`base`, `scale`: her shoulders reach 19 to 20 cm, past the drawings' 3 cm range). PICTURED 2026-12-08 (light skin,
-  1x, her 100%, the crop top at SLEEVE -0.05): arms down from her front and back three-quarter, smooth; arms out (T-POSE)
-  the same, and two things left, shown to him: a grey wedge on the underside of her upper arm by her armpit (her arm's
-  skin inside her trunk's reach at rest, stretched as she lifts it); and A DOTTED LINE DOWN THE SIDE OF HER CHEST under her
-  arm, which a short-sleeve tee has as well and her bare skin has not (FOUND: as it was before this, NOT LOOKED INTO).
-- After anything changes them: `tests/teeArmhole.test.ts`, `tests/bottomCut.test.ts`, `tests/topCut.test.ts`,
-  `tests/topOutline.test.ts`, `tests/topDetails.test.ts`; then the room: the crop top at SLEEVE's least with her arms down
-  (STAND, ARMS 0) and out (T-POSE), from her front and back three-quarter, close on her shoulder and under her arm.
+- **A SLEEVELESS TEE'S ARMHOLE, A ROUNDED CUTOUT** (`topCut.ts` `TEE_ARMHOLE`, `armholeAt`, `armholeArm`, `armholeSized`;
+  ARMHOLE · NO SLEEVE, `armOpening`; the shader's `fabricCutAt` where `fabricCutSide.w` is 0 and `fabricCutStart.z` over
+  0). A sleeve cut short of her armpit -- SLEEVE at its least is none -- ended where the one row of her triangles joining
+  her arm's skin to her trunk's mixed its sleeve's distance with its hem's: ragged over her shoulder and into her armpit,
+  on every drawn tee (his screenshot, 2026-12-04). Now, seen from her side at her rest place, a U round that row (open
+  above), and of it what lies further out from her middle than a gate (past her shoulder joint at its top, inside her
+  armpit at its foot) is the opening; her trunk's skin and her arm's alike take that edge. TRIED FIRST the same day and
+  taken out (his marks: "it should be a rounded cutout and also; no paint under the arms"): her arm's skin covered as far
+  out as her trunk reaches (the bandeau's `frameReach`) -- a grey wedge on the underside of her raised arm. Its SIZE
+  (0..1) moves its gate over her shoulder and its foot; a drawn tee takes the turtleneck (`takesTurtleneck`).
+  - ITS FOOT AT HER ARMPIT (his phone's pictures, her side under her arm cut away to a flap at her hem: "her arm sleeve looks
+    off/missing"; asked whether that was it: "Yes, 1"): at its smallest 2 cm over the row's lowest place -- MEASURED on her
+    as the room maps her arm (`BodyMap.arm`): that row runs down the crease between her arm and her side to 18.7 cm under
+    her neck joint, her armpit's hollow is 16.6 to 17.6; the foot was 18.3 (the oblong grown to hold all the row) and his
+    crop top's hem is 19.4. Now 16.7, her side under it covered down to the hem. What of the row is outside the oblong
+    (the crease) is covered on her arm's skin as on her trunk's: her arm's skin outside it covered out to `below` (the
+    row's places there and `clear` more) and down to the row's foot, bare further (MEASURED: 253 of her arm's points, in
+    the crease; none of the row where the mix of her two skins changes the cut).
+  - NO LINE ROUND HER UPPER ARM (his pictures, the same evening): her arm's skin was told as the oblong less the hole, which
+    is nothing on both sides of the oblong's rim beyond the gate, and the edge's antialiasing drew a faint line there. Past
+    `below` it is kept `apart` (6 mm) inside the rim (`tests/teeArmhole.test.ts`: none of her arm's points by the rim
+    within 3 mm of an edge).
+- **SIDE STRAPS** on a crop top (`topCut.ts` `SIDE_STRAPS`, `strapsOn`, `strapAt`, `TopCutSpec.straps`; `paintTemplates.ts`
+  `CoverageParams.straps`, the dials SIDE STRAPS · WIDTH (CM) -- 0 none, the default -- · ROUND HER (°), · DOWN TO (CM OVER
+  HER HIPS), `takesStraps`; the shader's `fabricCutStrapAt`, `fabricCutStrap`, `fabricCutStrapAxis`). Joshua: "the side
+  belt/strap connector"; 2026-12-04: "have a strap between the top and the bottom". One each side of her, part of the top's
+  layer and its fabric: the skin within half its width (round her, along her) of a line at one angle round her from her
+  front, laid round her spine's line (`TopFrame.spine`, her neck joint to the middle of her hip joints) carried 8 cm ahead
+  into the middle of her trunk; from 2 cm over the hem down. 3 cm, 55 degrees, down to 3 cm under her hip joints (MEASURED
+  off his reference's front view: the strap 0.82 of the way out to her side at its hem and at her hips alike; on her body
+  file at her 100%: her athletic bikini bottom's waistband under the strap 2.2 cm under her hip joints -- the strap goes
+  down the side of her bump and in under it; round her spine itself it ran down her side behind her bump). Read where her
+  skin was put on (her pulled slip, `pulledSlip.ts`, laid while straps are worn as for a painted shirt's hem): it stays on
+  the skin it was laid on as her belly grows. `tests/sideStraps.test.ts`. NOT YET PICTURED AT 0% AND 200% (his bake).
+- After anything changes them: `tests/teeArmhole.test.ts`, `tests/sideStraps.test.ts`, `tests/bottomCut.test.ts`,
+  `tests/topCut.test.ts`, `tests/topOutline.test.ts`, `tests/topDetails.test.ts`; then his phone's BREEZY bake, or the
+  room: the crop top at SLEEVE's least with her arms down (STAND, ARMS 0) and out (T-POSE), from her front and back
+  three-quarter, close on her shoulder and under her arm, and the straps at 0, 100 and 200%.
 
 ## The cloth tops
 

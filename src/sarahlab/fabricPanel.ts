@@ -42,7 +42,7 @@ import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricCutWorn, fabricFieldWorn, fabricL
 import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, gussetUniform, legBlend, legPlanes, legSides, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec } from './bottomCut';
 import { makePulledSlip, pulledSlipDriver, type PulledDriver } from './pulledSlip';
 import { MOTION_SHAPES } from './levelLine';
-import { ARMSCYE, CHEST_CUTOUT, NECK_RANGE, TOP_CUT, type CutoutParams, type CutoutShape, TOP_OUTLINES, cutPicture, hasNoHem, isCatsuit, isCutTop, isOnePiece, sleevePlane, takesTurtleneck, topFrame, type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind } from './topCut';
+import { ARMSCYE, CHEST_CUTOUT, NECK_RANGE, TEE_ARMHOLE, TOP_CUT, type CutoutParams, type CutoutShape, TOP_OUTLINES, cutPicture, hasNoHem, isCatsuit, isCutTop, isOnePiece, sleevePlane, takesTurtleneck, topFrame, type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind } from './topCut';
 import type { TopDetailSpec } from './topDetails';
 import { layCarried, poseTurns, settleCarry } from './designPose';
 import { besideShapes, makeFrameSlip, makeSkinSlip, slipDriver, type SlipDriver } from './skinSlip';
@@ -1047,7 +1047,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     // (everything a cut and what is drawn on it are laid from: a kind of its own -- an outline, the crop tee -- and a
     // hem of its own where a top has no LENGTH are among it since 2026-11-14. Without them a camisole whose NECKLINE
     // was moved to a tank's wore the tank's cut)
-    const key = JSON.stringify([params.neckStyle, params.neckShape ?? null, params.neckWide ?? null, params.cutout ?? null, params.neckFront, params.sleeve, params.length, params.band ?? null, params.top ?? null, params.length === null ? params.hemFront : null, params.detail ?? null, params.sleeve < -0.04 ? params.armOpening ?? null : null]);
+    const key = JSON.stringify([params.neckStyle, params.neckShape ?? null, params.neckWide ?? null, params.cutout ?? null, params.neckFront, params.sleeve, params.length, params.band ?? null, params.top ?? null, params.length === null ? params.hemFront : null, params.detail ?? null, params.sleeve < -0.04 ? params.armOpening ?? null : null, params.straps && params.straps.width > 0 ? params.straps : null]);
     let made = cuts.get(key);
     if (made) cuts.delete(key);
     else {
@@ -1078,7 +1078,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; texture.generateMipmaps = false; texture.needsUpdate = true;
       cutTextures.set(key, texture);
     }
-    const arm = (a: TopFrame['arms'][number]) => sleevePlane(a, cut.spec.sleeve, U), S = cut.side ? cut.spec.outline?.side : null, B = cut.spec.bandeau, H = cut.spec.armhole;
+    const arm = (a: TopFrame['arms'][number]) => sleevePlane(a, cut.spec.sleeve, U), S = cut.side ? cut.spec.outline?.side : null, B = cut.spec.bandeau, H = cut.spec.armhole, T = cut.spec.straps;
     // (a bandeau, a tube: the level of its top edge in place of a sleeve's end, carried each frame by her chest's bone, and
     // its edges at her arms -- `topCut.BANDEAU`, `layCutArms`)
     const level = B ? bandeauLevel(B.front) : null;
@@ -1087,7 +1087,9 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       armL: level ?? arm(f.arms[0]), armR: level ?? arm(f.arms[1]), limb: [f.mid, cut.spec.sleeve, Number.isFinite(cut.spec.hemY) ? cut.spec.hemY : -1e9, f.facing], seam: [CUT_SEAM.dark, CUT_SEAM.halfWidth * U],
       // (a sleeveless tee's armhole -- `topCut.TEE_ARMHOLE` -- in the side's numbers, w 0, and its start's)
       side: S ? [S.z0, S.gate, ARMSCYE.feather * U, ARMSCYE.join * U] : B ? [B.z0, B.base, 0, -1] : H ? [H.cz, H.cv, H.wu, 0] : null,
-      start: S && Number.isFinite(S.startY) ? [S.startX, S.startY, S.slope] : H ? [H.hv, H.gateTop, H.gateBottom] : null,
+      start: S && Number.isFinite(S.startY) ? [S.startX, S.startY, S.slope] : H ? [H.hv, H.gateTop, H.gateBottom] : null, armBelow: H ? [H.below, TEE_ARMHOLE.apart * U, H.low] : undefined,
+      // (a crop top's side straps, looked up at her pulled slip: `topCut.SIDE_STRAPS`, `layLowSlip`)
+      straps: T ? [T.phi, T.half, T.endY, T.topY] : null, strapAxis: T ? T.axis : null,
       ownHem: worn.ownHem, skinHem: worn.skinHem,
     };
   }
@@ -1688,8 +1690,9 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     const body = hooks.body();
     if (!body) return;
     const material = skinMaterialOf(body), g = body.geometry as THREE.BufferGeometry;
-    // (and while a painted shirt is worn: its hem is looked up by it too, `FabricCut.skinHem`)
-    const shirt = !!wornCut?.skinHem && fabricCutWorn(material);
+    // (and while a painted shirt is worn: its hem is looked up by it too, `FabricCut.skinHem`; and a crop top's side
+    // straps, `topCut.SIDE_STRAPS`)
+    const shirt = !!(wornCut?.skinHem || wornCut?.cut.spec.straps) && fabricCutWorn(material);
     if (!fabricLowWorn(material) && !shirt) return;
     const frame = lowOf?.mesh === body ? lowOf.frame : shirt ? lowFrameNow() : null, map = regionMap();
     if (!frame || !map) return;
@@ -2280,7 +2283,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       if (k?.laid && attr) for (const v of k.vertices) { longest = Math.max(longest, Math.hypot(attr.getX(v), attr.getY(v), attr.getZ(v))); narrowest = Math.min(narrowest, attr.getW(v)); widest = Math.max(widest, attr.getW(v)); }
       return {
         frame: { unitsPerMetre: frame.unitsPerMetre, mid: frame.mid, hipY: frame.hipY, trunk: frame.trunk, facing: frame.facing, legs: frame.legs.map((l) => ({ name: l.name, thigh: l.thigh, shin: l.shin })), middle: frame.middle.length, groin: frame.groin.length, crease: frame.crease ? Array.from(frame.crease) : null, fold: lowFold, band: lowBand?.mesh === body ? { stations: lowBand.stations.count, cuts: lowBand.stations.a.map((a) => a.length), lean: lowBand.stations.lean, ms: lowBandMs, told: lowBandTold } : null },
-        worn: fabricLowWorn(skinMaterialOf(body)) || (!!wornCut?.skinHem && fabricCutWorn(skinMaterialOf(body))),
+        worn: fabricLowWorn(skinMaterialOf(body)) || (!!(wornCut?.skinHem || wornCut?.cut.spec.straps) && fabricCutWorn(skinMaterialOf(body))),
         layers: templates.map((t, i) => { const spec = t && paint?.has(i) && layerShown(i) && paintChoices[i].fabric ? lowOfParams(t.params) : null; return spec ? { template: t!.id, waist: spec.waist, end: spec.end, start: spec.start, bands: [spec.bands.waist, spec.bands.leg, spec.bands.top], edged: !!edgingOf(paintChoices[i]), hinge: spec.hinge, reach: spec.reach, swing: lowSwings[i], inner: lowInner[i] ? Array.from(lowInner[i]!) : null, stretch: lowStretch ? Array.from(lowStretch, (k) => +k.toFixed(3)) : null, moon: lowMoons[i] ? { width: lowMoons[i]![0].width, fill: lowMoons[i]![0].fill, edge: Array.from(lowMoons[i]![0].table), inner: Array.from(lowMoons[i]![1].table) } : null } : null; }),
         slip: k ? { points: k.points, vertices: k.vertices.length, laid: k.laid, pending: k.driver.pending, solved: k.driver.stats.solved, pulled: k.driver.stats.pulled, morphs: k.driver.stats.morphs.slice(), longest, across: [narrowest, widest] } : null,
       };

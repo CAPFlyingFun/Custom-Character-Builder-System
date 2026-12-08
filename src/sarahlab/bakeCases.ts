@@ -10,6 +10,7 @@
  * Pure: the cases and the numbers read off the points the hooks hand back.
  */
 
+import { SIDE_STRAPS } from './topCut';
 /** A camera for a picture: [yaw (radians, 0 her front), pitch, distance (cm), right (m), up (m)] -- the bake room's VIEWS. */
 export type CaseView = readonly [number, number, number, number, number];
 
@@ -75,12 +76,14 @@ export const SKIRT_CASES: readonly BakeCase[] = Object.freeze([
  * phone… It shouldn't be taking this long for one outfit"): her paint as he set her -- stockings with their top SLANTed,
  * the crop top with no sleeve, its ARMHOLE at its smallest and a turtleneck, the athletic bikini bottom, medium grey
  * athletic knit -- at her 100%, her arms straight down and straight out, her shoulders close. The room's cloth tee is
- * taken off first (`takeOff`), her paint put on by `paintWear`.
+ * taken off first (`takeOff`), her paint put on by `paintWear`. Since the evening of 2026-12-08 her crop top has its
+ * SIDE STRAPS (`topCut.SIDE_STRAPS`, as they come: 3 cm, 55 degrees round her, a centimetre past her bikini bottom's
+ * waistband), looked at from her three-quarter as well and at her 0% and 200% (they ride her skin as her belly grows).
  */
 const BREEZY_GREY = Object.freeze({ family: 'athletic', colour: 2 });
 export const BREEZY_PAINT = Object.freeze([
   { template: 'stockings', fabric: BREEZY_GREY, dials: { legStart: 0.21, legSlant: 1 } },
-  { template: 'crop', fabric: BREEZY_GREY, dials: { hem: 0.63, neckline: 1.1, sleeve: -0.05, armOpening: 0 } },
+  { template: 'crop', fabric: BREEZY_GREY, dials: { hem: 0.63, neckline: 1.1, sleeve: -0.05, armOpening: 0, strapWidth: SIDE_STRAPS.width * 100 } },
   { template: 'athleticBottom', fabric: BREEZY_GREY },
 ]);
 /** GAME TUNING: her whole body and close on her shoulders, as the lead's Breezy pictures have them. */
@@ -88,6 +91,7 @@ export const BREEZY_VIEWS = Object.freeze({
   front: [0, 0.05, 250, 0, -0.2] as CaseView,
   side: [1.57, 0.05, 250, 0, -0.2] as CaseView,
   back: [2.4, 0.05, 250, 0, -0.2] as CaseView,
+  threeQuarter: [0.7, 0.05, 250, 0, -0.2] as CaseView,
   shoulderFront: [0.5, 0.1, 110, 0, 0.38] as CaseView,
   shoulderBack: [2.6, 0.1, 110, 0, 0.38] as CaseView,
   outFront: [0.5, 0.1, 130, 0, 0.38] as CaseView,
@@ -96,8 +100,10 @@ export const BREEZY_VIEWS = Object.freeze({
 });
 const B = BREEZY_VIEWS, BREEZY_SET = [['takeOff', 'shirtSpandexLite'], ['paintWear', BREEZY_PAINT]] as const;
 export const BREEZY_CASES: readonly BakeCase[] = Object.freeze([
-  { id: 'breezy-down', label: 'Breezy · 100% · arms down', belly: 100, pose: 'armsDown', set: BREEZY_SET, views: [['front', B.front], ['side', B.side], ['back', B.back], ['shoulder front', B.shoulderFront], ['shoulder back', B.shoulderBack]] },
+  { id: 'breezy-down', label: 'Breezy · 100% · arms down', belly: 100, pose: 'armsDown', set: BREEZY_SET, views: [['front', B.front], ['three-quarter', B.threeQuarter], ['side', B.side], ['back', B.back], ['shoulder front', B.shoulderFront], ['shoulder back', B.shoulderBack]] },
   { id: 'breezy-out', label: 'Breezy · 100% · arms out', belly: 100, pose: 'tpose', set: BREEZY_SET, views: [['front', B.outFront], ['back', B.outBack], ['under her arm', B.underArm]] },
+  { id: 'breezy-0', label: 'Breezy · 0% · arms down', belly: 0, pose: 'armsDown', set: BREEZY_SET, views: [['front', B.front], ['three-quarter', B.threeQuarter], ['side', B.side]] },
+  { id: 'breezy-200', label: 'Breezy · 200% · arms down', belly: 200, pose: 'armsDown', set: BREEZY_SET, views: [['front', B.front], ['three-quarter', B.threeQuarter], ['side', B.side]] },
 ]);
 
 /** Float32 points from the hooks' base64. */

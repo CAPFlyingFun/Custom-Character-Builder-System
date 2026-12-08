@@ -164,6 +164,11 @@ export interface FabricCut {
   readonly seam: readonly [number, number];
   readonly side?: readonly [number, number, number, number] | null;
   readonly start?: readonly [number, number, number] | null;
+  /** A crop top's SIDE STRAPS (`topCut.SIDE_STRAPS`, `TopStraps`): [phi, half width, foot, top] and the line they are laid round. Absent or null: none. */
+  readonly straps?: readonly [number, number, number, number] | null;
+  readonly strapAxis?: readonly [number, number, number, number] | null;
+  /** A sleeveless tee's armhole: how far out from her middle her arm's skin outside its oblong is covered, and how far inside its rim her arm's skin past that is kept bare (`topCut.armholeArm`). */
+  readonly armBelow?: readonly [number, number, number];
   /**
    * ITS HEM IS THE TOP'S OWN EDGE (a sports bra's, a boxy crop tee's: above a shirt's LENGTH, with no drape's band over
    * it): the hem is then a level line on her AS SHE IS SHAPED -- at the height the pixel stands about her frame, its
@@ -232,6 +237,10 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
     fabricCutSeam: { value: new THREE.Vector2(0, 1) },
     // (her side's drawing, an outline's armscye or a bandeau's armholes: off while its rounding, w, is 0)
     fabricCutSide: { value: new THREE.Vector4(0, 0, 1, 0) }, fabricCutStart: { value: new THREE.Vector3(0, 1e9, 0) },
+    // (a crop top's side straps: off while their half width, y, is 0 -- `topCut.SIDE_STRAPS`)
+    fabricCutStrap: { value: new THREE.Vector4(0, 0, 0, 0) }, fabricCutStrapAxis: { value: new THREE.Vector4(0, 0, 1, 0) },
+    // (a sleeveless tee's armhole: how far out from her middle her arm's skin outside its oblong is covered -- `topCut.TEE_ARMHOLE`)
+    fabricCutArmBelow: { value: new THREE.Vector3(0, 0, 0) },
     // (1: the hem is the top's own edge, level on her as she is shaped -- `FabricCut.ownHem`; 2: on her skin, `skinHem`)
     fabricCutHem: { value: 0 },
   });
@@ -531,7 +540,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
       // where the paint's ramp crosses one half, antialiased over about a pixel
       ...(cut ? ['float fabricEdge(float m) { float w = max(fwidth(m) * 0.75, 0.002); return smoothstep(0.5 - w, 0.5 + w, m); }',
         'uniform sampler2D fabricCutMap;', 'uniform vec4 fabricCutRect;', 'uniform vec4 fabricCutDepth;', 'uniform vec4 fabricCutLimb;', 'uniform vec2 fabricCutSeam;',
-        'uniform vec4 fabricCutSide;', 'uniform vec3 fabricCutStart;', 'uniform float fabricCutHem;',
+        'uniform vec4 fabricCutSide;', 'uniform vec3 fabricCutStart;', 'uniform float fabricCutHem;', 'uniform vec4 fabricCutStrap;', 'uniform vec4 fabricCutStrapAxis;', 'uniform vec3 fabricCutArmBelow;',
         ...idx.flatMap((i) => [`uniform float fabricCutOn${i};`, `uniform vec4 fabricCutBand${i};`, `uniform vec4 fabricCutEdge${i};`]),
         // a top's cut at this pixel's own place (topCut.ts `cutAt`): x, how far inside its neck opening's rim -- looked
         // up where the pixel stands about her frame (its rest place and its movement off her frame, `fabricSlip`), in her
@@ -542,6 +551,16 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
         // ARMSCYE (topCut.ts `armscyeAt`, `smoothMax`; w over 0) covers as well (and, a camisole's, under the line its
         // bodice falls away by); A BANDEAU'S ARMHOLES (`armholeAt`, `smoothMin`; w under 0) take the cloth off. The
         // corner between the two is rounded
+        // (A CROP TOP'S SIDE STRAPS -- topCut.ts SIDE_STRAPS, strapAt: how far inside one a pixel is, read where her skin
+        // was put on (her pulled slip, as a drawn bottom's waistband is), round the line fabricCutStrapAxis gives -- its
+        // top's height and depth, its foot's -- fabricCutStrap.x round her from her front, its half width y, from z up to w)
+        ...(masked ? [`float fabricCutStrapAt() {
+          if (fabricCutStrap.y <= 0.0) return -1e9;
+          vec3 q = vFabricPos + vFabricTint.xyz * (1.0 - fabricShowRegions);
+          float t = clamp((q.y - fabricCutStrapAxis.x) / (fabricCutStrapAxis.z - fabricCutStrapAxis.x), 0.0, 1.0);
+          float o = abs(q.x - fabricCutLimb.x), a = q.z * fabricCutLimb.w - mix(fabricCutStrapAxis.y, fabricCutStrapAxis.w, t);
+          return min(min(fabricCutStrap.y - length(vec2(o, a)) * abs(atan(o, a) - fabricCutStrap.x), q.y - fabricCutStrap.z), fabricCutStrap.w - q.y);
+        }`] : []),
         masked ? `vec3 fabricCutAt() {
           vec3 place = vFabricPos + vFabricSlip;
           vec4 c = texture2D(fabricCutMap, (place.xy - fabricCutRect.xy) * fabricCutRect.zw);
@@ -584,10 +603,13 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
             float hin = (1.0 - he) * min(fabricCutSide.z, fabricCutStart.x);
             float hg = mix(fabricCutStart.z, fabricCutStart.y, clamp((hy - (fabricCutSide.y - fabricCutStart.x)) / (2.0 * fabricCutStart.x), 0.0, 1.0)), hgo = ho - hg;
             float hk = ${TEE_ARMHOLE.round.toFixed(3)} * fabricCutSide.z, hm = max(hk - abs(hin - hgo), 0.0) / hk, hole = min(hin, hgo) - hm * hm * hk * 0.25;
-            float hArm = min(-hole, hin);
-            return vec3(neck, mix(min(hd, -hole), hArm, a), 0.0);
+            // (her arm's skin: her trunk's say -- not the hole -- inside the oblong, and outside it out to fabricCutArmBelow.x and down to
+            // its z, the row's foot; past that, inside the oblong by its y -- armholeArm. Told as the oblong less the hole it was nothing either side
+            // of the oblong's rim beyond the gate, and the edge's antialiasing drew a faint line round her upper arm there)
+            float hArm = min(-hole, max(hin - fabricCutArmBelow.y, min(fabricCutArmBelow.x - ho, hy - fabricCutArmBelow.z)));
+            return vec3(neck, mix(max(min(hd, -hole), fabricCutStrapAt()), hArm, a), 0.0);
           }
-          return vec3(neck, mix(hd, sd, a), a);
+          return vec3(neck, mix(max(hd, fabricCutStrapAt()), sd, a), a);
         }`
           // (a sheet across her front: her front's drawing alone)
           : `vec3 fabricCutAt() {
@@ -922,6 +944,9 @@ export function setFabricCut(material: THREE.Material, cut: FabricCut | null): v
   (u.fabricCutSeam.value as THREE.Vector2).fromArray(cut.seam);
   (u.fabricCutSide.value as THREE.Vector4).fromArray(cut.side ?? [0, 0, 1, 0]);
   (u.fabricCutStart.value as THREE.Vector3).fromArray(cut.start ?? [0, 1e9, 0]);
+  (u.fabricCutStrap.value as THREE.Vector4).fromArray(cut.straps ?? [0, 0, 0, 0]);
+  (u.fabricCutStrapAxis.value as THREE.Vector4).fromArray(cut.strapAxis ?? [0, 0, 1, 0]);
+  (u.fabricCutArmBelow.value as THREE.Vector3).fromArray(cut.armBelow ?? [0, 0, 0]);
   u.fabricCutHem.value = cut.skinHem ? 2 : cut.ownHem ? 1 : 0;
 }
 /**
