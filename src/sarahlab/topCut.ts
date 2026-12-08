@@ -231,7 +231,7 @@ export function topFrame(input: TopFrameInput): TopFrame {
   const armSkin = input.armSkin;
   if (armSkin) {
     const z0 = ((J.shoulderL[2] + J.shoulderR[2]) / 2) * facing;
-    reachLater.set(frame, () => sideReach(P, index, armSkin, { U, mid, neckY, facing, z0, x0, y0, cell, cols, rows }));
+    reachLater.set(frame, () => { const floors: Float32Array[] = [], r = sideReach(P, index, armSkin, { U, mid, neckY, facing, z0, x0, y0, cell, cols, rows }, floors); floorLaid.set(frame, floors as unknown as readonly [Float32Array, Float32Array]); return r; });
   }
   return frame;
 }
@@ -260,6 +260,8 @@ export function frameReach(frame: TopFrame): readonly [Float32Array, Float32Arra
 }
 const reachLater = new WeakMap<TopFrame, () => readonly [Float32Array, Float32Array]>();
 const reachLaid = new WeakMap<TopFrame, readonly [Float32Array, Float32Array]>();
+/** Her side's reach before it is evened (`sideReach`'s `floors`): the furthest her trunk's places reach in each cell, spread. Laid with `frameReach`. */
+const floorLaid = new WeakMap<TopFrame, readonly [Float32Array, Float32Array]>();
 /**
  * GAME TUNING (metres): her side's reach (`sideReach`) is laid from `top` to `bottom` under her neck joint, spread over
  * `spread` of her side's view (so a few places of her skin make a smooth edge), evened over `even` and given `margin`
@@ -274,7 +276,7 @@ export const SIDE_REACH = Object.freeze({ top: 0.02, bottom: 0.3, spread: 0.006,
  * armpit, the straight way from the one to the other), evened, and `SIDE_REACH.margin` more. Infinity over and under
  * the heights it is laid at.
  */
-function sideReach(P: ArrayLike<number>, index: ArrayLike<number>, armSkin: (v: number) => boolean, g: { U: number; mid: number; neckY: number; facing: number; z0: number; x0: number; y0: number; cell: number; cols: number; rows: number }): [Float32Array, Float32Array] {
+function sideReach(P: ArrayLike<number>, index: ArrayLike<number>, armSkin: (v: number) => boolean, g: { U: number; mid: number; neckY: number; facing: number; z0: number; x0: number; y0: number; cell: number; cols: number; rows: number }, floors?: Float32Array[]): [Float32Array, Float32Array] {
   const { U, mid, facing, z0, x0, y0, cell, cols, rows } = g, top = g.neckY - SIDE_REACH.top * U, bottom = g.neckY - SIDE_REACH.bottom * U;
   const raw = [new Float32Array(cols * rows).fill(-Infinity), new Float32Array(cols * rows).fill(-Infinity)];
   const put = (x: number, y: number, z: number) => {
@@ -314,17 +316,21 @@ function sideReach(P: ArrayLike<number>, index: ArrayLike<number>, armSkin: (v: 
       if (last < 0) out.fill(Infinity, row, row + cols);
       else for (let k = last + 1; k < cols; k++) out[row + k] = out[row + last];
     }
+    // (kept as it is for a tee's armhole: `teeArmReach`)
+    floors?.push(out);
     // evened (twice over `even` cells either way, across and up), and the margin
     let f = out;
-    for (let pass = 0; pass < 2; pass++) {
-      const h = new Float32Array(cols * rows), w = new Float32Array(cols * rows);
-      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { let sum = 0, n = 0; for (let d = Math.max(0, i - even); d <= Math.min(cols - 1, i + even); d++) { const x = f[j * cols + d]; if (Number.isFinite(x)) { sum += x; n++; } } h[j * cols + i] = n ? sum / n : Infinity; }
-      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { let sum = 0, n = 0; for (let d = Math.max(0, j - even); d <= Math.min(rows - 1, j + even); d++) { const x = h[d * cols + i]; if (Number.isFinite(x)) { sum += x; n++; } } w[j * cols + i] = n ? sum / n : Infinity; }
-      f = w;
-    }
+    for (let pass = 0; pass < 2; pass++) f = evenReach(f, cols, rows, even);
     for (let k = 0; k < f.length; k++) f[k] += margin;
     return f;
   }) as [Float32Array, Float32Array];
+}
+/** One evening of a reach (`sideReach`): the mean of its finite cells within `even` either way, across and then up. */
+function evenReach(f: Float32Array, cols: number, rows: number, even: number): Float32Array {
+  const h = new Float32Array(cols * rows), w = new Float32Array(cols * rows);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { let sum = 0, n = 0; for (let d = Math.max(0, i - even); d <= Math.min(cols - 1, i + even); d++) { const x = f[j * cols + d]; if (Number.isFinite(x)) { sum += x; n++; } } h[j * cols + i] = n ? sum / n : Infinity; }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { let sum = 0, n = 0; for (let d = Math.max(0, j - even); d <= Math.min(rows - 1, j + even); d++) { const x = h[d * cols + i]; if (Number.isFinite(x)) { sum += x; n++; } } w[j * cols + i] = n ? sum / n : Infinity; }
+  return w;
 }
 
 /** Her shoulders' ridge at `out` (her units) from her middle. */
@@ -373,7 +379,29 @@ export interface TopCutSpec {
    * her middle its picture's middle byte stands for). Her units. Absent: none.
    */
   readonly bandeau?: { readonly front: number; readonly back: number; readonly z0: number; readonly base: number };
+  /**
+   * A TEE'S ARMHOLE WHERE ITS SLEEVE DOES NOT REACH (`TEE_ARMHOLE`): her arm's skin within her trunk's reach is the
+   * garment's, whatever its sleeve -- so a sleeve cut short of her armpit, or none, ends at the one smooth line her trunk
+   * reaches to (`frameReach`, her left's and her right's as one: `teeArmReach`), not at the row of her triangles that joins
+   * her arm's skin to her trunk's. As a bandeau's: read in her side's view hung at `z0`, `base` the out from her middle its
+   * picture's middle byte stands for. Absent: the sleeve's end alone, as before.
+   */
+  readonly armhole?: { readonly z0: number; readonly base: number; readonly scale: number };
 }
+/**
+ * A TEE'S ARMHOLE (Joshua, 2026-12-04, his Breezy's crop top at SLEEVE's least: "You can see around the armpits and
+ * actually all the painted shirts when you cut it"; 2026-12-08: "fix the edges around the arms and make sure straight
+ * down and straight out (90°) looks good and doesn't show ragged edges"). A sleeve's end cuts her ARM's skin alone and
+ * her hem the rest of her, mixed across the one row of her triangles that joins the two (`armSide`): a sleeve that ends
+ * short of that row -- SLEEVE at its least is no sleeve at all, a metre short -- left the edge where the mix crosses,
+ * which is where her triangles put it: ragged over the top of her shoulder and down into her armpit. Now her arm's
+ * skin is covered as far out as her trunk reaches as well (`frameReach`, the bandeau's own), and the two -- that and
+ * the sleeve -- are rounded where they cross (`join`, her units' metres): the edge is the reach's line, smooth, read at
+ * her rest place, so it rides her skin as her arm lifts. GAME TUNING: `join` as an outline's (`ARMSCYE.join`).
+ * Its picture keeps the reach about `base` out from her middle, `scale` either way (metres): over her shoulders her trunk
+ * reaches 19 to 20 cm (MEASURED 2026-12-08), past the bandeau's `BANDEAU.reach` and the drawings' range.
+ */
+export const TEE_ARMHOLE = Object.freeze({ join: 0.005, past: 0.004, rounds: 4, base: 0.165, scale: 0.06 });
 /**
  * A BANDEAU IS A TUBE: ITS TOP EDGE LEVEL ROUND HER AS ITS HEM IS, UNDER HER ARMS AS WELL (Joshua, 2026-11-24, of the
  * bandeau drawn the day before, its top edge coming down round the side of her bust to under her arm: "the Bandeau should
@@ -574,6 +602,7 @@ export function topCutSpec(p: Pick<CoverageParams, 'neckFront' | 'neckStyle' | '
     sleeve: p.sleeve >= -0.04 ? p.sleeve * armLength : -U,
     hemY: hemTrunk === null ? -Infinity : frame.hipY + hemTrunk * trunk,
     bands: { neck: (p.band?.neck ?? TEE_BANDS.neck) * U, sleeve: (p.band?.sleeve ?? TEE_BANDS.sleeve) * U, hem: (p.band?.hem ?? TEE_BANDS.hem) * U },
+    armhole: { z0: shoulderDepth(frame), base: TEE_ARMHOLE.base * U, scale: TEE_ARMHOLE.scale * U },
   };
 }
 /** A bandeau's spec on her: its top edge level round her at its NECKLINE / TOP EDGE, an armhole under each arm, its hem; no sleeves, no neck opening. */
@@ -966,14 +995,57 @@ export interface TopCut {
   readonly spec: TopCutSpec; readonly frame: TopFrame; readonly front: Float32Array; readonly back: Float32Array; readonly side?: Float32Array | null;
   /** A bandeau's: her trunk's reach on her left and on her right (`frameReach`), less `TopCutSpec.bandeau.base` and held to the drawings' range. */
   readonly reach?: readonly [Float32Array, Float32Array] | null;
+  /** A tee's armhole (`TopCutSpec.armhole`): her trunk's reach, her left's and her right's as one (`teeArmReach`), less its base and held to the drawings' range; null with none laid. */
+  readonly armReach?: Float32Array | null;
 }
 export function topCut(spec: TopCutSpec, frame: TopFrame): TopCut {
   // (her side's drawing: an outline's armscye; a bandeau's, her trunk's reach either side, `frameReach`)
   const side = spec.outline?.side ? pathDistances(armscyePath(frame, spec.outline.side.curve), frame) : null, range = TOP_CUT.range * frame.unitsPerMetre;
   const frameReachNow = spec.bandeau ? frameReach(frame) : undefined;
   const reach = spec.bandeau && frameReachNow ? frameReachNow.map((r) => Float32Array.from(r, (x) => Math.max(-range, Math.min(range, x - spec.bandeau!.base)))) as [Float32Array, Float32Array] : null;
-  return { spec, frame, front: drawCut(spec, frame, true), back: drawCut(spec, frame, false), side, reach };
+  return { spec, frame, front: drawCut(spec, frame, true), back: drawCut(spec, frame, false), side, reach, armReach: spec.armhole ? teeArmReach(frame, spec.armhole.base, spec.armhole.scale) : null };
 }
+/**
+ * A tee's armhole's reach (`TopCutSpec.armhole`): her trunk's reach out from her middle, her left's and her right's as
+ * one, a tee's picture having one channel for it -- THE FURTHER OF THE TWO, so all of her trunk on both sides of her is
+ * inside it. MEASURED 2026-12-08 on her rest skin, at the places of the row joining her arm's skin to her trunk's: her
+ * two sides' reach 5.3 mm apart at the median, 8.5 at the most (her body is not quite even): the mean of the two left
+ * places of that row up to 13 mm outside it, on one side or the other, and the further puts the edge up to 8.5 mm out
+ * on the arm of the side that reaches less. Less `base`, held to the drawings' range; where none is laid (over and
+ * under the heights it is laid at) the least, so her arm's skin there is her sleeve's alone; held to `scale` either
+ * way (`TopCutSpec.armhole`). Null when her frame has no reach (no arm's skin given).
+ */
+export function teeArmReach(frame: TopFrame, base: number, scale: number): Float32Array | null {
+  const r = frameReach(frame), fl = floorLaid.get(frame);
+  if (!r || !fl) return null;
+  const U = frame.unitsPerMetre, range = scale, n = r[0].length, even = Math.max(1, Math.round((SIDE_REACH.even * U) / frame.cell));
+  // AND NEVER INSIDE HER TRUNK'S OWN PLACES: evened, her reach comes in past the places of that row over the back of her
+  // shoulder, where it turns fast with her depth -- MEASURED 2026-12-08, up to 13.2 mm, 3 to 7 cm under her neck joint
+  // and 12 cm behind it: there the edge is the row's own, ragged. So it is held out past them (`TEE_ARMHOLE.past`) and
+  // evened again, `rounds` times: the evened line that stands out past all of them
+  const floor = new Float32Array(n);
+  for (let k = 0; k < n; k++) floor[k] = Math.max(fl[0][k], fl[1][k]) + TEE_ARMHOLE.past * U;
+  let f: Float32Array = new Float32Array(n);
+  for (let k = 0; k < n; k++) f[k] = Math.max(r[0][k], r[1][k]);
+  for (let round = 0; round < TEE_ARMHOLE.rounds; round++) {
+    for (let k = 0; k < n; k++) if (Number.isFinite(floor[k]) && Number.isFinite(f[k]) && floor[k] > f[k]) f[k] = floor[k];
+    f = evenReach(f, frame.cols, frame.rows, even);
+  }
+  const out = new Float32Array(n);
+  for (let k = 0; k < n; k++) { const m = f[k] - base; out[k] = Number.isFinite(m) ? Math.max(-range, Math.min(range, m)) : -range; }
+  return out;
+}
+/** A tee's armhole at a place (her units; + inside her trunk's reach): null for a top without one laid. */
+export function teeArmholeAt(cut: TopCut, x: number, y: number, z: number): number | null {
+  const A = cut.spec.armhole, { frame } = cut;
+  if (!A || !cut.armReach) return null;
+  return A.base + cellAt(frame, cut.armReach, frame.mid + z * frame.facing - A.z0, y) - Math.abs(x - frame.mid);
+}
+/** A tee's arm's-skin distance (her units): its sleeve's, and as far out as her trunk reaches, rounded where they cross. */
+const teeSide = (cut: TopCut, x: number, y: number, z: number, sleeve: number): number => {
+  const hole = teeArmholeAt(cut, x, y, z);
+  return hole === null ? sleeve : smoothMax(hole, sleeve, TEE_ARMHOLE.join * cut.frame.unitsPerMetre);
+};
 /**
  * Her side's drawing at a place (her units; + covered): the armscye's say, come in over `ARMSCYE.feather` past `gate`;
  * -range (the opening) where it does not apply. Null for a top without.
@@ -1044,7 +1116,7 @@ export function cutAt(cut: TopCut, x: number, y: number, z: number, armShare: nu
   // (a bandeau: its edge at her arms in place of a sleeve's: `BANDEAU`)
   const lim = bandeauArms(cut, x, y, z);
   if (lim !== null) return Math.min(neck, hem, lim);
-  const sleeve = spec.sleeve - alongArm(frame, x, y, z, spec.sleeve);
+  const sleeve = teeSide(cut, x, y, z, spec.sleeve - alongArm(frame, x, y, z, spec.sleeve));
   const a = armSide(armShare);
   return Math.min(neck, hem * (1 - a) + sleeve * a);
 }
@@ -1071,7 +1143,7 @@ export function cutEdgeAt(cut: TopCut, x: number, y: number, z: number, armShare
   const neck = neckAt(cut, x, y, z), lim = bandeauArms(cut, x, y, z), hem = spec.hemY === -Infinity ? Infinity : y - spec.hemY;
   // (a bandeau's edge at her arms is told as a sleeve's: no band)
   if (lim !== null) return neck <= Math.min(hem, lim) ? { distance: neck, edge: 0 } : lim < hem ? { distance: lim, edge: 1 } : { distance: hem, edge: 2 };
-  const a = armSide(armShare), limb = hem * (1 - a) + (spec.sleeve - alongArm(frame, x, y, z, spec.sleeve)) * a;
+  const a = armSide(armShare), limb = hem * (1 - a) + teeSide(cut, x, y, z, spec.sleeve - alongArm(frame, x, y, z, spec.sleeve)) * a;
   return neck <= limb ? { distance: neck, edge: 0 } : { distance: limb, edge: a > 0.5 ? 1 : 2 };
 }
 
@@ -1101,7 +1173,8 @@ export function cutPicture(cut: TopCut): Uint8Array {
     out[k * 4] = byte(cut.front[k]); out[k * 4 + 1] = byte(cut.reach ? cut.reach[1][k] : cut.back[k]);
     out[k * 4 + 2] = Math.max(0, Math.min(255, Math.round(((frame.zMid[k] - frame.zLo) / (frame.zHi - frame.zLo)) * 255)));
     // (alpha: her side's drawing, an outline's armscye -- across, her units ahead of her shoulder joints; whole without one)
-    out[k * 4 + 3] = cut.reach ? byte(cut.reach[0][k]) : cut.side ? byte(cut.side[k]) : 255;
+    // (a tee's: its armhole's reach, `teeArmReach`)
+    out[k * 4 + 3] = cut.reach ? byte(cut.reach[0][k]) : cut.side ? byte(cut.side[k]) : cut.armReach && cut.spec.armhole ? Math.max(0, Math.min(255, Math.round(127.5 + (cut.armReach[k] / cut.spec.armhole.scale) * 127.5))) : 255;
   }
   return out;
 }

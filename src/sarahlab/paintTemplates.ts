@@ -48,6 +48,12 @@ export interface CoverageParams {
    * (`bottomCut.gussetAt`): a stride pulls the two legs' openings apart there.
    */
   readonly legOpen?: { readonly outer: number; readonly front: number; readonly inner: number; readonly back: number; readonly gusset?: number } | null;
+  /**
+   * Legwear's TOP SLANTED round the thigh (`bottomCut.LEG_SLANT`; Joshua, 2026-12-08, his Breezy against his reference:
+   * "the leggings slant"): 0 a flat ring at LEG TOP, as always; 1 the reference's -- highest at the outside of the
+   * thigh, then the back, the front, lowest on the inside -- LEG TOP the mean of the four. Absent: 0.
+   */
+  readonly legSlant?: number | null;
   /** Lower body: carry on over the feet. */
   readonly feet: boolean;
   /** Upper body: hem at front and back, neckline at front and back, on the trunk (null: no upper part). */
@@ -721,7 +727,7 @@ export const BAND_DIAL = Object.freeze({ min: 0.5, max: 12, unset: 3,
    * breaks up in the fold under her belly. Its cause is not looked for yet. */
   hoopMax: 1.5 });
 /** The sliders a template offers, and the parameter each moves. */
-export interface CoverageDial { readonly id: 'rise' | 'riseBack' | 'band' | 'legCut' | 'legEnd' | 'legStart' | 'hem' | 'length' | 'neck' | 'neckline' | 'neckWidth' | 'cutoutWidth' | 'cutoutHeight' | 'cutoutDrop' | 'sleeve'; readonly name: string; readonly min: number; readonly max: number }
+export interface CoverageDial { readonly id: 'rise' | 'riseBack' | 'band' | 'legCut' | 'legEnd' | 'legStart' | 'legSlant' | 'hem' | 'length' | 'neck' | 'neckline' | 'neckWidth' | 'cutoutWidth' | 'cutoutHeight' | 'cutoutDrop' | 'sleeve'; readonly name: string; readonly min: number; readonly max: number }
 export const COVERAGE_DIALS: readonly CoverageDial[] = Object.freeze([
   { id: 'rise', name: 'WAISTBAND (FRONT)', min: -0.2, max: 0.7 },
   { id: 'riseBack', name: 'HIPS & BACK RISE', min: 0, max: 0.6 },
@@ -729,6 +735,8 @@ export const COVERAGE_DIALS: readonly CoverageDial[] = Object.freeze([
   // half as thick… or better yet, make it adjustable once it's working properly")
   { id: 'band', name: 'EDGING WIDTH (CM)', min: BAND_DIAL.min, max: BAND_DIAL.max },
   { id: 'legStart', name: 'LEG TOP', min: 0, max: 0.95 },
+  // (legwear's top slanted round the thigh, the outside highest: `bottomCut.LEG_SLANT`)
+  { id: 'legSlant', name: 'SLANT · OUTSIDE HIGHER', min: 0, max: 1 },
   { id: 'legEnd', name: 'LEG LENGTH', min: 0, max: 1 },
   { id: 'legCut', name: 'LEG CUT HEIGHT', min: -0.2, max: 0.35 },
   { id: 'hem', name: 'HEM / BELLY', min: -0.3, max: 0.75 },
@@ -750,7 +758,7 @@ export function dialsFor(p: CoverageParams): CoverageDial['id'][] {
   if (p.riseFront !== null && p.riseFront > -5 && p.riseFront < 1) out.push('rise', 'riseBack');
   // (its band's depth where its edges are drawn: `bottomCut.isDrawnBottom`)
   if (p.riseFront !== null && p.riseFront > -5 && p.riseFront < 1 && p.hemFront === null && p.neckFront === null && !p.legCut && !p.outline) out.push('band');
-  if (p.riseFront !== null && p.legStart > 0) out.push('legStart');
+  if (p.riseFront !== null && p.legStart > 0) out.push('legStart', 'legSlant');
   // (a one-piece's leg openings are DRAWN, her bikini bottom's own two: no height to move until his line can be -- `isOnePiece`)
   if (p.legCut) { if (!isOnePiece(p)) out.push('legCut'); } else if (p.riseFront !== null) out.push('legEnd');
   // (a shirt's length is a dial only while a painted shirt has any length to choose from: PAINTED_SHIRT_LONGEST)
@@ -770,6 +778,7 @@ export function dialValue(p: CoverageParams, dial: CoverageDial['id']): number {
     case 'riseBack': return p.riseBack ?? 0;
     case 'band': return (p.lowBand?.waist ?? BAND_DIAL.unset / 100) * 100;
     case 'legStart': return p.legStart;
+    case 'legSlant': return p.legSlant ?? 0;
     case 'legEnd': return p.legEnd;
     case 'legCut': return p.legCut?.side ?? 0;
     case 'hem': return p.hemFront ?? 0;
@@ -790,6 +799,7 @@ export function withDial(p: CoverageParams, dial: CoverageDial['id'], value: num
     case 'riseBack': return { ...p, riseBack: value, riseSide: sideOf(p) + value - (p.riseBack ?? value) };
     case 'band': return { ...p, lowBand: { ...(p.lowBand ?? {}), waist: Math.min(p.lowBowl ? BAND_DIAL.hoopMax : BAND_DIAL.max, Math.max(BAND_DIAL.min, value)) / 100 } };
     case 'legStart': return { ...p, legStart: Math.min(value, p.legEnd) };
+    case 'legSlant': return { ...p, legSlant: Math.min(1, Math.max(0, value)) };
     case 'legEnd': return { ...p, legEnd: Math.max(value, p.legStart) };
     case 'legCut': return p.legCut ? { ...p, legCut: { ...p.legCut, side: value } } : p;
     case 'hem': return { ...p, hemFront: value, hemBack: (p.hemBack ?? value) + value - (p.hemFront ?? value) };

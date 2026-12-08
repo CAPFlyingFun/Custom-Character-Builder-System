@@ -1,0 +1,71 @@
+/**
+ * A TEE'S ARMHOLE where its sleeve does not reach (`topCut.TEE_ARMHOLE`; Joshua, 2026-12-04, his Breezy's crop top at
+ * SLEEVE's least: "You can see around the armpits and actually all the painted shirts when you cut it"; 2026-12-08: "fix
+ * the edges around the arms and make sure straight down and straight out (90°) looks good and doesn't show ragged
+ * edges"). On her rest skin as the room maps her.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { SIDE_REACH, armSide, cutAt, frameReach, teeArmholeAt, topCut, topCutSpec, topFrame } from '../src/sarahlab/topCut';
+import { COVERAGE_TEMPLATES, withDial } from '../src/sarahlab/paintTemplates';
+import { seamDepth } from '../src/sarahlab/bodyRegions';
+import { loadHerBody } from './herBodyMap';
+
+const MM = 0.001;
+const t = (id: string) => COVERAGE_TEMPLATES.find((x) => x.id === id)!.params;
+
+describe("a tee's armhole at her trunk's reach", () => {
+  it('MEASURED: at SLEEVE\'s least her trunk is covered and her arm not, and no edge lies along the row that joins the two', async () => {
+    const her = await loadHerBody(), m = her.map, J = m.joints!, U = her.unitsPerMetre, P = m.rest!, isArm = (v: number) => Number.isFinite(m.arm[v]);
+    const f = topFrame({ rest: P, index: her.index, unitsPerMetre: U, facing: m.facing, joints: { neck: J.neck, hipL: J.hipL, hipR: J.hipR, shoulderL: J.shoulderL, elbowL: J.elbowL, wristL: J.wristL, shoulderR: J.shoulderR, elbowR: J.elbowR, wristR: J.wristR }, sideSeam: seamDepth(m), armSkin: isArm });
+    const crop = t('crop'), least = withDial(crop, 'sleeve', -0.05);
+    const cut = topCut(topCutSpec(least, f, least.hemFront), f);
+    expect(cut.armReach).toBeTruthy();
+    // (her two sides' reach, which the picture keeps as one: how far apart where both are laid)
+    const [L, R] = frameReach(f)!;
+    let apart = 0;
+    for (let k = 0; k < L.length; k++) if (Number.isFinite(L[k]) && Number.isFinite(R[k])) apart = Math.max(apart, Math.abs(L[k] - R[k]));
+    console.log(`her two sides' reach at most ${(apart / U / MM).toFixed(1)} mm apart`);
+    const inTop = (y: number) => y < f.neckY - SIDE_REACH.top * U && y > Math.max(cut.spec.hemY, f.neckY - SIDE_REACH.bottom * U) + 0.005 * U;
+    // NO EDGE ALONG HER TRIANGLES, on her full skin and her light one: every place of the row joining her arm's skin to
+    // her trunk's with any of her trunk's share is inside the armhole
+    const buf = readFileSync('public/models/sarah-v2-body-light.bin'), light = new Uint32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    for (const Lst of [her.index, light]) {
+      let near = Infinity;
+      for (let k = 0; k + 2 < Lst.length; k += 3) {
+        const v = [Lst[k], Lst[k + 1], Lst[k + 2]], a = v.map((i) => (isArm(i) ? 1 : 0)), s = a[0] + a[1] + a[2];
+        if (s === 0 || s === 3) continue;
+        for (let p = 0; p <= 12; p++) for (let q = 0; p + q <= 12; q++) {
+          const w = [p / 12, q / 12, 1 - p / 12 - q / 12], at = (c: number) => w[0] * P[v[0] * 3 + c] + w[1] * P[v[1] * 3 + c] + w[2] * P[v[2] * 3 + c];
+          if (armSide(w[0] * a[0] + w[1] * a[1] + w[2] * a[2]) > 0.999 || !inTop(at(1))) continue;
+          near = Math.min(near, teeArmholeAt(cut, at(0), at(1), at(2))!);
+        }
+      }
+      console.log(`${Lst === her.index ? 'full' : 'light'}: the row ${(near / U / MM).toFixed(1)} mm and more inside`);
+      expect(near / U / MM, Lst === her.index ? 'full' : 'light').toBeGreaterThan(1);
+    }
+    // her arm, by her bones, 3 cm and more under her armpit, is bare; her trunk under her neck opening covered
+    let arm = 0, armCovered = 0, trunk = 0, trunkBare = 0;
+    // (her arm's skin is never cut by a hem: under her armpit, whatever the crop's hem, down to where her reach is laid)
+    for (let v = 0; v < P.length / 3; v++) {
+      const y = P[v * 3 + 1], d = cutAt(cut, P[v * 3], y, P[v * 3 + 2], isArm(v) ? 1 : 0);
+      if (isArm(v)) { if (f.neckY - y < 0.215 * U || f.neckY - y > SIDE_REACH.bottom * U) continue; arm++; if (d > 0) armCovered++; }
+      else if (inTop(y) && f.neckY - y > 0.12 * U) { trunk++; if (d <= 0) trunkBare++; }
+    }
+    expect(arm).toBeGreaterThan(100); expect(armCovered).toBe(0);
+    expect(trunk).toBeGreaterThan(3000); expect(trunkBare).toBe(0);
+  }, 120_000);
+
+  it('a sleeve that reaches past her armpit ends where it always did', async () => {
+    const her = await loadHerBody(), m = her.map, J = m.joints!, U = her.unitsPerMetre, P = m.rest!, isArm = (v: number) => Number.isFinite(m.arm[v]);
+    const f = topFrame({ rest: P, index: her.index, unitsPerMetre: U, facing: m.facing, joints: { neck: J.neck, hipL: J.hipL, hipR: J.hipR, shoulderL: J.shoulderL, elbowL: J.elbowL, wristL: J.wristL, shoulderR: J.shoulderR, elbowR: J.elbowR, wristR: J.wristR }, sideSeam: seamDepth(m), armSkin: isArm });
+    const tee = t('teeShort'), cut = topCut(topCutSpec(tee, f, tee.hemFront), f), none = { ...cut, armReach: null };
+    let changed = 0, n = 0;
+    for (let v = 0; v < P.length / 3; v++) {
+      if (!isArm(v)) continue;
+      const a = cutAt(cut, P[v * 3], P[v * 3 + 1], P[v * 3 + 2], 1), b = cutAt(none, P[v * 3], P[v * 3 + 1], P[v * 3 + 2], 1);
+      if (Math.abs(b) < 0.01 * U) { n++; if (Math.abs(a - b) > 1e-6) changed++; }
+    }
+    expect(n).toBeGreaterThan(100); expect(changed).toBe(0);
+  }, 120_000);
+});

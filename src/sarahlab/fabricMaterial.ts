@@ -83,7 +83,7 @@ export interface FabricLayer {
    * `setFabricLow` lays her own measures for it on the material. A material is given this code the first time one of
    * its layers is a drawn bottom (it is compiled again once); until then its program is exactly as it was.
    */
-  readonly low?: { readonly waist: readonly [number, number, number, number] | null; readonly end: number | null; readonly start: number | null; readonly open?: readonly [number, number, number] | null; readonly gusset?: number; readonly band: readonly [number, number, number]; readonly shade: number; readonly hinge?: number | null; readonly edging?: { readonly colour: readonly [number, number, number]; readonly knit: number } | null } | null;
+  readonly low?: { readonly waist: readonly [number, number, number, number] | null; readonly end: number | null; readonly start: number | null; readonly open?: readonly [number, number, number] | null; readonly gusset?: number; readonly topOpen?: readonly [number, number, number] | null; readonly band: readonly [number, number, number]; readonly shade: number; readonly hinge?: number | null; readonly edging?: { readonly colour: readonly [number, number, number]; readonly knit: number } | null } | null;
 }
 
 type V4 = readonly [number, number, number, number];
@@ -463,7 +463,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
             fcw = fabricEdge(clamp(0.5 + fws / (2.0 * fabricLowAxis.w), 0.0, 1.0));
           }
           // (a leg opening shaped round the thigh is cut where it lies on the skin, but squatting: \`bottomCut.legSides\`, \`setFabricLowOnSkin\`)
-          float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - (fabricLowOpen${i} == vec4(0.0) ? vFabricLow.w : mix(vFabricLow.w, fabricLowRestAlong(fabricLowPlace), fabricLowOnSkin)), fls = vFabricLow.w - fabricLowLeg${i}.y;
+          float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - (fabricLowOpen${i} == vec4(0.0) ? vFabricLow.w : mix(vFabricLow.w, fabricLowRestAlong(fabricLowPlace), fabricLowOnSkin)), fls = vFabricLow.w - fabricLowLeg${i}.y - (fabricLowLeg${i}.w > 0.5 ? fabricLowOpenAt(fabricLowOpen${i}) : 0.0);
           float flg = fabricEdge(clamp(0.5 + fle / (2.0 * fabricLowAxis.w), 0.0, 1.0)) * fabricEdge(clamp(0.5 + fls / (2.0 * fabricLowAxis.w), 0.0, 1.0));
           // (a CUT beside it -- the catsuit, \`topCut.isCatsuit\`: its cut is all of it but its legs' ends, which are these)
           fe${i} = fe${i} >= 0.0 ? min(fe${i}, mix(1.0, flg, fabricLegShare)) : fcw * mix(fabricLowLeg${i}.z, flg, fabricLegShare) * fabricNotArm;${lowWaistBand(i)}${lowBand('fle', `fabricLowBand${i}.y`, 'fabricLegShare', i)}${lowBand('fls', `fabricLowBand${i}.z`, 'fabricLegShare', i)}
@@ -572,6 +572,16 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
             float lim = fabricCutSide.y + ((vFabricPos.x >= fabricCutLimb.x ? fr.a : fr.g) * 255.0 - 127.5) / 127.5 * fabricCutDepth.w - abs(vFabricPos.x - fabricCutLimb.x);
             return vec3(clamp(-vFabricAlong, -fabricCutDepth.w, fabricCutDepth.w), min(hd, lim), step(lim, hd));
           }
+          // (A TEE'S ARMHOLE -- topCut.ts TEE_ARMHOLE, teeArmholeAt: her arm's skin is covered as far out as her trunk reaches
+          // as well as to its sleeve's end, rounded where they cross, fabricCutSide.z, read at her rest place in her side's
+          // view hung at fabricCutSide.x, about fabricCutSide.y, fabricCutStart.x either way -- the picture's alpha; its
+          // sleeve's band only where the sleeve's end is the edge. fabricCutStart.z says it is laid)
+          if (fabricCutStart.z > 0.5) {
+            float hr = texture2D(fabricCutMap, (vec2(fabricCutLimb.x + vFabricPos.z * fabricCutLimb.w - fabricCutSide.x, vFabricPos.y) - fabricCutRect.xy) * fabricCutRect.zw).a;
+            float hl = fabricCutSide.y + (hr * 255.0 - 127.5) / 127.5 * fabricCutStart.x - abs(vFabricPos.x - fabricCutLimb.x);
+            float hk = max(fabricCutSide.z - abs(hl - sd), 0.0) / fabricCutSide.z, hs = max(hl, sd) + hk * hk * fabricCutSide.z * 0.25;
+            return vec3(neck, mix(hd, hs, a), a * smoothstep(-fabricCutSide.z, fabricCutSide.z, sd - hl));
+          }
           return vec3(neck, mix(hd, sd, a), a);
         }`
           // (a sheet across her front: her front's drawing alone)
@@ -678,8 +688,11 @@ export function setFabricLayer(mesh: THREE.Mesh, material: THREE.Material, index
         // no hoop has not swung)
         const swung = uniforms[`fabricLowSwing${index}`].value as THREE.Vector4, hinge = w.waist ? w.hinge ?? null : null;
         if (hinge === null) { swung.set(0, 1, 0, 0); uniforms[`fabricLowInnerOn${index}`].value = 0; (uniforms[`fabricLowMoonW${index}`].value as THREE.Vector4).set(0, 0, 0, 0); } else swung.x = hinge;
-        (uniforms[`fabricLowLeg${index}`].value as THREE.Vector4).set(w.end ?? LOW_CUT.far, w.start ?? -LOW_CUT.far, w.waist ? 1 : 0, 0);
-        { const o = w.end !== null ? w.open ?? null : null; (uniforms[`fabricLowOpen${index}`].value as THREE.Vector4).set(o ? o[0] : 0, o ? o[1] : 0, o ? o[2] : 0, o ? w.gusset ?? 0 : 0); }
+        // (legwear's top slanted round the thigh rides in its opening's numbers -- legwear has feet, and no leg's end to
+        // shape -- the leg's fourth number saying so: `bottomCut.LowSpec.topOpen`)
+        const topOpen = w.end === null && w.start !== null ? w.topOpen ?? null : null;
+        (uniforms[`fabricLowLeg${index}`].value as THREE.Vector4).set(w.end ?? LOW_CUT.far, w.start ?? -LOW_CUT.far, w.waist ? 1 : 0, topOpen ? 1 : 0);
+        { const o = w.end !== null ? w.open ?? null : topOpen; (uniforms[`fabricLowOpen${index}`].value as THREE.Vector4).set(o ? o[0] : 0, o ? o[1] : 0, o ? o[2] : 0, o && w.end !== null ? w.gusset ?? 0 : 0); }
         (uniforms[`fabricLowBand${index}`].value as THREE.Vector4).set(w.band[0], w.band[1], w.band[2], w.shade);
         const e = w.edging ?? null;
         (uniforms[`fabricCutEdge${index}`].value as THREE.Vector4).set(e ? e.colour[0] : 0, e ? e.colour[1] : 0, e ? e.colour[2] : 0, e ? Math.max(0, e.knit) : -1);
