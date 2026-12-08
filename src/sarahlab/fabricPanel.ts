@@ -42,7 +42,7 @@ import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricCutWorn, fabricFieldWorn, fabricL
 import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, gussetUniform, legBlend, legPlanes, legSides, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec } from './bottomCut';
 import { makePulledSlip, pulledSlipDriver, type PulledDriver } from './pulledSlip';
 import { MOTION_SHAPES } from './levelLine';
-import { ARMSCYE, CHEST_CUTOUT, TEE_ARMHOLE, NECK_RANGE, TOP_CUT, type CutoutParams, type CutoutShape, TOP_OUTLINES, cutPicture, hasNoHem, isCatsuit, isCutTop, isOnePiece, sleevePlane, takesTurtleneck, topFrame, type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind } from './topCut';
+import { ARMSCYE, CHEST_CUTOUT, NECK_RANGE, TOP_CUT, type CutoutParams, type CutoutShape, TOP_OUTLINES, cutPicture, hasNoHem, isCatsuit, isCutTop, isOnePiece, sleevePlane, takesTurtleneck, topFrame, type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind } from './topCut';
 import type { TopDetailSpec } from './topDetails';
 import { layCarried, poseTurns, settleCarry } from './designPose';
 import { besideShapes, makeFrameSlip, makeSkinSlip, slipDriver, type SlipDriver } from './skinSlip';
@@ -1078,17 +1078,16 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; texture.generateMipmaps = false; texture.needsUpdate = true;
       cutTextures.set(key, texture);
     }
-    const arm = (a: TopFrame['arms'][number]) => sleevePlane(a, cut.spec.sleeve, U), S = cut.side ? cut.spec.outline?.side : null, B = cut.spec.bandeau, H = cut.armReach ? cut.spec.armhole : null;
+    const arm = (a: TopFrame['arms'][number]) => sleevePlane(a, cut.spec.sleeve, U), S = cut.side ? cut.spec.outline?.side : null, B = cut.spec.bandeau, H = cut.spec.armhole;
     // (a bandeau, a tube: the level of its top edge in place of a sleeve's end, carried each frame by her chest's bone, and
     // its edges at her arms -- `topCut.BANDEAU`, `layCutArms`)
     const level = B ? bandeauLevel(B.front) : null;
     return {
       texture, rect: [f.x0, f.y0, 1 / (f.cols * f.cell), 1 / (f.rows * f.cell)], depth: [f.zLo, f.zHi - f.zLo, cut.spec.sideBlend ?? TOP_CUT.sideBlend * U, TOP_CUT.range * U],
       armL: level ?? arm(f.arms[0]), armR: level ?? arm(f.arms[1]), limb: [f.mid, cut.spec.sleeve, Number.isFinite(cut.spec.hemY) ? cut.spec.hemY : -1e9, f.facing], seam: [CUT_SEAM.dark, CUT_SEAM.halfWidth * U],
-      // (a tee's armhole -- `topCut.TEE_ARMHOLE` -- in the side's numbers and its start's: the plane over her shoulder its
-      // third, which says it is laid)
-      side: S ? [S.z0, S.gate, ARMSCYE.feather * U, ARMSCYE.join * U] : B ? [B.z0, B.base, 0, -1] : H ? [H.z0, H.base, TEE_ARMHOLE.join * U, 0] : null,
-      start: S && Number.isFinite(S.startY) ? [S.startX, S.startY, S.slope] : H ? [H.scale, H.topY, H.cap] : null,
+      // (a sleeveless tee's armhole -- `topCut.TEE_ARMHOLE` -- in the side's numbers, w 0, and its start's)
+      side: S ? [S.z0, S.gate, ARMSCYE.feather * U, ARMSCYE.join * U] : B ? [B.z0, B.base, 0, -1] : H ? [H.cz, H.cv, H.wu, 0] : null,
+      start: S && Number.isFinite(S.startY) ? [S.startX, S.startY, S.slope] : H ? [H.hv, H.gateTop, H.gateBottom] : null,
       ownHem: worn.ownHem, skinHem: worn.skinHem,
     };
   }

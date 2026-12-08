@@ -239,8 +239,8 @@ describe('a top\'s details in the shader', () => {
     // (2026-11-23: a bandeau's top edge, a line round her worked out at each pixel, `fabricCutRound`)
     // (2026-11-24: a hem's band in the top's own shade whatever its EDGING, `topCut.SHIRT_HEM_BAND`, and a painted shirt's hem on her skin, `FabricCut.skinHem`: c864c777… before)
     // (2026-11-24, later: the bandeau a tube, its line round her taken out, its top edge measured where her bones carry a point, `fabricCutSide.w` under 0: b85b55ce… before)
-    // (2026-12-08: a tee's armhole at her trunk's reach, `topCut.TEE_ARMHOLE`, `fabricCutStart.z`: 74635bb4… before)
-    expect(compiled(true, 3, null).hash).toBe('d11573471a7507b1972f189d75330943e2204d7ef2b65caeabde9acbbf4c8244');
+    // (2026-12-08: a sleeveless tee's rounded armhole, `topCut.TEE_ARMHOLE`, and legwear's slanted top, `fabricLowLeg.w`: 74635bb4… before)
+    expect(compiled(true, 3, null).hash).toBe('fbb9e08e4e3b5a3e442c19defda728414cc165badc181ca82c45c672519a1116');
     // A HEM'S BAND IS THE TOP'S OWN FABRIC A SHADE DARKER: the EDGING colours its sleeves' share of the line, the rest is shaded
     expect(compiled(true, 3, null).fragmentShader).toContain('fbe = fabricCutBand0.z > 0.0 ? fabricCutValue.z : 1.0;');
     // (a sheet's program as it was: its stub has had her morphs' include since 2026-11-24, which a bandeau reads after: 3fac908e… on the stub before)

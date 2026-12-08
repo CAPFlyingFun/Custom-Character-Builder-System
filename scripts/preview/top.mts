@@ -51,7 +51,7 @@ export function topViewsNoArms(body: Awaited<ReturnType<typeof loadBody>>, cut: 
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const body = await loadBody(), frame = topFrame({ rest: body.rest, index: body.index, unitsPerMetre: 1, joints: body.frameJoints });
+  const body = await loadBody(), frame = topFrame({ rest: body.rest, index: body.index, unitsPerMetre: 1, joints: body.frameJoints, armSkin: (v) => body.armShare[v] > 0.5 });
   const id = option('template', '');
   if (id) {
     const t = COVERAGE_TEMPLATES.find((x) => x.id === id);

@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import type { ShapeFields } from '../view/bodyShapeView';
 import { DETAIL_LOOK, DETAIL_PACK, topDetailGlsl } from './topDetails';
 import { BAND_STEPS, CREASE_STEPS, LOW_CUT, MOON_STEPS, lowGlsl, type BandInner, type FrontMoon } from './bottomCut';
+import { TEE_ARMHOLE } from './topCut';
 
 export interface FabricLayer {
   /** The swatch, tiled (MirroredRepeatWrapping). Null switches the layer off. */
@@ -572,20 +573,19 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
             float lim = fabricCutSide.y + ((vFabricPos.x >= fabricCutLimb.x ? fr.a : fr.g) * 255.0 - 127.5) / 127.5 * fabricCutDepth.w - abs(vFabricPos.x - fabricCutLimb.x);
             return vec3(clamp(-vFabricAlong, -fabricCutDepth.w, fabricCutDepth.w), min(hd, lim), step(lim, hd));
           }
-          // (A TEE'S ARMHOLE -- topCut.ts TEE_ARMHOLE, teeArmholeAt, teeTrunk: her arm's skin is covered as far out as her
-          // trunk reaches -- read at her rest place in her side's view hung at fabricCutSide.x, about fabricCutSide.y,
-          // fabricCutStart.x either way, the picture's alpha -- and no further than the plane over her shoulder,
-          // fabricCutStart.z out from her middle, rounded into it; as well as to its sleeve's end, rounded where they
-          // cross, fabricCutSide.z. Over fabricCutStart.y her trunk's skin takes the same edge, and down to her armpit that
-          // edge and the drawings' range more. Its sleeve's band only where the sleeve's end is the edge.
-          // fabricCutStart.z over 0 says it is laid)
-          if (fabricCutStart.z > 0.0) {
-            float hr = texture2D(fabricCutMap, (vec2(fabricCutLimb.x + vFabricPos.z * fabricCutLimb.w - fabricCutSide.x, vFabricPos.y) - fabricCutRect.xy) * fabricCutRect.zw).a;
-            float hq = fabricCutSide.y + (hr * 255.0 - 127.5) / 127.5 * fabricCutStart.x, hc = 3.0 * fabricCutSide.z;
-            float hm = max(hc - abs(hq - fabricCutStart.z), 0.0) / hc, hl = min(hq, fabricCutStart.z) - hm * hm * hc * 0.25 - abs(vFabricPos.x - fabricCutLimb.x);
-            float hk = max(fabricCutSide.z - abs(hl - sd), 0.0) / fabricCutSide.z, hs = max(hl, sd) + hk * hk * fabricCutSide.z * 0.25;
-            float hw = smoothstep(fabricCutStart.y - 4.0 * fabricCutSide.z, fabricCutStart.y, vFabricPos.y), hv = smoothstep(fabricCutStart.y - 24.0 * fabricCutSide.z, fabricCutStart.y - 20.0 * fabricCutSide.z, vFabricPos.y);
-            return vec3(neck, mix(mix(hd, min(hd, hs + fabricCutDepth.w * (1.0 - hw)), hv), hs, a), a * smoothstep(-fabricCutSide.z, fabricCutSide.z, sd - hl));
+          // (A SLEEVELESS TEE'S ARMHOLE -- topCut.ts TEE_ARMHOLE, armholeAt, armholeArm: seen from her side at her rest place, a
+          // rounded oblong about fabricCutSide.x ahead and fabricCutSide.y high, fabricCutSide.z and fabricCutStart.x its
+          // half width and height, past a gate out from her middle from fabricCutStart.y at its top to fabricCutStart.z at its
+          // foot; her trunk's skin and her arm's alike take its edge. Laid where fabricCutSide.w is 0 and fabricCutStart.z
+          // over 0)
+          if (fabricCutSide.w == 0.0 && fabricCutStart.z > 0.0) {
+            float ho = abs(vFabricPos.x - fabricCutLimb.x), hu = vFabricPos.z * fabricCutLimb.w, hy = vFabricPos.y;
+            float he = pow(pow(abs(hu - fabricCutSide.x) / fabricCutSide.z, ${TEE_ARMHOLE.power.toFixed(1)}) + pow(abs(hy - fabricCutSide.y) / fabricCutStart.x, ${TEE_ARMHOLE.power.toFixed(1)}), ${(1 / TEE_ARMHOLE.power).toFixed(6)});
+            float hin = (1.0 - he) * min(fabricCutSide.z, fabricCutStart.x);
+            float hg = mix(fabricCutStart.z, fabricCutStart.y, clamp((hy - (fabricCutSide.y - fabricCutStart.x)) / (2.0 * fabricCutStart.x), 0.0, 1.0)), hgo = ho - hg;
+            float hk = ${TEE_ARMHOLE.round.toFixed(3)} * fabricCutSide.z, hm = max(hk - abs(hin - hgo), 0.0) / hk, hole = min(hin, hgo) - hm * hm * hk * 0.25;
+            float hArm = min(-hole, hg + ${TEE_ARMHOLE.armPast.toFixed(3)} * fabricCutSide.z - ho);
+            return vec3(neck, mix(min(hd, -hole), hArm, a), a);
           }
           return vec3(neck, mix(hd, sd, a), a);
         }`
