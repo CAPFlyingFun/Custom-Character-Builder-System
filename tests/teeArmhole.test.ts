@@ -62,6 +62,19 @@ describe("a tee's armhole at her trunk's reach", () => {
       console.log(`${Lst === her.index ? 'full' : 'light'}: under them, the row ${(near / U / MM).toFixed(1)} mm and more inside her reach`);
       expect(near / U / MM, Lst === her.index ? 'full' : 'light').toBeGreaterThan(1);
     }
+    // and no near-edge on her trunk's skin down the side of her chest (the dotted line, arms out): her trunk's skin from her
+    // shoulders' window to her armpit is the drawings' range and more inside the cut, but where its hem or its neck is near
+    // (the crop let down to her waist, so its hem is out of the way)
+    const longer = topCut(topCutSpec(withDial(least, 'hem', 0.35), f, 0.35), f);
+    let side = Infinity, sides = 0;
+    for (let v = 0; v < P.length / 3; v++) {
+      const y = P[v * 3 + 1];
+      if (isArm(v) || y > A.topY - 0.02 * U || y < A.topY - 0.1 * U || Math.abs(P[v * 3] - f.mid) < 0.08 * U) continue;
+      sides++; side = Math.min(side, cutAt(longer, P[v * 3], y, P[v * 3 + 2], 0));
+    }
+    expect(sides).toBeGreaterThan(500);
+    console.log(`her trunk's side under her shoulders: ${(side / U / MM).toFixed(1)} mm and more inside`);
+    expect(side / U / MM).toBeGreaterThan(25);
     // her arm, by her bones, 3 cm and more under her armpit, is bare; her trunk under her neck opening covered
     let arm = 0, armCovered = 0, trunk = 0, trunkBare = 0;
     // (her arm's skin is never cut by a hem: under her armpit, whatever the crop's hem, down to where her reach is laid)

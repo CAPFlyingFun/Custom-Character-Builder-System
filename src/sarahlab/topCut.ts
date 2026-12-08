@@ -410,7 +410,10 @@ export interface TopCutSpec {
  * skins does not move it. Not down past her armpit (18 to 19 cm under her neck joint): there her reach is the side of
  * her trunk itself, a few millimetres out from her skin, and taken by her trunk's skin it drew a dotted line down her
  * side (PICTURED 2026-12-08, arms out, the window to 26 cm). Under it, her hem alone, as before, and her reach held out
- * past that row (`past`) so its edge is on her arm's skin alone.
+ * past that row (`past`) so its edge is on her arm's skin alone -- AND DOWN TO HER ARMPIT HER TRUNK'S SKIN TAKES THAT
+ * EDGE THE DRAWINGS' RANGE MORE (`teeTrunk`): taking her hem there, a hand and more, against her arm's skin's few
+ * millimetres across one row of her triangles, the cut's slope over a pixel was ranges, and its edge's antialiasing took
+ * the cloth off in a dotted line down the side of her chest (PICTURED 2026-12-08, arms out).
  */
 export const TEE_ARMHOLE = Object.freeze({ join: 0.005, past: 0.004, rounds: 4, base: 0.165, scale: 0.06, out: 0.01, down: 0.14 });
 /**
@@ -1058,12 +1061,16 @@ const teeSide = (cut: TopCut, x: number, y: number, z: number, sleeve: number): 
   const hole = teeArmholeAt(cut, x, y, z);
   return hole === null ? sleeve : smoothMax(hole, sleeve, TEE_ARMHOLE.join * cut.frame.unitsPerMetre);
 };
-/** A tee's trunk's-skin distance (her units): its hem's, and under her neck its arm's own as well (`TEE_ARMHOLE.down`). */
+/**
+ * A tee's trunk's-skin distance (her units): its hem's, and as far down as her armpit its arm's own -- the drawings' range
+ * more (`TOP_CUT.range`), and over her shoulders none more (`TEE_ARMHOLE.down`). The shader's numbers: `join` four
+ * times over for an easing, twenty and twenty-four for how far under `topY` it reaches.
+ */
 const teeTrunk = (cut: TopCut, y: number, hem: number, side: number): number => {
   const A = cut.spec.armhole;
   if (!A || !cut.armReach) return hem;
-  const e = 4 * TEE_ARMHOLE.join * cut.frame.unitsPerMetre, w = smoothstep(A.topY - e, A.topY, y);
-  return hem + (Math.min(hem, side) - hem) * w;
+  const j = TEE_ARMHOLE.join * cut.frame.unitsPerMetre, top = smoothstep(A.topY - 4 * j, A.topY, y), rows = smoothstep(A.topY - 24 * j, A.topY - 20 * j, y);
+  return hem + (Math.min(hem, side + TOP_CUT.range * cut.frame.unitsPerMetre * (1 - top)) - hem) * rows;
 };
 /**
  * Her side's drawing at a place (her units; + covered): the armscye's say, come in over `ARMSCYE.feather` past `gate`;
