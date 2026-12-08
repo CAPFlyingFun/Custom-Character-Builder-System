@@ -951,7 +951,25 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `tests/bottomCut.test.ts`, `tests/topCut.test.ts`; then the room: the henley and a tee at 0, 100, 150 and 200% from her
   front, three-quarter, side and back, and seated.
 
-## Breezy: a stocking's slanted top, a tee's armhole and side straps (in progress, on `claude-work`)
+## Breezy: a stocking's slanted top, a tee's armhole and side straps (HANDED TO GDM's AGENT, unfinished, on `claude-work`)
+
+- **HANDED OVER** (Joshua, 2026-12-08, 15:40: "hold off on doing clothing, let me have the GDM agent do it instead for the
+  game like the other outfits, and I will keep your work only on CCBS features… It can read your branch and take over").
+  The lead does no more clothing here. WHERE IT WAS LEFT (all on `claude-work`, none of it on `main`, none shown to him
+  in the room but the first straps picture):
+  - THE ARMHOLE, REWORKED THE SAME EVENING and NOT YET SEEN IN THE ROOM: its foot a level about her chest as she moves
+    (`TEE_ARMHOLE`, `armholeLimb`, `fabricCutReach`), her side and her arm told apart under it by her trunk's reach. The
+    CPU's tests pass (`tests/teeArmhole.test.ts`); the shader has it formula for formula, compiled by the tests, never drawn.
+    His phone's bake of the build before (296651c) showed the cutout eating her side to a flap at the hem and a faint line
+    round her upper arm; the lead's room pictures of the next try (her foot on her rest skin, dd1e25b) showed teeth under
+    her raised arm and a patch of her back's fold on her arm.
+  - THE STRAPS: drawn in the room at 55 degrees round her (pictured for him). He: "they don't cross the belly… it stays on
+    the side" -- read as: his reference's straps stay on her sides down to her bikini at her hips, and these went in under
+    her bump. Begun: an angle at the hem and another at the foot (`TopStraps.phiLow`, `StrapParams.roundLow`,
+    `SIDE_STRAPS.roundLow`), on the CPU alone -- THE SHADER STILL DRAWS ONE ANGLE (`fabricCutStrap.x`), the same as the CPU
+    while the two are equal (the default, 55). SKETCHED on her body file and not yet put in: 50 degrees at the hem, 75 at
+    the foot, down to 4.5 cm over her hip joints -- on her sides to the bikini at her hips, as his reference has them.
+    To finish: the second angle in the shader and a slider for it, then the defaults.
 
 - **HIS BREEZY** (`docs/reference/gdm-outfits/03-breezy-*`: his character, his notes, his picture of her in the room; the
   reference `03-latched-bikini-harness-and-thigh-boots.png`). Joshua, 2026-12-08, of what is left: "need to do the side

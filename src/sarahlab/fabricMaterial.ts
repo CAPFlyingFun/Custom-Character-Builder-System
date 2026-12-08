@@ -167,8 +167,8 @@ export interface FabricCut {
   /** A crop top's SIDE STRAPS (`topCut.SIDE_STRAPS`, `TopStraps`): [phi, half width, foot, top] and the line they are laid round. Absent or null: none. */
   readonly straps?: readonly [number, number, number, number] | null;
   readonly strapAxis?: readonly [number, number, number, number] | null;
-  /** A sleeveless tee's armhole: how far out from her middle her arm's skin outside its oblong is covered, and how far inside its rim her arm's skin past that is kept bare (`topCut.armholeArm`). */
-  readonly armBelow?: readonly [number, number, number];
+  /** A sleeveless tee's armhole (`topCut.armholeLimb`): where her side's reach is read (her shoulder joints' depth, the reach its picture's middle byte stands for), its foot's level, her units a metre. */
+  readonly reach?: readonly [number, number, number, number];
   /**
    * ITS HEM IS THE TOP'S OWN EDGE (a sports bra's, a boxy crop tee's: above a shirt's LENGTH, with no drape's band over
    * it): the hem is then a level line on her AS SHE IS SHAPED -- at the height the pixel stands about her frame, its
@@ -239,8 +239,8 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
     fabricCutSide: { value: new THREE.Vector4(0, 0, 1, 0) }, fabricCutStart: { value: new THREE.Vector3(0, 1e9, 0) },
     // (a crop top's side straps: off while their half width, y, is 0 -- `topCut.SIDE_STRAPS`)
     fabricCutStrap: { value: new THREE.Vector4(0, 0, 0, 0) }, fabricCutStrapAxis: { value: new THREE.Vector4(0, 0, 1, 0) },
-    // (a sleeveless tee's armhole: how far out from her middle her arm's skin outside its oblong is covered -- `topCut.TEE_ARMHOLE`)
-    fabricCutArmBelow: { value: new THREE.Vector3(0, 0, 0) },
+    // (a sleeveless tee's armhole: where her side's reach is read, its foot's level, her units a metre -- `topCut.TEE_ARMHOLE`)
+    fabricCutReach: { value: new THREE.Vector4(0, 0, 0, 1) },
     // (1: the hem is the top's own edge, level on her as she is shaped -- `FabricCut.ownHem`; 2: on her skin, `skinHem`)
     fabricCutHem: { value: 0 },
   });
@@ -302,7 +302,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
         // her shapes and morphs have it -- her raised arms' shapes among them (fabricMorphed) -- taken back about her
         // chest's bone (fabricCutChest); her breath and her soft body do not move it. So her armpits' skin is in the tube
         // while it is under its level, and leaves it as her arms lift it over. topCut.ts BANDEAU)
-        'uniform vec4 fabricCutArmL;', 'uniform vec4 fabricCutArmR;', 'uniform vec4 fabricCutLimb;', 'uniform vec4 fabricCutSide;', 'uniform mat4 fabricCutChest;', 'varying float vFabricAlong;',
+        'uniform vec4 fabricCutArmL;', 'uniform vec4 fabricCutArmR;', 'uniform vec4 fabricCutLimb;', 'uniform vec4 fabricCutSide;', 'uniform vec3 fabricCutStart;', 'uniform mat4 fabricCutChest;', 'varying float vFabricAlong;',
         ...idx.flatMap((i) => [`uniform float fabricOn${i};`, `uniform float fabricNippleKeep${i};`, `uniform float fabricNavelKeep${i};`])]
         // (a sheet in a top's fabric that reads the top's cut -- her cleavage bridge -- has a slip of its own, laid from
         // her skin's at its ends: its rim is looked up as her skin's is, at its rest place and its slip)
@@ -340,7 +340,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
     // her before this one, follows with its own moves -- softBody.ts patchJiggle)
     if (masked) shader.vertexShader = shader.vertexShader.replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvec3 fabricMorphed = transformed;');
     // (after her bones: `transformed` is her posed place, in her mesh's own space)
-    if (masked) shader.vertexShader = shader.vertexShader.replace('#include <skinning_vertex>', `${entry.low ? 'vFabricLow.xyz = transformed;\n' : ''}#include <skinning_vertex>\nvFabricAlong = dot(fabricRest.x >= fabricCutLimb.x ? fabricCutArmL : fabricCutArmR, vec4(transformed, 1.0));\n#ifdef USE_SKINNING\nif (fabricCutSide.w < 0.0) { vec4 fbr = bindMatrix * vec4(fabricMorphed, 1.0); vec3 fbC = (fabricCutChest * (bindMatrixInverse * (boneMatX * fbr * skinWeight.x + boneMatY * fbr * skinWeight.y + boneMatZ * fbr * skinWeight.z + boneMatW * fbr * skinWeight.w))).xyz; vFabricAlong = dot(fabricCutArmL, vec4(fbC, 1.0)); }\n#endif${entry.low ? `
+    if (masked) shader.vertexShader = shader.vertexShader.replace('#include <skinning_vertex>', `${entry.low ? 'vFabricLow.xyz = transformed;\n' : ''}#include <skinning_vertex>\nvFabricAlong = dot(fabricRest.x >= fabricCutLimb.x ? fabricCutArmL : fabricCutArmR, vec4(transformed, 1.0));\n#ifdef USE_SKINNING\nif (fabricCutSide.w < 0.0 || (fabricCutSide.w == 0.0 && fabricCutStart.z > 0.0)) { vec4 fbr = bindMatrix * vec4(fabricMorphed, 1.0); vec3 fbC = (fabricCutChest * (bindMatrixInverse * (boneMatX * fbr * skinWeight.x + boneMatY * fbr * skinWeight.y + boneMatZ * fbr * skinWeight.z + boneMatW * fbr * skinWeight.w))).xyz; vFabricAlong = dot(fabricCutArmL, vec4(fbC, 1.0)); }\n#endif${entry.low ? `
 {
   bool fabricLegLeft = fabricRest.x >= fabricLowAxis.x;
   vec4 fabricPosed = vec4(transformed, 1.0);
@@ -540,7 +540,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
       // where the paint's ramp crosses one half, antialiased over about a pixel
       ...(cut ? ['float fabricEdge(float m) { float w = max(fwidth(m) * 0.75, 0.002); return smoothstep(0.5 - w, 0.5 + w, m); }',
         'uniform sampler2D fabricCutMap;', 'uniform vec4 fabricCutRect;', 'uniform vec4 fabricCutDepth;', 'uniform vec4 fabricCutLimb;', 'uniform vec2 fabricCutSeam;',
-        'uniform vec4 fabricCutSide;', 'uniform vec3 fabricCutStart;', 'uniform float fabricCutHem;', 'uniform vec4 fabricCutStrap;', 'uniform vec4 fabricCutStrapAxis;', 'uniform vec3 fabricCutArmBelow;',
+        'uniform vec4 fabricCutSide;', 'uniform vec3 fabricCutStart;', 'uniform float fabricCutHem;', 'uniform vec4 fabricCutStrap;', 'uniform vec4 fabricCutStrapAxis;', 'uniform vec4 fabricCutReach;',
         ...idx.flatMap((i) => [`uniform float fabricCutOn${i};`, `uniform vec4 fabricCutBand${i};`, `uniform vec4 fabricCutEdge${i};`]),
         // a top's cut at this pixel's own place (topCut.ts `cutAt`): x, how far inside its neck opening's rim -- looked
         // up where the pixel stands about her frame (its rest place and its movement off her frame, `fabricSlip`), in her
@@ -592,7 +592,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
             float lim = fabricCutSide.y + ((vFabricPos.x >= fabricCutLimb.x ? fr.a : fr.g) * 255.0 - 127.5) / 127.5 * fabricCutDepth.w - abs(vFabricPos.x - fabricCutLimb.x);
             return vec3(clamp(-vFabricAlong, -fabricCutDepth.w, fabricCutDepth.w), min(hd, lim), step(lim, hd));
           }
-          // (A SLEEVELESS TEE'S ARMHOLE -- topCut.ts TEE_ARMHOLE, armholeAt, armholeArm: seen from her side at her rest place, a
+          // (A SLEEVELESS TEE'S ARMHOLE -- topCut.ts TEE_ARMHOLE, armholeAt, armholeLimb: seen from her side at her rest place, a
           // rounded U about fabricCutSide.x ahead and fabricCutSide.y high (open above), fabricCutSide.z and fabricCutStart.x
           // its half width and height, past a gate out from her middle from fabricCutStart.y at its top to fabricCutStart.z at its
           // foot; her trunk's skin and her arm's alike take its edge, told as a hem's (no sleeve's band in patches over her
@@ -601,13 +601,21 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
             float ho = abs(vFabricPos.x - fabricCutLimb.x), hu = vFabricPos.z * fabricCutLimb.w, hy = vFabricPos.y;
             float he = pow(pow(abs(hu - fabricCutSide.x) / fabricCutSide.z, ${TEE_ARMHOLE.power.toFixed(1)}) + pow(max(0.0, fabricCutSide.y - hy) / fabricCutStart.x, ${TEE_ARMHOLE.power.toFixed(1)}), ${(1 / TEE_ARMHOLE.power).toFixed(6)});
             float hin = (1.0 - he) * min(fabricCutSide.z, fabricCutStart.x);
-            float hg = mix(fabricCutStart.z, fabricCutStart.y, clamp((hy - (fabricCutSide.y - fabricCutStart.x)) / (2.0 * fabricCutStart.x), 0.0, 1.0)), hgo = ho - hg;
+            float hg = mix(fabricCutStart.z, fabricCutStart.y, clamp((hy - fabricCutReach.z) / (fabricCutSide.y + fabricCutStart.x - fabricCutReach.z), 0.0, 1.0)), hgo = ho - hg;
             float hk = ${TEE_ARMHOLE.round.toFixed(3)} * fabricCutSide.z, hm = max(hk - abs(hin - hgo), 0.0) / hk, hole = min(hin, hgo) - hm * hm * hk * 0.25;
-            // (her arm's skin: her trunk's say -- not the hole -- inside the oblong, and outside it out to fabricCutArmBelow.x and down to
-            // its z, the row's foot; past that, inside the oblong by its y -- armholeArm. Told as the oblong less the hole it was nothing either side
-            // of the oblong's rim beyond the gate, and the edge's antialiasing drew a faint line round her upper arm there)
-            float hArm = min(-hole, max(hin - fabricCutArmBelow.y, min(fabricCutArmBelow.x - ho, hy - fabricCutArmBelow.z)));
-            return vec3(neck, mix(max(min(hd, -hole), fabricCutStrapAt()), hArm, a), 0.0);
+            // (over its level: her trunk's skin its hem and the hole, her arm's the oblong less the hole, kept apart inside its rim
+            // past the gate -- told as the oblong less the hole alone it was nothing on both sides of that rim, and the edge's
+            // antialiasing drew a faint line round her upper arm. Under its level -- where her bones carry the pixel, about her
+            // chest, vFabricAlong, as a bandeau's top edge -- both by her trunk's reach (fabricCutReach.x her shoulder joints'
+            // depth, y the reach the picture's alpha's middle byte stands for), not by her bones: TEE_ARMHOLE, armholeLimb)
+            float ht = clamp(hgo / hk, 0.0, 1.0), U = fabricCutReach.w;
+            float trunkUp = min(hd, -hole), armUp = min(-hole, hin - ${TEE_ARMHOLE.apart.toFixed(4)} * U * ht * ht * (3.0 - 2.0 * ht));
+            vec4 fr = texture2D(fabricCutMap, (vec2(fabricCutLimb.x + vFabricPos.z * fabricCutLimb.w - fabricCutReach.x, hy) - fabricCutRect.xy) * fabricCutRect.zw);
+            float reach = fabricCutReach.y + (fr.a * 255.0 - 127.5) / 127.5 * fabricCutDepth.w, under = -vFabricAlong;
+            float hinL = min(hin, -under), hc = ${TEE_ARMHOLE.corner.toFixed(4)} * U, la = min(hinL, -hgo), lb = min(-hinL, reach - ho), ln = max(hc - abs(la - lb), 0.0) / hc, low = max(la, lb) + ln * ln * hc * 0.25;
+            float trunkLow = min(hd, max(low, under - ${TEE_ARMHOLE.far.toFixed(4)} * U)), armLow = min(hd, low);
+            float hw = smoothstep(fabricCutReach.z + ${(TEE_ARMHOLE.above - TEE_ARMHOLE.blend).toFixed(4)} * U, fabricCutReach.z + ${(TEE_ARMHOLE.above + TEE_ARMHOLE.blend).toFixed(4)} * U, hy);
+            return vec3(neck, mix(max(mix(trunkLow, trunkUp, hw), fabricCutStrapAt()), mix(armLow, armUp, hw), a), 0.0);
           }
           return vec3(neck, mix(max(hd, fabricCutStrapAt()), sd, a), a);
         }`
@@ -946,7 +954,7 @@ export function setFabricCut(material: THREE.Material, cut: FabricCut | null): v
   (u.fabricCutStart.value as THREE.Vector3).fromArray(cut.start ?? [0, 1e9, 0]);
   (u.fabricCutStrap.value as THREE.Vector4).fromArray(cut.straps ?? [0, 0, 0, 0]);
   (u.fabricCutStrapAxis.value as THREE.Vector4).fromArray(cut.strapAxis ?? [0, 0, 1, 0]);
-  (u.fabricCutArmBelow.value as THREE.Vector3).fromArray(cut.armBelow ?? [0, 0, 0]);
+  (u.fabricCutReach.value as THREE.Vector4).fromArray(cut.reach ?? [0, 0, 0, 1]);
   u.fabricCutHem.value = cut.skinHem ? 2 : cut.ownHem ? 1 : 0;
 }
 /**

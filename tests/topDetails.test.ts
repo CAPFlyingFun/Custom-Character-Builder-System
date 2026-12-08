@@ -240,13 +240,13 @@ describe('a top\'s details in the shader', () => {
     // (2026-11-24: a hem's band in the top's own shade whatever its EDGING, `topCut.SHIRT_HEM_BAND`, and a painted shirt's hem on her skin, `FabricCut.skinHem`: c864c777… before)
     // (2026-11-24, later: the bandeau a tube, its line round her taken out, its top edge measured where her bones carry a point, `fabricCutSide.w` under 0: b85b55ce… before)
     // (2026-12-08: a sleeveless tee's rounded armhole, `topCut.TEE_ARMHOLE`, and legwear's slanted top, `fabricLowLeg.w`: 74635bb4… before)
-    // (2026-12-08, later: a crop top's side straps, `topCut.SIDE_STRAPS`, and the armhole's foot at her armpit, her arm's skin by it: 74619b60… before)
-    expect(compiled(true, 3, null).hash).toBe('813080907ad3c005a4bdd3db7d8ecdefe7addf054669695e9816a78017a7dde7');
+    // (2026-12-08, later: a crop top's side straps, `topCut.SIDE_STRAPS`, and the armhole's foot at her armpit, her arm's skin by it: 74619b60… before; the armhole's foot a level about her chest and her side's reach under it, the same evening: 81308090… before)
+    expect(compiled(true, 3, null).hash).toBe('7519819f0220c9ebcc910b132e87f51ca978e8b716375b7961a05f1cbe448d13');
     // A HEM'S BAND IS THE TOP'S OWN FABRIC A SHADE DARKER: the EDGING colours its sleeves' share of the line, the rest is shaded
     expect(compiled(true, 3, null).fragmentShader).toContain('fbe = fabricCutBand0.z > 0.0 ? fabricCutValue.z : 1.0;');
     // (a sheet's program as it was: its stub has had her morphs' include since 2026-11-24, which a bandeau reads after: 3fac908e… on the stub before)
-    // (and since 2026-12-08 the straps' and the armhole's uniforms are declared in it: 8d715132… before)
-    expect(compiled(false, 1, null).hash).toBe('2b748918ad24fcdc3148705fff229f99e6157f8c876bfcc46fc6b4fd2f821b94');
+    // (and since 2026-12-08 the straps' and the armhole's uniforms are declared in it: 8d715132… before, then 2b748918…)
+    expect(compiled(false, 1, null).hash).toBe('38a7a8e107183347f284ec5c98ce4b2839f66915b19d458a98737303507a5f37');
     expect(compiled(true, 3, null).key).not.toContain('-detail');
     // A BANDEAU is a tube (topCut.ts `BANDEAU`, `bandeauArms`): its top edge where her bones alone carry a point, against
     // a level her chest's bone carries (the vertex stage's `vFabricAlong` while `fabricCutSide.w` is under 0), its edges at
