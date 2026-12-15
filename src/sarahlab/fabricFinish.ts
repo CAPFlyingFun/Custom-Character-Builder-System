@@ -27,8 +27,12 @@ export const FINISH = Object.freeze({
   metalPull: 0.6,
   /** the metalness METAL 1 gives. Under 1 on purpose: with a studio and no real environment a full metal still reads dark (GDM settled on a third with no studio). GAME TUNING */
   metalnessMax: 0.6,
-  /** a flake's cell, in metres (her mesh's units are converted by the caller). GAME TUNING */
-  flakeSizeM: 0.0012,
+  /**
+   * a flake's cell, in metres (her mesh's units are converted by the caller). GAME TUNING: glitter's own size. At 1.2 mm
+   * the flakes were under two pixels from as close as a metre in the room (900 px tall at 1x) and never showed
+   * (MEASURED 2026-12-15, the gold suit's shoulder at 1.1 m); at 3 mm they show from about a metre and a half in.
+   */
+  flakeSizeM: 0.003,
   /** a flake's own roughness: small mirrors that flash. GAME TUNING */
   flakeRoughness: 0.18,
   /** how far a flake's normal tilts from the surface's: the vector the shader adds is this long at most. GAME TUNING */

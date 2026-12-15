@@ -657,6 +657,70 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   as layers 4 to 6, each drawn; the tank moved under the crop tee and back by the arrows, drawn so each time.
 - `tests/paintLayers.test.ts`.
 
+## A piece's finish and its accents (trims, stripes, panels; gloss, metal, shimmer)
+
+- **SMOOTH TRIMS, STRIPES AND PANELS OVER A PAINTED PIECE, AND HOW IT TAKES THE LIGHT** (Joshua, 2026-12-15: "can we mask body
+  parts like breast, chest, arms, legs, etc… but really want the ability to like paint smooth trims and stripes over outfit
+  colors and custom outfits by shape? Like GDM made trim and striped over the base catsuit, added shimmer/shine/gloss";
+  of the plan put to him, "good to work on all of it and use multiple agents"). In the Fabric tab, for the piece selected,
+  under its fabric: FINISH (GLOSS, AUTO the fabric's own; METAL; SHIMMER) and STRIPES & PANELS (ADD: leg, side and arm
+  stripes, a pinstripe, piping along the piece's own neckline, sleeves, hem, waistband or legs' ends; knee ring, ankle band,
+  cuff, arm band, waist band, two-tone; side panel, shoulder cap, knee pad, cups; CHEST, BELLY, BACK, ARMS, LEGS, THIGHS,
+  CALVES), each with its colour, sides, its numbers, a BORDER (a colour and a width just outside it) and its own finish,
+  ▲ ▼ REMOVE, at most eight a piece (`MAX_ACCENTS`). Files: `accents.ts` (the contract: types, ranges, presets, reading a
+  save), `accentShapes.ts` (where she is measured and each shape's signed distance, on the CPU and in GLSL formula for
+  formula), `fabricFinish.ts` (gloss to roughness, metal, the flakes and the studio, GLSL), `accentPanel.ts` (the controls);
+  `fabricMaterial.ts` and `fabricPanel.ts` put them together. Three agents wrote the three pure parts; the lead the rest.
+- **WHAT GDM DOES, AND WHY NOT ITS WAY** (read 2026-12-15, its `paintMask.ts`, `suitShapes.ts`, `outfitMaterial.ts`): its
+  shapes are signed distances on her body parts' measures written into a hand-paint layer, ONE NUMBER A POINT OF HER SKIN --
+  as fine as her points (a centimetre apart on her back): thin lines tore, edges stood in teeth over a big belly, and it
+  moved its best ones into its shader. Here every accent is drawn FOR EACH PIXEL from the start, as a drawn top's neck
+  opening is: at the pixel's place on her REST skin with her slip pulled back (`pulledSlip.ts`, laid while accents are worn:
+  `layLowSlip`), its distances ROUND her trunk times her skin's stretch across her there, so a stripe keeps its width on her
+  bump; drawn on the piece's own cloth BEFORE the piece is laid on her, so it is never past the piece's own edges (a stripe
+  stops at a legging's hem, ARMS at a catsuit's wrists); in its colour on the piece's own knit (an edging's way); held to
+  `ACCENT_HOLD` before its slope is taken (where a part stops applying its distance jumps).
+- **WHERE SHE IS MEASURED** (`accents.ts`'s header; `accentShapes.ts`, its 24-vec4 frame from her joints and her rest skin,
+  `accentFrame`, made once a body): leg (0 hip joint .. 1 ankle, round its own bone, 0 front, 90 outer), arm (0 shoulder
+  joint .. 1 wrist), trunk (0 hip joints .. 1 base of her neck, round her trunk's MIDDLE at each height, measured from her
+  back's skin and half her usual depth, as GDM's), neck. A part applies by a smooth weight, never along her triangles:
+  near her shoulder and in her armpit her trunk's skin counts as her arm and her arm's as her trunk (`ACCENT_ZONE`), so a
+  shoulder cap or a side stripe crosses the row of triangles where her limb flag steps without an edge there. MEASURED
+  (`tests/accentShapes.test.ts`, her body file): a 2.5 cm leg stripe 2.47 cm across, a 3 cm knee ring 3.06 cm along her leg;
+  no step on the limb row in any preset's shape where its edge is not but ARMS' (its edge there is her arm's own skin).
+- **IN HER SHADER ONLY WHEN WORN** (`fabricMaterial.ts`): a finish's code (`-fin`) and room for accents (`-acc<n>`,
+  `ACCENT_ROOM` 4, 8, 16, 32 for all her layers together, one vec4 array, each layer's own start and count) are compiled
+  in the first time a piece asks; until then her program is the text it was (`tests/topDetails.test.ts`'s hashes). It only
+  grows, so moving an accent never compiles her again. HER CLEAVAGE BRIDGE takes the accents of the layer it belongs to (at
+  its own rest place): without them a two-tone's and the cups' colour stopped at its edges in a white bar across her chest
+  (pictured, then fixed).
+- **THE FINISH** (`fabricFinish.ts` `FINISH`, GAME TUNING): GLOSS a straight line from roughness 0.95 to 0.12 (absent: the
+  fabric family's own); METAL 1 is metalness 0.6, its roughness pulled toward 0.35; SHIMMER, flakes 3 mm a cell (at 1.2 mm
+  they were under two pixels from a metre off: MEASURED), each a small mirror (roughness 0.18) tilted its own way,
+  faded where under two pixels. THE ROOM HAS NO ENVIRONMENT TO REFLECT: a soft studio (light above, a horizon band, a dark
+  floor) is added in the reflection of a piece WITH A FINISH OF ITS OWN alone (`fabricStudio`), so plain clothes and her
+  skin are as they were. With a finish the topmost cloth over a pixel decides its roughness (before, the last layer's).
+- **A CHANGE IS LAID AT ONCE, THEN AT MOST EVERY 120 MS** while a slider is dragged (`ACCENT_LAY_MS`): laying every piece
+  again (the editor's sync) is 65 to 80 ms on the build machine (MEASURED 2026-12-15).
+- **KEPT AND EXPORTED**: `FabricChoice.finish`, `.accents` (only where set: a save from before is the text it was;
+  `characterSaves.readChoice`); the game export's piece `finish` (as kept, and the roughness, metalness and shimmer it comes
+  to) and `accents` (`docs/GAME_EXPORT.md`, "A piece's accents"). The probe's `accents(layer, finish, list)`.
+- **THE BAKE ROOM'S ACCENTS** (`bakeCases.ts` `ACCENT_CASES`, 7 cases): a sport suit (red stripes with white borders, rings,
+  a silver metal shoulder cap), a two-tone suit (a navy top and arms, gold metal cups with shimmer, knee pads, gold piping
+  at its neck) and a gold metal suit, at 0, 100 and 200% and with her arms out, for his phone.
+- MEASURED in the room 2026-12-15 (light skin, 900 x 900 at 1x; a phone-sized page, 430 x 932 at 2x, for the controls): the
+  sport suit at her 73% from her front, three-quarter and back, at 200% from her three-quarter and side, in her T-pose from
+  her front and under her arm; the two-tone suit at 0 and 200%, close on her chest; the gold suit; CHEST with LEGS, BACK with
+  ARMS, BELLY with SIDE PANELS and CALVES, each from her front, three-quarter and back -- every edge clean, each inside the
+  suit; the controls opened on the suit's piece. No error on the page.
+- NOT DONE, AND NAMED: accents on the cloth tee and the skirt (their FINISH is offered); BACK reaches onto the backs of her
+  upper arms and CHEST onto the fronts of her shoulders (the zones above: drawn after them, ARMS covers it); a list row is
+  named by its kind and part ("LEG BAND" for a knee ring); glitter shows only from about a metre and a half in; a phone's
+  speed with accents NOT MEASURED (the bake room's PERFORMANCE says).
+- After anything changes them: `tests/accentShapes.test.ts`, `tests/fabricAccents.test.ts`, `tests/fabricFinish.test.ts`,
+  `tests/accentPanel.test.ts`, `tests/topDetails.test.ts`, `tests/characterSaves.test.ts`, `tests/gameExport.test.ts`; then
+  the room: the ACCENTS cases, a stripe at 0 and 200%, a shoulder cap with her arms out, the cups under a high neck.
+
 ## A painted top, drawn
 
 - **A shirt's cut is DRAWN, not painted per vertex** (Joshua, 2026-11-14: "fix the painted clothes and add smooth edges,

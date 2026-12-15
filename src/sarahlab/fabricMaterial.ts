@@ -533,11 +533,13 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
     // (\`fae\`: its neck opening, its sleeve's end or its hem, its waistband; \`fael\`: its legs' ends), its sleeve's and
     // its hem's by her arm's share. Each laid in its own colour on the piece's own knit (the edging's way: its light over
     // the fabric's average, held), and with its own finish where it has one (\`faf\`, mixed by its cover).
-    const accentLoop = (i: number) => `
+    // (A SHEET IN A TOP'S FABRIC -- her cleavage bridge -- takes the accents of the layer it belongs to, at its own rest
+    // place: it spans her cleavage, where a two-tone's or the cups' colour would otherwise stop at its edges)
+    const accentLoop = (i: number, sheet = false) => `
         if (fabricAccentRange${i}.y > 0.5) {
-          vec3 faq = vFabricPos + vFabricTint.xyz * (1.0 - fabricShowRegions);
+          vec3 faq = ${sheet ? 'vFabricPos' : 'vFabricPos + vFabricTint.xyz * (1.0 - fabricShowRegions)'};
           // (how many times as long across her as at rest her skin is there: the slip's fourth number is how much LONGER)
-          float fax = 1.0 + max(vFabricTint.w * (1.0 - fabricShowRegions), -0.5);
+          float fax = ${sheet ? '1.0' : '1.0 + max(vFabricTint.w * (1.0 - fabricShowRegions), -0.5)'};
           float fal = dot(fc, vec3(0.2126, 0.7152, 0.0722));
           for (int k = 0; k < ${entry.accents}; k++) {
             if (float(k) >= fabricAccentRange${i}.y) break;
@@ -548,7 +550,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
               float e = a3.w < 0.5 ? fae${i}.x : a3.w < 1.5 ? fae${i}.y : a3.w < 2.5 ? fae${i}.z : a3.w < 3.5 ? fae${i}.w : fael${i};
               w = a3.w > 0.5 && a3.w < 1.5 ? faa${i} : a3.w > 1.5 && a3.w < 2.5 ? 1.0 - faa${i} : 1.0;
               d = a2.x - abs(e - a2.w - a2.x);
-            } else d = fabricAccentDistance(a0, a1, a2, faq, vFabricLimb, fax);
+            } else d = fabricAccentDistance(a0, a1, a2, faq, ${sheet ? '0.0' : 'vFabricLimb'}, fax);
             d = clamp(d, ${(-ACCENT_HOLD).toFixed(3)}, ${ACCENT_HOLD.toFixed(3)});
             float fa = max(fwidth(d) * 0.75, 1e-6);
             if (a4.w > 0.5) { float fb = smoothstep(-fa, fa, d + a2.z) * w; fc = mix(fc, fabricAccentOn(a4.rgb, fal, fabricAccentRange${i}.z), fb); faf${i} = mix(faf${i}, a5.w > 0.5 ? vec4(a5.xyz, 1.0) : faf${i}, fb); }
@@ -595,14 +597,16 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
           : cut
             // a sheet in a top's fabric (her cleavage bridge): it ends at the cut's rim as her skin's paint does, and
             // is there only inside it
-            ? `float fk = 1.0;
+            ? `${entry.accents ? `vec4 fae${i} = vec4(1e3), faf${i} = ${finishOf(i)}; float fael${i} = 1e3, faa${i} = 0.0;
+        ` : ''}float fk = 1.0;
         if (fabricCutOn${i} > 0.5) {${cutLine(i, true)}
-          fk = fabricEdge(0.5 + fd / (2.0 * fabricCutDepth.w));
-        }
+          fk = fabricEdge(0.5 + fd / (2.0 * fabricCutDepth.w));${entry.accents ? `
+          fae${i}.x = fn;` : ''}
+        }${entry.accents ? accentLoop(i, true) : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, fc, ${i === 0 ? '1.0' : 'fk'});\n        fabricCover = max(fabricCover, fk);\n        diffuseColor.a *= fabricOpacity${i};`
             : `float fk = 1.0;\n        diffuseColor.rgb = fc;\n        diffuseColor.a *= fabricOpacity${i};`}
         ${entry.finish ? `if (fabricRough${i} >= 0.0) {
-          vec4 fff = ${masked && entry.accents ? `faf${i}` : finishOf(i)};
+          vec4 fff = ${(masked || cut) && entry.accents ? `faf${i}` : finishOf(i)};
           fabricRoughness = fabricMatte > 0.0 ? mix(fabricRoughness, fff.x, fk) : fff.x;
           fabricMetal = mix(fabricMetal, fff.y, fk); fabricShimmer = mix(fabricShimmer, fff.z, fk); fabricStudio = mix(fabricStudio, fff.w, fk);
           fabricMatte = max(fabricMatte, fk);
@@ -726,7 +730,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
       ...idx.flatMap((i) => [`uniform float fabricOn${i};`, `uniform sampler2D fabricMap${i};`, `uniform float fabricTile${i};`, `uniform float fabricOpacity${i};`, `uniform float fabricRough${i};`]),
       // a finish (fabricFinish.ts) and her accents (accentShapes.ts): in a program compiled with them alone
       ...(entry.finish ? ['uniform float fabricFlakeCell;', ...idx.map((i) => `uniform vec4 fabricFinish${i};`), finishGlsl()] : []),
-      ...(masked && entry.accents ? [`uniform vec4 fabricAccents[${entry.accents * ACCENT_VEC4}];`, ...idx.map((i) => `uniform vec4 fabricAccentRange${i};`), accentGlsl(),
+      ...((masked || cut) && entry.accents ? [`uniform vec4 fabricAccents[${entry.accents * ACCENT_VEC4}];`, ...idx.map((i) => `uniform vec4 fabricAccentRange${i};`), accentGlsl(),
         // (an accent's colour on the piece's own knit: its light over the fabric's average, held -- an edging's way; knit 0, flat)
         'vec3 fabricAccentOn(vec3 c, float light, float knit) { return knit > 0.0 ? c * clamp(light * knit, 0.45, 1.75) : c; }'] : []),
       shader.fragmentShader,
@@ -846,10 +850,10 @@ export function setFabricLayer(mesh: THREE.Mesh, material: THREE.Material, index
   uniforms[`fabricRough${index}`].value = layer?.roughness ?? -1;
   // its finish, and (painted on) its accents: the code for them the first time either is asked for (compiled once more)
   {
-    const fin = on ? layer?.finish ?? null : null, acc = masked && on ? layer?.accents ?? null : null;
+    const fin = on ? layer?.finish ?? null : null, acc = (masked || cut) && on ? layer?.accents ?? null : null;
     if (fin || (acc && acc.count > 0)) withFinish(material);
     (uniforms[`fabricFinish${index}`].value as THREE.Vector4).set(fin ? fin.roughness : -1, fin ? fin.metalness : 0, fin ? fin.shimmer : 0, fin ? 1 : 0);
-    if (masked) { const p = patched.get(material)!; p.accentData[index] = acc && acc.count > 0 ? acc : null; layAccents(material); }
+    if (masked || cut) { const p = patched.get(material)!; p.accentData[index] = acc && acc.count > 0 ? acc : null; layAccents(material); }
   }
   if (!masked) {
     const seeThrough = on && (layer?.opacity ?? 1) < 0.999;
@@ -878,7 +882,7 @@ function withFinish(material: THREE.Material): void {
  */
 function layAccents(material: THREE.Material): void {
   const p = patched.get(material);
-  if (!p?.masked) return;
+  if (!p || !(p.masked || p.cut)) return;
   const total = p.accentData.reduce((n, a) => n + (a?.count ?? 0), 0);
   if (total > p.accents) {
     const room = ACCENT_ROOM.find((r) => r >= total) ?? ACCENT_ROOM[ACCENT_ROOM.length - 1];

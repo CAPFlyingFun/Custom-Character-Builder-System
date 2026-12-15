@@ -443,6 +443,9 @@ const KIND_TITLE: Readonly<Record<Piece['kind'], string>> = { ...PIECE_KIND_NAME
 /** SELECT lists tops first, then one-pieces, bottoms, legwear, hand paint, then garments. */
 const KIND_ORDER: readonly Piece['kind'][] = ['top', 'onePiece', 'set', 'bottom', 'legwear', 'paint', 'garment', 'new'];
 
+/** GAME TUNING: how often, at most, a finish or an accent being dragged is laid on her (ms). */
+export const ACCENT_LAY_MS = 120;
+
 export function fabricPanel(hooks: FabricHooks): FabricPanel {
   const garmentChoices = new Map<string, FabricChoice>();
   const paintChoices: FabricChoice[] = Array.from({ length: PAINT_LAYER_COUNT }, () => DEFAULT_CHOICE);
@@ -902,8 +905,21 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
   // The piece selected's finish and its accents. The panel redraws itself for what it changes (a slider being dragged is
   // never rebuilt under the finger: \`accentSelf\`); the editor redraws it when the piece, its fabric or its accents change
   // from anywhere else (an outfit put on, undo, another piece picked).
-  let accentSelf = false, accentKey = '';
-  const accentSet = (change: Partial<FabricChoice>) => { accentSelf = true; try { set(change); } finally { accentSelf = false; } };
+  // A CHANGE IS LAID AT ONCE, THEN AT MOST EVERY \`ACCENT_LAY_MS\` while a slider is dragged, the last one always: laying
+  // every piece again costs some 70 ms on the build machine (MEASURED 2026-12-15, the editor's sync), and a slider says
+  // where it is many times a second.
+  let accentSelf = false, accentKey = '', accentTimer: ReturnType<typeof setTimeout> | null = null, accentPending = false;
+  const accentLay = () => { accentSelf = true; try { draw(); } finally { accentSelf = false; } void apply(); };
+  const accentSet = (change: Partial<FabricChoice>) => {
+    const next = { ...current(), ...change };
+    if (target.kind === 'layer') paintChoices[target.index] = next; else garmentChoices.set(target.name, next);
+    if (setMatch) matchSet(target);
+    touched();
+    if (accentTimer) { accentPending = true; return; }
+    accentLay();
+    const tick = () => { accentTimer = null; if (disposed || !accentPending) return; accentPending = false; accentLay(); accentTimer = setTimeout(tick, ACCENT_LAY_MS); };
+    accentTimer = setTimeout(tick, ACCENT_LAY_MS);
+  };
   const accentPane = accentPanel(document, {
     piece: () => {
       const c = current();
@@ -2148,7 +2164,10 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     if (cut && ((params.neckFront !== null && params.neckFront < LOW_NECK_NO_BRIDGE) || params.cutout)) { bridge.wear(null); bridgeLayer = -1; layUnder(); return; }
     bridge.wear({ params, covered: (v) => p.coverAt(v, [under]), drawn: !!cut });
     const sheet = bridge.mesh.material as THREE.Material, l = layerFor(body, c, c.fabric, 'plain');
-    setFabricLayer(bridge.mesh, sheet, 0, l ? { ...l, cut: cut ? cutLayerOf(cut, c) : null } : null, { layers: 1, masked: false, rest: null, cut: true });
+    setFabricLayer(bridge.mesh, sheet, 0, l ? { ...l, cut: cut ? cutLayerOf(cut, c) : null, accents: accentsOf(body, c) } : null, { layers: 1, masked: false, rest: null, cut: true });
+    // (the accents of the layer it belongs to, at its own rest place: a two-tone's or the cups' colour spans her cleavage)
+    if (fabricAccentsWorn(sheet)) { const f = accentFrameFor(body); if (f) setFabricAccentFrame(sheet, f.uniform); }
+    setFabricFinishScale(sheet, hooks.unitsPerMetre?.(body) ?? hooks.unitsPerCm(body) * 100);
     setFabricCut(sheet, cut ? fabricCutOf(cut) : null);
     bridge.feathered();
   }
@@ -2460,7 +2479,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       for (const t of cutTextures.values()) t.dispose();
       cutTextures.clear(); cuts.clear(); wornCut = null;
       slip = null; cutSlip = null; lowSlip = null; lowOf = null; lowBand = null; limbLaid = null;
-      accentPane.dispose(); accentFrameKept = null;
+      accentPane.dispose(); accentFrameKept = null; if (accentTimer) clearTimeout(accentTimer); accentTimer = null;
     },
   };
 }

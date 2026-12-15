@@ -137,7 +137,7 @@ const preset = (p: Partial<Accent>): Accent => Object.freeze({ ...base, ...p });
  */
 export const ACCENT_PRESETS: readonly { readonly id: string; readonly name: string; readonly group: 'line' | 'band' | 'panel' | 'part'; readonly accent: Accent }[] = Object.freeze([
   { id: 'legStripe', name: 'LEG STRIPE', group: 'line', accent: preset({ kind: 'stripe', part: 'leg', around: 90, aroundEnd: 90, from: -0.05, to: 0.97, widthCm: 2.5 }) },
-  { id: 'sideStripe', name: 'SIDE STRIPE', group: 'line', accent: preset({ kind: 'stripe', part: 'trunk', around: 90, aroundEnd: 90, from: -0.1, to: 0.8, widthCm: 2.5 }) },
+  { id: 'sideStripe', name: 'SIDE STRIPE', group: 'line', accent: preset({ kind: 'stripe', part: 'trunk', around: 90, aroundEnd: 90, from: -0.1, to: 0.62, widthCm: 2.5 }) },
   { id: 'armStripe', name: 'ARM STRIPE', group: 'line', accent: preset({ kind: 'stripe', part: 'arm', around: 90, aroundEnd: 90, from: 0.03, to: 0.95, widthCm: 2 }) },
   { id: 'pinstripe', name: 'PINSTRIPE', group: 'line', accent: preset({ kind: 'stripe', part: 'leg', around: 90, aroundEnd: 90, from: -0.05, to: 0.97, widthCm: 0.5 }) },
   { id: 'piping', name: 'PIPING', group: 'line', accent: preset({ kind: 'piping', part: 'trunk', edge: 'neck', insetCm: 1.2, widthCm: 0.5 }) },
@@ -150,7 +150,7 @@ export const ACCENT_PRESETS: readonly { readonly id: string; readonly name: stri
   { id: 'sidePanel', name: 'SIDE PANEL', group: 'panel', accent: preset({ kind: 'panel', part: 'trunk', around: 90, aroundEnd: 22, from: 0.02, to: 0.78, cornerCm: 4 }) },
   { id: 'shoulderCap', name: 'SHOULDER CAP', group: 'panel', accent: preset({ kind: 'panel', part: 'arm', around: 90, aroundEnd: 110, from: -0.1, to: 0.2, cornerCm: 4 }) },
   { id: 'kneePad', name: 'KNEE PAD', group: 'panel', accent: preset({ kind: 'panel', part: 'leg', around: 0, aroundEnd: 50, from: 0.41, to: 0.55, cornerCm: 3 }) },
-  { id: 'cups', name: 'CUPS', group: 'panel', accent: preset({ kind: 'cups', part: 'trunk', widthCm: 7 }) },
+  { id: 'cups', name: 'CUPS', group: 'panel', accent: preset({ kind: 'cups', part: 'trunk', widthCm: 4.5 }) },
   { id: 'chest', name: 'CHEST', group: 'part', accent: preset({ kind: 'panel', part: 'trunk', around: 0, aroundEnd: 95, from: 0.6, to: 1.1, cornerCm: 0 }) },
   { id: 'belly', name: 'BELLY', group: 'part', accent: preset({ kind: 'panel', part: 'trunk', around: 0, aroundEnd: 80, from: -0.05, to: 0.6, cornerCm: 3 }) },
   { id: 'back', name: 'BACK', group: 'part', accent: preset({ kind: 'panel', part: 'trunk', around: 180, aroundEnd: 85, from: -0.1, to: 1.1, cornerCm: 0 }) },
