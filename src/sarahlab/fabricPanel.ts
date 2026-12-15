@@ -35,12 +35,16 @@ import * as THREE from 'three';
 import type { ShapeFields } from '../view/bodyShapeView';
 import {
   DEFAULT_CHOICE, FABRIC_FAMILIES, OPACITY_RANGE, STITCH_RANGE, SWATCH_HEX, base64ToBytes, bytesToBase64, colourName, edgingOf,
-  fabricFamily, matchSet as matchedSet, opacityOf, setMatches, swatchRect, tileUnits, trimPick, IMAGE_TILE_CM, type FabricChoice, type FabricFamilyId, type FabricLayout,
+  fabricFamily, matchSet as matchedSet, opacityOf, pickHex, setMatches, swatchRect, tileUnits, trimPick, IMAGE_TILE_CM, type FabricChoice, type FabricFamilyId, type FabricLayout,
   type FabricPick, type FabricSet, type OutfitConfig, type PaintTool,
 } from './fabricLibrary';
-import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricCutWorn, fabricFieldWorn, fabricLowWorn, fabricSlip, fieldCells, setArmSkin, setDetailKeep, setFabricCut, setFabricLowOnSkin, setFabricCutArms, setFabricCutChest, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowMoon, setFabricLowSwing, setHang, setRegionOverlay, setUnder, type FabricCut, type FabricLayer, type FabricLow } from './fabricMaterial';
+import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricAccentsWorn, fabricCutWorn, setFabricAccentFrame, setFabricFinishScale, fabricFieldWorn, fabricLowWorn, fabricSlip, fieldCells, setArmSkin, setDetailKeep, setFabricCut, setFabricLowOnSkin, setFabricCutArms, setFabricCutChest, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowMoon, setFabricLowSwing, setHang, setRegionOverlay, setUnder, type FabricCut, type FabricLayer, type FabricLow } from './fabricMaterial';
 import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, gussetUniform, legBlend, legPlanes, legSides, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec } from './bottomCut';
 import { makePulledSlip, pulledSlipDriver, type PulledDriver } from './pulledSlip';
+import { accentPanel } from './accentPanel';
+import { finishIsPlain, type PipingEdge } from './accents';
+import { ACCENT_VEC4, accentFrame, packAccents, type AccentFrame } from './accentShapes';
+import { finishNumbers, glossOf } from './fabricFinish';
 import { MOTION_SHAPES } from './levelLine';
 import { ARMSCYE, CHEST_CUTOUT, NECK_RANGE, TOP_CUT, type CutoutParams, type CutoutShape, TOP_OUTLINES, cutPicture, hasNoHem, isCatsuit, isCutTop, isOnePiece, sleevePlane, takesTurtleneck, topFrame, type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind } from './topCut';
 import type { TopDetailSpec } from './topDetails';
@@ -53,7 +57,7 @@ import { BRUSH_RANGE_CM, BodyPaint, PAINT_LAYER_COUNT, packLayer } from './bodyP
 import { LEVEL_LINE_OFFERED, lineModeLine, lineModeNote, nextLineMode, type LineMode } from './levelLine';
 import { BODY_REGIONS, REGION_GROUPS, groupOf, groupRegions, seamDepth, type BodyMap, type RegionSide } from './bodyRegions';
 import { CleavageBridge } from './cleavageBridge';
-import { TINT_BASE_COLOUR, readTint, tintLabel, tintPixels } from './fabricTint';
+import { TINT_BASE_COLOUR, hexToLinear, readTint, tintLabel, tintPixels } from './fabricTint';
 import { keepUpload, pictureImage, pictureName } from './pictureStore';
 import { HEM_LIFT_FLAT, HEM_LIFT_RIBBED, TunicDrape } from './tunicDrape';
 import { AUTO_DETAIL, type DetailOverride, type SavedClothes } from './characterSaves';
@@ -730,6 +734,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
   const setMatchButton = button('TOP + BOTTOM MATCH', FABRIC_ACTION.setMatch, () => { setMatch = !setMatch; if (setMatch) matchSet(target); draw(); void apply(); touched(); });
   const setMatchRow = row(); setMatchRow.append(setMatchButton);
   designBox.append(orderRow, styleBox, fabricHeading, setMatchRow, families, colours, imageRow, imageNote, trimBox, opacity.wrap, stitch.wrap, removeRow);
+  // (FINISH and STRIPES & PANELS go in over REMOVE PIECE once the editor's state is made: \`accentPane\`)
 
   // ---- PAINT
   const paintBox = el('div', 'display:flex;flex-direction:column;gap:8px');
@@ -887,6 +892,33 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     if (target.kind === 'layer') paintChoices[target.index] = next; else garmentChoices.set(target.name, next);
     if (setMatch) matchSet(target);
     draw(); void apply(); touched();
+  }
+  // ------------------------------------------------------------ FINISH, and STRIPES & PANELS (accents.ts; Joshua, 2026-12-15)
+  // The piece selected's finish and its accents. The panel redraws itself for what it changes (a slider being dragged is
+  // never rebuilt under the finger: \`accentSelf\`); the editor redraws it when the piece, its fabric or its accents change
+  // from anywhere else (an outfit put on, undo, another piece picked).
+  let accentSelf = false, accentKey = '';
+  const accentSet = (change: Partial<FabricChoice>) => { accentSelf = true; try { set(change); } finally { accentSelf = false; } };
+  const accentPane = accentPanel(document, {
+    piece: () => {
+      const c = current();
+      if (!c.fabric) return null;
+      const onLayer = target.kind === 'layer';
+      return { finish: c.finish ?? {}, accents: c.accents ?? [], familyGloss: glossOf(fabricFamily(c.fabric.family).roughness), edges: onLayer ? pipingEdges(layer()) : [], takesAccents: onLayer };
+    },
+    setFinish: (f) => accentSet({ finish: finishIsPlain(f) ? undefined : f }),
+    setAccents: (list) => accentSet({ accents: list.length ? list : undefined }),
+  });
+  /** The edges of paint layer i's piece a PIPING can follow: a drawn top's neck opening, sleeves and hem; a drawn bottom's waistband and legs' ends. */
+  function pipingEdges(i: number): readonly PipingEdge[] {
+    const t = i >= 0 ? templates[i] : null;
+    if (!t) return [];
+    const out: PipingEdge[] = [];
+    if (cutOf(t.params)) out.push('neck', 'sleeve', ...(hasNoHem(t.params) ? [] : ['hem' as const]));
+    const low = isCatsuit(t.params) ? catsuitLegs(t.params) : lowOfParams(t.params);
+    if (low?.waist) out.push('waist');
+    if (low && low.end !== null) out.push('leg');
+    return out;
   }
   // ------------------------------------------------------------ a set's two halves in one fabric
   /** TOP + BOTTOM MATCH (the header): on, a change to either half of a set goes on both. */
@@ -1254,6 +1286,13 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
   // ------------------------------------------------------------ the editor's own look
   function draw(): void {
     const c = current(), fam = c.fabric?.family ?? null, tp = trimPick(c), onLayer = target.kind === 'layer', i = layer();
+    {
+      // (FINISH and STRIPES & PANELS: put in once, over REMOVE PIECE; redrawn when what it shows changed from elsewhere)
+      if (accentPane.element.parentElement !== designBox) designBox.insertBefore(accentPane.element, removeRow);
+      const key = `${idOf(target)}|${fam ?? ''}|${onLayer ? templates[i]?.id ?? '' : ''}|${JSON.stringify(c.finish ?? null)}|${JSON.stringify(c.accents ?? null)}`;
+      if (!accentSelf && key !== accentKey) accentPane.draw();
+      accentKey = key;
+    }
     const selectedId = idOf(target);
     for (const [id, b] of pieceButtons) {
       const on = id === selectedId;
@@ -1694,7 +1733,8 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     const material = skinMaterialOf(body), g = body.geometry as THREE.BufferGeometry;
     // (and while a painted shirt is worn: its hem is looked up by it too, `FabricCut.skinHem`; and a crop top's side
     // straps, `topCut.SIDE_STRAPS`)
-    const shirt = !!(wornCut?.skinHem || wornCut?.cut.spec.straps) && fabricCutWorn(material);
+    // (and while she wears accents: each is looked up where her skin was put on, as a waistband is -- accents.ts)
+    const shirt = (!!(wornCut?.skinHem || wornCut?.cut.spec.straps) && fabricCutWorn(material)) || fabricAccentsWorn(material);
     if (!fabricLowWorn(material) && !shirt) return;
     const frame = lowOf?.mesh === body ? lowOf.frame : shirt ? lowFrameNow() : null, map = regionMap();
     if (!frame || !map) return;
@@ -1897,7 +1937,41 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     const texture = cached(pick, which);
     if (!pick || !texture) return null;
     const fam = fabricFamily(pick.family);
-    return { texture, tile: pick.image ? IMAGE_TILE_CM * c.stitch * hooks.unitsPerCm(mesh) : tileUnits(fam, c.stitch, hooks.unitsPerCm(mesh)), opacity: opacityOf(c), roughness: fam.roughness };
+    return { texture, tile: pick.image ? IMAGE_TILE_CM * c.stitch * hooks.unitsPerCm(mesh) : tileUnits(fam, c.stitch, hooks.unitsPerCm(mesh)), opacity: opacityOf(c), roughness: fam.roughness,
+      // (its FINISH: GLOSS, METAL, SHIMMER over its fabric's own -- fabricFinish.ts)
+      finish: finishIsPlain(c.finish) ? null : finishNumbers(c.finish, fam.roughness) };
+  }
+  /**
+   * Paint layer i's ACCENTS as her skin's shader takes them (\`accentShapes.packAccents\`), each one's own finish resolved
+   * over the piece's into the numbers the shader takes (\`fabricFinish.finishNumbers\`), and the piece's knit (an
+   * edging's way: one over its fabric's average light; flat, 0). Null: none, or her measures not known yet.
+   */
+  function accentsOf(body: THREE.Mesh, c: FabricChoice): NonNullable<FabricLayer['accents']> | null {
+    const list = c.accents ?? [], frame = list.length && c.fabric ? accentFrameFor(body) : null;
+    if (!frame || !c.fabric) return null;
+    const data = packAccents(frame, list), fam = fabricFamily(c.fabric.family);
+    list.forEach((a, k) => {
+      const at = (k * ACCENT_VEC4 + 5) * 4, own = !finishIsPlain(a.finish);
+      const n = own ? finishNumbers({ ...(c.finish ?? {}), ...a.finish }, fam.roughness) : null;
+      data[at] = n ? n.roughness : 0; data[at + 1] = n ? n.metalness : 0; data[at + 2] = n ? n.shimmer : 0; data[at + 3] = own ? 1 : 0;
+    });
+    const base = hexToLinear(pickHex(c.fabric)), light = 0.2126 * base[0] + 0.7152 * base[1] + 0.0722 * base[2];
+    return { data, count: list.length, knit: c.fabric.family === 'flat' || c.fabric.image ? 0 : 1 / Math.max(light, 0.002) };
+  }
+  /** Her measures for accents (\`accentShapes.accentFrame\`), made once a body: her joints, her rest skin, her limbs' skin and her nipples. */
+  let accentFrameKept: { readonly mesh: THREE.Mesh; readonly nipples: boolean; readonly frame: AccentFrame } | null = null;
+  function accentFrameFor(body: THREE.Mesh): AccentFrame | null {
+    const map = regionMap();
+    if (!map?.rest || !map.joints) return null;
+    const p = paint?.mesh === body ? paint : null;
+    if (p && !p.nippleVertices.length) { ensureRest(body.geometry as THREE.BufferGeometry, hooks.rest(body)); p.prepareDetail(map, hooks.navelHint(), hooks.nippleWay?.()); }
+    const nv = p?.nippleVertices ?? [], R = map.rest, has = nv.length > 0;
+    if (accentFrameKept?.mesh === body && accentFrameKept.nipples === has) return accentFrameKept.frame;
+    const nipple = (k: number): readonly [number, number, number] | null => { const v = nv[k]; return v !== undefined && v >= 0 ? [R[v * 3], R[v * 3 + 1], R[v * 3 + 2]] : null; };
+    const J = map.joints as unknown as Record<string, readonly [number, number, number]>;
+    const frame = accentFrame({ rest: R, joints: J, facing: map.facing, unitsPerMetre: hooks.unitsPerMetre?.(body) ?? hooks.unitsPerCm(body) * 100, limb: limbSkin(map), nipples: [nipple(0), nipple(1)] });
+    accentFrameKept = { mesh: body, nipples: has, frame };
+    return frame;
   }
 
   /** Her pose's fields as a garment rides them (`hooks.poseRide`: a share of one at each vertex). */
@@ -1923,6 +1997,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
         const c = garmentChoices.get(owner);
         const l = c ? layerFor(mesh, c, isTrim ? trimPick(c) : c.fabric, isTrim ? 'trim' : 'plain') : null;
         setFabricLayer(mesh, material, 0, l, { layers: 1, masked: false, rest: hooks.rest(mesh) });
+        setFabricFinishScale(material, hooks.unitsPerMetre?.(mesh) ?? hooks.unitsPerCm(mesh) * 100);
       }
     }
     if (body) {
@@ -1954,8 +2029,11 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
         // (and the catsuit's legs' ends beside its cut: `catsuitLegs`)
         const lowSpecOf = l && t ? (!mine ? lowOfParams(t.params) : isCatsuit(t.params) ? catsuitLegs(t.params) : null) : null;
         lowSpecs[i] = lowSpecOf;
-        setFabricLayer(body, material, i, l ? { ...l, field, cut: mine, low: lowSpecOf ? lowLayerOf(lowSpecOf, c) : null } : null, { layers: PAINT_LAYER_COUNT, masked: true, rest: hooks.rest(body) });
+        setFabricLayer(body, material, i, l ? { ...l, field, cut: mine, low: lowSpecOf ? lowLayerOf(lowSpecOf, c) : null, accents: accentsOf(body, c) } : null, { layers: PAINT_LAYER_COUNT, masked: true, rest: hooks.rest(body) });
       }
+      // (her accents' measures, and a finish's flakes at her size)
+      setFabricFinishScale(material, hooks.unitsPerMetre?.(body) ?? hooks.unitsPerCm(body) * 100);
+      if (fabricAccentsWorn(material)) { const f = accentFrameFor(body); if (f) setFabricAccentFrame(material, f.uniform); }
       wornCut = worn;
       setFabricCut(material, worn ? fabricCutOf(worn) : null);
       layCutArms();
@@ -2285,7 +2363,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       if (k?.laid && attr) for (const v of k.vertices) { longest = Math.max(longest, Math.hypot(attr.getX(v), attr.getY(v), attr.getZ(v))); narrowest = Math.min(narrowest, attr.getW(v)); widest = Math.max(widest, attr.getW(v)); }
       return {
         frame: { unitsPerMetre: frame.unitsPerMetre, mid: frame.mid, hipY: frame.hipY, trunk: frame.trunk, facing: frame.facing, legs: frame.legs.map((l) => ({ name: l.name, thigh: l.thigh, shin: l.shin })), middle: frame.middle.length, groin: frame.groin.length, crease: frame.crease ? Array.from(frame.crease) : null, fold: lowFold, band: lowBand?.mesh === body ? { stations: lowBand.stations.count, cuts: lowBand.stations.a.map((a) => a.length), lean: lowBand.stations.lean, ms: lowBandMs, told: lowBandTold } : null },
-        worn: fabricLowWorn(skinMaterialOf(body)) || (!!(wornCut?.skinHem || wornCut?.cut.spec.straps) && fabricCutWorn(skinMaterialOf(body))),
+        worn: fabricLowWorn(skinMaterialOf(body)) || (!!(wornCut?.skinHem || wornCut?.cut.spec.straps) && fabricCutWorn(skinMaterialOf(body))) || fabricAccentsWorn(skinMaterialOf(body)),
         layers: templates.map((t, i) => { const spec = t && paint?.has(i) && layerShown(i) && paintChoices[i].fabric ? lowOfParams(t.params) : null; return spec ? { template: t!.id, waist: spec.waist, end: spec.end, start: spec.start, bands: [spec.bands.waist, spec.bands.leg, spec.bands.top], edged: !!edgingOf(paintChoices[i]), hinge: spec.hinge, reach: spec.reach, swing: lowSwings[i], inner: lowInner[i] ? Array.from(lowInner[i]!) : null, stretch: lowStretch ? Array.from(lowStretch, (k) => +k.toFixed(3)) : null, moon: lowMoons[i] ? { width: lowMoons[i]![0].width, fill: lowMoons[i]![0].fill, edge: Array.from(lowMoons[i]![0].table), inner: Array.from(lowMoons[i]![1].table) } : null } : null; }),
         slip: k ? { points: k.points, vertices: k.vertices.length, laid: k.laid, pending: k.driver.pending, solved: k.driver.stats.solved, pulled: k.driver.stats.pulled, morphs: k.driver.stats.morphs.slice(), longest, across: [narrowest, widest] } : null,
       };
@@ -2369,6 +2447,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       for (const t of cutTextures.values()) t.dispose();
       cutTextures.clear(); cuts.clear(); wornCut = null;
       slip = null; cutSlip = null; lowSlip = null; lowOf = null; lowBand = null; limbLaid = null;
+      accentPane.dispose(); accentFrameKept = null;
     },
   };
 }

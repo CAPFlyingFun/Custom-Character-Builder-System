@@ -536,7 +536,8 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
     const accentLoop = (i: number) => `
         if (fabricAccentRange${i}.y > 0.5) {
           vec3 faq = vFabricPos + vFabricTint.xyz * (1.0 - fabricShowRegions);
-          float fax = vFabricTint.w * (1.0 - fabricShowRegions); fax = fax > 0.05 ? fax : 1.0;
+          // (how many times as long across her as at rest her skin is there: the slip's fourth number is how much LONGER)
+          float fax = 1.0 + max(vFabricTint.w * (1.0 - fabricShowRegions), -0.5);
           float fal = dot(fc, vec3(0.2126, 0.7152, 0.0722));
           for (int k = 0; k < ${entry.accents}; k++) {
             if (float(k) >= fabricAccentRange${i}.y) break;
