@@ -37,6 +37,7 @@
  *   neck   `along` 0 at the base of her neck, 1 at her head joint. `around` as her trunk's.
  * `sides`: both, or her left or her right alone.
  */
+import { hexToLinear as tintLinear, readTint } from './fabricTint';
 
 /** What an accent is. */
 export type AccentKind =
@@ -171,10 +172,8 @@ const clampNum = (v: unknown, r: { readonly min: number; readonly max: number },
   typeof v === 'number' && Number.isFinite(v) ? Math.min(r.max, Math.max(r.min, v)) : fallback;
 const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T => (typeof v === 'string' && (all as readonly string[]).includes(v) ? (v as T) : fallback);
 
-/** '#rrggbb' as kept (lower case), or null. */
-export function readHex(v: unknown): string | null {
-  return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : null;
-}
+/** '#rrggbb' as kept (lower case), or null (`fabricTint.readTint`). */
+export const readHex = (v: unknown): string | null => readTint(v);
 
 /** A finish as kept: only its numbers that are set, each held to 0..1. */
 export function readFinish(v: unknown): Finish {
@@ -215,9 +214,5 @@ export function readAccents(v: unknown): readonly Accent[] {
   return Array.isArray(v) ? Object.freeze(v.slice(0, MAX_ACCENTS).map(readAccent).filter((a): a is Accent => !!a)) : Object.freeze([]);
 }
 
-/** '#rrggbb' to linear light (three numbers 0..1), as the shader takes a colour. */
-export function hexToLinear(hex: string): readonly [number, number, number] {
-  const h = readHex(hex) ?? '#000000';
-  const lin = (c: number) => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
-  return [lin(parseInt(h.slice(1, 3), 16)), lin(parseInt(h.slice(3, 5), 16)), lin(parseInt(h.slice(5, 7), 16))];
-}
+/** '#rrggbb' to linear light (three numbers 0..1), as the shader takes a colour (`fabricTint.hexToLinear`; not a colour: black). */
+export const hexToLinear = (hex: string): readonly [number, number, number] => tintLinear(readHex(hex) ?? '#000000');
