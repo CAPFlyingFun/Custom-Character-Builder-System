@@ -11,24 +11,29 @@
  * edge, so the shader can antialias it by its own slope ("A painted top, drawn": each edge by its own slope).
  *
  * WHERE A PART APPLIES IS A WEIGHT, NOT A YES OR NO (`w`, 0..1): outside it a shape's distance is taken toward
- * `ACCENT_OUT` (far outside). Where that weight is a smooth function of PLACE (a part's reach from its bone, how far
- * along it), the edge it makes is a smooth curve on her. Where it has to read the LIMB FLAG (her arm's skin, her
- * leg's: a centroid varying that steps across ONE ROW of her triangles), the edge would follow that row in teeth
- * (CLAUDE.md "WHICH OF HER SKIN A PIXEL IS") -- so near her shoulder, where that row runs over the top of her
- * shoulder and down the front and back of her armpit, BOTH her arm and her trunk apply to both skins (`ACCENT_ZONE`),
- * and an accent crossing from one to the other has no edge there; lower down, her arm hangs clear of her side
- * (MEASURED below) and the row is in the crease of her armpit.
+ * `ACCENT_OUT` (far outside). That weight is a smooth function of PLACE (a part's reach from its bone, how far along
+ * it), so the edge it makes is a smooth curve on her. WHICH SKIN IS HER ARM'S IS TOLD BY PLACE TOO, never by the limb
+ * flag (a centroid varying that steps across ONE ROW of her triangles: an edge on it runs in teeth, CLAUDE.md "WHICH OF
+ * HER SKIN A PIXEL IS"): her ARMHOLE (`ACCENT_ARMSCYE`), one smooth loop round her shoulder fitted to that row, as a
+ * set-in sleeve's seam runs -- over the top of her shoulder, down the front and back of her armpit and under it -- and,
+ * past it, her arm's own reach from its bone. An arm's shape ends there, a trunk's shape begins there.
+ * (Until 2026-12-15 both her arm and her trunk applied to both skins near her shoulder and down her armpit, the limb
+ * flag deciding below that: ARMS hung a ragged tab down the front and back of her armpit -- pictured -- and stopped at a
+ * level line across her deltoid.)
  *
  * MEASURED 2026-12-15 on her body file (her rest skin, mesh units, 1.11142 a metre; `tests/accentShapes.test.ts`):
  * her arm's skin round her upper arm's bone is at most 0.088 from it (her deltoid), and from 0.36 of the way from her
  * shoulder to her wrist down her arm's skin lies 0.066 to 0.070 from its bone and her trunk's skin 0.079 and more --
  * above that, in her armpit, the two overlap (her trunk's skin 0.051 from her upper arm's bone at 0.2).
- * With these rules, sampled six to a triangle's side over every triangle near a preset's edge, the limb flag interpolated
- * as the shader's centroid varying is: no step in the distance on the limb row for any preset but ARMS (155 of its
- * 402 row triangles, below her armpit's hollow, where its edge IS her arm's skin); a 2.5 cm leg stripe 2.47 cm across,
- * a 3 cm knee ring 3.06 cm along her leg.
+ * Her armhole, MEASURED the same day on her body file: the row where her bones hand her skin from her arm to her trunk
+ * runs 863 triangles round both shoulders; past her loop by 1.4 cm her arm's skin is never further than 0.071 from its
+ * bone and her trunk's (from 0.3 down her arm) never nearer than 0.074; her trunk's skin told her arm's, 67 points, none
+ * deeper than 1.5 cm; ARMS covers every point of her arm's skin from 0.3 to 1.4 down it and none of her trunk's there
+ * (`tests/accentShapes.test.ts`).
+ * A 2.5 cm leg stripe is 2.47 cm across, a 3 cm knee ring 3.06 cm along her leg.
  */
-import { hexToLinear, type Accent, type AccentKind, type AccentPart, type PipingEdge } from './accents';
+import { LEG_LINE, hexToLinear, legLineCurve, type Accent, type AccentKind, type AccentPart, type PipingEdge } from './accents';
+import { LOW_CUT } from './bottomCut';
 
 type V3 = readonly [number, number, number];
 
@@ -43,6 +48,8 @@ export interface AccentFrameInput {
   readonly unitsPerMetre: number;
   /** per vertex: 1 her arm's skin, -1 her leg's, 0 the rest (bottomCut.limbSkin's meaning) */
   readonly limb: ArrayLike<number>;
+  /** her triangles (three vertex numbers each): her armhole is fitted to the row of them where `limb` steps; absent, her own measured loop */
+  readonly index?: ArrayLike<number>;
   /** each nipple's rest place (her left, her right), or null where not found */
   readonly nipples: readonly [readonly [number, number, number] | null, readonly [number, number, number] | null];
 }
@@ -56,7 +63,7 @@ export interface AccentFrame {
 }
 
 /** How many vec4 the frame uniform holds. */
-export const ACCENT_FRAME_VEC4 = 24;
+export const ACCENT_FRAME_VEC4 = 27;
 /** vec4 per accent (the packed layout in `packAccents`). */
 export const ACCENT_VEC4 = 6;
 
@@ -80,7 +87,8 @@ const F = Object.freeze({
   nipR: 17,
   table: 18, // the trunk table's lowest and highest height, -, -
   middle: 19, // four vec4: her trunk's middle at the table's sixteen heights
-  tune: 23, // `ACCENT_ZONE` and `ACCENT_REACH` numbers in her units (below)
+  tune: 23, // -, -, `ACCENT_REACH` numbers in her units (below)
+  scye: 24, // her armhole's loop: c0, cos, sin, cos 2 ; sin 2, cos 3, sin 3, - ; her hand's gate, her arm's gate, past, most (her units)
 });
 
 /**
@@ -109,20 +117,63 @@ export const ACCENT_REACH = Object.freeze({
 });
 
 /**
- * WHERE HER ARM AND HER TRUNK BOTH APPLY (GAME TUNING on what is MEASURED in the header): her skin within `reach` of her
- * upper arm's bone (her arm's units: of her shoulder-to-wrist length) and under `along` down her arm -- the top of her
- * shoulder and the start of her armpit, where the limb flag's row runs. There an arm's shape (a shoulder cap) goes on
- * over her trunk's skin, and a trunk's shape (her chest) over her arm's, and neither ends on that row.
+ * HER ARMHOLE: where an accent tells her arm's skin from her trunk's (Joshua, 2026-12-15, of the ARMS panel's ragged tab
+ * down the front and back of her armpit: "mainly fix around the arms"). A place is her ARM's where it is past the loop
+ * round her shoulder -- `along` her arm (as `AccentPart` 'arm' counts it) further than `c0 + c1 cos t + s1 sin t + c2
+ * cos 2t + s2 sin 2t + c3 cos 3t + s3 sin 3t`, t its way round her arm (0 its front, +90 its outer side) -- and, once
+ * `past` beyond the loop, no further from her arm's bone than its gate (her hand's, wider, past her wrist; the gate
+ * widens toward the loop by `widen`, so her deltoid is never cut), facing away from her upper arm's bone
+ * (`ARMSCYE_FACING`), never further than `most` and never past her fingertips (`ACCENT_REACH.handEnd`).
+ * The loop is FITTED on each body to the row of its triangles where its bones hand its skin from its arm to its trunk
+ * (`armholeOf`), through its DEEP side: each 20 degrees round, the row's `deep` quantile down her arm, both arms
+ * mirrored, then the seven numbers through them by least squares. The row zigzags centimetres down the front and back
+ * of her armpit (5 cm at the most), and a loop through its middle left islands of her side's and her back's skin past it
+ * (pictured). Its gates are MEASURED on the body: half way between the furthest of its arm's skin from its bone and the
+ * nearest of its trunk's or legs', past the loop, to its wrist and past it. GAME TUNING: `deep`, `widen`, `edge`, `past`
+ * and `most` (shares of her arm's length); `gate` and `handGate` are used only where a body's are not found; `fallback`
+ * is her own loop (MEASURED 2026-12-15 on her body file) for a body handed over without its triangles or with too few of
+ * that row (`least` of the eighteen ways round).
  */
-export const ACCENT_ZONE = Object.freeze({ along: 0.16, alongEase: 0.03, reach: 0.19, reachEase: 0.04, pitAlong: 0.34, pitSide: 65, pitSideEase: 20, pitReach: 0.12 });
+export const ACCENT_ARMSCYE = Object.freeze({
+  fallback: Object.freeze([0.0651, 0.001, -0.1586, -0.0246, -0.0023, 0.0014, 0.0079]),
+  least: 12,
+  deep: 0.9,
+  widen: 1,
+  edge: 0.0075,
+  past: 0.028,
+  gate: 0.134,
+  handGate: 0.19,
+  most: 0.224,
+});
+/** How fast her arm's gate widens toward her armhole's loop (her units of reach a unit nearer it). */
+const ARMSCYE_WIDEN = (): number => ACCENT_ARMSCYE.widen;
+/**
+ * HER ARM'S SKIN FACES AWAY FROM ITS BONE; the skin of her side and her back in her armpit faces her arm (MEASURED
+ * 2026-12-15 on her body file, down to 0.6 of her arm: of her arm's skin told hers, 229 points of some 8,000 face its
+ * bone at all, 132 by more than `least`; of her trunk's skin the loop and the gate left to her arm -- a tab down the front
+ * and back of her armpit, pictured -- 275 of 527 face it). So a place is her arm's only where its rest normal turns
+ * from her upper arm's bone by more than `least` (a cosine), read as a distance by `metres` a unit of it; not asked past
+ * `from`..`to` down her arm (her forearm turns off her upper arm's line) nor nearer its bone than `past` (her shoulder's
+ * top, where which way round it is means nothing), `bias` there. GAME TUNING.
+ */
+const ARMSCYE_FACING = Object.freeze({ least: -0.15, metres: 0.01, from: 0.35, to: 0.45, bias: 0.2 });
 
 /** Her trunk's table: from `low` to `high` of her trunk's length about her hips (its along). */
 const TRUNK_SPAN = Object.freeze({ low: -0.3, high: 1.2, near: 0.09, passes: 2 });
 
+/**
+ * HER PULLED SLIP, AS AN ACCENT TAKES IT (`ACCENT_SLIP`): it is worked out over her middle alone, from `LOW_CUT.slipUnder`
+ * under her hip joints to `LOW_CUT.slipOver` over them (bottomCut.ts), and is nothing outside; an accent's edge across
+ * either end of it stood ragged on her triangles there -- a leg line's lower edge at her crotch, pictured 2026-12-15, 10 cm
+ * under her hip joints. So an accent takes it in full from `ease[1]` inside those ends, none `ease[0]` inside them
+ * (metres), smoothly between. GAME TUNING.
+ */
+export const ACCENT_SLIP = Object.freeze({ ease: Object.freeze([0.01, 0.05] as const) });
+
 /** What a place far outside every part is given (her units: about 90 cm). */
 export const ACCENT_OUT = 1;
 
-const KIND_ID: Record<AccentKind, number> = { stripe: 0, ring: 1, panel: 2, cups: 3, piping: 4, twoTone: 5 };
+const KIND_ID: Record<AccentKind, number> = { stripe: 0, ring: 1, panel: 2, cups: 3, piping: 4, twoTone: 5, legLine: 6 };
 const PART_ID: Record<AccentPart, number> = { leg: 0, arm: 1, trunk: 2, neck: 3 };
 const EDGE_ID: Record<PipingEdge, number> = { neck: 0, sleeve: 1, hem: 2, waist: 3, leg: 4 };
 
@@ -206,8 +257,76 @@ export function accentFrame(input: AccentFrameInput): AccentFrame {
   }
   put(F.table, yLow, yHigh, 0, 0);
   for (let k = 0; k < 4; k++) put(F.middle + k, middle[k * 4], middle[k * 4 + 1], middle[k * 4 + 2], middle[k * 4 + 3]);
-  put(F.tune, ACCENT_ZONE.reach * armLength, ACCENT_ZONE.reachEase * armLength, ACCENT_REACH.axisRadius * T, ACCENT_REACH.neckRadius * T);
+  put(F.tune, 0, 0, ACCENT_REACH.axisRadius * T, ACCENT_REACH.neckRadius * T);
+  armholeOf(u, P, limb, input.index, armLength);
   return { uniform: u, unitsPerMetre: U, trunkMiddle: middle };
+}
+
+/**
+ * HER ARMHOLE, fitted on her and written into the frame (`ACCENT_ARMSCYE`). The row: her triangles with an arm's corner
+ * and a trunk's (none a leg's), each at its middle; their along and way round her arm, both arms mirrored, within -0.4
+ * and 0.8 of it; each 20 degrees round its `deep` quantile down her arm, and the loop's seven numbers through those
+ * (each way round weighed alike: the row is ten times as dense under her arm as over her shoulder). Then the gates,
+ * past the loop by `past`: half way between her arm's skin's furthest from its bone and her trunk's nearest from 0.3
+ * down her arm, to her wrist and past it.
+ */
+function armholeOf(u: Float32Array, P: ArrayLike<number>, limb: ArrayLike<number>, index: ArrayLike<number> | undefined, armLength: number): void {
+  const A = ACCENT_ARMSCYE, edge = A.edge * armLength, past = A.past * armLength, most = A.most * armLength;
+  const at = (x: number, y: number, z: number) => armPlace(u, [x, y, z]);
+  let c: number[] = [...A.fallback];
+  if (index && index.length >= 3) {
+    const bins = new Map<number, [number, number][]>();
+    for (let t = 0; t + 2 < index.length; t += 3) {
+      const a = index[t], b = index[t + 1], d = index[t + 2], la = limb[a], lb = limb[b], ld = limb[d];
+      if (la < -0.5 || lb < -0.5 || ld < -0.5) continue;
+      const arms = (la > 0.5 ? 1 : 0) + (lb > 0.5 ? 1 : 0) + (ld > 0.5 ? 1 : 0);
+      if (arms === 0 || arms === 3) continue;
+      const p = at((P[a * 3] + P[b * 3] + P[d * 3]) / 3, (P[a * 3 + 1] + P[b * 3 + 1] + P[d * 3 + 1]) / 3, (P[a * 3 + 2] + P[b * 3 + 2] + P[d * 3 + 2]) / 3);
+      if (p.along < -0.4 || p.along > 0.8) continue;
+      const k = Math.round((p.around * 180) / Math.PI / 20);
+      bins.set(k, [...(bins.get(k) ?? []), [p.around, p.along]]);
+    }
+    // each 20 degrees round, the row's `deep` quantile down her arm (at the row's own mean way round there), then the
+    // loop through them by least squares: the row zigzags centimetres down the front and back of her armpit, and a loop
+    // through its middle left her side's skin past it in islands
+    const at20 = [...bins.values()].filter((b) => b.length >= 3).map((b) => {
+      const al = b.map((r) => r[1]).sort((x, y) => x - y);
+      return [Math.atan2(b.reduce((s, r) => s + Math.sin(r[0]), 0), b.reduce((s, r) => s + Math.cos(r[0]), 0)), al[Math.min(al.length - 1, Math.floor(A.deep * al.length))]] as const;
+    });
+    if (at20.length >= A.least) {
+      const M = Array.from({ length: 7 }, () => new Float64Array(8));
+      for (const [t, al] of at20) {
+        const f = loopBasis(t);
+        for (let i = 0; i < 7; i++) { M[i][7] += f[i] * al; for (let j = 0; j < 7; j++) M[i][j] += f[i] * f[j]; }
+      }
+      const solved = solve7(M);
+      if (solved) c = solved;
+    }
+  }
+  const loopAt = (t: number) => loopBasis(t).reduce((s, f, i) => s + f * c[i], 0);
+  // her arm (to her wrist) and her hand (past it, wider: her fingers spread) each its own gate
+  const far = [0, 0], near = [Infinity, Infinity];
+  for (let v = 0; v < P.length / 3; v++) {
+    const p = at(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
+    if ((p.along - loopAt(p.around)) * p.len < past || p.along > ACCENT_REACH.handEnd) continue;
+    const k = p.along > 1 ? 1 : 0;
+    if (limb[v] > 0.5) far[k] = Math.max(far[k], p.radius);
+    else if (p.along >= 0.3) near[k] = Math.min(near[k], p.radius);
+  }
+  const gateOf = (k: number, share: number) => (far[k] > 0 && near[k] - far[k] > 2 * edge ? (far[k] + near[k]) / 2 : far[k] > 0 ? far[k] + edge : share * armLength);
+  u.set([c[0], c[1], c[2], c[3], c[4], c[5], c[6], 0, gateOf(1, A.handGate), gateOf(0, A.gate), past, most], F.scye * 4);
+}
+const loopBasis = (t: number): number[] => [1, Math.cos(t), Math.sin(t), Math.cos(2 * t), Math.sin(2 * t), Math.cos(3 * t), Math.sin(3 * t)];
+/** Seven unknowns by Gauss-Jordan with pivoting (M is 7 rows of 8, the last column the right side); null if singular. */
+function solve7(M: Float64Array[]): number[] | null {
+  for (let i = 0; i < 7; i++) {
+    let piv = i;
+    for (let k = i + 1; k < 7; k++) if (Math.abs(M[k][i]) > Math.abs(M[piv][i])) piv = k;
+    if (Math.abs(M[piv][i]) < 1e-12) return null;
+    [M[i], M[piv]] = [M[piv], M[i]];
+    for (let k = 0; k < 7; k++) if (k !== i) { const f = M[k][i] / M[i][i]; for (let j = i; j < 8; j++) M[k][j] -= f * M[i][j]; }
+  }
+  return M.map((row, i) => row[7] / row[i]);
 }
 
 // ------------------------------------------------------------------ packing
@@ -219,7 +338,8 @@ export function packAccents(frame: AccentFrame, accents: readonly Accent[]): Flo
     const o = i * ACCENT_VEC4 * 4, f = a.finish ?? {};
     const v = [
       KIND_ID[a.kind], PART_ID[a.part], a.sides === 'L' ? 1 : a.sides === 'R' ? 2 : 0, a.arms ? 1 : 0,
-      a.around * RAD, a.aroundEnd * RAD, a.from, a.to,
+      // a leg line's v1 is its curve round her thigh (legLineCurve: c0, front-back, outside-inside, cos 2)
+      ...(a.kind === 'legLine' ? legLineCurve(a.line ?? LEG_LINE) : [a.around * RAD, a.aroundEnd * RAD, a.from, a.to]),
       (a.widthCm / 2) * cm, a.cornerCm * cm, a.borderCm * cm, a.insetCm * cm,
       ...hexToLinear(a.colour), EDGE_ID[a.edge],
       ...(a.border ? hexToLinear(a.border) : [0, 0, 0]), a.border ? 1 : 0,
@@ -236,13 +356,22 @@ export function packAccents(frame: AccentFrame, accents: readonly Accent[]): Flo
 // The two blocks are written side by side, function for function and in the same order. Change one, change the other
 // (`tests/accentShapes.test.ts` holds the GLSL's names and that what it calls is defined in it).
 
-/** GLSL text: `uniform vec4 fabricAccentFrame[ACCENT_FRAME_VEC4];` and `fabricAccentDistance(a0, a1, a2, q, limb, across)`. */
+/**
+ * GLSL text: `uniform vec4 fabricAccentFrame[ACCENT_FRAME_VEC4];`, `fabricAccentArmDistance(q)` (how far inside her arm a
+ * rest place is: worked out once a pixel) and `fabricAccentDistance(a0, a1, a2, q, arm, across)`.
+ */
 export function accentGlsl(): string {
   return `
 uniform vec4 fabricAccentFrame[${ACCENT_FRAME_VEC4}];
 #define FABRIC_ACCENT_OUT ${ACCENT_OUT.toFixed(4)}
 float fabricAccentSs(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 float fabricAccentTurn(float a, float b) { float d = mod(a - b + 3.14159265, 6.28318531); return d - 3.14159265; }
+// how much of her pulled slip an accent takes at rest height y (ACCENT_SLIP): none past its region's ends
+float fabricAccentSlipShare(float y) {
+  vec4 B = fabricAccentFrame[${F.base}];
+  float lo = B.w - ${LOW_CUT.slipUnder.toFixed(4)} * B.z, hi = B.w + ${LOW_CUT.slipOver.toFixed(4)} * B.z;
+  return fabricAccentSs(lo + ${ACCENT_SLIP.ease[0].toFixed(4)} * B.z, lo + ${ACCENT_SLIP.ease[1].toFixed(4)} * B.z, y) * (1.0 - fabricAccentSs(hi - ${ACCENT_SLIP.ease[1].toFixed(4)} * B.z, hi - ${ACCENT_SLIP.ease[0].toFixed(4)} * B.z, y));
+}
 // her trunk's middle at height y: its table's sixteen heights, a straight line between each two
 float fabricAccentMiddle(float y) {
   vec4 t = fabricAccentFrame[${F.table}];
@@ -270,23 +399,41 @@ vec4 fabricAccentArmAxis(vec3 q, out float outward, out float len, out vec3 dir)
   dir = normalize(e.xyz - s.xyz);
   return vec4(along, axis);
 }
-// where her arm and her trunk both apply: the top of her shoulder and the start of her armpit
-float fabricAccentZone(float along, float reach) {
-  vec4 Z = fabricAccentFrame[${F.tune}];
-  return (1.0 - fabricAccentSs(${(ACCENT_ZONE.along - ACCENT_ZONE.alongEase).toFixed(4)}, ${(ACCENT_ZONE.along + ACCENT_ZONE.alongEase).toFixed(4)}, along)) * (1.0 - fabricAccentSs(Z.x, Z.x + Z.y, reach));
+// her arm's own place: along it, its way round it (radians: 0 its front, +90 its outer side), how far from its bone
+vec3 fabricAccentArmPlace(vec3 q, out float len) {
+  float outward; vec3 dir;
+  vec4 at = fabricAccentArmAxis(q, outward, len, dir);
+  vec3 off = q - at.yzw;
+  vec3 fl = off - dir * dot(off, dir);
+  return vec3(at.x, atan(fl.x * outward, fl.z * fabricAccentFrame[${F.base}].y + 1e-9), length(fl));
 }
-// down into her armpit, her arm's inner side (trunk on arm: lim 1e3) and her side's skin within lim of her arm's bone
-float fabricAccentPit(float along, vec3 fl, float outward, float lim) {
-  float inner = abs(fabricAccentTurn(atan(fl.x * outward, fl.z * fabricAccentFrame[${F.base}].y + 1e-9), ${(-Math.PI / 2).toFixed(6)}));
-  return (1.0 - fabricAccentSs(${(ACCENT_ZONE.pitAlong - ACCENT_ZONE.alongEase).toFixed(4)}, ${(ACCENT_ZONE.pitAlong + ACCENT_ZONE.alongEase).toFixed(4)}, along))
-    * (1.0 - fabricAccentSs(${(ACCENT_ZONE.pitSide * Math.PI / 180).toFixed(6)}, ${((ACCENT_ZONE.pitSide + ACCENT_ZONE.pitSideEase) * Math.PI / 180).toFixed(6)}, inner))
-    * (1.0 - fabricAccentSs(lim, lim * 1.25, length(fl)));
+// how far inside her ARM a rest place is (her units, + her arm, - her trunk), by place (ACCENT_ARMSCYE): past her
+// armhole's loop (measured square to it), within her arm's reach of its bone -- which widens toward the loop, so the
+// gate never cuts her deltoid -- facing away from her upper arm's bone (n: her rest normal there; the skin of her side
+// and her back in her armpit faces her arm), never past her fingertips. A distance, so a shape ends there with an edge
+// of its own slope
+float fabricAccentArmDistance(vec3 q, vec3 n) {
+  float len, outward; vec3 dir;
+  vec4 at = fabricAccentArmAxis(q, outward, len, dir);
+  vec3 off = q - at.yzw;
+  vec3 fl = off - dir * dot(off, dir);
+  vec3 p = vec3(at.x, atan(fl.x * outward, fl.z * fabricAccentFrame[${F.base}].y + 1e-9), length(fl));
+  vec4 c = fabricAccentFrame[${F.scye}], c2 = fabricAccentFrame[${F.scye + 1}], G = fabricAccentFrame[${F.scye + 2}];
+  float t = p.y;
+  float loopAt = c.x + c.y * cos(t) + c.z * sin(t) + c.w * cos(2.0 * t) + c2.x * sin(2.0 * t) + c2.y * cos(3.0 * t) + c2.z * sin(3.0 * t);
+  float loopSlope = (-c.y * sin(t) + c.z * cos(t) - 2.0 * c.w * sin(2.0 * t) + 2.0 * c2.x * cos(2.0 * t) - 3.0 * c2.y * sin(3.0 * t) + 3.0 * c2.z * cos(3.0 * t)) * len / max(p.z, 0.01);
+  float fa = (p.x - loopAt) * len;
+  float toward = G.z - fa;
+  float reach = mix(G.y, G.x, fabricAccentSs(0.95, 1.05, p.x)) + ${ARMSCYE_WIDEN().toFixed(2)} * 0.5 * (toward + sqrt(toward * toward + 0.25 * G.z * G.z));
+  float facing = dot(normalize(n), fl / max(p.z, 1e-6));
+  float faces = (facing - ${ARMSCYE_FACING.least.toFixed(2)}) * ${ARMSCYE_FACING.metres.toFixed(4)} * fabricAccentFrame[${F.base}].z
+    + ${ARMSCYE_FACING.bias.toFixed(2)} * (fabricAccentSs(${ARMSCYE_FACING.from.toFixed(2)}, ${ARMSCYE_FACING.to.toFixed(2)}, p.x) + 1.0 - fabricAccentSs(G.z, 2.0 * G.z, p.z));
+  return min(min(min(fa / sqrt(1.0 + loopSlope * loopSlope), reach - p.z), min(G.w - p.z, (${ACCENT_REACH.handEnd.toFixed(4)} - p.x) * len)), faces);
 }
 // a place on a part: along, around (radians), radius (her units), w (how much the part applies, 0..1); len its length
-vec4 fabricAccentPlace(int part, vec3 q, float limb, out float len) {
+vec4 fabricAccentPlace(int part, vec3 q, out float len) {
   vec4 B = fabricAccentFrame[${F.base}];
   vec4 T = fabricAccentFrame[${F.trunk}];
-  float armness = fabricAccentSs(0.4, 0.6, limb);
   if (part == 0) {
     bool left = q.x >= B.x;
     vec4 h = left ? fabricAccentFrame[${F.legL}] : fabricAccentFrame[${F.legR}];
@@ -299,31 +446,20 @@ vec4 fabricAccentPlace(int part, vec3 q, float limb, out float len) {
     float dx = (q.x - axis.x) * outward, dz = (q.z - axis.z) * B.y;
     float r = length(vec2(dx, dz));
     len = a.w;
-    float w = (1.0 - armness) * max(1.0 - fabricAccentSs(T.w * 0.95, T.w * 1.05, r), fabricAccentSs(${ACCENT_REACH.legReachTo.toFixed(4)}, ${(ACCENT_REACH.legReachTo + 0.1).toFixed(4)}, along)) * fabricAccentSs(${(ACCENT_REACH.legTop - 0.02).toFixed(4)}, ${ACCENT_REACH.legTop.toFixed(4)}, along);
+    float w = max(1.0 - fabricAccentSs(T.w * 0.95, T.w * 1.05, r), fabricAccentSs(${ACCENT_REACH.legReachTo.toFixed(4)}, ${(ACCENT_REACH.legReachTo + 0.1).toFixed(4)}, along)) * fabricAccentSs(${(ACCENT_REACH.legTop - 0.02).toFixed(4)}, ${ACCENT_REACH.legTop.toFixed(4)}, along);
     return vec4(along, atan(dx, dz + 1e-9), r, w);
   }
   if (part == 1) {
-    float outward; vec3 dir;
-    vec4 at = fabricAccentArmAxis(q, outward, len, dir);
-    vec3 off = q - at.yzw;
-    vec3 fl = off - dir * dot(off, dir);
-    float zone = max(fabricAccentZone(at.x, length(off)), fabricAccentPit(at.x, fl, outward, ${ACCENT_ZONE.pitReach.toFixed(4)} * len));
-    float w = max(armness, zone) * (1.0 - fabricAccentSs(${(ACCENT_REACH.handEnd - 0.05).toFixed(4)}, ${ACCENT_REACH.handEnd.toFixed(4)}, at.x));
-    return vec4(at.x, atan(fl.x * outward, fl.z * B.y + 1e-9), length(fl), w);
+    vec3 p = fabricAccentArmPlace(q, len);
+    return vec4(p, 1.0);
   }
   if (part == 2) {
     len = T.z;
     float along = (q.y - B.w) / T.z;
     float dx = abs(q.x - B.x), dz = (q.z - T.x) * B.y - fabricAccentMiddle(q.y);
     float r = length(vec2(dx, dz));
-    float outward; vec3 dir; float alen;
-    vec4 at = fabricAccentArmAxis(q, outward, alen, dir);
-    vec3 off = q - at.yzw;
-    vec3 fl = off - dir * dot(off, dir);
-    float zone = max(fabricAccentZone(at.x, length(off)), fabricAccentPit(at.x, fl, outward, 1e3));
     vec4 Z = fabricAccentFrame[${F.tune}];
-    float w = (1.0 - armness * (1.0 - zone))
-      * fabricAccentSs(${(ACCENT_REACH.trunkLow - 0.03).toFixed(4)}, ${ACCENT_REACH.trunkLow.toFixed(4)}, along)
+    float w = fabricAccentSs(${(ACCENT_REACH.trunkLow - 0.03).toFixed(4)}, ${ACCENT_REACH.trunkLow.toFixed(4)}, along)
       * (1.0 - fabricAccentSs(${ACCENT_REACH.trunkHigh.toFixed(4)}, ${(ACCENT_REACH.trunkHigh + 0.03).toFixed(4)}, along))
       * max(fabricAccentSs(${ACCENT_REACH.axisAlong.toFixed(4)}, ${(ACCENT_REACH.axisAlong + 0.04).toFixed(4)}, along), fabricAccentSs(Z.z, Z.z * 1.15, r));
     return vec4(along, atan(dx, dz + 1e-9), r, w);
@@ -337,16 +473,18 @@ vec4 fabricAccentPlace(int part, vec3 q, float limb, out float len) {
   float dx = abs(q.x - axis.x), dz = (q.z - axis.z) * B.y;
   float r = length(vec2(dx, dz));
   vec4 Z = fabricAccentFrame[${F.tune}];
-  float w = (1.0 - armness) * fabricAccentSs(${(ACCENT_REACH.neckLow - 0.04).toFixed(4)}, ${ACCENT_REACH.neckLow.toFixed(4)}, along) * (1.0 - fabricAccentSs(Z.w, Z.w * 1.15, r));
+  float w = fabricAccentSs(${(ACCENT_REACH.neckLow - 0.04).toFixed(4)}, ${ACCENT_REACH.neckLow.toFixed(4)}, along) * (1.0 - fabricAccentSs(Z.w, Z.w * 1.15, r));
   return vec4(along, atan(dx, dz + 1e-9), r, w);
 }
-// how far inside an accent's shape a rest place is (her units, + inside); piping is the lead's (its piece's edges)
-float fabricAccentDistance(vec4 a0, vec4 a1, vec4 a2, vec3 q, float limb, float across) {
+// how far inside an accent's shape a rest place is (her units, + inside); piping is the lead's (its piece's edges);
+// arm: how far inside her arm the place is (fabricAccentArmDistance): an arm's shape ends there, every other's begins
+float fabricAccentDistance(vec4 a0, vec4 a1, vec4 a2, vec3 q, float arm, float across) {
   int kind = int(a0.x + 0.5), part = int(a0.y + 0.5), sides = int(a0.z + 0.5);
   if (kind == 4) return -1e9;
   vec4 B = fabricAccentFrame[${F.base}];
   float len;
-  vec4 p = fabricAccentPlace(kind == 3 || kind == 5 ? 2 : part, q, limb, len);
+  int on = kind == 3 || kind == 5 ? 2 : part;
+  vec4 p = fabricAccentPlace(on, q, len);
   float s = part == 2 || kind == 3 || kind == 5 ? across : 1.0;
   float d;
   if (kind == 0) {
@@ -373,10 +511,17 @@ float fabricAccentDistance(vec4 a0, vec4 a1, vec4 a2, vec3 q, float limb, float 
     float dl = nl.w > 0.5 ? length(q - nl.xyz) : 1e3;
     float dr = nr.w > 0.5 ? length(q - nr.xyz) : 1e3;
     d = 2.0 * a2.x - min(dl, dr);
+  } else if (kind == 6) {
+    // a leg line: its curve round her thigh (a1: c0, front-back, outside-inside, cos 2), its width square to it
+    float t = p.y;
+    float line = a1.x + a1.y * cos(t) + a1.z * sin(t) + a1.w * cos(2.0 * t);
+    float slope = (-a1.y * sin(t) + a1.z * cos(t) - 2.0 * a1.w * sin(2.0 * t)) * len / max(p.z, 0.01);
+    d = a2.x - abs(p.x - line) * len / sqrt(1.0 + slope * slope);
   } else {
     d = (p.x - a1.z) * len;
-    if (a0.w > 0.5) d = mix(d, FABRIC_ACCENT_OUT, fabricAccentSs(0.4, 0.6, limb));
   }
+  if (kind == 5 && a0.w > 0.5) d = max(d, arm);
+  else d = min(d, on == 1 ? arm : -arm);
   if (kind != 5 || a0.w < 0.5) d = mix(-FABRIC_ACCENT_OUT, d, p.w);
   if (sides == 1) d = min(d, q.x - B.x);
   if (sides == 2) d = min(d, B.x - q.x);
@@ -417,21 +562,31 @@ function armAxis(u: Float32Array, q: V3): { along: number; axis: V3; outward: nu
   return { along, axis, outward, len, dir: [d[0] / dl, d[1] / dl, d[2] / dl] };
 }
 
-function zoneAt(u: Float32Array, along: number, reach: number): number {
-  const Z = vec(u, F.tune);
-  return (1 - ss(ACCENT_ZONE.along - ACCENT_ZONE.alongEase, ACCENT_ZONE.along + ACCENT_ZONE.alongEase, along)) * (1 - ss(Z[0], Z[0] + Z[1], reach));
+/** `fabricAccentArmPlace`: along her arm, its way round it (radians), how far from its bone; its length. */
+function armPlace(u: Float32Array, q: V3): { along: number; around: number; radius: number; len: number } {
+  const B = vec(u, F.base), at = armAxis(u, q), off = sub(q, at.axis), o = dot3(off, at.dir);
+  const fl: V3 = [off[0] - at.dir[0] * o, off[1] - at.dir[1] * o, off[2] - at.dir[2] * o];
+  return { along: at.along, around: Math.atan2(fl[0] * at.outward, fl[2] * B[1] + 1e-9), radius: len3(fl), len: at.len };
 }
 
-function pitAt(u: Float32Array, along: number, fl: V3, outward: number, lim: number): number {
-  const inner = Math.abs(turn(Math.atan2(fl[0] * outward, fl[2] * vec(u, F.base)[1] + 1e-9), -Math.PI / 2));
-  return (1 - ss(ACCENT_ZONE.pitAlong - ACCENT_ZONE.alongEase, ACCENT_ZONE.pitAlong + ACCENT_ZONE.alongEase, along))
-    * (1 - ss((ACCENT_ZONE.pitSide * Math.PI) / 180, ((ACCENT_ZONE.pitSide + ACCENT_ZONE.pitSideEase) * Math.PI) / 180, inner))
-    * (1 - ss(lim, lim * 1.25, len3(fl)));
+/** `fabricAccentArmDistance`: how far inside her arm a rest place is (her units, + her arm), by place (`ACCENT_ARMSCYE`); without her rest normal there, its facing is not asked. */
+function armDistanceAt(u: Float32Array, q: V3, n?: V3): number {
+  const p = armPlace(u, q), o = F.scye * 4, t = p.around, c = u;
+  const loopAt = c[o] + c[o + 1] * Math.cos(t) + c[o + 2] * Math.sin(t) + c[o + 3] * Math.cos(2 * t) + c[o + 4] * Math.sin(2 * t) + c[o + 5] * Math.cos(3 * t) + c[o + 6] * Math.sin(3 * t);
+  const loopSlope = ((-c[o + 1] * Math.sin(t) + c[o + 2] * Math.cos(t) - 2 * c[o + 3] * Math.sin(2 * t) + 2 * c[o + 4] * Math.cos(2 * t) - 3 * c[o + 5] * Math.sin(3 * t) + 3 * c[o + 6] * Math.cos(3 * t)) * p.len) / Math.max(p.radius, 0.01);
+  const fa = (p.along - loopAt) * p.len, gate = smix(u[o + 9], u[o + 8], ss(0.95, 1.05, p.along)), past = u[o + 10], most = u[o + 11];
+  const toward = past - fa, reach = gate + ARMSCYE_WIDEN() * 0.5 * (toward + Math.sqrt(toward * toward + 0.25 * past * past));
+  const d = Math.min(Math.min(fa / Math.sqrt(1 + loopSlope * loopSlope), reach - p.radius), Math.min(most - p.radius, (ACCENT_REACH.handEnd - p.along) * p.len));
+  if (!n) return d;
+  const at = armAxis(u, q), off = sub(q, at.axis), oo = dot3(off, at.dir), fl: V3 = [off[0] - at.dir[0] * oo, off[1] - at.dir[1] * oo, off[2] - at.dir[2] * oo];
+  const nl = len3(n) || 1, facing = dot3(n, fl) / nl / Math.max(p.radius, 1e-6), A = ARMSCYE_FACING;
+  const faces = (facing - A.least) * A.metres * vec(u, F.base)[2] + A.bias * (ss(A.from, A.to, p.along) + 1 - ss(past, 2 * past, p.radius));
+  return Math.min(d, faces);
 }
 
 /** A place on a part: along, around (RADIANS), radius (her units), w (0..1), and the part's length. */
-function placeOn(u: Float32Array, part: number, q: V3, limb: number): { along: number; around: number; radius: number; w: number; len: number } {
-  const B = vec(u, F.base), T = vec(u, F.trunk), armness = ss(0.4, 0.6, limb);
+function placeOn(u: Float32Array, part: number, q: V3): { along: number; around: number; radius: number; w: number; len: number } {
+  const B = vec(u, F.base), T = vec(u, F.trunk);
   if (part === 0) {
     const left = q[0] >= B[0], at = left ? F.legL : F.legR;
     const h = vec(u, at), k = vec(u, at + 1), a = vec(u, at + 2);
@@ -440,25 +595,18 @@ function placeOn(u: Float32Array, part: number, q: V3, limb: number): { along: n
     const along = dot3(sub(q, [h[0], h[1], h[2]]), line) / dot3(line, line);
     const axis = along <= h[3] ? mix3(h, k, along / h[3]) : mix3(k, a, (along - h[3]) / (1 - h[3]));
     const dx = (q[0] - axis[0]) * outward, dz = (q[2] - axis[2]) * B[1], r = Math.hypot(dx, dz);
-    const w = (1 - armness) * Math.max(1 - ss(T[3] * 0.95, T[3] * 1.05, r), ss(ACCENT_REACH.legReachTo, ACCENT_REACH.legReachTo + 0.1, along)) * ss(ACCENT_REACH.legTop - 0.02, ACCENT_REACH.legTop, along);
+    const w = Math.max(1 - ss(T[3] * 0.95, T[3] * 1.05, r), ss(ACCENT_REACH.legReachTo, ACCENT_REACH.legReachTo + 0.1, along)) * ss(ACCENT_REACH.legTop - 0.02, ACCENT_REACH.legTop, along);
     return { along, around: Math.atan2(dx, dz + 1e-9), radius: r, w, len: a[3] };
   }
   if (part === 1) {
-    const at = armAxis(u, q), off = sub(q, at.axis), o = dot3(off, at.dir);
-    const fl: V3 = [off[0] - at.dir[0] * o, off[1] - at.dir[1] * o, off[2] - at.dir[2] * o];
-    const zone = Math.max(zoneAt(u, at.along, len3(off)), pitAt(u, at.along, fl, at.outward, ACCENT_ZONE.pitReach * at.len));
-    const w = Math.max(armness, zone) * (1 - ss(ACCENT_REACH.handEnd - 0.05, ACCENT_REACH.handEnd, at.along));
-    return { along: at.along, around: Math.atan2(fl[0] * at.outward, fl[2] * B[1] + 1e-9), radius: len3(fl), w, len: at.len };
+    const p = armPlace(u, q);
+    return { ...p, w: 1 };
   }
   if (part === 2) {
     const along = (q[1] - B[3]) / T[2];
     const dx = Math.abs(q[0] - B[0]), dz = (q[2] - T[0]) * B[1] - middleAt(u, q[1]), r = Math.hypot(dx, dz);
-    const at = armAxis(u, q), off = sub(q, at.axis), o = dot3(off, at.dir);
-    const fl: V3 = [off[0] - at.dir[0] * o, off[1] - at.dir[1] * o, off[2] - at.dir[2] * o];
-    const zone = Math.max(zoneAt(u, at.along, len3(off)), pitAt(u, at.along, fl, at.outward, 1e3));
     const Z = vec(u, F.tune);
-    const w = (1 - armness * (1 - zone))
-      * ss(ACCENT_REACH.trunkLow - 0.03, ACCENT_REACH.trunkLow, along)
+    const w = ss(ACCENT_REACH.trunkLow - 0.03, ACCENT_REACH.trunkLow, along)
       * (1 - ss(ACCENT_REACH.trunkHigh, ACCENT_REACH.trunkHigh + 0.03, along))
       * Math.max(ss(ACCENT_REACH.axisAlong, ACCENT_REACH.axisAlong + 0.04, along), ss(Z[2], Z[2] * 1.15, r));
     return { along, around: Math.atan2(dx, dz + 1e-9), radius: r, w, len: T[2] };
@@ -468,16 +616,16 @@ function placeOn(u: Float32Array, part: number, q: V3, limb: number): { along: n
   const along = dot3(sub(q, [n[0], n[1], n[2]]), line) / dot3(line, line);
   const axis: V3 = [n[0] + line[0] * along, n[1] + line[1] * along, n[2] + line[2] * along];
   const dx = Math.abs(q[0] - axis[0]), dz = (q[2] - axis[2]) * B[1], r = Math.hypot(dx, dz);
-  const w = (1 - armness) * ss(ACCENT_REACH.neckLow - 0.04, ACCENT_REACH.neckLow, along) * (1 - ss(Z[3], Z[3] * 1.15, r));
+  const w = ss(ACCENT_REACH.neckLow - 0.04, ACCENT_REACH.neckLow, along) * (1 - ss(Z[3], Z[3] * 1.15, r));
   return { along, around: Math.atan2(dx, dz + 1e-9), radius: r, w, len: hd[3] };
 }
 
-/** `fabricAccentDistance`, number for number, on an accent packed as the shader reads it (its first three vec4). */
-function distancePacked(u: Float32Array, A: ArrayLike<number>, q: V3, limb: number, across: number): number {
+/** `fabricAccentDistance`, number for number, on an accent packed as the shader reads it (its first three vec4); `arm` as `armDistanceAt`. */
+function distancePacked(u: Float32Array, A: ArrayLike<number>, q: V3, arm: number, across: number): number {
   const kind = Math.round(A[0]), part = Math.round(A[1]), sides = Math.round(A[2]);
   if (kind === 4) return -1e9;
   const B = vec(u, F.base);
-  const p = placeOn(u, kind === 3 || kind === 5 ? 2 : part, q, limb), len = p.len;
+  const on = kind === 3 || kind === 5 ? 2 : part, p = placeOn(u, on, q), len = p.len;
   const s = part === 2 || kind === 3 || kind === 5 ? across : 1;
   const [ar0, ar1, from, to] = [A[4], A[5], A[6], A[7]], half = A[8], corner = A[9];
   let d: number;
@@ -502,10 +650,15 @@ function distancePacked(u: Float32Array, A: ArrayLike<number>, q: V3, limb: numb
     const nl = vec(u, F.nipL), nr = vec(u, F.nipR);
     const dl = nl[3] > 0.5 ? len3(sub(q, [nl[0], nl[1], nl[2]])) : 1e3, dr = nr[3] > 0.5 ? len3(sub(q, [nr[0], nr[1], nr[2]])) : 1e3;
     d = 2 * half - Math.min(dl, dr);
+  } else if (kind === 6) {
+    const t = p.around, line = A[4] + A[5] * Math.cos(t) + A[6] * Math.sin(t) + A[7] * Math.cos(2 * t);
+    const slope = ((-A[5] * Math.sin(t) + A[6] * Math.cos(t) - 2 * A[7] * Math.sin(2 * t)) * len) / Math.max(p.radius, 0.01);
+    d = half - (Math.abs(p.along - line) * len) / Math.sqrt(1 + slope * slope);
   } else {
     d = (p.along - from) * len;
-    if (A[3] > 0.5) d = smix(d, ACCENT_OUT, ss(0.4, 0.6, limb));
   }
+  if (kind === 5 && A[3] > 0.5) d = Math.max(d, arm);
+  else d = Math.min(d, on === 1 ? arm : -arm);
   if (kind !== 5 || A[3] < 0.5) d = smix(-ACCENT_OUT, d, p.w);
   if (sides === 1) d = Math.min(d, q[0] - B[0]);
   if (sides === 2) d = Math.min(d, B[0] - q[0]);
@@ -514,10 +667,24 @@ function distancePacked(u: Float32Array, A: ArrayLike<number>, q: V3, limb: numb
 
 // ------------------------------------------------------------------ the CPU's answers
 
-/** A pixel's place on a part: along, around (DEGREES, as accents.ts defines), radius (her units); ok false where the part does not apply. */
-export function accentPlace(frame: AccentFrame, part: AccentPart, x: number, y: number, z: number, limb: number): { along: number; around: number; radius: number; ok: boolean } {
-  const p = placeOn(frame.uniform, PART_ID[part], [x, y, z], limb);
-  return { along: p.along, around: (p.around * 180) / Math.PI, radius: p.radius, ok: p.w > 0.5 };
+/**
+ * A pixel's place on a part: along, around (DEGREES, as accents.ts defines), radius (her units); ok false where the part
+ * does not apply. (`_limb`, her limb flag there, is no longer read: which skin is her arm's is told by place, `accentArmDistance`.)
+ */
+export function accentPlace(frame: AccentFrame, part: AccentPart, x: number, y: number, z: number, _limb?: number, normal?: readonly [number, number, number]): { along: number; around: number; radius: number; ok: boolean } {
+  const q: V3 = [x, y, z], p = placeOn(frame.uniform, PART_ID[part], q), arm = armDistanceAt(frame.uniform, q, normal as V3 | undefined);
+  return { along: p.along, around: (p.around * 180) / Math.PI, radius: p.radius, ok: p.w > 0.5 && (part === 'arm' ? arm > 0 : arm < 0) };
+}
+
+/** How much of her pulled slip an accent takes at rest height y: the shader's `fabricAccentSlipShare`. */
+export function accentSlipShare(frame: AccentFrame, y: number): number {
+  const B = vec(frame.uniform, F.base), lo = B[3] - LOW_CUT.slipUnder * B[2], hi = B[3] + LOW_CUT.slipOver * B[2], [e0, e1] = ACCENT_SLIP.ease;
+  return ss(lo + e0 * B[2], lo + e1 * B[2], y) * (1 - ss(hi - e1 * B[2], hi - e0 * B[2], y));
+}
+
+/** How far inside her ARM a rest place is (her units, + her arm, - her trunk), by place alone: `ACCENT_ARMSCYE`, the shader's `fabricAccentArmDistance`. */
+export function accentArmDistance(frame: AccentFrame, x: number, y: number, z: number, normal?: readonly [number, number, number]): number {
+  return armDistanceAt(frame.uniform, [x, y, z], normal as V3 | undefined);
 }
 
 /**
@@ -525,6 +692,7 @@ export function accentPlace(frame: AccentFrame, part: AccentPart, x: number, y: 
  * lead draws it from its piece's own edges). `across`: how much longer her skin is across her than at rest there;
  * a trunk shape's distances ROUND her are multiplied by it, so a stripe keeps its real width on a stretched belly.
  */
-export function accentDistance(frame: AccentFrame, a: Accent, x: number, y: number, z: number, limb: number, across = 1): number {
-  return distancePacked(frame.uniform, packAccents(frame, [a]), [x, y, z], limb, across);
+export function accentDistance(frame: AccentFrame, a: Accent, x: number, y: number, z: number, _limb?: number, across = 1, normal?: readonly [number, number, number]): number {
+  const q: V3 = [x, y, z];
+  return distancePacked(frame.uniform, packAccents(frame, [a]), q, armDistanceAt(frame.uniform, q, normal as V3 | undefined), across);
 }

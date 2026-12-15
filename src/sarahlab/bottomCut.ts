@@ -55,7 +55,11 @@ export type V4 = readonly [number, number, number, number];
  * - `range`: the scale a distance is put on for its edge to be drawn a pixel wide (as a top's cut's).
  * - `slipUnder`, `slipOver`: her pulled slip is worked out from this far under her hip joints to this far over them
  *   (`pulledSlip.ts`): every waistband the WAISTBAND sliders reach, and 6 cm and more round it -- a point on the
- *   region's border is held, and a held border dulls the slip beside it.
+ *   region's border is held, and a held border dulls the slip beside it. Under her hip joints 18 cm since 2026-12-15 (8
+ *   before): an accent's LEG LINE runs through the creases at the tops of her thighs, 10 cm under them, and with no slip
+ *   there its edge stood ragged on her triangles (pictured, at 0% and 200%); her middle is 25,500 points for 23,527.
+ *   MEASURED in the room, her slip from 3 cm under her hip joints up, 8 cm against 18: p50 0.01 mm, p99 0.29, at most
+ *   0.68 at her 0% belly; 0.05, 0.70 and 1.67 at her 200%.
  * - `far`: a distance that is no edge (a garment with feet has no end to its legs; a bottom no top to them).
  * - `acrossLeast`: her skin is taken as no shorter across her than this share of its rest length (`waistAt`; the
  *   shader's own guard, `PULLED_SLIP.across`'s least).
@@ -129,7 +133,7 @@ export type V4 = readonly [number, number, number, number];
  *   hip seen from her front. `foldStretchMin`, `foldStretchMax`: what `foldStretch` is held to.
  */
 export const LOW_CUT = Object.freeze({
-  kneeBlend: 0.04, range: 0.03, slipUnder: 0.08, slipOver: 0.4, far: 1e4, acrossLeast: 0.25, bandFloor: 0.026,
+  kneeBlend: 0.04, range: 0.03, slipUnder: 0.18, slipOver: 0.4, far: 1e4, acrossLeast: 0.25, bandFloor: 0.026,
   stayReach: 0.03, staySwing: 1.35, stayRoom: 0.015, stayEase: 0.105, stayGroin: 0.09, stayFold: 0, stayWide: 0.2, stayTurn: 0.03, stayRound: 0.01, stayNear: 0.005, stayUnder: 0.02, stayOver: 0.1,
   bandUnder: 0.14, bandOver: 0.4, bandLow: -0.01, bandHigh: 0.045, bandLowAt: -0.06, bandHighAt: 0.17, bandMost: 0.06, bandBridge: 0.34, bandStride: 6,
   moonSoft: 0.012, moonFill: 0.005, moonBlend: 0.03, moonOn: 0.01, moonBack: 0.03, moonMiddle: 0.02, moonStray: 0.01,

@@ -537,10 +537,14 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
     // place: it spans her cleavage, where a two-tone's or the cups' colour would otherwise stop at its edges)
     const accentLoop = (i: number, sheet = false) => `
         if (fabricAccentRange${i}.y > 0.5) {
-          vec3 faq = ${sheet ? 'vFabricPos' : 'vFabricPos + vFabricTint.xyz * (1.0 - fabricShowRegions)'};
+          // (her pulled slip is her middle's alone, and nothing past its ends: taken less toward them, none at them)
+          float fas = ${sheet ? '0.0' : 'fabricAccentSlipShare(vFabricPos.y) * (1.0 - fabricShowRegions)'};
+          vec3 faq = ${sheet ? 'vFabricPos' : 'vFabricPos + vFabricTint.xyz * fas'};
           // (how many times as long across her as at rest her skin is there: the slip's fourth number is how much LONGER)
-          float fax = ${sheet ? '1.0' : '1.0 + max(vFabricTint.w * (1.0 - fabricShowRegions), -0.5)'};
+          float fax = ${sheet ? '1.0' : '1.0 + max(vFabricTint.w * fas, -0.5)'};
           float fal = dot(fc, vec3(0.2126, 0.7152, 0.0722));
+          // (how far inside her arm this place is, by place alone -- her armhole, not her limb row: accentShapes.ts ACCENT_ARMSCYE)
+          float fam = fabricAccentArmDistance(faq, vFabricNrm);
           for (int k = 0; k < ${entry.accents}; k++) {
             if (float(k) >= fabricAccentRange${i}.y) break;
             int j = (int(fabricAccentRange${i}.x + 0.5) + k) * ${ACCENT_VEC4};
@@ -550,7 +554,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
               float e = a3.w < 0.5 ? fae${i}.x : a3.w < 1.5 ? fae${i}.y : a3.w < 2.5 ? fae${i}.z : a3.w < 3.5 ? fae${i}.w : fael${i};
               w = a3.w > 0.5 && a3.w < 1.5 ? faa${i} : a3.w > 1.5 && a3.w < 2.5 ? 1.0 - faa${i} : 1.0;
               d = a2.x - abs(e - a2.w - a2.x);
-            } else d = fabricAccentDistance(a0, a1, a2, faq, ${sheet ? '0.0' : 'vFabricLimb'}, fax);
+            } else d = fabricAccentDistance(a0, a1, a2, faq, fam, fax);
             d = clamp(d, ${(-ACCENT_HOLD).toFixed(3)}, ${ACCENT_HOLD.toFixed(3)});
             float fa = max(fwidth(d) * 0.75, 1e-6);
             if (a4.w > 0.5) { float fb = smoothstep(-fa, fa, d + a2.z) * w; fc = mix(fc, fabricAccentOn(a4.rgb, fal, fabricAccentRange${i}.z), fb); faf${i} = mix(faf${i}, a5.w > 0.5 ? vec4(a5.xyz, 1.0) : faf${i}, fb); }

@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACCENT_ACTION as A, ACCENT_FIELD as F, accentPanel, aroundWords, contrastingColour, type AccentPanel, type AccentPiece } from '../src/sarahlab/accentPanel';
-import { ACCENT_PRESETS, ACCENT_RANGE, MAX_ACCENTS, accentPreset, type Accent, type Finish } from '../src/sarahlab/accents';
+import { ACCENT_PRESETS, ACCENT_RANGE, LEG_LINE, MAX_ACCENTS, accentPreset, type Accent, type Finish } from '../src/sarahlab/accents';
 import { SWATCH_HEX } from '../src/sarahlab/fabricLibrary';
 
 const legStripe = accentPreset('legStripe')!;
@@ -142,6 +142,19 @@ describe('STRIPES & PANELS', () => {
     expect(names('piping')).toEqual(['insetCm', 'widthCm']);
     expect(names('twoTone')).toEqual(['from']);
     expect(names('legStripe')).toEqual(['around', 'aroundEnd', 'from', 'to', 'widthCm']);
+    expect(names('legLine')).toEqual(['line-outer', 'line-front', 'line-inner', 'line-back', 'widthCm']);
+  });
+  it('a LEG LINE: its row is named so, and each of its four heights is moved on its own, the others kept', () => {
+    const s = setup({ accents: [accentPreset('legLine')!] }); click(s.root, A.open(0));
+    expect(line(s.root, F.summary(0)).textContent).toMatch(/^1 · LEG LINE · /);
+    expect(line(s.root, F.slider(0, 'line-inner')).textContent).toBe(`CROTCH (INSIDE) · ${LEG_LINE.inner.toFixed(2)} along`);
+    const h = input(s.root, F.slider(0, 'line-back'));
+    expect([h.min, h.max]).toEqual([String(ACCENT_RANGE.line.min), String(ACCENT_RANGE.line.max)]);
+    drag(s.root, F.slider(0, 'line-back'), 0.12);
+    const got = last(s.setAccents)[0];
+    expect(got.line).toEqual({ ...LEG_LINE, back: 0.12 });
+    expect(Object.isFrozen(got.line)).toBe(true);
+    expect(s.piece.accents[0].line).toEqual(LEG_LINE);
   });
   it('a panel\'s HALF WIDTH runs 2 to 180', () => {
     const s = setup({ accents: [accentPreset('sidePanel')!] }); click(s.root, A.open(0));

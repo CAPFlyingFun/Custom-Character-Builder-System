@@ -1990,7 +1990,8 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     if (accentFrameKept?.mesh === body && accentFrameKept.nipples === has) return accentFrameKept.frame;
     const nipple = (k: number): readonly [number, number, number] | null => { const v = nv[k]; return v !== undefined && v >= 0 ? [R[v * 3], R[v * 3 + 1], R[v * 3 + 2]] : null; };
     const J = map.joints as unknown as Record<string, readonly [number, number, number]>;
-    const frame = accentFrame({ rest: R, joints: J, facing: map.facing, unitsPerMetre: hooks.unitsPerMetre?.(body) ?? hooks.unitsPerCm(body) * 100, limb: limbSkin(map), nipples: [nipple(0), nipple(1)] });
+    const index = hooks.skinTriangles?.(body) ?? (body.userData.allIndices as ArrayLike<number> | undefined) ?? (body.geometry as THREE.BufferGeometry).index?.array;
+    const frame = accentFrame({ rest: R, joints: J, facing: map.facing, unitsPerMetre: hooks.unitsPerMetre?.(body) ?? hooks.unitsPerCm(body) * 100, limb: limbSkin(map), index, nipples: [nipple(0), nipple(1)] });
     accentFrameKept = { mesh: body, nipples: has, frame };
     return frame;
   }

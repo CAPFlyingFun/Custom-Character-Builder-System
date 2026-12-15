@@ -664,7 +664,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   colors and custom outfits by shape? Like GDM made trim and striped over the base catsuit, added shimmer/shine/gloss";
   of the plan put to him, "good to work on all of it and use multiple agents"). In the Fabric tab, for the piece selected,
   under its fabric: FINISH (GLOSS, AUTO the fabric's own; METAL; SHIMMER) and STRIPES & PANELS (ADD: leg, side and arm
-  stripes, a pinstripe, piping along the piece's own neckline, sleeves, hem, waistband or legs' ends; knee ring, ankle band,
+  stripes, a pinstripe, piping along the piece's own neckline, sleeves, hem, waistband or legs' ends, a LEG LINE; knee ring, ankle band,
   cuff, arm band, waist band, two-tone; side panel, shoulder cap, knee pad, cups; CHEST, BELLY, BACK, ARMS, LEGS, THIGHS,
   CALVES), each with its colour, sides, its numbers, a BORDER (a colour and a width just outside it) and its own finish,
   ▲ ▼ REMOVE, at most eight a piece (`MAX_ACCENTS`). Files: `accents.ts` (the contract: types, ranges, presets, reading a
@@ -680,14 +680,49 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   bump; drawn on the piece's own cloth BEFORE the piece is laid on her, so it is never past the piece's own edges (a stripe
   stops at a legging's hem, ARMS at a catsuit's wrists); in its colour on the piece's own knit (an edging's way); held to
   `ACCENT_HOLD` before its slope is taken (where a part stops applying its distance jumps).
-- **WHERE SHE IS MEASURED** (`accents.ts`'s header; `accentShapes.ts`, its 24-vec4 frame from her joints and her rest skin,
+- **WHERE SHE IS MEASURED** (`accents.ts`'s header; `accentShapes.ts`, its 27-vec4 frame from her joints and her rest skin,
   `accentFrame`, made once a body): leg (0 hip joint .. 1 ankle, round its own bone, 0 front, 90 outer), arm (0 shoulder
   joint .. 1 wrist), trunk (0 hip joints .. 1 base of her neck, round her trunk's MIDDLE at each height, measured from her
-  back's skin and half her usual depth, as GDM's), neck. A part applies by a smooth weight, never along her triangles:
-  near her shoulder and in her armpit her trunk's skin counts as her arm and her arm's as her trunk (`ACCENT_ZONE`), so a
-  shoulder cap or a side stripe crosses the row of triangles where her limb flag steps without an edge there. MEASURED
-  (`tests/accentShapes.test.ts`, her body file): a 2.5 cm leg stripe 2.47 cm across, a 3 cm knee ring 3.06 cm along her leg;
-  no step on the limb row in any preset's shape where its edge is not but ARMS' (its edge there is her arm's own skin).
+  back's skin and half her usual depth, as GDM's), neck. A part applies by a smooth weight, never along her triangles.
+  MEASURED (`tests/accentShapes.test.ts`, her body file): a 2.5 cm leg stripe 2.47 cm across, a 3 cm knee ring 3.06 cm
+  along her leg; no step on her limb row in any preset's shape.
+- **HER ARMHOLE: WHICH SKIN IS HER ARM'S, BY PLACE** (Joshua, 2026-12-15, of ARMS hanging a ragged tab down the front and back
+  of her armpit and stopping at a level line across her deltoid, his marks on the pictures: "mainly fix around the arms";
+  `accentShapes.ts` `ACCENT_ARMSCYE`, `armholeOf`, `fabricAccentArmDistance`). Until then her arm and her trunk both applied
+  near her shoulder and down her armpit (`ACCENT_ZONE`, gone) and her limb flag decided below that. Now a SIGNED DISTANCE,
+  worked out once a pixel, tells her arm from her trunk; an arm's shape ends there and every other shape begins there,
+  as a set-in sleeve's seam runs; a two-tone's ARMS TOO is everything past it:
+  - past a LOOP round her shoulder, `along` her arm against her way round it, seven numbers FITTED on each body to the row
+    of its triangles where its bones hand its skin from its arm to its trunk -- through the row's DEEP side (its 90th
+    percentile down her arm each 20 degrees round): through its middle, islands of her side's and back's skin stood past
+    it (pictured), the row zigzagging 5 cm down the front and back of her armpit;
+  - past it by 1.4 cm, within her arm's reach of its bone (MEASURED on each body: half way between her arm's skin's
+    furthest and her trunk's nearest, to her wrist and past it), the reach widening toward the loop so her deltoid is
+    never cut; never past her fingertips;
+  - facing away from her upper arm's bone (her rest normal, `vFabricNrm`; `ARMSCYE_FACING`): the skin of her side and
+    back in her armpit faces her arm, and the loop and the reach alone left a smooth tab of it (pictured).
+  ARMS starts at -0.2 down her arm (it was 0.08: the level line), so it is everything past her armhole.
+  MEASURED on her body file: her trunk's skin told her arm's 67 points, none deeper than 1.5 cm; ARMS covers every point
+  of her arm's skin from 0.3 to 1.4 down it and none of her trunk's there. PICTURED in the room (light skin, 2x), the
+  body-part suit's ARMS from her front three-quarter, over her shoulder and from her back: a set-in sleeve, no tab.
+  THE SPORT SUIT'S SHOULDER CAP now ends at her armhole as a sleeve's top does (it went 3 cm onto her shoulder's top).
+- **A LEG LINE** (Joshua, 2026-12-15: "adding the belt style hem along the front crotch and buttocks cheeks to make it look
+  more like a shirt… give better use control and I can tweak it and share what I did in the front and back, then you can
+  adjust and make sure it's smooth for all belly sizes"; `accents.ts` `legLine`, `LegLine`, `LEG_LINE`, `legLineAt`): a band
+  round each leg where a leotard's leg opening runs, the one smooth curve round the thigh through four heights along her
+  leg -- HIP (OUTSIDE), FRONT, CROTCH (INSIDE), SEAT (BACK), its sliders -- as his briefs' leg opening is drawn
+  (`bottomCut.legOpenOf`). Kept as the accent's `line` (on a leg line alone). Default -0.12, 0.02, 0.13, 0.07 (GAME
+  TUNING by eye): at 0.06 at her crotch the two legs' bands met there and ran down her crotch's middle in a strip.
+  HIS NUMBERS FROM FRONT AND BACK ARE TO COME; then it is looked at again at every belly size.
+  - ITS EDGE BY HER CROTCH WAS RAGGED, at 0% and 200% (pictured): it runs through the creases at the tops of her thighs,
+    10 cm under her hip joints, where her shapes slide her skin each triangle its own way, and her pulled slip stopped at 8
+    cm under them. Her slip now reaches 18 cm under them (`LOW_CUT.slipUnder`, 25,500 points for 23,527), and an accent
+    takes it less toward the region's ends, none at them (`ACCENT_SLIP`). The drawn bottoms' waistbands read the same slip:
+    MEASURED, from 3 cm under her hip joints up, it moved p50 0.01 mm, p99 0.29, at most 0.68 at her 0% belly; 0.05, 0.70 and
+    1.67 at her 200%. PICTURED after, close on her crotch at 0 and 200%: one smooth edge.
+  - MEASURED on her body file: the band's middle at its four ways round within 0.02 of its heights (its seat 0.087, the
+    band crossing her seat at a slant), 2.75 cm across at the front of her thigh for 2.5. PICTURED (light skin, 2x) at 0,
+    100 and 200% from her front, side, back and below; the controls on a phone-sized page.
 - **IN HER SHADER ONLY WHEN WORN** (`fabricMaterial.ts`): a finish's code (`-fin`) and room for accents (`-acc<n>`,
   `ACCENT_ROOM` 4, 8, 16, 32 for all her layers together, one vec4 array, each layer's own start and count) are compiled
   in the first time a piece asks; until then her program is the text it was (`tests/topDetails.test.ts`'s hashes). It only
@@ -713,13 +748,15 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   her front and under her arm; the two-tone suit at 0 and 200%, close on her chest; the gold suit; CHEST with LEGS, BACK with
   ARMS, BELLY with SIDE PANELS and CALVES, each from her front, three-quarter and back -- every edge clean, each inside the
   suit; the controls opened on the suit's piece. No error on the page.
-- NOT DONE, AND NAMED: accents on the cloth tee and the skirt (their FINISH is offered); BACK reaches onto the backs of her
-  upper arms and CHEST onto the fronts of her shoulders (the zones above: drawn after them, ARMS covers it); a list row is
-  named by its kind and part ("LEG BAND" for a knee ring); glitter shows only from about a metre and a half in; a phone's
-  speed with accents NOT MEASURED (the bake room's PERFORMANCE says).
+- NOT DONE, AND NAMED: accents on the cloth tee and the skirt (their FINISH is offered); a list row is named by its kind
+  and part ("LEG BAND" for a knee ring); glitter shows only from about a metre and a half in, and its flakes read as DARK
+  SPECKS close up (pictured; asked of him, not fixed); a phone's speed with accents NOT MEASURED (the bake room's
+  PERFORMANCE says). FOUND, NOT TOUCHED: white flecks at the middle of her crotch on a painted suit with no accent (pictured).
 - After anything changes them: `tests/accentShapes.test.ts`, `tests/fabricAccents.test.ts`, `tests/fabricFinish.test.ts`,
-  `tests/accentPanel.test.ts`, `tests/topDetails.test.ts`, `tests/characterSaves.test.ts`, `tests/gameExport.test.ts`; then
-  the room: the ACCENTS cases, a stripe at 0 and 200%, a shoulder cap with her arms out, the cups under a high neck.
+  `tests/accentPanel.test.ts`, `tests/topDetails.test.ts`, `tests/characterSaves.test.ts`, `tests/gameExport.test.ts`,
+  `tests/bottomCut.test.ts` (her slip's region); then the room: the ACCENTS cases, a stripe at 0 and 200%, a shoulder cap
+  with her arms out, the cups under a high neck, ARMS close on her armpit from her front and back, and a LEG LINE close on
+  her crotch at 0 and 200%.
 
 ## A painted top, drawn
 

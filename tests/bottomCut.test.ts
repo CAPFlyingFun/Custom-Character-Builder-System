@@ -529,7 +529,8 @@ describe('a waistband on her own skin as her belly moves it (her body file\'s ow
     const P = her.rest, n = P.length / 3, U = frame.unitsPerMetre, g = her.mesh.geometry, named = her.mesh.morphTargetDictionary!;
     const y0 = frame.hipY - LOW_CUT.slipUnder * U, y1 = frame.hipY + LOW_CUT.slipOver * U;
     const solver = makePulledSlip(P, her.index, (v) => limb[v] !== 1 && P[v * 3 + 1] >= y0 && P[v * 3 + 1] <= y1);
-    // (MEASURED 2026-11-15: 23,527 points, 26,138 of her vertices)
+    // (MEASURED 2026-11-15: 23,527 points, 26,138 of her vertices, 8 cm under her hip joints; 25,500 and 28,404 from 18 cm
+    // since 2026-12-15)
     expect(solver.points).toBeGreaterThan(20_000);
     const inRegion = new Uint8Array(n);
     for (const v of solver.vertices) inRegion[v] = 1;

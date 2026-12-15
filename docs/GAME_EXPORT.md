@@ -58,7 +58,7 @@ clothes
     stitch, opacity, params         params: every number of its cut (to rebuild it with the builder's code)
     finish                          null, or { gloss?, metal?, shimmer? (each 0..1 as set), roughness, metalness, shimmer }:
                                     how it takes the light, and the physical numbers it comes to over its fabric
-    accents[]                       stripes, bands, panels, cups, piping, two-tone over the piece (below)
+    accents[]                       stripes, bands, panels, cups, piping, two-tone, leg lines over the piece (below)
   garmentFabrics { <name>: { fabric, edging, finish } }   a modelled or cloth garment's fabric
   clothTee, skirt                   the cloth tee's and the skirt's own settings, where she has them (null: the outfit's)
   detailThrough { nipple, navel, vulva, body }   0..1 through her clothes, null = AUTO (body: the trunk's muscles)
@@ -80,7 +80,7 @@ Each accent is drawn over its piece's own fabric, inside the piece (never past i
 place on her REST skin (`src/sarahlab/accents.ts` is the contract; `accentShapes.ts` the arithmetic, CPU and GLSL):
 
 ```
-kind      "stripe" | "ring" | "panel" | "cups" | "piping" | "twoTone"
+kind      "stripe" | "ring" | "panel" | "cups" | "piping" | "twoTone" | "legLine"
 part      "leg" | "arm" | "trunk" | "neck"   what it is measured on
 sides     "both" | "L" | "R"                 her left, her right
 colour    "#rrggbb";  border "#rrggbb" | null, borderCm (a band just outside its edge)
@@ -94,7 +94,17 @@ widthCm   a stripe's, a ring's or a piping's width; the cups' radius
 cornerCm  a panel's corners;  insetCm, edge  a piping's distance in from the piece's own edge
           ("neck" | "sleeve" | "hem" | "waist" | "leg")
 arms      a two-tone's: her arms count as above its line
+line      a leg line's alone: { outer, front, inner, back }, along her leg (as `from`) at the outside of her hip, the
+          front of her thigh, its inside at her crotch and across her seat; between them the one smooth curve
+          c0 + c1 cos t + s1 sin t + c2 cos 2t round the thigh (t from its front, +90 its outer side):
+          c0 = (outer + front + inner + back) / 4, c1 = (front - back) / 2, s1 = (outer - inner) / 2,
+          c2 = (front + back - outer - inner) / 4. A band `widthCm` wide along it, on each leg
 ```
+
+WHICH SKIN IS HER ARM'S: her ARMHOLE, a loop round each shoulder (`accentShapes.ts` `ACCENT_ARMSCYE`, fitted on each
+body to where its bones hand its skin from its arm to its trunk), and, past it, her arm's reach from its bone and
+her skin facing away from it. An arm's shape ends there and a trunk's begins there, as a set-in sleeve's seam runs;
+ARMS is everything past it (its `from` -0.2).
 
 ### What a piece's numbers mean
 

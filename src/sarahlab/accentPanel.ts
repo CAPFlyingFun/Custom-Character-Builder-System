@@ -16,8 +16,8 @@
  * input, so a probe finds one by `[data-field="..."] + input`.
  */
 import {
-  ACCENT_PRESETS, ACCENT_RANGE, MAX_ACCENTS, readHex,
-  type Accent, type AccentPart, type AccentSides, type Finish, type PipingEdge,
+  ACCENT_PRESETS, ACCENT_RANGE, LEG_LINE, MAX_ACCENTS, readHex,
+  type Accent, type AccentPart, type AccentSides, type Finish, type LegLine, type PipingEdge,
 } from './accents';
 import { FABRIC_COLOURS, SWATCH_HEX } from './fabricLibrary';
 
@@ -75,7 +75,9 @@ const ON = 'var(--sl-on,#806020)', OFF = 'var(--sl-btn,#151b23)';
 const GOLD = 'var(--sl-accent,#d4a853)';
 const CUSTOM_MS = 120;
 const GROUPS: readonly (readonly ['line' | 'band' | 'panel' | 'part', string])[] = [['line', 'LINES'], ['band', 'BANDS'], ['panel', 'PANELS'], ['part', 'BODY PARTS']];
-const KIND_NAMES: Readonly<Record<string, string>> = { stripe: 'STRIPE', ring: 'BAND', panel: 'PANEL', cups: 'CUPS', piping: 'PIPING', twoTone: 'TWO-TONE' };
+const KIND_NAMES: Readonly<Record<string, string>> = { stripe: 'STRIPE', ring: 'BAND', panel: 'PANEL', cups: 'CUPS', piping: 'PIPING', twoTone: 'TWO-TONE', legLine: 'LEG LINE' };
+/** A leg line's four heights as its sliders name them (in his words: her hip, the front, her crotch, her seat). */
+const LINE_NAMES: readonly (readonly [keyof LegLine, string])[] = [['outer', 'HIP (OUTSIDE)'], ['front', 'FRONT'], ['inner', 'CROTCH (INSIDE)'], ['back', 'SEAT (BACK)']];
 const PART_NAMES: Readonly<Record<AccentPart, string>> = { leg: 'LEG', arm: 'ARM', trunk: 'TRUNK', neck: 'NECK' };
 const EDGE_NAMES: Readonly<Record<PipingEdge, string>> = { neck: 'NECKLINE', sleeve: 'SLEEVES', hem: 'HEM', waist: 'WAISTBAND', leg: 'LEGS' };
 const SIDE_NAMES: Readonly<Record<AccentSides, string>> = { both: 'BOTH', L: 'HER LEFT', R: 'HER RIGHT' };
@@ -108,7 +110,7 @@ export function aroundWords(deg: number, part: AccentPart): string {
 }
 /** One accent as a list row's words: `1 · LEG STRIPE · red`. */
 export function accentSummary(a: Accent, i: number): string {
-  const what = a.kind === 'piping' ? `${EDGE_NAMES[a.edge]} PIPING` : a.kind === 'cups' || a.kind === 'twoTone' ? KIND_NAMES[a.kind] : `${PART_NAMES[a.part]} ${KIND_NAMES[a.kind]}`;
+  const what = a.kind === 'piping' ? `${EDGE_NAMES[a.edge]} PIPING` : a.kind === 'cups' || a.kind === 'twoTone' || a.kind === 'legLine' ? KIND_NAMES[a.kind] : `${PART_NAMES[a.part]} ${KIND_NAMES[a.kind]}`;
   return `${i + 1} · ${what} · ${colourWord(a.colour)}`;
 }
 
@@ -319,6 +321,18 @@ export function accentPanel(doc: Document, hooks: AccentPanelHooks): AccentPanel
         for (const e of p.edges.includes(a.edge) ? p.edges : [...p.edges, a.edge]) r.append(button(EDGE_NAMES[e], ACCENT_ACTION.edge(i, e), () => { setAccent(i, { edge: e }); draw(); }, a.edge === e));
         wrap.append(r);
         S('insetCm', ACCENT_RANGE.insetCm, a.insetCm, cmLine('IN FROM EDGE'), 'insetCm');
+        S('widthCm', ACCENT_RANGE.widthCm, a.widthCm, cmLine('WIDTH'), 'widthCm');
+        break;
+      }
+      case 'legLine': {
+        // its four heights round each thigh, each along her leg (0 her hip joint, 1 her ankle; under 0 up her hip)
+        const line = a.line ?? LEG_LINE;
+        for (const [key, name] of LINE_NAMES) {
+          wrap.append(slider(ACCENT_FIELD.slider(i, `line-${key}`), ACCENT_RANGE.line, line[key], alongLine(name), (v) => {
+            const now = piece()?.accents[i]?.line ?? line;
+            setAccent(i, { line: Object.freeze({ ...now, [key]: v }) });
+          }));
+        }
         S('widthCm', ACCENT_RANGE.widthCm, a.widthCm, cmLine('WIDTH'), 'widthCm');
         break;
       }

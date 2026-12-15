@@ -52,7 +52,14 @@ export type AccentKind =
   /** a line `widthCm` wide, `insetCm` in from one of the PIECE'S OWN EDGES (`edge`): its neckline, sleeves, hem, waistband or legs' ends. A drawn piece's alone */
   | 'piping'
   /** everything of the piece above a level line round her trunk at `from` (and, with `arms`, all of her arms) in the accent's colour: a top half in one tone, the rest in the piece's */
-  | 'twoTone';
+  | 'twoTone'
+  /**
+   * a band `widthCm` wide round each leg where a leotard's leg opening runs (Joshua, 2026-12-15: "the belt style hem along
+   * the front crotch and buttocks cheeks to make it look more like a shirt"): one smooth curve round the thigh through
+   * its four heights (`line`: the outside of her hip, the front of her thigh, its inside at her crotch, her seat behind),
+   * the way his briefs' leg opening is drawn (bottomCut.legOpenOf)
+   */
+  | 'legLine';
 export type AccentPart = 'leg' | 'arm' | 'trunk' | 'neck';
 export type AccentSides = 'both' | 'L' | 'R';
 /** A piece's own edge, for piping. */
@@ -69,6 +76,18 @@ export interface Finish {
   readonly metal?: number;
   /** 0 none .. 1 glitter flakes all over it, catching the light. */
   readonly shimmer?: number;
+}
+
+/**
+ * A LEG LINE's four heights round each thigh, along her leg as `AccentPart` 'leg' counts it (0 her hip joint, 1 her
+ * ankle; under 0 up the side of her hip): at the OUTSIDE of her hip, the FRONT of her thigh, its INSIDE (her crotch) and
+ * the BACK (across her seat). Between them the one smooth curve through all four (`legLineAt`).
+ */
+export interface LegLine {
+  readonly outer: number;
+  readonly front: number;
+  readonly inner: number;
+  readonly back: number;
 }
 
 /** One accent: every kind has every number; each kind reads the ones its comment names. */
@@ -102,6 +121,8 @@ export interface Accent {
   readonly edge: PipingEdge;
   /** a two-tone's: her arms count as above its line */
   readonly arms: boolean;
+  /** a leg line's four heights (absent on every other kind, and kept only on a leg line) */
+  readonly line?: LegLine;
 }
 
 /** GAME TUNING: the most accents a piece takes. */
@@ -122,7 +143,28 @@ export const ACCENT_RANGE = Object.freeze({
   borderCm: { min: 0, max: 3, step: 0.05 },
   insetCm: { min: 0, max: 12, step: 0.1 },
   finish: { min: 0, max: 1, step: 0.01 },
+  /** a leg line's heights, along her leg */
+  line: { min: -0.3, max: 0.45, step: 0.005 },
 } as const);
+
+/**
+ * GAME TUNING, by eye on her body as the room opens her (2026-12-15): a leotard's leg opening, high at her hip, in the
+ * crease at the front of her thigh, at her crotch inside and across the lower part of her seat behind.
+ */
+export const LEG_LINE: LegLine = Object.freeze({ outer: -0.12, front: 0.02, inner: 0.13, back: 0.07 });
+
+/**
+ * Where a leg line runs at `around` degrees round her leg (0 its front, +90 its outer side): the one smooth curve
+ * c0 + c1 cos t + s1 sin t + c2 cos 2t through its four heights (exact at the four).
+ */
+export function legLineAt(l: LegLine, around: number): number {
+  const t = (around * Math.PI) / 180, c = legLineCurve(l);
+  return c[0] + c[1] * Math.cos(t) + c[2] * Math.sin(t) + c[3] * Math.cos(2 * t);
+}
+/** A leg line's curve: [c0, c1, s1, c2] (front at t 0, outside at +90). */
+export function legLineCurve(l: LegLine): readonly [number, number, number, number] {
+  return [(l.outer + l.front + l.inner + l.back) / 4, (l.front - l.back) / 2, (l.outer - l.inner) / 2, (l.front + l.back - l.outer - l.inner) / 4];
+}
 
 /** One accent as a preset starts it (its colour, border and finish are the editor's to set). */
 const base: Accent = Object.freeze({
@@ -141,6 +183,7 @@ export const ACCENT_PRESETS: readonly { readonly id: string; readonly name: stri
   { id: 'armStripe', name: 'ARM STRIPE', group: 'line', accent: preset({ kind: 'stripe', part: 'arm', around: 90, aroundEnd: 90, from: 0.03, to: 0.95, widthCm: 2 }) },
   { id: 'pinstripe', name: 'PINSTRIPE', group: 'line', accent: preset({ kind: 'stripe', part: 'leg', around: 90, aroundEnd: 90, from: -0.05, to: 0.97, widthCm: 0.5 }) },
   { id: 'piping', name: 'PIPING', group: 'line', accent: preset({ kind: 'piping', part: 'trunk', edge: 'neck', insetCm: 1.2, widthCm: 0.5 }) },
+  { id: 'legLine', name: 'LEG LINE', group: 'line', accent: preset({ kind: 'legLine', part: 'leg', widthCm: 2.5, line: LEG_LINE }) },
   { id: 'kneeRing', name: 'KNEE RING', group: 'band', accent: preset({ kind: 'ring', part: 'leg', from: 0.47, widthCm: 3 }) },
   { id: 'ankleBand', name: 'ANKLE BAND', group: 'band', accent: preset({ kind: 'ring', part: 'leg', from: 0.93, widthCm: 3 }) },
   { id: 'cuff', name: 'CUFF', group: 'band', accent: preset({ kind: 'ring', part: 'arm', from: 0.95, widthCm: 4 }) },
@@ -154,7 +197,7 @@ export const ACCENT_PRESETS: readonly { readonly id: string; readonly name: stri
   { id: 'chest', name: 'CHEST', group: 'part', accent: preset({ kind: 'panel', part: 'trunk', around: 0, aroundEnd: 95, from: 0.6, to: 1.1, cornerCm: 0 }) },
   { id: 'belly', name: 'BELLY', group: 'part', accent: preset({ kind: 'panel', part: 'trunk', around: 0, aroundEnd: 80, from: -0.05, to: 0.6, cornerCm: 3 }) },
   { id: 'back', name: 'BACK', group: 'part', accent: preset({ kind: 'panel', part: 'trunk', around: 180, aroundEnd: 85, from: -0.1, to: 1.1, cornerCm: 0 }) },
-  { id: 'arms', name: 'ARMS', group: 'part', accent: preset({ kind: 'panel', part: 'arm', around: 0, aroundEnd: 180, from: 0.08, to: 1.45, cornerCm: 0 }) },
+  { id: 'arms', name: 'ARMS', group: 'part', accent: preset({ kind: 'panel', part: 'arm', around: 0, aroundEnd: 180, from: -0.2, to: 1.45, cornerCm: 0 }) },
   { id: 'legs', name: 'LEGS', group: 'part', accent: preset({ kind: 'panel', part: 'leg', around: 0, aroundEnd: 180, from: 0.05, to: 1.1, cornerCm: 0 }) },
   { id: 'thighs', name: 'THIGHS', group: 'part', accent: preset({ kind: 'panel', part: 'leg', around: 0, aroundEnd: 180, from: 0.05, to: 0.45, cornerCm: 0 }) },
   { id: 'calves', name: 'CALVES', group: 'part', accent: preset({ kind: 'panel', part: 'leg', around: 0, aroundEnd: 180, from: 0.5, to: 1.1, cornerCm: 0 }) },
@@ -163,7 +206,7 @@ export const accentPreset = (id: string): Accent | null => ACCENT_PRESETS.find((
 
 // ------------------------------------------------------------------ reading a save
 
-const KINDS: readonly AccentKind[] = ['stripe', 'ring', 'panel', 'cups', 'piping', 'twoTone'];
+const KINDS: readonly AccentKind[] = ['stripe', 'ring', 'panel', 'cups', 'piping', 'twoTone', 'legLine'];
 const PARTS: readonly AccentPart[] = ['leg', 'arm', 'trunk', 'neck'];
 const SIDES: readonly AccentSides[] = ['both', 'L', 'R'];
 const EDGES: readonly PipingEdge[] = ['neck', 'sleeve', 'hem', 'waist', 'leg'];
@@ -184,12 +227,18 @@ export function readFinish(v: unknown): Finish {
 }
 export const finishIsPlain = (f: Finish | undefined): boolean => !f || (f.gloss === undefined && !f.metal && !f.shimmer);
 
+/** A leg line's heights as kept (each held to `ACCENT_RANGE.line`; absent ones its default's). */
+export function readLegLine(v: unknown): LegLine {
+  const r = isRecord(v) ? v : {}, R = ACCENT_RANGE.line;
+  return Object.freeze({ outer: clampNum(r.outer, R, LEG_LINE.outer), front: clampNum(r.front, R, LEG_LINE.front), inner: clampNum(r.inner, R, LEG_LINE.inner), back: clampNum(r.back, R, LEG_LINE.back) });
+}
+
 /** An accent as kept (every number held to its range), or null when it is not one. */
 export function readAccent(v: unknown): Accent | null {
   if (!isRecord(v)) return null;
   const kind = oneOf(v.kind, KINDS, 'stripe');
   if (v.kind !== kind) return null;
-  const part = oneOf(v.part, PARTS, 'trunk');
+  const part = kind === 'legLine' ? 'leg' : oneOf(v.part, PARTS, 'trunk');
   const R = ACCENT_RANGE, along = R.along[part];
   return Object.freeze({
     kind, part,
@@ -207,6 +256,7 @@ export function readAccent(v: unknown): Accent | null {
     insetCm: clampNum(v.insetCm, R.insetCm, base.insetCm),
     edge: oneOf(v.edge, EDGES, 'neck'),
     arms: v.arms !== false,
+    ...(kind === 'legLine' ? { line: readLegLine(v.line) } : {}),
   });
 }
 /** A piece's accents as kept: up to `MAX_ACCENTS`, the ones that read. */
