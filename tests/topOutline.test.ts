@@ -20,7 +20,7 @@ import {
   type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind,
 } from '../src/sarahlab/topCut';
 import { loadBody } from '../scripts/preview/body.mjs';
-import { COVERAGE_TEMPLATES, OUTLINE_NECK, PAINTED_SHIRT_DRAPE, dialsFor, templateCut, withDial, wornParams, type CoverageParams } from '../src/sarahlab/paintTemplates';
+import { BREEZY_WIP, COVERAGE_TEMPLATES, OUTLINE_NECK, PAINTED_SHIRT_DRAPE, dialsFor, templateCut, withDial, wornParams, type CoverageParams } from '../src/sarahlab/paintTemplates';
 import { readBody } from '../scripts/sarahV2SideLock.mjs';
 import { seamDepth, type BodyMap } from '../src/sarahlab/bodyRegions';
 import { loadHerBody } from './herBodyMap';
@@ -530,8 +530,15 @@ describe('the outline tops\' templates', () => {
     expect(dialsFor(t('mockNeck'))).toEqual([]);
     expect(dialsFor(t('sportsBra'))).toEqual(['hem', 'neck']);
     // (since 2026-12-08 a drawn tee's NECKLINE runs to a turtleneck, and it has an ARMHOLE for when its SLEEVE is at its least)
-    expect(dialsFor(t('cropTee'))).toEqual(['hem', 'neckline', 'neckWidth', 'sleeve', 'armOpening', 'strapWidth', 'strapRound', 'strapDown']);
-    expect(dialsFor(t('maternity'))).toEqual(['hem', 'neckline', 'neckWidth', 'sleeve', 'armOpening', 'strapWidth', 'strapRound', 'strapDown']);
+    // (Breezy's ARMHOLE and SIDE STRAPS are the work preview's alone: BREEZY_WIP)
+    const was = BREEZY_WIP.on;
+    BREEZY_WIP.on = false;
+    expect(dialsFor(t('cropTee'))).toEqual(['hem', 'neckline', 'neckWidth', 'sleeve']);
+    BREEZY_WIP.on = true;
+    try {
+      expect(dialsFor(t('cropTee'))).toEqual(['hem', 'neckline', 'neckWidth', 'sleeve', 'armOpening', 'strapWidth', 'strapRound', 'strapDown']);
+      expect(dialsFor(t('maternity'))).toEqual(['hem', 'neckline', 'neckWidth', 'sleeve', 'armOpening', 'strapWidth', 'strapRound', 'strapDown']);
+    } finally { BREEZY_WIP.on = was; }
     // (strapless: its TOP EDGE and its HEM, no SLEEVE)
     expect(dialsFor(t('bandeau'))).toEqual(['hem', 'neck']);
     expect(t('tank').neckFront).toBe(OUTLINE_NECK.tank);

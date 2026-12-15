@@ -599,7 +599,8 @@ export function mountBakeRoom(opts: {
     const perfRow = el('div', { className: 'bake-row' },
       button('RUN ALL', 'run-all', () => void runAll()),
       button(`SKIRTS (${SKIRT_CASES.length} cases)`, 'skirts', () => void skirtsCheck()),
-      button(`BREEZY (${BREEZY_CASES.length} cases)`, 'breezy', () => void breezyCheck()),
+      // (Breezy's armhole, straps and slant are drawn in the work preview alone: `paintTemplates.BREEZY_WIP`)
+      ...(opts.preview ? [button(`BREEZY (${BREEZY_CASES.length} cases)`, 'breezy', () => void breezyCheck())] : []),
       button(`ACCENTS (${ACCENT_CASES.length} cases)`, 'accents', () => void accentsCheck()),
       button('CHECK WORN SPACE OUTFIT', 'space-outfit', () => void wornSpaceCheck()),
       button('PERFORMANCE', 'performance', () => void perfCheck()),

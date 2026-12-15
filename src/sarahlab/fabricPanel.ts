@@ -62,7 +62,7 @@ import { keepUpload, pictureImage, pictureName } from './pictureStore';
 import { HEM_LIFT_FLAT, HEM_LIFT_RIBBED, TunicDrape } from './tunicDrape';
 import { AUTO_DETAIL, type DetailOverride, type SavedClothes } from './characterSaves';
 import {
-  BAND_SHADE, COVERAGE_DIALS, COVERAGE_TEMPLATES, DEFAULT_SHIRT_LENGTH, DRAWN_NECK, GARMENT_SETS, PIECE_KIND_NAMES, TEMPLATE_GROUPS, coverage, cutLayer, designedField, dialValue, dialsFor, paintedShirtLength, PAINTED_SHIRT_DRAPE, pieceKind, shirtHem,
+  BAND_SHADE, BREEZY_WIP, COVERAGE_DIALS, COVERAGE_TEMPLATES, DEFAULT_SHIRT_LENGTH, DRAWN_NECK, GARMENT_SETS, PIECE_KIND_NAMES, TEMPLATE_GROUPS, coverage, cutLayer, designedField, dialValue, dialsFor, paintedShirtLength, PAINTED_SHIRT_DRAPE, pieceKind, shirtHem,
   templateCut, templateDetail, withDial, wornParams, canFollow, followDials, followedAt, withDialAt, withFollow, type CoverageDial, type CoverageParams, type DesignedField, type PieceKind,
 } from './paintTemplates';
 
@@ -1083,7 +1083,8 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
   function lowOfParams(params: CoverageParams | null | undefined): LowSpec | null {
     if (!params || !isDrawnBottom(params)) return null;
     const frame = lowFrameNow();
-    return frame ? lowSpec(params, frame) : null;
+    // (legwear's top slanted: the work preview's alone, `BREEZY_WIP`)
+    return frame ? lowSpec(BREEZY_WIP.on ? params : { ...params, legSlant: 0 }, frame) : null;
   }
   /** A drawn bottom's layer beside its fabric: its waistband (and its hoop's hinge, an under-belly one's), its legs' ends, its bands and its EDGING. */
   const lowLayerOf = (spec: LowSpec, c: FabricChoice): NonNullable<FabricLayer['low']> => ({ waist: spec.waist, end: spec.end, start: spec.start, open: spec.open, gusset: spec.gusset, topOpen: spec.topOpen, band: [spec.bands.waist, spec.bands.leg, spec.bands.top], shade: BAND_SHADE, hinge: spec.hinge ? spec.hinge[0] : null, edging: edgingOf(c) });

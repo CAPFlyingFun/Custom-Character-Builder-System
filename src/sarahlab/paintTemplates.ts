@@ -766,13 +766,22 @@ export const COVERAGE_DIALS: readonly CoverageDial[] = Object.freeze([
   { id: 'strapDown', name: 'SIDE STRAPS · DOWN TO (CM OVER HER HIPS)', min: SIDE_STRAPS.downRange[0] * 100, max: SIDE_STRAPS.downRange[1] * 100 },
 ].map((d) => Object.freeze(d)) as CoverageDial[]);
 
+/**
+ * BREEZY'S UNFINISHED PIECES, OFF ON THE SITE (Joshua, 2026-12-08: "hold off on doing clothing, let me have the GDM agent do
+ * it instead"; handed over unfinished on claude-work, CLAUDE.md "Breezy"): a sleeveless tee's ARMHOLE (`topCut.TEE_ARMHOLE`),
+ * a crop top's SIDE STRAPS (`topCut.SIDE_STRAPS`) and legwear's top SLANTED (`bottomCut.LEG_SLANT`) are drawn and offered in
+ * the work preview alone (`__CCBS_PREVIEW__`, as `GAME_PARKED_ON` is); on the site a tee at its least SLEEVE is as v0.9.93
+ * had it, and none of the three is a dial. Mutable for a test alone.
+ */
+export const BREEZY_WIP = { on: typeof __CCBS_PREVIEW__ !== 'undefined' && __CCBS_PREVIEW__ };
+
 /** Which dials a set of parameters uses. */
 export function dialsFor(p: CoverageParams): CoverageDial['id'][] {
   const out: CoverageDial['id'][] = [];
   if (p.riseFront !== null && p.riseFront > -5 && p.riseFront < 1) out.push('rise', 'riseBack');
   // (its band's depth where its edges are drawn: `bottomCut.isDrawnBottom`)
   if (p.riseFront !== null && p.riseFront > -5 && p.riseFront < 1 && p.hemFront === null && p.neckFront === null && !p.legCut && !p.outline) out.push('band');
-  if (p.riseFront !== null && p.legStart > 0) out.push('legStart', 'legSlant');
+  if (p.riseFront !== null && p.legStart > 0) out.push('legStart', ...(BREEZY_WIP.on ? ['legSlant'] as const : []));
   // (a one-piece's leg openings are DRAWN, her bikini bottom's own two: no height to move until his line can be -- `isOnePiece`)
   if (p.legCut) { if (!isOnePiece(p)) out.push('legCut'); } else if (p.riseFront !== null) out.push('legEnd');
   // (a shirt's length is a dial only while a painted shirt has any length to choose from: PAINTED_SHIRT_LONGEST)
@@ -783,9 +792,9 @@ export function dialsFor(p: CoverageParams): CoverageDial['id'][] {
   // (a top of an outline is sleeveless: its armholes are its own)
   if (p.hemFront !== null && !(p.top && (p.top in TOP_OUTLINES || p.top === 'bandeau'))) out.push('sleeve');
   // (and its armhole, for when its sleeve is at its least: a drawn tee's, `topCut.TEE_ARMHOLE`)
-  if (p.hemFront !== null && takesTurtleneck(p) && !hasNoHem(p)) out.push('armOpening');
+  if (BREEZY_WIP.on && p.hemFront !== null && takesTurtleneck(p) && !hasNoHem(p)) out.push('armOpening');
   // (a crop top's side straps, down from its own hem: `topCut.SIDE_STRAPS`)
-  if (takesStraps(p)) out.push('strapWidth', 'strapRound', 'strapDown');
+  if (BREEZY_WIP.on && takesStraps(p)) out.push('strapWidth', 'strapRound', 'strapDown');
   return out;
 }
 
@@ -1039,7 +1048,9 @@ export function templateCut(map: BodyMap, p: CoverageParams, frame: TopFrame | n
   // (a shirt with a LENGTH has a stitched band at its hem unless it says otherwise -- the ringer's is none -- now its hem
   // is painted and not a drape's band: `PAINTED_SHIRT_DRAPE`)
   const q = p.length !== null && PAINTED_SHIRT_DRAPE === 'off' && p.band?.hem === undefined ? { ...p, band: { ...(p.band ?? {}), hem: SHIRT_HEM_BAND } } : p;
-  return topCut(topCutSpec(q, frame, hasNoHem(p) ? ONE_PIECE_HEM : p.length === null && p.hemFront !== null ? p.hemFront : shirtHem(map, p.length ?? 0)), frame);
+  // (Breezy's armhole and side straps: the work preview's alone, `BREEZY_WIP`)
+  const r = BREEZY_WIP.on ? q : { ...q, straps: null, noArmhole: true };
+  return topCut(topCutSpec(r, frame, hasNoHem(p) ? ONE_PIECE_HEM : p.length === null && p.hemFront !== null ? p.hemFront : shirtHem(map, p.length ?? 0)), frame);
 }
 /** A one-piece's "hem", on her trunk (0 her hip joints, 1 the base of her neck): under the floor. */
 export const ONE_PIECE_HEM = -4;

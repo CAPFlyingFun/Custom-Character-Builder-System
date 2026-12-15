@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TEE_ARMHOLE, armSide, armholeAt, armholeGate, armholeLimb, armholeOval, cutAt, topCut, topCutSpec, topFrame } from '../src/sarahlab/topCut';
-import { COVERAGE_TEMPLATES, withDial } from '../src/sarahlab/paintTemplates';
+import { BREEZY_WIP, COVERAGE_TEMPLATES, templateCut, withDial } from '../src/sarahlab/paintTemplates';
 import { seamDepth } from '../src/sarahlab/bodyRegions';
 import { loadHerBody } from './herBodyMap';
 
@@ -94,5 +94,22 @@ describe("a sleeveless tee's armhole", () => {
     const least = withDial(t('crop'), 'sleeve', -0.05);
     expect(topCut(topCutSpec(least, g, least.hemFront), g).spec.armhole).toBeUndefined();
     void armSide;
+  }, 120_000);
+
+  it("is the work preview's alone (BREEZY_WIP): on the site a tee at SLEEVE's least has no armhole and no side straps, as v0.9.93", async () => {
+    const her = await loadHerBody(), m = her.map, J = m.joints!, U = her.unitsPerMetre, P = m.rest!, isArm = (v: number) => Number.isFinite(m.arm[v]);
+    const f = topFrame({ rest: P, index: her.index, unitsPerMetre: U, facing: m.facing, joints: { neck: J.neck, hipL: J.hipL, hipR: J.hipR, shoulderL: J.shoulderL, elbowL: J.elbowL, wristL: J.wristL, shoulderR: J.shoulderR, elbowR: J.elbowR, wristR: J.wristR }, sideSeam: seamDepth(m), armSkin: isArm });
+    const least = withDial(withDial(t('crop'), 'sleeve', -0.05), 'strapWidth', 3), was = BREEZY_WIP.on;
+    try {
+      BREEZY_WIP.on = false;
+      const off = templateCut(m, least, f)!.spec;
+      expect(off.armhole).toBeUndefined();
+      expect(off.straps).toBeUndefined();
+      expect(off.sleeve).toBe(-U);
+      BREEZY_WIP.on = true;
+      const on = templateCut(m, least, f)!.spec;
+      expect(on.armhole).toBeTruthy();
+      expect(on.straps).toBeTruthy();
+    } finally { BREEZY_WIP.on = was; }
   }, 120_000);
 });

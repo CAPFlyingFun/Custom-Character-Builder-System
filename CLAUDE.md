@@ -1056,7 +1056,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 
 - **HANDED OVER** (Joshua, 2026-12-08, 15:40: "hold off on doing clothing, let me have the GDM agent do it instead for the
   game like the other outfits, and I will keep your work only on CCBS features… It can read your branch and take over").
-  The lead does no more clothing here. WHERE IT WAS LEFT (all on `claude-work`, none of it on `main`, none shown to him
+  The lead does no more clothing here. OFF ON THE SITE SINCE v0.9.94 (it went to `main` with the accents, his "Push what you
+  have"): the armhole, the side straps and the slanted top are drawn and offered in the work preview alone
+  (`paintTemplates.BREEZY_WIP`, as `GAME_PARKED_ON`; the bake room's BREEZY there alone); on the site a tee at SLEEVE's least
+  is as v0.9.93 had it. A drawn tee's NECKLINE to a turtleneck is on (his space outfits wear it). WHERE IT WAS LEFT (all on `claude-work`, none of it on `main`, none shown to him
   in the room but the first straps picture):
   - THE ARMHOLE, REWORKED THE SAME EVENING and NOT YET SEEN IN THE ROOM: its foot a level about her chest as she moves
     (`TEE_ARMHOLE`, `armholeLimb`, `fabricCutReach`), her side and her arm told apart under it by her trunk's reach. The

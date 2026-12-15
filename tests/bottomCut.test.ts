@@ -15,7 +15,7 @@ import {
   type BandPoint, type LowFrame, type LowLeg, type LowSpec, type V3, legRestAlong } from '../src/sarahlab/bottomCut';
 import { LOW_SLIP_ATTRIBUTE, fabricLowWorn, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowSwing } from '../src/sarahlab/fabricMaterial';
 import { makePulledSlip } from '../src/sarahlab/pulledSlip';
-import { COVERAGE_TEMPLATES, RISES, coverage, dialValue, dialsFor, pieceKind, waistline, withDial, wornParams } from '../src/sarahlab/paintTemplates';
+import { BREEZY_WIP, COVERAGE_TEMPLATES, RISES, coverage, dialValue, dialsFor, pieceKind, waistline, withDial, wornParams } from '../src/sarahlab/paintTemplates';
 import { loadHerBody, type HerBody } from './herBodyMap';
 
 let her: HerBody, frame: LowFrame, limb: Float32Array, along: Float32Array, MM: number;
@@ -1060,8 +1060,12 @@ describe("legwear's top slanted round the thigh (his Breezy, 2026-12-08)", () =>
     // (half the slant is half the way)
     expect(legSlantOf(0.5).inner).toBeCloseTo(LEG_SLANT.inner / 2, 12);
   });
-  it('is a slider of legwear, and of nothing with no leg top', () => {
-    expect(dialsFor(stockings)).toContain('legSlant');
+  it('is a slider of legwear (in the work preview: BREEZY_WIP), and of nothing with no leg top', () => {
+    const was = BREEZY_WIP.on;
+    BREEZY_WIP.on = false;
+    expect(dialsFor(stockings)).not.toContain('legSlant');
+    BREEZY_WIP.on = true;
+    try { expect(dialsFor(stockings)).toContain('legSlant'); } finally { BREEZY_WIP.on = was; }
     expect(dialsFor(template('leggingsHigh').params)).not.toContain('legSlant');
     expect(dialValue(withDial(stockings, 'legSlant', 0.6), 'legSlant')).toBeCloseTo(0.6, 12);
     expect(dialValue(stockings, 'legSlant')).toBe(0);

@@ -5,15 +5,19 @@
  */
 import { describe, expect, it } from 'vitest';
 import { SIDE_STRAPS, cutAt, strapAt, topCut, topCutSpec, topFrame } from '../src/sarahlab/topCut';
-import { COVERAGE_TEMPLATES, dialValue, dialsFor, withDial } from '../src/sarahlab/paintTemplates';
+import { BREEZY_WIP, COVERAGE_TEMPLATES, dialValue, dialsFor, withDial } from '../src/sarahlab/paintTemplates';
 import { seamDepth } from '../src/sarahlab/bodyRegions';
 import { loadHerBody } from './herBodyMap';
 
 const t = (id: string) => COVERAGE_TEMPLATES.find((x) => x.id === id)!.params;
 
 describe("a crop top's side straps", () => {
-  it('are offered on a crop top alone, none until their WIDTH is moved, and keep what the sliders set', () => {
-    for (const id of ['crop', 'cropTee', 'maternity']) expect(dialsFor(t(id)), id).toEqual(expect.arrayContaining(['strapWidth', 'strapRound', 'strapDown']));
+  it('are offered on a crop top alone (in the work preview: BREEZY_WIP), none until their WIDTH is moved, and keep what the sliders set', () => {
+    const was = BREEZY_WIP.on;
+    BREEZY_WIP.on = false;
+    for (const id of ['crop', 'cropTee', 'maternity']) expect(dialsFor(t(id)), id).not.toContain('strapWidth');
+    BREEZY_WIP.on = true;
+    try { for (const id of ['crop', 'cropTee', 'maternity']) expect(dialsFor(t(id)), id).toEqual(expect.arrayContaining(['strapWidth', 'strapRound', 'strapDown'])); } finally { BREEZY_WIP.on = was; }
     for (const id of ['teeCrew', 'tank', 'bandeau', 'leggingsHigh']) { const p = COVERAGE_TEMPLATES.find((x) => x.id === id)?.params; if (p) expect(dialsFor(p), id).not.toContain('strapWidth'); }
     const crop = t('crop');
     expect(dialValue(crop, 'strapWidth')).toBe(0);
