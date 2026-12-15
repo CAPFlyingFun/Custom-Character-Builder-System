@@ -247,7 +247,6 @@ describe('PIPING', () => {
     click(s.root, A.add('piping'));
     expect(last(s.setAccents)[0]).toMatchObject({ kind: 'piping', edge: 'hem' });
     s.set({ ...s.piece, accents: last(s.setAccents) });
-    click(s.root, A.open(0));
     expect(act(s.root, A.edge(0, 'neck'))).toBeTruthy();
     expect(act(s.root, A.edge(0, 'sleeve'))).toBeNull();
     click(s.root, A.edge(0, 'neck'));
