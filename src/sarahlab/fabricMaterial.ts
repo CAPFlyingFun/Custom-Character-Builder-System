@@ -21,6 +21,8 @@ import type { ShapeFields } from '../view/bodyShapeView';
 import { DETAIL_LOOK, DETAIL_PACK, topDetailGlsl } from './topDetails';
 import { BAND_STEPS, CREASE_STEPS, LOW_CUT, MOON_STEPS, lowGlsl, type BandInner, type FrontMoon } from './bottomCut';
 import { TEE_ARMHOLE } from './topCut';
+import { ACCENT_FRAME_VEC4, ACCENT_VEC4, accentGlsl } from './accentShapes';
+import { FINISH, finishGlsl } from './fabricFinish';
 
 export interface FabricLayer {
   /** The swatch, tiled (MirroredRepeatWrapping). Null switches the layer off. */
@@ -85,6 +87,20 @@ export interface FabricLayer {
    * its layers is a drawn bottom (it is compiled again once); until then its program is exactly as it was.
    */
   readonly low?: { readonly waist: readonly [number, number, number, number] | null; readonly end: number | null; readonly start: number | null; readonly open?: readonly [number, number, number] | null; readonly gusset?: number; readonly topOpen?: readonly [number, number, number] | null; readonly band: readonly [number, number, number]; readonly shade: number; readonly hinge?: number | null; readonly edging?: { readonly colour: readonly [number, number, number]; readonly knit: number } | null } | null;
+  /**
+   * ITS FINISH (`accents.ts` `Finish`, as `fabricFinish.finishNumbers` turns it into a physical material's numbers):
+   * its roughness (in place of `roughness`), metalness and shimmer. Absent or null: `roughness` alone, as before. A
+   * material is given the finish's code the first time one of its layers has a finish or accents (it is compiled
+   * again once); until then its program is exactly as it was.
+   */
+  readonly finish?: { readonly roughness: number; readonly metalness: number; readonly shimmer: number } | null;
+  /**
+   * Painted on: ITS ACCENTS (`accents.ts`; `accentShapes.packAccents`, `ACCENT_VEC4` vec4 each, their sixth vec4 the
+   * accent's own finish as the shader takes it: roughness, metalness, shimmer, 1 where it has one of its own), how many,
+   * and `knit`: one over the piece's fabric's average light, so an accent's colour is laid on the piece's own knit as an
+   * edging's is (0: flat). Absent or null: none.
+   */
+  readonly accents?: { readonly data: Float32Array; readonly count: number; readonly knit: number } | null;
 }
 
 type V4 = readonly [number, number, number, number];
@@ -192,7 +208,25 @@ export interface FabricCut {
   readonly skinHem?: boolean;
 }
 
-interface Patched { readonly uniforms: Record<string, THREE.IUniform>; readonly layers: number; readonly masked: boolean; readonly cut: boolean; details: boolean; low: boolean }
+interface Patched {
+  readonly uniforms: Record<string, THREE.IUniform>; readonly layers: number; readonly masked: boolean; readonly cut: boolean; details: boolean; low: boolean;
+  /** the finish's code is in its program (`withFinish`) */
+  finish: boolean;
+  /** how many accents its program holds room for (`ACCENT_ROOM`; 0: no accents' code) and each layer's own (`layAccents`) */
+  accents: number; readonly accentData: ({ readonly data: Float32Array; readonly count: number; readonly knit: number } | null)[];
+}
+/**
+ * GAME TUNING: the room a program is compiled with for accents, all her layers together (a vec4 uniform array of six
+ * each): the least that holds them. It only grows, so moving an accent never compiles her skin again; past the most,
+ * the last layers' last accents are left off (her skin's fragment stage has a phone's uniforms to share).
+ */
+export const ACCENT_ROOM = Object.freeze([4, 8, 16, 32] as const);
+/**
+ * GAME TUNING (her mesh's units, about 5 cm): an accent's distance is held to this before its slope is taken. Far from
+ * an accent's edge its distance is of no account, and where a body part stops applying it jumps: held, a jump there is
+ * never a slope wide enough to blur an edge nearby.
+ */
+export const ACCENT_HOLD = 0.06;
 const patched = new WeakMap<THREE.Material, Patched>();
 /**
  * What her skin carries beside its paint, one attribute for the three (a vertex shader has sixteen attributes on many
@@ -228,6 +262,8 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
   const uniforms: Record<string, THREE.IUniform> = {
     fabricShowRegions: { value: 0 }, fabricHangLayer: { value: -1 }, fabricUnderLayer: { value: -1 },
     fabricFieldMap: { value: null }, fabricFieldScale: { value: new THREE.Vector3(1, 1, 1) }, fabricFieldOffset: { value: new THREE.Vector3() }, fabricFieldOpen: { value: 0 },
+    // (a finish's flakes, her mesh's units: `setFabricFinishScale`; her accents' frame and the accents themselves: `setFabricAccentFrame`, `layAccents`)
+    fabricFlakeCell: { value: FINISH.flakeSizeM }, fabricAccentFrame: { value: new Float32Array(ACCENT_FRAME_VEC4 * 4) }, fabricAccents: { value: new Float32Array(4 * ACCENT_VEC4 * 4) },
   };
   if (cut) Object.assign(uniforms, {
     fabricCutMap: { value: null }, fabricCutRect: { value: new THREE.Vector4(0, 0, 1, 1) }, fabricCutDepth: { value: new THREE.Vector4(0, 1, 1, 1) },
@@ -260,6 +296,10 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
     uniforms[`fabricRough${i}`] = { value: -1 };
     uniforms[`fabricNippleKeep${i}`] = { value: 1 };
     uniforms[`fabricNavelKeep${i}`] = { value: 1 };
+    // (its finish: roughness or -1 for the fabric's, metalness, shimmer, 1 when it has one; its accents: where its own
+    // start among them all, how many, its knit)
+    uniforms[`fabricFinish${i}`] = { value: new THREE.Vector4(-1, 0, 0, 0) };
+    uniforms[`fabricAccentRange${i}`] = { value: new THREE.Vector4() };
   }
   const previous = material.onBeforeCompile, cacheKey = material.customProgramCacheKey;
   material.onBeforeCompile = function (shader, renderer) {
@@ -474,7 +514,8 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
           }
           // (a leg opening shaped round the thigh is cut where it lies on the skin, but squatting: \`bottomCut.legSides\`, \`setFabricLowOnSkin\`)
           float fle = fabricLowLeg${i}.x + fabricLowOpenAt(fabricLowOpen${i}) - (fabricLowOpen${i} == vec4(0.0) ? vFabricLow.w : mix(vFabricLow.w, fabricLowRestAlong(fabricLowPlace), fabricLowOnSkin)), fls = vFabricLow.w - fabricLowLeg${i}.y - (fabricLowLeg${i}.w > 0.5 ? fabricLowOpenAt(fabricLowOpen${i}) : 0.0);
-          float flg = fabricEdge(clamp(0.5 + fle / (2.0 * fabricLowAxis.w), 0.0, 1.0)) * fabricEdge(clamp(0.5 + fls / (2.0 * fabricLowAxis.w), 0.0, 1.0));
+          float flg = fabricEdge(clamp(0.5 + fle / (2.0 * fabricLowAxis.w), 0.0, 1.0)) * fabricEdge(clamp(0.5 + fls / (2.0 * fabricLowAxis.w), 0.0, 1.0));${entry.accents ? `
+          fae${i}.w = fws; fael${i} = fle;` : ''}
           // (a CUT beside it -- the catsuit, \`topCut.isCatsuit\`: its cut is all of it but its legs' ends, which are these)
           fe${i} = fe${i} >= 0.0 ? min(fe${i}, mix(1.0, flg, fabricLegShare)) : fcw * mix(fabricLowLeg${i}.z, flg, fabricLegShare) * fabricNotArm;${lowWaistBand(i)}${lowBand('fle', `fabricLowBand${i}.y`, 'fabricLegShare', i)}${lowBand('fls', `fabricLowBand${i}.z`, 'fabricLegShare', i)}
         }`;
@@ -483,6 +524,41 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
           ${neckOnly ? 'float fd = fn;' : `float fl = fabricCutValue.y;
           float fbl = mix(fabricCutBand${i}.z, fabricCutBand${i}.y, fabricCutValue.z), fbe = fabricCutBand${i}.z > 0.0 ? fabricCutValue.z : 1.0;${band('fl', 'fbl', i, 'fbe')}
           float fd = min(fn, fl);`}${detailLine(i)}`;
+    // HER ACCENTS on layer i (accents.ts, accentShapes.ts): drawn over the piece's own cloth -- after its bands and its
+    // details, before the piece is laid on her by its own cover -- so an accent is never past the piece's own edges. Each
+    // is a signed distance at this pixel's own place on her rest skin with her slip pulled back (as a drawn bottom's
+    // waistband: \`fabricLowPlace\`'s), held to a few hand-widths before its slope is taken (an accent's measure is of no
+    // account far from its edge, and where a part stops applying it jumps), its edge antialiased by its own slope as every
+    // edge here is; its border (a band just outside its edge) under it. A PIPING runs along one of the piece's own edges
+    // (\`fae\`: its neck opening, its sleeve's end or its hem, its waistband; \`fael\`: its legs' ends), its sleeve's and
+    // its hem's by her arm's share. Each laid in its own colour on the piece's own knit (the edging's way: its light over
+    // the fabric's average, held), and with its own finish where it has one (\`faf\`, mixed by its cover).
+    const accentLoop = (i: number) => `
+        if (fabricAccentRange${i}.y > 0.5) {
+          vec3 faq = vFabricPos + vFabricTint.xyz * (1.0 - fabricShowRegions);
+          float fax = vFabricTint.w * (1.0 - fabricShowRegions); fax = fax > 0.05 ? fax : 1.0;
+          float fal = dot(fc, vec3(0.2126, 0.7152, 0.0722));
+          for (int k = 0; k < ${entry.accents}; k++) {
+            if (float(k) >= fabricAccentRange${i}.y) break;
+            int j = (int(fabricAccentRange${i}.x + 0.5) + k) * ${ACCENT_VEC4};
+            vec4 a0 = fabricAccents[j], a1 = fabricAccents[j + 1], a2 = fabricAccents[j + 2], a3 = fabricAccents[j + 3], a4 = fabricAccents[j + 4], a5 = fabricAccents[j + 5];
+            float d, w = 1.0;
+            if (a0.x > 3.5 && a0.x < 4.5) {
+              float e = a3.w < 0.5 ? fae${i}.x : a3.w < 1.5 ? fae${i}.y : a3.w < 2.5 ? fae${i}.z : a3.w < 3.5 ? fae${i}.w : fael${i};
+              w = a3.w > 0.5 && a3.w < 1.5 ? faa${i} : a3.w > 1.5 && a3.w < 2.5 ? 1.0 - faa${i} : 1.0;
+              d = a2.x - abs(e - a2.w - a2.x);
+            } else d = fabricAccentDistance(a0, a1, a2, faq, vFabricLimb, fax);
+            d = clamp(d, ${(-ACCENT_HOLD).toFixed(3)}, ${ACCENT_HOLD.toFixed(3)});
+            float fa = max(fwidth(d) * 0.75, 1e-6);
+            if (a4.w > 0.5) { float fb = smoothstep(-fa, fa, d + a2.z) * w; fc = mix(fc, fabricAccentOn(a4.rgb, fal, fabricAccentRange${i}.z), fb); faf${i} = mix(faf${i}, a5.w > 0.5 ? vec4(a5.xyz, 1.0) : faf${i}, fb); }
+            float fi = smoothstep(-fa, fa, d) * w;
+            fc = mix(fc, fabricAccentOn(a3.rgb, fal, fabricAccentRange${i}.z), fi);
+            faf${i} = mix(faf${i}, a5.w > 0.5 ? vec4(a5.xyz, 1.0) : faf${i}, fi);
+          }
+        }`;
+    // a layer's finish as its cloth takes it (\`fabricFinish\`: roughness or -1 for the fabric's own, metalness, shimmer, 1
+    // where it has one)
+    const finishOf = (i: number) => `vec4(fabricFinish${i}.x >= 0.0 ? fabricFinish${i}.x : fabricRough${i}, fabricFinish${i}.yzw)`;
     const sample = (i: number) => `
       if (fabricOn${i} > 0.5) {
         vec3 fq = ${masked ? `(vFabricPos + vFabricSlip * fabricFieldOn${i})` : 'vFabricPos'} / fabricTile${i};
@@ -505,13 +581,15 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
           // slope -- put a third of the cloth on the first pixel of it, on skin both edges have bare. MEASURED
           // 2026-11-15 in the room, the tank: a dotted hairline in the top's shade down the front of each shoulder,
           // stepped as her triangles are)
-          ? `float fm${i} = fabricFieldOn${i} > 0.5 ? fabricFieldValue + 0.5 - fabricFieldLevel${i} : ${i < 3 ? `vFabricMask[${i}]` : `vFabricMask2[${i - 3}]`};
+          ? `${entry.accents ? `vec4 fae${i} = vec4(1e3), faf${i} = ${finishOf(i)}; float fael${i} = 1e3, faa${i} = 0.0;
+        ` : ''}float fm${i} = fabricFieldOn${i} > 0.5 ? fabricFieldValue + 0.5 - fabricFieldLevel${i} : ${i < 3 ? `vFabricMask[${i}]` : `vFabricMask2[${i - 3}]`};
         float fe${i} = -1.0;
-        if (fabricCutOn${i} > 0.5) {${cutLine(i, false)}
+        if (fabricCutOn${i} > 0.5) {${cutLine(i, false)}${entry.accents ? `
+          fae${i}.xyz = vec3(fn, fl, fl); faa${i} = fabricCutValue.z;` : ''}
           fm${i} = 0.5 + fd / (2.0 * fabricCutDepth.w);
           fe${i} = min(fabricEdge(0.5 + fn / (2.0 * fabricCutDepth.w)), fabricEdge(0.5 + fl / (2.0 * fabricCutDepth.w)));
           if (fabricFieldOn${i} > 0.5) fe${i} = min(fe${i}, mix(fabricEdge(fabricFieldValue + 0.5 - fabricFieldLevel${i}), 1.0, smoothstep(0.4, 0.6, vFabricLimb)));
-        }${entry.low ? lowLine(i) : ''}
+        }${entry.low ? lowLine(i) : ''}${entry.accents ? accentLoop(i) : ''}
         float fk = (fe${i} < 0.0 ? fabricEdge(fm${i}) : fe${i}) * (1.0 - pow(1.0 - fabricOpacity${i}, 2.2)) * (1.0 - fabricEdge(vFabricAux.x) * step(abs(fabricHangLayer - ${i}.0), 0.5)) * (1.0 - fabricEdge(vFabricAux.y) * step(abs(fabricUnderLayer - ${i}.0), 0.5));\n        diffuseColor.rgb = mix(diffuseColor.rgb, fc, fk);`
           : cut
             // a sheet in a top's fabric (her cleavage bridge): it ends at the cut's rim as her skin's paint does, and
@@ -522,7 +600,12 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, fc, ${i === 0 ? '1.0' : 'fk'});\n        fabricCover = max(fabricCover, fk);\n        diffuseColor.a *= fabricOpacity${i};`
             : `float fk = 1.0;\n        diffuseColor.rgb = fc;\n        diffuseColor.a *= fabricOpacity${i};`}
-        if (fabricRough${i} >= 0.0) { fabricMatte = max(fabricMatte, fk); fabricRoughness = fabricRough${i}; }
+        ${entry.finish ? `if (fabricRough${i} >= 0.0) {
+          vec4 fff = ${masked && entry.accents ? `faf${i}` : finishOf(i)};
+          fabricRoughness = fabricMatte > 0.0 ? mix(fabricRoughness, fff.x, fk) : fff.x;
+          fabricMetal = mix(fabricMetal, fff.y, fk); fabricShimmer = mix(fabricShimmer, fff.z, fk); fabricStudio = mix(fabricStudio, fff.w, fk);
+          fabricMatte = max(fabricMatte, fk);
+        }` : `if (fabricRough${i} >= 0.0) { fabricMatte = max(fabricMatte, fk); fabricRoughness = fabricRough${i}; }`}
       }`;
     shader.fragmentShader = [
       'varying vec3 vFabricPos;', 'varying vec3 vFabricNrm;', ...(masked ? ['varying vec3 vFabricMask;', ...(layers > 3 ? ['varying vec3 vFabricMask2;'] : []), 'varying vec4 vFabricTint;', 'uniform float fabricShowRegions;', 'varying float vFabricDetailKeep;', 'varying vec3 vFabricAux;', 'centroid varying float vFabricLimb;', 'varying float vFabricAlong;', 'uniform float fabricHangLayer;', 'uniform float fabricUnderLayer;',
@@ -640,14 +723,24 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
       ...(masked && entry.low ? ['varying vec4 vFabricLow;', 'uniform vec4 fabricLowAxis;', 'uniform vec4 fabricLowSpineA;', 'uniform vec4 fabricLowSpineB;', 'uniform float fabricLowFloor;', 'uniform vec4 fabricLowStay;', `uniform float fabricLowCrease[${CREASE_STEPS}];`, 'uniform vec4 fabricLowTurn;', `uniform vec4 fabricLowInner[${(BAND_STEPS / 4) * layers}];`, 'uniform vec4 fabricLowMoonK;', 'uniform vec4 fabricLowFrontK;', 'uniform vec4 fabricLowFoldK;', 'uniform float fabricLowFoldT[16];', 'uniform float fabricLowFoldS[16];', 'uniform vec4 fabricLowSideL[3];', 'uniform vec4 fabricLowSideR[3];', 'uniform float fabricLowOnSkin;', 'uniform vec4 fabricLowGusset;', `uniform vec4 fabricLowMoon[${((2 * MOON_STEPS) / 4) * layers}];`,
         ...idx.flatMap((i) => [`uniform float fabricLowOn${i};`, `uniform vec4 fabricLowWaist${i};`, `uniform vec4 fabricLowLeg${i};`, `uniform vec4 fabricLowBand${i};`, `uniform vec4 fabricLowSwing${i};`, `uniform float fabricLowInnerOn${i};`, `uniform vec4 fabricLowMoonW${i};`, `uniform vec4 fabricLowFront${i};`, `uniform vec4 fabricLowOpen${i};`]), lowGlsl()] : []),
       ...idx.flatMap((i) => [`uniform float fabricOn${i};`, `uniform sampler2D fabricMap${i};`, `uniform float fabricTile${i};`, `uniform float fabricOpacity${i};`, `uniform float fabricRough${i};`]),
+      // a finish (fabricFinish.ts) and her accents (accentShapes.ts): in a program compiled with them alone
+      ...(entry.finish ? ['uniform float fabricFlakeCell;', ...idx.map((i) => `uniform vec4 fabricFinish${i};`), finishGlsl()] : []),
+      ...(masked && entry.accents ? [`uniform vec4 fabricAccents[${entry.accents * ACCENT_VEC4}];`, ...idx.map((i) => `uniform vec4 fabricAccentRange${i};`), accentGlsl(),
+        // (an accent's colour on the piece's own knit: its light over the fabric's average, held -- an edging's way; knit 0, flat)
+        'vec3 fabricAccentOn(vec3 c, float light, float knit) { return knit > 0.0 ? c * clamp(light * knit, 0.45, 1.75) : c; }'] : []),
       shader.fragmentShader,
-    ].join('\n').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, fabricRoughness, fabricMatte);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.0, fabricMatte);')
+    ].join('\n').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, fabricRoughness, fabricMatte);${entry.finish ? `\nroughnessFactor = mix(roughnessFactor, ${FINISH.flakeRoughness.toFixed(3)}, fabricFlake.w * fabricMatte);` : ''}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, ${entry.finish ? 'fabricMetal' : '0.0'}, fabricMatte);`)
+      // (a FINISH: its flakes' tilt on the surface's facing, and a soft studio in its reflection -- the room has no
+      // environment to reflect: fabricFinish.ts says why -- where a piece with a finish of its own covers her)
+      .replace('#include <normal_fragment_maps>', entry.finish ? '#include <normal_fragment_maps>\nnormal = normalize(normal + fabricFlake.xyz * fabricFlake.w * fabricMatte);' : '#include <normal_fragment_maps>')
+      .replace('#include <lights_fragment_maps>', entry.finish ? '#include <lights_fragment_maps>\n#if defined( RE_IndirectSpecular )\nradiance += fabricFinishStudio(reflect(-geometryViewDir, geometryNormal), material.roughness, viewMatrix) * fabricStudio * fabricMatte;\n#endif' : '#include <lights_fragment_maps>')
       // fabric covers her skin's own texture: under paint the skin's normal map (pores, and the relief of her nipples
       // and navel) gives way to the smooth surface, except near those details, where DETAIL THROUGH PAINT says how much
       .replace('#include <normal_fragment_maps>', masked ? '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, fabricMatte * (1.0 - vFabricDetailKeep)));' : '#include <normal_fragment_maps>')
       .replace('#include <map_fragment>', `#include <map_fragment>
-    float fabricMatte = 0.0, fabricRoughness = 1.0;
+    float fabricMatte = 0.0, fabricRoughness = 1.0;${entry.finish ? `
+    float fabricMetal = 0.0, fabricShimmer = 0.0, fabricStudio = 0.0; vec4 fabricFlake = vec4(0.0);` : ''}
     {
       vec3 fw = pow(abs(normalize(vFabricNrm)), vec3(8.0));
       fw /= max(fw.x + fw.y + fw.z, 1e-5);
@@ -663,12 +756,13 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
       float fabricLegShare = smoothstep(0.4, 0.6, -vFabricLimb), fabricNotArm = 1.0 - smoothstep(0.4, 0.6, vFabricLimb);` : ''}
       ${idx.map(sample).join('\n')}
       ${cut && !masked ? 'if (fabricCutWorn) { if (fabricCover < 0.004) discard; diffuseColor.a *= fabricCover; }' : ''}
-      ${masked ? 'if (fabricShowRegions > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vFabricTint.rgb, 0.78 * vFabricTint.a);' : ''}
+      ${masked ? 'if (fabricShowRegions > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vFabricTint.rgb, 0.78 * vFabricTint.a);' : ''}${entry.finish ? `
+      fabricFlake = fabricFinishFlake(vFabricPos, fabricFlakeCell, fabricShimmer);` : ''}
     }`);
   };
-  material.customProgramCacheKey = function () { return `${cacheKey.call(this)}|fabric-${layers}${masked ? '-painted' : cut ? '-cut' : ''}-v19${entry.details ? '-detail' : ''}${entry.low ? '-low' : ''}`; };
+  material.customProgramCacheKey = function () { return `${cacheKey.call(this)}|fabric-${layers}${masked ? '-painted' : cut ? '-cut' : ''}-v19${entry.details ? '-detail' : ''}${entry.low ? '-low' : ''}${entry.finish ? '-fin' : ''}${entry.accents ? `-acc${entry.accents}` : ''}`; };
   material.needsUpdate = true;
-  const entry: Patched = { uniforms, layers, masked, cut, details: false, low: false };
+  const entry: Patched = { uniforms, layers, masked, cut, details: false, low: false, finish: false, accents: 0, accentData: Array.from({ length: layers }, () => null) };
   patched.set(material, entry);
   return entry;
 }
@@ -749,11 +843,77 @@ export function setFabricLayer(mesh: THREE.Mesh, material: THREE.Material, index
   uniforms[`fabricTile${index}`].value = Math.max(1e-4, layer?.tile ?? 1);
   uniforms[`fabricOpacity${index}`].value = layer?.opacity ?? 1;
   uniforms[`fabricRough${index}`].value = layer?.roughness ?? -1;
+  // its finish, and (painted on) its accents: the code for them the first time either is asked for (compiled once more)
+  {
+    const fin = on ? layer?.finish ?? null : null, acc = masked && on ? layer?.accents ?? null : null;
+    if (fin || (acc && acc.count > 0)) withFinish(material);
+    (uniforms[`fabricFinish${index}`].value as THREE.Vector4).set(fin ? fin.roughness : -1, fin ? fin.metalness : 0, fin ? fin.shimmer : 0, fin ? 1 : 0);
+    if (masked) { const p = patched.get(material)!; p.accentData[index] = acc && acc.count > 0 ? acc : null; layAccents(material); }
+  }
   if (!masked) {
     const seeThrough = on && (layer?.opacity ?? 1) < 0.999;
     const m = material as THREE.MeshStandardMaterial;
     if (m.transparent !== seeThrough) { m.transparent = seeThrough; m.depthWrite = true; m.needsUpdate = true; }
   }
+}
+
+/**
+ * A material given a finish's code, once: it compiles again. (Its cache key is handed on through a new function, as
+ * `withLow`'s is, so her opening's area -- which follows her material by its functions' identity -- compiles with it.)
+ */
+function withFinish(material: THREE.Material): void {
+  const p = patched.get(material);
+  if (!p || p.finish) return;
+  p.finish = true;
+  const key = material.customProgramCacheKey;
+  material.customProgramCacheKey = function () { return key.call(this); };
+  material.needsUpdate = true;
+}
+
+/**
+ * Her layers' accents laid into the one array her program reads, each layer's at its own start (`fabricAccentRange`).
+ * The program is given room for them the first time they need more (`ACCENT_ROOM`; it compiles again once); past the
+ * most, the last are left off.
+ */
+function layAccents(material: THREE.Material): void {
+  const p = patched.get(material);
+  if (!p?.masked) return;
+  const total = p.accentData.reduce((n, a) => n + (a?.count ?? 0), 0);
+  if (total > p.accents) {
+    const room = ACCENT_ROOM.find((r) => r >= total) ?? ACCENT_ROOM[ACCENT_ROOM.length - 1];
+    if (room > p.accents) {
+      p.accents = room;
+      p.uniforms.fabricAccents.value = new Float32Array(room * ACCENT_VEC4 * 4);
+      const key = material.customProgramCacheKey;
+      material.customProgramCacheKey = function () { return key.call(this); };
+      material.needsUpdate = true;
+    }
+  }
+  const all = p.uniforms.fabricAccents.value as Float32Array, size = ACCENT_VEC4 * 4;
+  let start = 0;
+  for (let i = 0; i < p.layers; i++) {
+    const a = p.accentData[i], range = p.uniforms[`fabricAccentRange${i}`].value as THREE.Vector4;
+    const n = a ? Math.max(0, Math.min(a.count, p.accents - start)) : 0;
+    if (!a || !n) { range.set(0, 0, 0, 0); continue; }
+    all.set(a.data.subarray(0, n * size), start * size);
+    range.set(start, n, a.knit, 0);
+    start += n;
+  }
+}
+
+/** Her accents' frame laid on her skin's material (`accentShapes.accentFrame`'s uniform). */
+export function setFabricAccentFrame(material: THREE.Material, uniform: Float32Array): void {
+  const p = patched.get(material);
+  if (p) (p.uniforms.fabricAccentFrame.value as Float32Array).set(uniform.subarray(0, ACCENT_FRAME_VEC4 * 4));
+}
+/** A finish's flakes sized on a mesh (`FINISH.flakeSizeM` in its own units). */
+export function setFabricFinishScale(material: THREE.Material, unitsPerMetre: number): void {
+  const p = patched.get(material);
+  if (p) p.uniforms.fabricFlakeCell.value = FINISH.flakeSizeM * unitsPerMetre;
+}
+/** Whether any of a material's layers wears accents (her skin's slip is laid for them: `fabricPanel.layLowSlip`). */
+export function fabricAccentsWorn(material: THREE.Material): boolean {
+  return !!patched.get(material)?.accentData.some((a) => !!a);
 }
 
 /** A material that reads a top's cut given its details' code and uniforms, once: it compiles again. */
