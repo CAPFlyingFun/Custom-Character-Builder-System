@@ -42,7 +42,7 @@ import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricAccentsWorn, fabricCutWorn, setFa
 import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, gussetUniform, legBlend, legPlanes, legSides, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec } from './bottomCut';
 import { makePulledSlip, pulledSlipDriver, type PulledDriver } from './pulledSlip';
 import { accentPanel } from './accentPanel';
-import { finishIsPlain, type PipingEdge } from './accents';
+import { finishIsPlain, readAccents, readFinish, type Accent, type Finish, type PipingEdge } from './accents';
 import { ACCENT_VEC4, accentFrame, packAccents, type AccentFrame } from './accentShapes';
 import { finishNumbers, glossOf } from './fabricFinish';
 import { MOTION_SHAPES } from './levelLine';
@@ -342,6 +342,11 @@ export interface FabricPanel {
   } | null;
   /** (a probe's) Her cleavage bridge left off (or put back): her painted skin alone where it would span her, to tell what is the sheet's and what her skin's. */
   bridgeLeftOff(off: boolean): void;
+  /**
+   * (a probe's) Paint layer `index`'s FINISH and ACCENTS (accents.ts) set as the editor sets them (null: left as it is),
+   * read back as kept; null where the layer has no fabric.
+   */
+  accentsOn(index: number, finish: Finish | null, accents: readonly Accent[] | null): { readonly finish: Finish; readonly accents: readonly Accent[] } | null;
   /**
    * (a probe's) The DRAWN top she wears (`topCut.ts`), or null with none: her own measures it is laid by (her mesh's own
    * units but `unitsPerMetre`), its cut's numbers, which paint layers are drawn from it, her points' slip about her
@@ -2369,6 +2374,14 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       };
     },
     bridgeLeftOff(off) { bridgeOff = off; sync(); },
+    accentsOn(index, finish, accents) {
+      if (index < 0 || index >= PAINT_LAYER_COUNT || !paintChoices[index].fabric) return null;
+      const was = paintChoices[index];
+      const f = finish ? readFinish(finish) : was.finish, a = accents ? readAccents(accents) : was.accents;
+      paintChoices[index] = { ...was, finish: finishIsPlain(f) ? undefined : f, accents: a?.length ? a : undefined };
+      draw(); void apply(); touched();
+      return { finish: paintChoices[index].finish ?? {}, accents: paintChoices[index].accents ?? [] };
+    },
     cutState(detail = false) {
       const body = hooks.body(), worn = wornCut, frame = body && frameOf?.mesh === body ? frameOf.frame : null;
       if (!body || !worn || !frame) return null;

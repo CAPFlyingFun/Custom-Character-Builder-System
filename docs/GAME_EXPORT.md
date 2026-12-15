@@ -56,7 +56,10 @@ clothes
     fabric { family, familyName, colour, hex, custom, picture, tileCm, roughness, sheer }
     edging  "match" (its own fabric) | a fabric
     stitch, opacity, params         params: every number of its cut (to rebuild it with the builder's code)
-  garmentFabrics { <name>: { fabric, edging } }   a modelled or cloth garment's fabric
+    finish                          null, or { gloss?, metal?, shimmer? (each 0..1 as set), roughness, metalness, shimmer }:
+                                    how it takes the light, and the physical numbers it comes to over its fabric
+    accents[]                       stripes, bands, panels, cups, piping, two-tone over the piece (below)
+  garmentFabrics { <name>: { fabric, edging, finish } }   a modelled or cloth garment's fabric
   clothTee, skirt                   the cloth tee's and the skirt's own settings, where she has them (null: the outfit's)
   detailThrough { nipple, navel, vulva, body }   0..1 through her clothes, null = AUTO (body: the trunk's muscles)
   builtPieces                       straps and cords made in the clothing builder (they are in the recipe)
@@ -69,6 +72,28 @@ stats
     inForce { startBelly, biggestBelly, deliveryWeek, endBelly, weekNow }   by the builder's rule, for one baby
 problems[]                          what could not be written out (a shared outfit missing from the book)
 recipe                              the builder's book holding her and the shared outfits she needs
+```
+
+### A piece's accents
+
+Each accent is drawn over its piece's own fabric, inside the piece (never past its edges), for each pixel at the pixel's
+place on her REST skin (`src/sarahlab/accents.ts` is the contract; `accentShapes.ts` the arithmetic, CPU and GLSL):
+
+```
+kind      "stripe" | "ring" | "panel" | "cups" | "piping" | "twoTone"
+part      "leg" | "arm" | "trunk" | "neck"   what it is measured on
+sides     "both" | "L" | "R"                 her left, her right
+colour    "#rrggbb";  border "#rrggbb" | null, borderCm (a band just outside its edge)
+finish    { gloss?, metal?, shimmer? }       its own (absent: the piece's)
+around    degrees round the part: 0 its front, 90 its outer side (her side, on her trunk), 180 its back
+aroundEnd degrees: a stripe's `around` at its end (it sweeps between); a panel's HALF width (180: all round)
+from, to  along the part: leg 0 hip joint .. 1 ankle (knee ~0.47); arm 0 shoulder joint .. 1 wrist (~1.4 fingertips);
+          trunk 0 hip joints .. 1 base of the neck; neck 0 its base .. 1 the head joint.
+          A stripe and a panel run from `from` to `to`; a ring sits at `from`; a two-tone's line is at `from` (trunk)
+widthCm   a stripe's, a ring's or a piping's width; the cups' radius
+cornerCm  a panel's corners;  insetCm, edge  a piping's distance in from the piece's own edge
+          ("neck" | "sleeve" | "hem" | "waist" | "leg")
+arms      a two-tone's: her arms count as above its line
 ```
 
 ### What a piece's numbers mean

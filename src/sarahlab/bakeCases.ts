@@ -11,6 +11,7 @@
  */
 
 import { SIDE_STRAPS } from './topCut';
+import { ACCENT_PRESETS } from './accents';
 /** A camera for a picture: [yaw (radians, 0 her front), pitch, distance (cm), right (m), up (m)] -- the bake room's VIEWS. */
 export type CaseView = readonly [number, number, number, number, number];
 
@@ -104,6 +105,42 @@ export const BREEZY_CASES: readonly BakeCase[] = Object.freeze([
   { id: 'breezy-out', label: 'Breezy · 100% · arms out', belly: 100, pose: 'tpose', set: BREEZY_SET, views: [['front', B.outFront], ['back', B.outBack], ['under her arm', B.underArm]] },
   { id: 'breezy-0', label: 'Breezy · 0% · arms down', belly: 0, pose: 'armsDown', set: BREEZY_SET, views: [['front', B.front], ['three-quarter', B.threeQuarter], ['side', B.side]] },
   { id: 'breezy-200', label: 'Breezy · 200% · arms down', belly: 200, pose: 'armsDown', set: BREEZY_SET, views: [['front', B.front], ['three-quarter', B.threeQuarter], ['side', B.side]] },
+]);
+
+/**
+ * HIS ACCENTS AND FINISHES (accents.ts; Joshua, 2026-12-15: "paint smooth trims and stripes over outfit colors… added
+ * shimmer/shine/gloss"): three catsuits on the builder's drawn catsuit -- a sport suit (red stripes with white borders,
+ * rings, a silver metal shoulder cap; glossy), a two-tone suit with its body parts (a navy top and arms, gold metal
+ * cups with shimmer, knee pads, gold piping at its neck), and a gold metal suit with its finish alone -- standing at 0,
+ * 100 and 200% and with her arms out. GAME TUNING: their colours, by eye.
+ */
+const ACCENT_SUIT = Object.freeze({ family: 'athletic', colour: 4 });
+const accentOf = (id: string, over: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => ({ ...ACCENT_PRESETS.find((p) => p.id === id)!.accent, ...over });
+const RED = { colour: '#d0101c', border: '#f2f2f2', borderCm: 0.35, finish: { gloss: 0.7 } };
+const SPORT = [
+  [{ template: 'bodysuitFull', fabric: ACCENT_SUIT, dials: { neckline: 1.06 } }],
+  { gloss: 0.55 },
+  [accentOf('legStripe', RED), accentOf('sideStripe', RED), accentOf('armStripe', RED), accentOf('kneeRing', { ...RED, border: null }), accentOf('cuff', { ...RED, border: null }), accentOf('shoulderCap', { colour: '#c3c1c9', border: '#16171b', borderCm: 0.3, finish: { metal: 0.9, gloss: 0.8 } })],
+] as const;
+const TONES = [
+  [{ template: 'bodysuitFull', fabric: Object.freeze({ family: 'athletic', colour: 0 }), dials: { neckline: 0.94 } }],
+  { gloss: 0.35 },
+  [accentOf('twoTone', { colour: '#1b2a4a' }), accentOf('cups', { colour: '#d8b04a', border: '#1b2a4a', borderCm: 0.3, finish: { metal: 0.8, gloss: 0.8, shimmer: 0.6 } }), accentOf('kneePad', { colour: '#1b2a4a', border: '#d8b04a', borderCm: 0.3 }), accentOf('piping', { colour: '#d8b04a', edge: 'neck', insetCm: 1.2, widthCm: 0.5, finish: { metal: 0.8 } }), accentOf('legStripe', { colour: '#1b2a4a', widthCm: 1.2, border: '#d8b04a', borderCm: 0.25 })],
+] as const;
+const GOLD = [
+  [{ template: 'bodysuitFull', fabric: Object.freeze({ family: 'flat', colour: 10 }), dials: { neckline: 1.06 } }],
+  { gloss: 0.85, metal: 1, shimmer: 0.45 },
+  [],
+] as const;
+const suitSet = (suit: typeof SPORT | typeof TONES | typeof GOLD) => [['takeOff', 'shirtSpandexLite'], ['paintWear', suit[0]], ['accents', 0, suit[1], suit[2]]] as const;
+export const ACCENT_CASES: readonly BakeCase[] = Object.freeze([
+  { id: 'sport-0', label: 'Sport suit · 0% · arms down', belly: 0, pose: 'armsDown', set: suitSet(SPORT), views: [['front', B.front], ['three-quarter', B.threeQuarter], ['side', B.side], ['back', B.back]] },
+  { id: 'sport-out', label: 'Sport suit · 0% · arms out', belly: 0, pose: 'tpose', set: suitSet(SPORT), views: [['front', B.outFront], ['back', B.outBack], ['under her arm', B.underArm]] },
+  { id: 'sport-200', label: 'Sport suit · 200% · arms down', belly: 200, pose: 'armsDown', set: suitSet(SPORT), views: [['three-quarter', B.threeQuarter], ['side', B.side]] },
+  { id: 'tones-0', label: 'Two-tone suit · 0% · arms down', belly: 0, pose: 'armsDown', set: suitSet(TONES), views: [['front', B.front], ['three-quarter', B.threeQuarter], ['side', B.side], ['back', B.back], ['shoulder front', B.shoulderFront]] },
+  { id: 'tones-100', label: 'Two-tone suit · 100% · arms down', belly: 100, pose: 'armsDown', set: suitSet(TONES), views: [['front', B.front], ['three-quarter', B.threeQuarter], ['side', B.side]] },
+  { id: 'tones-200', label: 'Two-tone suit · 200% · arms down', belly: 200, pose: 'armsDown', set: suitSet(TONES), views: [['three-quarter', B.threeQuarter], ['side', B.side]] },
+  { id: 'gold-0', label: 'Gold metal suit · 0% · finish only', belly: 0, pose: 'armsDown', set: suitSet(GOLD), views: [['front', B.front], ['three-quarter', B.threeQuarter], ['shoulder front', B.shoulderFront]] },
 ]);
 
 /** Float32 points from the hooks' base64. */

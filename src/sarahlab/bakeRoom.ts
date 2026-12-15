@@ -36,7 +36,7 @@ import type { BuildInfo } from '../ui/buildInfo';
 import { clock, dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
 import { parseGlb } from './gameSkin/dressedFile';
 import { SPACE_OUTFITS } from './spaceOutfits';
-import { BREEZY_CASES, SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
+import { ACCENT_CASES, BREEZY_CASES, SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
 import { checkForUpdate, pageEntry } from '../pwa/onDevice';
 import { gainOf, perfVerdict, readFrames, screenCap, type FrameTimes, type PerfReading, type PerfTry } from './perfCheck';
 
@@ -469,6 +469,7 @@ export function mountBakeRoom(opts: {
   });
   const skirtsCheck = () => casesCheck('Skirts', SKIRT_CASES);
   const breezyCheck = () => casesCheck('Breezy', BREEZY_CASES);
+  const accentsCheck = () => casesCheck('Accents', ACCENT_CASES);
   // One suit per report keeps the review small enough to share from a phone.
   async function wornSpaceCheck(): Promise<void> {
     const outfit = await wearing();
@@ -599,6 +600,7 @@ export function mountBakeRoom(opts: {
       button('RUN ALL', 'run-all', () => void runAll()),
       button(`SKIRTS (${SKIRT_CASES.length} cases)`, 'skirts', () => void skirtsCheck()),
       button(`BREEZY (${BREEZY_CASES.length} cases)`, 'breezy', () => void breezyCheck()),
+      button(`ACCENTS (${ACCENT_CASES.length} cases)`, 'accents', () => void accentsCheck()),
       button('CHECK WORN SPACE OUTFIT', 'space-outfit', () => void wornSpaceCheck()),
       button('PERFORMANCE', 'performance', () => void perfCheck()),
       button('STOP', 'stop', () => { stopAsked = true; say('stopping after this step…'); }));

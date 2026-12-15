@@ -14353,6 +14353,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         wornFabrics: () => { const c = fabric?.clothes(); return c && fabric ? { match: fabric.setMatched(), garments: c.garments, layers: c.layers.map((l) => (l ? { fabric: l.choice.fabric, stitch: l.choice.stitch, template: l.template?.id ?? null } : null)) } : null; },
         // (a probe's) the drawn top she wears (topCut.ts): her measures, its cut, her slip about her neck, her bridge under it
         paintCutState: (detail?: boolean) => fabric?.cutState(!!detail) ?? null,
+        // (a probe's) a paint layer's FINISH and ACCENTS (accents.ts), set as the editor sets them; null leaves either as it is
+        accents: (index: number, finish?: unknown, list?: unknown) => fabric?.accentsOn(index, (finish ?? null) as Parameters<FabricPanel['accentsOn']>[1], (list ?? null) as Parameters<FabricPanel['accentsOn']>[2]) ?? null,
         // (a probe's) the drawn bottoms she wears (bottomCut.ts): her measures, each layer's waistband and legs, her skin's slip about her hips
         paintLowState: () => fabric?.lowState() ?? null,
         // a gusset's numbers tried (bottomCut.GUSSET, GAME TUNING), laid on her skin's material at once
