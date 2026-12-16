@@ -6128,6 +6128,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     fabric = fabricPanel({
       // (her belly slider's %: an under-belly waistband follows it, `paintTemplates.UNDER_BELLY_FOLLOW`)
       bellyPct: () => bump,
+      // (how much she stands on her feet: a painted shirt's hem spans a groove of hers only standing, hemBand.ts)
+      standing: () => pose === 'sit' || sitMoving ? 1 - seatShare() : pose === 'library' ? (libraryNow()?.support === 'feet' ? 1 : 0) : isBirthPose(pose) ? (pose === 'apart' ? 1 : 0) : 1,
       // (and her skirt, a garment of its own: `syncSkirt`)
       meshes: () => [...skinned, ...(skirtRoom ? [skirtRoom.mesh as unknown as THREE.SkinnedMesh] : []), ...(garmentRoom && isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? [garmentRoom.cloth.mesh as unknown as THREE.SkinnedMesh] : [])],
       body: () => skinned.find(m => !!m.geometry.getAttribute('_cloth_cover')) ?? null,
@@ -14383,7 +14385,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         seatShapes: (on?: boolean) => { if (on !== undefined && on !== seatShapesOn) { seatShapesOn = on; applyLook(); applyMotion(); } return seatShapesOn; },
         paintBridgeOff: (off: boolean) => { fabric?.bridgeLeftOff(!!off); return !!off; },
         // a painted shirt's hem band (hemBand.ts): off, how far it stands and its fold, times their own; what it is laid on
-        hemBand: (patch?: { off?: boolean; lift?: number; roll?: number; share?: number | null } | null) => fabric?.hemBandTune(patch ?? null) ?? null,
+        hemBand: (patch?: { off?: boolean; lift?: number; roll?: number; share?: number | null; span?: Record<string, number | boolean>; points?: boolean } | null) => fabric?.hemBandTune(patch ?? null) ?? null,
         paintFieldState: () => { const b = bodyOf()?.mesh; if (!b) return null; const m = (Array.isArray(b.material) ? b.material[0] : b.material) as THREE.Material, g = b.geometry; const areaSlip = vulva?.mesh.geometry.getAttribute('fabricSlip') as THREE.BufferAttribute | undefined; let areaLongest = 0; if (areaSlip) for (let i = 0; i < areaSlip.count; i++) areaLongest = Math.max(areaLongest, Math.hypot(areaSlip.getX(i), areaSlip.getY(i), areaSlip.getZ(i)));
           return { field: fabricFieldState(m), slip: fabric?.slipState() ?? null, area: vulva ? { visible: vulva.mesh.visible, points: vulva.mesh.geometry.getAttribute('position').count, slip: !!areaSlip, longest: areaLongest, attributes: Object.keys(vulva.mesh.geometry.attributes).length } : null, attributes: Object.keys(g.attributes).length, shaderAttributes: (ctx.renderer.gl.info.programs ?? []).map((q) => Object.keys(q.getAttributes() as object)).sort((x, y) => y.length - x.length)[0] ?? [], attributeLimit: ctx.renderer.gl.getContext().getParameter(ctx.renderer.gl.getContext().MAX_VERTEX_ATTRIBS) as number, material: m.name, count: g.getAttribute('position').count }; },
         bodyMeshes: (hideBody?: boolean) => { const b = bodyOf()?.mesh; if (b && hideBody !== undefined) b.visible = !hideBody; const out: string[] = []; model?.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && m.visible) out.push(`${m.name}:${m.geometry.getAttribute('position').count}${m === b ? '*' : ''}:${(m.material as THREE.Material).name}`); }); return out; },

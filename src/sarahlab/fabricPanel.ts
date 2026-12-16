@@ -60,7 +60,7 @@ import { CleavageBridge } from './cleavageBridge';
 import { TINT_BASE_COLOUR, hexToLinear, readTint, tintLabel, tintPixels } from './fabricTint';
 import { keepUpload, pictureImage, pictureName } from './pictureStore';
 import { HEM_LIFT_FLAT, HEM_LIFT_RIBBED, TunicDrape } from './tunicDrape';
-import { HemBand } from './hemBand';
+import { HemBand, type HemSpan } from './hemBand';
 import { AUTO_DETAIL, type DetailOverride, type SavedClothes } from './characterSaves';
 import {
   BAND_SHADE, BREEZY_WIP, COVERAGE_DIALS, COVERAGE_TEMPLATES, DEFAULT_SHIRT_LENGTH, DRAWN_NECK, GARMENT_SETS, PIECE_KIND_NAMES, TEMPLATE_GROUPS, coverage, cutLayer, designedField, dialValue, dialsFor, paintedShirtLength, PAINTED_SHIRT_DRAPE, pieceKind, shirtHem,
@@ -195,6 +195,12 @@ export interface FabricHooks {
    * `paintTemplates.UNDER_BELLY_FOLLOW`) is laid at it. Missing: 0.
    */
   bellyPct?(): number;
+  /**
+   * How much she stands on her feet: 1 standing, walking or in a library pose on her feet, 0 seated or on the floor, and
+   * between as she sits down or stands up. A painted shirt's hem spans a groove of hers only as far as she stands
+   * (`hemBand.ts`, `HEM_SPAN`: seated its hem is under her on the seat). Missing: 1.
+   */
+  standing?(): number;
   /** Her skin: the mesh carrying `_cloth_cover`, or null before she is in. */
   body(): THREE.SkinnedMesh | null;
   /** What she has on now, by material name. */
@@ -344,7 +350,7 @@ export interface FabricPanel {
   /** (a probe's) Her cleavage bridge left off (or put back): her painted skin alone where it would span her, to tell what is the sheet's and what her skin's. */
   bridgeLeftOff(off: boolean): void;
   /** (a probe's) A painted shirt's hem band (`hemBand.ts`): off or on, how far it stands (times its own), its fold (times its own); what it is laid on. */
-  hemBandTune(patch?: { readonly off?: boolean; readonly lift?: number; readonly roll?: number; readonly share?: number | null } | null): Record<string, unknown>;
+  hemBandTune(patch?: { readonly off?: boolean; readonly lift?: number; readonly roll?: number; readonly share?: number | null; readonly span?: Partial<HemSpan>; readonly points?: boolean } | null): Record<string, unknown>;
   /**
    * (a probe's) Paint layer `index`'s FINISH and ACCENTS (accents.ts) set as the editor sets them (null: left as it is),
    * read back as kept; null where the layer has no fabric.
@@ -2091,6 +2097,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     const share = skinShareTry ?? skinHemShare(belly());
     setFabricSkinHem(bodyMaterial(body), share);
     hemBand?.setShare(share);
+    hemBand?.setStanding(hooks.standing?.() ?? 1);
   }
   let hemBandOff = false;
   function dressHemBand(body: THREE.Mesh, p: BodyPaint | null): void {
@@ -2439,9 +2446,14 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     hemBandTune(patch) {
       if (patch?.off !== undefined) { hemBandOff = !!patch.off; sync(); }
       if (patch && 'share' in patch) skinShareTry = patch.share ?? null;
-      if (hemBand && patch) { if (patch.lift !== undefined) hemBand.tune.lift = patch.lift; if (patch.roll !== undefined) hemBand.tune.roll = patch.roll; hemBand.reshape(); sync(); }
+      if (hemBand && patch) {
+        if (patch.lift !== undefined) hemBand.tune.lift = patch.lift;
+        if (patch.roll !== undefined) hemBand.tune.roll = patch.roll;
+        if (patch.span) hemBand.setSpan(patch.span);
+        hemBand.reshape(); sync();
+      }
       const share = skinShareTry ?? skinHemShare(belly());
-      return hemBand ? { off: hemBandOff, share, ...hemBand.state(), tune: { ...hemBand.tune } } : { off: hemBandOff, share, worn: false };
+      return hemBand ? { off: hemBandOff, share, ...hemBand.state(), tune: { ...hemBand.tune }, ...(patch?.points ? { laid: hemBand.points() } : {}) } : { off: hemBandOff, share, worn: false };
     },
     accentsOn(index, finish, accents) {
       if (index < 0 || index >= PAINT_LAYER_COUNT || !paintChoices[index].fabric) return null;

@@ -1052,6 +1052,52 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `tests/bottomCut.test.ts`, `tests/topCut.test.ts`; then the room: the henley and a tee at 0, 100, 150 and 200% from her
   front, three-quarter, side and back, and seated.
 
+## A painted shirt's hem band, of her own skin's points (ON `claude-work`, NOT YET ON `main`)
+
+- **ITS HEM LEVEL TO HER 50% BELLY** (Joshua, 2026-12-15, of the hem on her skin's line at 0%: "keep the bottom edge
+  flat/straight as least at lower belly size… from 0-50%, flat bottom edges. It looks weird with a slight upwards crest").
+  `fabricMaterial.ts` `SKIN_HEM_BELLY`, `skinHemShare`, `skinHemDistance`, the uniform `fabricCutSkinShare`: a painted
+  shirt's hem is the level line alone to her 50% belly, the higher-of-two (on her skin as well) eased in by her 100%. GAME
+  TUNING. `tests/topOutline.test.ts` ("a painted shirt's hem is level at her small bellies").
+- **A BAND OVER ITS PAINTED HEM, MADE OF HER OWN POINTS** (Joshua, 2026-12-15: "adding our bottom shirt 👚 hems back… but
+  make it follow the skins points… was offset (off the body around the belly) when looking at an angle"; "let's add the
+  painted hems back"). `hemBand.ts` `HemBand` (the panel's `dressHemBand`): her triangles under the painted band, each point
+  hers where her shapes and morphs put it, carried out along her facing by its lift (`tunicDrape.HEM_LIFT_*`), on her
+  bones, her springs and her baby's push; its edges drawn for each pixel by the numbers her skin reads, its stitched band
+  and seam, and its bottom lit as a hem's fold turning under (`HEM_BAND.roll`, turned by the level line's rise laid with
+  each point: told from the pixels' slopes it broke into dashes at her big bellies). Laid again when her shape, weights or
+  slips change, at most every 200 ms. The probe's `hemBand({ off, lift, roll, share, span, points })`.
+- **ACROSS A GROOVE OF HERS IT SPANS FLAT** (Joshua, of it dipping into the top of her cleft: "Yes, span the groove, but
+  need to make sure the front and back look good standing to sitting"; `HEM_SPAN`, the header of `hemBand.ts` has each
+  part and why). Where her bones pose her, at each height along the hem (the level line's), the convex outline round her
+  cross-section -- a taut band; each point under a side bridging a hollow a centimetre deep and more goes out to it, square
+  to it, spread evenly along it, lit as her skin faces at the groove's lips, its weave read where it lies; above its
+  stitched band it eases back onto her over 6 cm, drawn on past its band where lifted. Across the groove its hem is the
+  level line carried to meet her skin's beside it. Behind her at every size of belly, in front while her hem is level; as
+  far as she STANDS (`FabricHooks.standing`, `HEM_SPAN.stand`: all of it standing, none a third of the way down to a seat --
+  seated its hem is under her on the seat, and spanned there the hollow between her seat and the stool showed in a patch
+  of shade; half-way down her cheeks lean across its rows and it lifted the skin beside her groove in patches). Its
+  underside is never drawn (turned-over triangles of its ease showed dark as she sat down).
+  - WRONG TURNS ON THE WAY, EACH SEEN IN THE ROOM AND TAKEN OUT: an averaged envelope (it lifted only the groove's floor,
+    a centimetre, where her cheeks stand 4 cm further back); lit by its own slope (a white patch over the groove); easing
+    off within its band (a crumpled tab at the hem); spanning shallow hollows (seated, it slid into her skin in patches);
+    behind her told by the band's middle (at 200% a sling between her thighs); lifted square to her hips' bone (it tilts
+    with her bump: its edge in teeth); its hem on her skin's line, its offset smoothed over her skin, or from the
+    outline's ends (teeth each time -- THE CAUSE, READ OFF ITS TRIANGLES: picked by the shirt's paint a point, which
+    follows her skin's dipping line, the triangles stopped above the hem across the groove, and its edge was their ragged
+    end; `HEM_BAND.coverRings` takes them a few rings past). READ THE TRIANGLES BEFORE A FOURTH GUESS.
+- MEASURED in the room 2026-12-15/16 (light skin; 1x for readings, 2x for his pictures), the painted henley + leggings: at
+  0% standing her cleft at its hem 3.6 cm deep under the outline (the span lifts it 36.6 to 38.5 mm, the bridge flat to a
+  millimetre across: laid z -0.198 from cheek to cheek), about 360 of its points lifted at 0% and 400 at 100 and 200%; a lay
+  of the span 30 to 45 ms on the build machine (a phone NOT MEASURED), laid again as her bones turn more than about 3
+  degrees against her hips; seated none. PICTURED standing at 0, 100 and 200% from behind, below, above and her
+  three-quarters, sitting down at 0.6, 1.25, 1.9 and 2.5 s, seated at 0, 100 and 200%, standing up again. The full suite
+  passes (249 files, 2741 tests).
+- NOT DONE: walking is laid again at most five times a second (the span is her pose's); other painted tops than the
+  henley not looked at; the light skin alone looked at.
+- After anything changes it: `tests/hemBandSpan.test.ts`, `tests/topOutline.test.ts`, `tests/topDetails.test.ts`; then the
+  room: the henley standing at 0, 100 and 200% close on her cleft from behind and below, seated, and sitting down.
+
 ## Breezy: a stocking's slanted top, a tee's armhole and side straps (HANDED TO GDM's AGENT, unfinished, on `claude-work`)
 
 - **HANDED OVER** (Joshua, 2026-12-08, 15:40: "hold off on doing clothing, let me have the GDM agent do it instead for the
