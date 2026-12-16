@@ -349,8 +349,8 @@ export interface FabricPanel {
   } | null;
   /** (a probe's) Her cleavage bridge left off (or put back): her painted skin alone where it would span her, to tell what is the sheet's and what her skin's. */
   bridgeLeftOff(off: boolean): void;
-  /** (a probe's) A painted shirt's hem band (`hemBand.ts`): off or on, how far it stands (times its own), its fold (times its own); what it is laid on. */
-  hemBandTune(patch?: { readonly off?: boolean; readonly lift?: number; readonly roll?: number; readonly share?: number | null; readonly span?: Partial<HemSpan>; readonly points?: boolean } | null): Record<string, unknown>;
+  /** (a probe's) A painted shirt's hem band (`hemBand.ts`): off or on, how far it stands (times its own), its fold (times its own), her skin under its span bare or painted (`bare`); what it is laid on. */
+  hemBandTune(patch?: { readonly off?: boolean; readonly lift?: number; readonly roll?: number; readonly share?: number | null; readonly span?: Partial<HemSpan>; readonly points?: boolean; readonly bare?: boolean } | null): Record<string, unknown>;
   /**
    * (a probe's) Paint layer `index`'s FINISH and ACCENTS (accents.ts) set as the editor sets them (null: left as it is),
    * read back as kept; null where the layer has no fabric.
@@ -2100,13 +2100,17 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     hemBand?.setStanding(hooks.standing?.() ?? 1);
   }
   let hemBandOff = false;
+  /** The paint layer the hem band is the shirt of (-1: none), and (a probe's) its span leaving her skin under it painted. */
+  let hemLayer = -1, hemBareOff = false;
   function dressHemBand(body: THREE.Mesh, p: BodyPaint | null): void {
     let top = -1;
     for (let i = PAINT_LAYER_COUNT - 1; i >= 0 && top < 0; i--) {
       if (p && p.has(i) && layerShown(i) && paintChoices[i].fabric && templates[i] && templates[i]!.params.length !== null) top = i;
     }
     const map = regionMap(), worn = top >= 0 ? cutOf(templates[top]!.params) : null;
+    hemLayer = -1;
     if (hemBandOff || !worn?.skinHem || painting || !p || !map || !(body as THREE.SkinnedMesh).isSkinnedMesh) { hemBand?.wear(null); return; }
+    hemLayer = top;
     if (hemBand && hemBand.mesh.parent !== body) { hemBand.dispose(); hemBand = null; }
     if (!hemBand) hemBand = new HemBand(body as THREE.SkinnedMesh);
     const c = paintChoices[top], U = worn.cut.frame.unitsPerMetre, fc = fabricCutOf(worn), l = layerFor(body, c, c.fabric, 'plain');
@@ -2128,14 +2132,18 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
   /** The paint layer the drape is the shirt of, and the drape fit its "hangs clear" values were last laid from. */
   let drapeLayer = -1, hangLaid = '';
   const bodyMaterial = (body: THREE.Mesh) => (Array.isArray(body.material) ? body.material[0] : body.material);
-  /** The drape's "hangs clear of her" values onto her skin, whenever it has been fitted again (or taken off). */
+  /**
+   * The drape's "hangs clear of her" values onto her skin, whenever it has been fitted again (or taken off); with no drape,
+   * the hem band's span's (`HemBand.under`: her skin under it bare of the shirt's paint, `HEM_SPAN.bare`).
+   */
   function layHang(): void {
     const body = hooks.body();
     if (!body) return;
-    const key = drape && drapeLayer >= 0 ? `${drapeLayer}:${drape.hangVersion}` : '';
+    const draped = !!drape && drapeLayer >= 0, under = !draped && !hemBareOff && hemLayer >= 0 ? hemBand?.under ?? null : null;
+    const key = draped ? `${drapeLayer}:${drape!.hangVersion}` : under ? `hem:${hemLayer}:${hemBand!.underVersion}` : '';
     if (key === hangLaid) return;
     hangLaid = key;
-    setHang(body, bodyMaterial(body), key ? drapeLayer : -1, key ? drape!.hang : null, { layers: PAINT_LAYER_COUNT, rest: hooks.rest(body) });
+    setHang(body, bodyMaterial(body), !key ? -1 : draped ? drapeLayer : hemLayer, !key ? null : draped ? drape!.hang : under, { layers: PAINT_LAYER_COUNT, rest: hooks.rest(body) });
   }
   function unhang(): void { drapeLayer = -1; }
   function dressDrape(body: THREE.Mesh, p: BodyPaint | null): void {
@@ -2445,6 +2453,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     bridgeLeftOff(off) { bridgeOff = off; sync(); },
     hemBandTune(patch) {
       if (patch?.off !== undefined) { hemBandOff = !!patch.off; sync(); }
+      if (patch?.bare !== undefined) hemBareOff = !patch.bare;
       if (patch && 'share' in patch) skinShareTry = patch.share ?? null;
       if (hemBand && patch) {
         if (patch.lift !== undefined) hemBand.tune.lift = patch.lift;
@@ -2453,7 +2462,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
         hemBand.reshape(); sync();
       }
       const share = skinShareTry ?? skinHemShare(belly());
-      return hemBand ? { off: hemBandOff, share, ...hemBand.state(), tune: { ...hemBand.tune }, ...(patch?.points ? { laid: hemBand.points() } : {}) } : { off: hemBandOff, share, worn: false };
+      return hemBand ? { off: hemBandOff, bare: !hemBareOff, hang: hangLaid, share, ...hemBand.state(), tune: { ...hemBand.tune }, ...(patch?.points ? { laid: hemBand.points() } : {}) } : { off: hemBandOff, share, worn: false };
     },
     accentsOn(index, finish, accents) {
       if (index < 0 || index >= PAINT_LAYER_COUNT || !paintChoices[index].fabric) return null;

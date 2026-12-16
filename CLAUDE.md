@@ -1093,6 +1093,19 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   degrees against her hips; seated none. PICTURED standing at 0, 100 and 200% from behind, below, above and her
   three-quarters, sitting down at 0.6, 1.25, 1.9 and 2.5 s, seated at 0, 100 and 200%, standing up again. The full suite
   passes (249 files, 2741 tests).
+- **HER SKIN UNDER THE SPAN IS BARE OF THE SHIRT'S PAINT** (Joshua, 2026-12-16: "Can you remove the painted part under the
+  hem? It looks weird with both…"; `hemBand.ts` `bareUnder`, `HemBand.under`; `HEM_SPAN.bare`). Seen from below, her skin
+  in the groove under the span was the shirt down to its hem -- a tongue of shirt under the span's own hem. Now where the
+  span stands off her by 3 mm her skin shows what she wears under the shirt: laid on her skin as a shirt's drape's "hangs
+  clear of her" was (`fabricMaterial.setHang`, the aux attribute's x, the shirt's layer; the panel's `layHang`, while no
+  drape is worn), one value a point, the lift over twice the threshold, so the edge is read between her points as the
+  lift is. OVER THE SPAN'S EASE 8 MM, from its band's top all of it 1.5 cm up: at 3 mm all over, her bare skin showed in
+  specks where the ease runs back onto her (her own roundness stands through it between its points by a few millimetres:
+  painted, they had never shown); at 6 mm all over, chips of the shirt under its hem at the groove's lips. MEASURED
+  2026-12-16 (light skin, 2x, the henley): 290, 326 and 326 of her points bare at 0, 100 and 200%, none seated; PICTURED
+  standing at 0, 100 and 200% from below, behind and her three-quarter and sitting down at 0.6 and 1.25 s -- no tongue,
+  no speck (blue in the shirt counted: none, but 3 pixels at 200% from her three-quarter), no chip. The probe's
+  `hemBand({ bare })` switches it, `hemBand().hang` says what is laid. The full suite passes (249 files, 2745 tests).
 - NOT DONE: walking is laid again at most five times a second (the span is her pose's); other painted tops than the
   henley not looked at; the light skin alone looked at.
 - After anything changes it: `tests/hemBandSpan.test.ts`, `tests/topOutline.test.ts`, `tests/topDetails.test.ts`; then the

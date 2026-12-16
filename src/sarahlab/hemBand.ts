@@ -32,7 +32,11 @@
  * her hem is level (`fabricMaterial.skinHemShare`). Worked out in her posed frame and taken back to her bind pose through
  * each point's own bones, and laid again as her bones turn against her hips (seated, as she sits; walking, at most every
  * `HEM_BAND.rebuildMs`). Its fold turns by the level line's rise, laid with each point (told from the pixels' slopes, at
- * her big bellies it was in dashes).
+ * her big bellies it was in dashes). HER SKIN UNDER THE SPAN IS BARE OF THE SHIRT'S PAINT where it stands `bare` off her
+ * (Joshua, 2026-12-16: "remove the painted part under the hem… It looks weird with both"; `bareUnder`, laid on her skin by
+ * the panel as a shirt's drape's "hangs clear of her" was, `fabricMaterial.setHang`): seen from below, her skin in the
+ * groove under it was the shirt down to its hem -- a tongue of shirt under the span's own hem -- and is what she wears under
+ * the shirt now.
  *
  * It is laid again when her shape, her bones' weights or her slips change (`reshape`, and the versions of what it copies),
  * at most every `HEM_BAND.rebuildMs`. All its numbers are GAME TUNING but where said.
@@ -80,6 +84,13 @@ export const HEM_SPAN = Object.freeze({
   anchor: 0.006,
   /** Lit as the outline it spans faces, from the first lift to the second (metres); under it, as her skin faces. */
   lit: [0.003, 0.012] as readonly [number, number],
+  /** Her skin under it, where it stands the first this far off her (metres), is bare of the shirt's paint (`bareUnder`;
+   *  Joshua, 2026-12-16: "remove the painted part under the hem… It looks weird with both" -- seen from below, her skin in
+   *  the groove under the span was painted in the shirt down to its hem, a tongue of shirt under the span's own hem).
+   *  Over its ease the second, from its band's top all of it the third up: where it eases back onto her, her skin's own
+   *  roundness stands through it between its points by a few millimetres, and at 3 mm her bare skin showed there in specks
+   *  (MEASURED 2026-12-16, 0%: at 6 mm none; at 6 mm all over, chips of the shirt under its hem at the groove's lips). */
+  bare: [0.003, 0.008, 0.015] as readonly [number, number, number],
   /** A lift under this is none (her skin's own unevenness round a convex run of her). */
   least: 0.0005,
   /** It spans as far as she stands (`FabricHooks.standing`): none at the first, all of it from the second. Half-way down to
@@ -116,6 +127,8 @@ const HEM_SPANNED = 'hemSpan';
 const HEM_UP = 'hemUp';
 /** A lift under this (her units) draws nothing past its band. */
 const SPAN_SHOWN = 1e-4;
+/** Her bare skin's versions, one count for every band (a band made again for another body never repeats one). */
+let underVersions = 0;
 
 export class HemBand {
   readonly mesh: THREE.SkinnedMesh;
@@ -157,8 +170,16 @@ export class HemBand {
   tune = { lift: 1, roll: 1 };
   /** Its span across her grooves (a probe may change it). */
   span: HemSpan = { ...HEM_SPAN };
-  /** For a probe: what its span did when last laid. */
-  private spanned = { points: 0, most: 0, ms: 0, lays: 0 };
+  /** For a probe: what its span did when last laid (`bare`: her points left bare of the shirt's paint under it). */
+  private spanned = { points: 0, most: 0, ms: 0, lays: 0, bare: 0 };
+  /** Her skin under its span (`bareUnder`), one a point of hers, and its version (new whenever it is laid with any bare). */
+  private underOf: Float32Array | null = null;
+  private underLifts = new Float32Array(0);
+  private underBare = new Float32Array(0);
+  private underAny = false;
+  underVersion = 0;
+  /** Her skin bare of the shirt's paint under its span, for her skin's shader (`fabricMaterial.setHang`); null where none is. */
+  get under(): Float32Array | null { return this.spec && this.underAny ? this.underOf : null; }
   private readonly uniforms = {
     hemBandAt: { value: new THREE.Vector4(0, 0, 0, 0) },
     hemBandShade: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -595,7 +616,7 @@ export class HemBand {
   /** Laid on her: out along her facing by its lift, and across her grooves as she is posed now. */
   private lay(): void {
     const spec = this.spec!, count = this.count, mg = this.mesh.geometry;
-    if (!count) return;
+    if (!count) { this.underAny = false; return; }
     const t0 = performance.now();
     const lift = spec.lift * this.tune.lift;
     const mP = mg.getAttribute('position') as THREE.BufferAttribute, mN = mg.getAttribute('normal') as THREE.BufferAttribute, mS = mg.getAttribute(HEM_SPANNED) as THREE.BufferAttribute;
@@ -650,6 +671,22 @@ export class HemBand {
       }
     }
     for (const a of [mP, mN, mS, mH, mR, mRN]) a.needsUpdate = true;
+    // her skin under its span, bare of the shirt's paint (`HEM_SPAN.bare`): seen from below, her skin in the groove under it
+    // was the shirt down to its hem, a tongue of shirt under the span's own hem
+    if (across && across.points) {
+      const n = this.body.geometry.getAttribute('position').count;
+      if (!this.underOf || this.underOf.length !== n) this.underOf = new Float32Array(n);
+      if (this.underLifts.length < count) { this.underLifts = new Float32Array(this.source.length); this.underBare = new Float32Array(this.source.length); }
+      const [b0, b1] = this.span.bare, U = spec.unitsPerMetre;
+      for (let i = 0; i < count; i++) {
+        const r = this.rep[i];
+        this.underLifts[i] = across.lifted[r];
+        this.underBare[i] = (b0 + (b1 - b0) * across.eased[r]) * U;
+      }
+      this.spanned.bare = bareUnder(this.underLifts, this.source, count, this.weld, this.underBare, this.underOf);
+      this.underAny = this.spanned.bare > 0;
+      if (this.underAny) this.underVersion = ++underVersions;
+    } else { this.underAny = false; this.spanned.bare = 0; }
     mg.computeBoundingSphere();
     if (this.carriers.length) { if (this.carriedAt.length !== this.carriers.length * 12) this.carriedAt = new Float32Array(this.carriers.length * 12); this.carriedNow(this.carriedAt); }
     this.spanned.ms = Math.round((performance.now() - t0) * 10) / 10;
@@ -663,7 +700,7 @@ export class HemBand {
    * places out to that outline, square to the outline's side over it (all the places under one side move the same way, so
    * the walls of a groove come out side by side and never cross); between two heights the two mixed.
    */
-  private spanAcross(): { lifted: Float32Array; move: Float32Array; facing: Float32Array; over: Float32Array; points: number } {
+  private spanAcross(): { lifted: Float32Array; move: Float32Array; facing: Float32Array; over: Float32Array; eased: Float32Array; points: number } {
     const body = this.body, spec = this.spec!, U = spec.unitsPerMetre, sp = this.span, reps = this.reps, nR = reps.length;
     const g = body.geometry, SI = g.getAttribute('skinIndex'), SW = g.getAttribute('skinWeight'), R = g.getAttribute('fabricRest') as THREE.BufferAttribute;
     const bones = body.skeleton.bones, inv = body.skeleton.boneInverses;
@@ -751,6 +788,9 @@ export class HemBand {
     const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const front = 1 - this.uniforms.hemBandSkin.value, standing = smooth(sp.stand[0], sp.stand[1], this.standing);
     const lifted = new Float32Array(nR), move = new Float32Array(nR * 3), facing = new Float32Array(nR * 3), out2 = [0, 0, 0, 0];
+    // how far up its ease each place is, for her skin bare under it (`HEM_SPAN.bare`: from its band's top, all of it its third up)
+    const eased = new Float32Array(nR), easeTo = deep * sp.full + sp.bare[2] * U;
+    for (let r = 0; r < nR; r++) eased[r] = smooth(deep * sp.full, easeTo, hd[r]);
     const levelOf = (r: number) => { const t = Math.min(levels - 1, Math.max(0, (hd[r] - lo) / step)), k0 = Math.floor(t); return [k0, Math.min(levels - 1, k0 + 1), t - k0] as const; };
     // how deep the hollow under each side of each outline is (the most it would lift a place of hers): only a groove is spanned
     const depth = hulls.map((H) => (H ? new Float64Array(H.xy.length / 2) : null));
@@ -862,7 +902,7 @@ export class HemBand {
       facing[r * 3] = fx / fl; facing[r * 3 + 1] = fy / fl; facing[r * 3 + 2] = fz / fl;
     }
     this.spanned.points = points; this.spanned.most = Math.round(mostLift / U * 10000) / 10;
-    return { lifted, move, facing, over, points };
+    return { lifted, move, facing, over, eased, points };
   }
 }
 
@@ -916,6 +956,27 @@ export function toOutline(H: Float64Array, x: number, y: number, out: number[]):
     return;
   }
 }
+/**
+ * Her skin under its span, as her skin's shader takes a shirt's "hangs clear of her" (`fabricMaterial.setHang`: the shirt's
+ * paint off her skin where it is over 0.5): at each of her points it is laid from (`source`, its first `count`), its lift
+ * (`lifts`, her units) over twice `bare` (her units; one for all, or each point's) -- so her skin is bare where it stands
+ * `bare` off her, read between her points as its lift is -- and her copies of one point (`weld`: each one's first copy) the most of them. Into `out` (one a point of
+ * hers, all of it written); how many of her points are bare.
+ */
+export function bareUnder(lifts: ArrayLike<number>, source: ArrayLike<number>, count: number, weld: ArrayLike<number> | null, bare: number | ArrayLike<number>, out: Float32Array): number {
+  out.fill(0);
+  for (let i = 0; i < count; i++) {
+    const h = lifts[i], b = typeof bare === 'number' ? bare : bare[i];
+    if (!(h > 0) || !(b > 0)) continue;
+    const v = weld ? weld[source[i]] : source[i], k = h / (2 * b);
+    if (k > out[v]) out[v] = k;
+  }
+  let bareN = 0;
+  if (weld) for (let v = 0; v < out.length; v++) out[v] = out[weld[v]];
+  for (let v = 0; v < out.length; v++) if (out[v] > 0.5) bareN++;
+  return bareN;
+}
+
 /** Each of her points' first copy at its rest place (her texture's seams cut her mesh into copies of one point). */
 function weldOf(R: THREE.BufferAttribute): Int32Array {
   const n = R.count, out = new Int32Array(n), seen = new Map<string, number>(), q = 1e5;
