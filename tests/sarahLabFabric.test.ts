@@ -17,14 +17,32 @@ import { BIKINI_EDGING, BIKINI_EDGING_FABRIC, BIKINI_FABRIC, BIKINI_RED, OUTFITS
 
 describe('the fabric pack', () => {
   it('serves all ten of the pack\'s atlases at full resolution, a plain and a trim for each of its five families', () => {
-    expect(FABRIC_FAMILIES.map((f) => f.id)).toEqual(['jersey', 'athletic', 'sweater', 'ribbed', 'pantyhose', 'flat']);
+    // (and FLAT's, and DENIM's -- drawn by `scripts/makeDenimFabric.mjs` at the pack's size)
+    expect(FABRIC_FAMILIES.map((f) => f.id)).toEqual(['jersey', 'athletic', 'sweater', 'ribbed', 'pantyhose', 'flat', 'denim']);
     for (const f of FABRIC_FAMILIES) for (const path of [f.plain, f.trim]) {
       expect(existsSync(`public/${path}`), path).toBe(true);
-      if (f.id !== 'flat') expect(statSync(`public/${path}`).size, `${path} is the pack's full-size file`).toBeGreaterThan(900_000);
+      if (f.id !== 'flat' && f.id !== 'denim') expect(statSync(`public/${path}`).size, `${path} is the pack's full-size file`).toBeGreaterThan(900_000);
     }
     expect(FABRIC_COLOURS).toHaveLength(16);
     expect(colourName('pantyhose', 12)).toBe('Mint');
     expect(colourName('jersey', 11)).toBe('Olive');
+    expect(colourName('denim', 3)).toBe('Mid wash');
+  });
+
+  it('has DENIM, a twill drawn at the pack\'s size, its swatch colours its cells\' means (Joshua, 2026-12-16: blue jeans)', async () => {
+    // (`scripts/makeDenimFabric.mjs` prints the means SWATCH_HEX.denim holds: a shade changed and not copied over fails here)
+    const denim = FABRIC_FAMILIES.find((f) => f.id === 'denim')!, hex = SWATCH_HEX.denim;
+    expect(hex).toHaveLength(16);
+    expect(denim.sheer).toBe(false);
+    const { data, info } = await sharp(`public/${denim.plain}`).raw().toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([1536, 1536]);
+    for (let i = 0; i < 16; i++) {
+      const r = swatchRect('grid', i, info.width), sum = [0, 0, 0];
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const o = (y * info.width + x) * info.channels; for (let k = 0; k < 3; k++) sum[k] += data[o + k]; }
+      const want = hex[i].slice(1).match(/../g)!.map((h) => parseInt(h, 16));
+      for (let k = 0; k < 3; k++) expect(Math.abs(sum[k] / (r.w * r.h) - want[k]), `denim colour ${i}`).toBeLessThan(4);
+    }
+    expect(colourName('denim', 0)).toBe('White');
   });
 
   it('has a sixth family with no weave, FLAT: its atlases are its sixteen colours and nothing else (Joshua, 2026-11-14)', async () => {
@@ -447,6 +465,7 @@ describe('detail through paint by material (Joshua, 2026-10-20: thickness and st
     const want: Record<string, [number, number]> = {
       fineJersey: [48, 81], athleticKnit: [50, 85], chunkySweater: [9, 41], ribbedKnit: [34, 71], sheerNylon: [95, 100], swimsuit: [92, 99],
       sportsBra: [41, 90], structuredBra: [0, 89], paintMedium: [45, 80], paintThin: [79, 100], paintThick: [9, 44],
+      denim: [0, 32],
     };
     expect(DETAIL_MATERIALS.map((m) => m.id).sort()).toEqual(Object.keys(want).sort());
     for (const m of DETAIL_MATERIALS) {
@@ -458,7 +477,7 @@ describe('detail through paint by material (Joshua, 2026-10-20: thickness and st
   it('gives BODY DETAIL (the trunk\'s muscles under it, bodySmoothing.ts) by the same formula: a tee bridges most, paint and nylon little', () => {
     const want: Record<string, number> = {
       fineJersey: 37, athleticKnit: 51, chunkySweater: 0, ribbedKnit: 28, sheerNylon: 100, swimsuit: 92,
-      sportsBra: 47, structuredBra: 10, paintMedium: 70, paintThin: 100, paintThick: 28,
+      sportsBra: 47, structuredBra: 10, paintMedium: 70, paintThin: 100, paintThick: 28, denim: 0,
     };
     for (const m of DETAIL_MATERIALS) expect(Math.round(autoBody(m) * 100), m.id).toBe(want[m.id]);
     const auto = { mode: 'auto' as const, material: null, override: { nipple: 0.3, navel: 0.6 } };

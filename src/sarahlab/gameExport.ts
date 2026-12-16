@@ -70,7 +70,7 @@ export interface GameBody {
 }
 /** A fabric as a game reads it. */
 export interface GameFabric {
-  /** 'jersey', 'athletic', 'sweater', 'ribbed', 'pantyhose' or 'flat' (no weave). */
+  /** 'jersey', 'athletic', 'sweater', 'ribbed', 'pantyhose', 'flat' (no weave) or 'denim'. */
   readonly family: string;
   readonly familyName: string;
   /** Its colour: the swatch's name and hex, or the custom colour she picked (`custom` true). */

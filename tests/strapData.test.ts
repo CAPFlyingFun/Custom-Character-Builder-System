@@ -105,7 +105,7 @@ describe('immutable updaters', () => {
     expect(setPiece(p, { clearance: 20 }).clearance).toBe(15);
     expect(setPiece(p, { fabric: { family: 'ribbed', colour: 15.6 } }).fabric).toEqual({ family: 'ribbed', colour: 15 });
     expect(setPiece(p, { fabric: { family: 'ribbed', colour: 2.4 } }).fabric).toEqual({ family: 'ribbed', colour: 2 });
-    expect(setPiece(p, { fabric: { family: 'denim' as never, colour: 3 } }).fabric).toBeNull();
+    expect(setPiece(p, { fabric: { family: 'tweed' as never, colour: 3 } }).fabric).toBeNull();
     expect(setPiece(setPiece(p, { fabric: { family: 'jersey', colour: 3 } }), { fabric: null }).fabric).toBeNull();
     expect(setPiece(p, { name: '  Left strap  ' }).name).toBe('Left strap');
     expect(setPiece(p, { name: '   ' }).name).toBe('Strap');
@@ -230,7 +230,7 @@ describe('saves: sanitizeBuilt and builtToJson', () => {
 
   it('reads only known fabric families, with the colour rounded and clamped', () => {
     const read = (fabric: unknown) => sanitizeBuilt({ pieces: [{ id: 'a', fabric }] })!.pieces[0].fabric;
-    expect(read({ family: 'denim', colour: 3 })).toBeNull();
+    expect(read({ family: 'tweed', colour: 3 })).toBeNull();
     expect(read({ family: 'Jersey', colour: 3 })).toBeNull();
     expect(read('jersey')).toBeNull();
     expect(read(null)).toBeNull();

@@ -170,7 +170,7 @@ describe('the room opens with only what she has on', () => {
     expect(OUTFITS[63].name).toBe('cloth tee over pencil skirt (under belly)'); expect(OUTFITS[63].skirt?.fit).toBe(0); expect(OUTFITS[63].procedural).toBe('raglan');
     expect(recoveredPartsFor(wornGarments(63, all))).toEqual(recoveredPartsFor(wornGarments(7, all)));
     // MEASURED: the legacy catalog has 64 entries; the space collection appends 13 female and 3 male sets.
-    const space = OUTFITS.slice(64);
+    const space = OUTFITS.slice(64, 80);
     expect(space.filter(o => !o.his)).toHaveLength(13);
     expect(space.filter(o => o.his)).toHaveLength(3);
     for (const o of space) {
@@ -178,6 +178,12 @@ describe('the room opens with only what she has on', () => {
       expect(o.garments).toEqual([]);
       expect(o.paint?.length).toBeGreaterThan(0);
     }
+    // ...and the skinny jeans (2026-12-16), hers and his, all paint, fetching nothing
+    expect(OUTFITS.slice(80, 82).map((o) => [o.name, !!o.his])).toEqual([['painted skinny jeans + crop tee', false], ['his skinny jeans + tee', true]]);
+    // ...and his own cards of four tops there were (the same day), all paint
+    expect(OUTFITS.slice(82).map((o) => o.name)).toEqual(['his henley + jeans', 'his polo shirt + jeans', 'his button-up shirt + jeans', 'his raglan tee + athletic shorts']);
+    for (const o of OUTFITS.slice(82)) expect(o.his).toBe(true);
+    for (let i = 80; i < OUTFITS.length; i++) expect(recoveredPartsFor(wornGarments(i, all))).toEqual([]);
   });
 
   it('cycles through the painted outfits, the light tee, the bikini and none on the slim v2 body, never the big modelled shirts and leggings', () => {

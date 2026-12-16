@@ -23,7 +23,7 @@ import type { CoverageParams } from './paintTemplates';
 import { hexToLinear } from './fabricTint';
 import type { Accent, Finish } from './accents';
 export type FabricLayout = 'grid' | 'strips';
-export type FabricFamilyId = 'jersey' | 'athletic' | 'sweater' | 'ribbed' | 'pantyhose' | 'flat';
+export type FabricFamilyId = 'jersey' | 'athletic' | 'sweater' | 'ribbed' | 'pantyhose' | 'flat' | 'denim';
 
 export interface FabricFamily {
   readonly id: FabricFamilyId;
@@ -54,6 +54,9 @@ export const FABRIC_FAMILIES: readonly FabricFamily[] = Object.freeze(([
   { id: 'pantyhose', name: 'Pantyhose', plain: 'fabrics/pantyhose-plain.jpg', trim: 'fabrics/pantyhose-trim.jpg', tileCm: 3, sheer: true, roughness: 0.6, stretch: 1 },
   // (no weave: its tile's size shows nothing. Matte as a cotton jersey is, and gives as one does: GAME TUNING)
   { id: 'flat', name: 'Flat', plain: 'fabrics/flat-plain.png', trim: 'fabrics/flat-trim.png', tileCm: 3, sheer: false, roughness: 0.92, stretch: 0.5 },
+  // DENIM (Joshua, 2026-12-16: "blue jeans (skin tight/loose)"): a 3/1 twill drawn by `scripts/makeDenimFabric.mjs`, some
+  // 25 warp ends a centimetre at its 4 cm tile; matte, and a stretch denim's give (GAME TUNING)
+  { id: 'denim', name: 'Denim', plain: 'fabrics/denim-plain.jpg', trim: 'fabrics/denim-trim.jpg', tileCm: 4, sheer: false, roughness: 0.95, stretch: 0.3 },
 ] as FabricFamily[]).map((f) => Object.freeze(f)));
 
 export const fabricFamily = (id: FabricFamilyId): FabricFamily => FABRIC_FAMILIES.find((f) => f.id === id)!;
@@ -65,7 +68,12 @@ export const FABRIC_COLOURS = Object.freeze([
 ]);
 /** The hosiery set has no olive: its row runs green, mint, cyan. */
 const HOSIERY_COLOURS = Object.freeze([...FABRIC_COLOURS.slice(0, 11), 'Green', 'Mint', 'Cyan', 'Blue', 'Purple']);
-export const colourName = (family: FabricFamilyId, index: number): string => (family === 'pantyhose' ? HOSIERY_COLOURS : FABRIC_COLOURS)[index] ?? '';
+/** Denim's sixteen are washes and dyes, in `scripts/makeDenimFabric.mjs`'s order (its White the base a custom colour dyes). */
+export const DENIM_COLOURS = Object.freeze([
+  'White', 'Bleached', 'Light wash', 'Mid wash', 'Dark wash', 'Raw indigo', 'Black', 'Washed black',
+  'Grey', 'Ecru', 'Stone', 'Khaki', 'Olive', 'Brown', 'Rust', 'Burgundy',
+]);
+export const colourName = (family: FabricFamilyId, index: number): string => (family === 'pantyhose' ? HOSIERY_COLOURS : family === 'denim' ? DENIM_COLOURS : FABRIC_COLOURS)[index] ?? '';
 
 /**
  * Each family's sixteen swatches as one colour, the average of its plain atlas cell (measured from the pack's files,
@@ -80,6 +88,8 @@ export const SWATCH_HEX: Readonly<Record<FabricFamilyId, readonly string[]>> = O
   // FLAT's are not measured: they ARE its swatches (`scripts/makeFlatFabric.mjs` draws its atlases from this line), the
   // pack's sixteen colours in its order, each a plain clear colour. GAME TUNING.
   flat: Object.freeze(['#f2f2f2', '#b0b0b6', '#6c6c74', '#34343a', '#121216', '#e6cfa8', '#5e3420', '#f06a9a', '#d81e1e', '#f0641a', '#f2d21a', '#56702a', '#1e8e46', '#16a6d2', '#1e3ccc', '#5e1ec8']),
+  // (MEASURED: each swatch's mean, as `scripts/makeDenimFabric.mjs` prints it -- run it again after changing a shade)
+  denim: Object.freeze(['#cac9c5', '#8e9fb4', '#708aab', '#486389', '#2c3e61', '#1e2740', '#151519', '#3a3b40', '#6b6c71', '#bfb49f', '#9d9078', '#837656', '#4b5132', '#513929', '#854529', '#541f29']),
 });
 
 export interface Rect { readonly x: number; readonly y: number; readonly w: number; readonly h: number }

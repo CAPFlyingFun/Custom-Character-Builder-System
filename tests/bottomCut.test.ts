@@ -20,7 +20,7 @@ import { loadHerBody, type HerBody } from './herBodyMap';
 
 let her: HerBody, frame: LowFrame, limb: Float32Array, along: Float32Array, MM: number;
 const template = (id: string) => COVERAGE_TEMPLATES.find((t) => t.id === id)!;
-const DRAWN = ['leggingsHigh', 'leggingsLow', 'leggingsFull', 'leggingsUnder', 'leggingsCapri', 'leggingsKnee', 'shortsAthletic', 'shortsMid', 'shortsBike', 'shortsKnee', 'briefsMale', 'trunks', 'boxerBriefs', 'shortsMale', 'tightsMale', 'stockings', 'socksKnee', 'socks'];
+const DRAWN = ['leggingsHigh', 'leggingsLow', 'leggingsFull', 'leggingsUnder', 'leggingsCapri', 'leggingsKnee', 'shortsAthletic', 'shortsMid', 'shortsBike', 'shortsKnee', 'briefsMale', 'trunks', 'boxerBriefs', 'shortsMale', 'tightsMale', 'stockings', 'socksKnee', 'socks', 'jeansSkinny', 'jeansSkinnyLow'];
 
 beforeAll(async () => {
   her = await loadHerBody();
@@ -323,7 +323,7 @@ describe('each drawn bottom on her own rest skin', () => {
         expect(old / MM, id).toBeLessThan(4);
       }
     }
-    expect(report.length).toBe(17);
+    expect(report.length).toBe(19); // (and the two skinny jeans' hems, 2026-12-16)
   });
 
   it('its legs\' ends are clear of the row of her triangles that joins her leg\'s skin to the rest of her', () => {

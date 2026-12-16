@@ -176,7 +176,7 @@ export interface CoverageParams {
 
 const NONE: CoverageParams = Object.freeze({ riseFront: null, riseSide: null, riseBack: null, riseFrontWidth: 1, legStart: 0, legEnd: 0, feet: false, hemFront: null, hemBack: null, neckFront: null, neckBack: null, sleeve: -1, topFront: null, topBack: null, topSide: null, strap: 0, strapIn: 0, armhole: null, neckStyle: 'crew', legCut: null, length: null });
 
-export const TEMPLATE_GROUPS = ['Leggings', 'Shorts', 'Shirts', 'Bras & bands', 'Other'] as const;
+export const TEMPLATE_GROUPS = ['Leggings', 'Shorts', 'Pants', 'Shirts', 'Bras & bands', 'Other'] as const;
 export interface CoverageTemplate {
   readonly id: string; readonly name: string; readonly group: (typeof TEMPLATE_GROUPS)[number]; readonly params: CoverageParams;
   /** How the garment is BUILT, for detail through paint (`detailMaterials.ts`): a bra's padding, a swimsuit's lining. */
@@ -227,6 +227,12 @@ export const RISES = Object.freeze({
    * seat (the fullest of her seat is at 0.06, above). GAME TUNING to his sheet, on her at 0%.
    */
   low: Object.freeze({ front: 0.125, side: 0.175, back: 0.2 }),
+  /**
+   * A JEANS' MID RISE (Joshua, 2026-12-16: "blue jeans (skin tight/loose)"): a finger under her navel at her front (her
+   * navel is 0.232 of her trunk, MEASURED, above), over her hip bones at her sides, higher behind over the top of her
+   * seat as a jeans' back rise is. GAME TUNING, by eye.
+   */
+  mid: Object.freeze({ front: 0.2, side: 0.23, back: 0.28 }),
 });
 export const LINES = Object.freeze({
   /**
@@ -580,6 +586,11 @@ const BRIEF_OPEN = (() => {
   return Object.freeze({ end, open: Object.freeze({ outer: BRIEF_AT.outer - end, front: BRIEF_AT.front - end, inner: BRIEF_AT.inner - end, back: BRIEF_AT.back - end, gusset: BRIEF_GUSSET }) });
 })();
 const BRIEF_BANDS = Object.freeze({ waist: 0.035, leg: 0.01 }), MALE_SHORTS_BANDS = Object.freeze({ waist: 0.035, leg: 0.015 });
+/**
+ * A JEANS' (GAME TUNING): a 4 cm waistband and a 2 cm turned hem; his sit on his hips, a little over his underwear's
+ * waistband (`MALE_RISE`), as a man's jeans do.
+ */
+const JEANS_BANDS = Object.freeze({ waist: 0.04, leg: 0.02 }), JEANS_MALE_RISE = Object.freeze({ front: 0.13, side: 0.17, back: 0.22 });
 const STOCKING_BANDS = Object.freeze({ top: 0.045 }), KNEE_SOCK_BANDS = Object.freeze({ top: 0.02 }), CREW_SOCK_BANDS = Object.freeze({ top: 0.04 });
 const FULL = Object.freeze({ riseFront: 1, riseSide: 1, riseBack: 1 });
 /**
@@ -699,6 +710,11 @@ export const COVERAGE_TEMPLATES: readonly CoverageTemplate[] = Object.freeze(([
   ['stockings', 'Thigh-high stockings', 'Other', lower(NO_RISE, 1.0, { legStart: 0.22, feet: true, lowBand: STOCKING_BANDS })],
   ['socksKnee', 'Knee-high socks', 'Other', lower(NO_RISE, 1.0, { legStart: 0.58, feet: true, lowBand: KNEE_SOCK_BANDS })],
   ['socks', 'Crew socks', 'Other', lower(NO_RISE, 1.0, { legStart: 0.86, feet: true, lowBand: CREW_SOCK_BANDS })],
+  // SKINNY JEANS (Joshua, 2026-12-16: "blue jeans (skin tight/loose)"; of the shared clothes, painted skinny jeans first),
+  // drawn bottoms as the leggings are, in DENIM, to her ankle bone: hers at a mid rise, his low on his hips. What makes
+  // them jeans -- the topstitching, the pockets, the fly -- are accents their outfits wear (`sarahLabTool.ts` `JEANS_STITCHING`)
+  ['jeansSkinny', 'Skinny jeans', 'Pants', lower(RISES.mid, 0.96, { lowBand: JEANS_BANDS })],
+  ['jeansSkinnyLow', 'Skinny jeans, low rise', 'Pants', lower(JEANS_MALE_RISE, 0.96, { lowBand: JEANS_BANDS })],
 ] as const).map(([id, name, group, params, construction]: readonly [string, string, CoverageTemplate['group'], CoverageParams, CoverageTemplate['construction']?]) =>
   Object.freeze({ id, name, group, params: Object.freeze(params), ...(construction ? { construction } : {}) })));
 
@@ -722,7 +738,7 @@ export const PIECE_KIND_NAMES: Readonly<Record<PieceKind, string>> = Object.free
 export function pieceKind(templateId: string): PieceKind | null {
   const t = COVERAGE_TEMPLATES.find((x) => x.id === templateId);
   if (!t) return null;
-  if (t.group === 'Leggings' || t.group === 'Shorts') return 'bottom';
+  if (t.group === 'Leggings' || t.group === 'Shorts' || t.group === 'Pants') return 'bottom';
   if (t.group === 'Shirts' || t.group === 'Bras & bands') return 'top';
   return t.params.feet ? 'legwear' : 'onePiece';
 }

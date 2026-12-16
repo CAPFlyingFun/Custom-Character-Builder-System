@@ -58,6 +58,8 @@ export const DETAIL_MATERIALS: readonly DetailMaterial[] = Object.freeze(([
   ['swimsuit', 'Swimsuit / bikini', 0.18, 0.1, 85, 95, 75, 85, 'Thin unpadded swimwear'],
   ['sportsBra', 'Sports bra', 0.5, 0.55, 50, 95, 40, 55, 'Intermediate support / structure'],
   ['structuredBra', 'Structured bra', 0.7, 0.95, 0, 100, 10, 30, 'Padding / lining; nipples hidden'],
+  // (not his sheet's: a woven twill, stiffer than any knit -- GAME TUNING, 2026-12-16)
+  ['denim', 'Denim', 0.75, 0.6, 10, 40, 5, 5, 'Woven twill; stiff, details mostly bridged'],
   ['paintMedium', 'Body paint medium', 0.45, 0.2, 45, 80, 85, 70, 'The earlier default'],
   ['paintThin', 'Body paint thin', 0.2, 0, 70, 95, 95, 95, 'The earlier thin preset'],
   ['paintThick', 'Body paint thick', 0.85, 0.4, 20, 50, 60, 40, 'The earlier thick preset'],
@@ -70,6 +72,7 @@ export const FAMILY_MATERIAL: Readonly<Record<FabricFamilyId, string>> = Object.
   jersey: 'fineJersey', athletic: 'athleticKnit', sweater: 'chunkySweater', ribbed: 'ribbedKnit', pantyhose: 'sheerNylon',
   // (a colour with no weave: as thin and smooth as the fine jersey)
   flat: 'fineJersey',
+  denim: 'denim',
 });
 
 /**

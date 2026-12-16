@@ -15,10 +15,11 @@ import { BELLY_KNOTS, bellyKeyWeights, type BellyCurve } from './bellyInterpolat
 import { BODY_CONTROLS, type BodyShape } from '../actor/bodyShape';
 import type { RandomSpec } from '../actor/bodyRandom';
 import type { DevTool } from '../devtools/DevTool';
-import type { FabricFamilyId } from './fabricLibrary';
+import { SWATCH_HEX, type FabricFamilyId } from './fabricLibrary';
 import type { GarmentSettings } from './garment/settings';
 import type { SkirtSettings } from './skirt/skirtDraft';
 import type { NeckStyle } from './topCut';
+import { ACCENT_PRESETS, type Accent } from './accents';
 
 export const SARAH_LAB_SCENE_ID = 'lab:sarah';
 export const SARAH_LAB_TOOL_ID = 'lab.sarah';
@@ -686,6 +687,34 @@ export const SHEET_BOTTOMS = Object.freeze({ black: '#232326', slate: '#4f5d7c',
  * over the high rise's band.
  */
 export const SHEET_BOTTOMS_TEE_HEM = 0.42;
+/** A JEANS' THREAD (GAME TUNING): the copper-gold of its topstitching. */
+export const JEANS_THREAD = '#c98b3e';
+const accentAt = (id: string, over: Partial<Accent>): Accent => Object.freeze({ ...ACCENT_PRESETS.find((p) => p.id === id)!.accent, ...over });
+/**
+ * A PAIR OF JEANS' TOPSTITCHING, POCKETS AND FLY, as accents (`accents.ts`: drawn for each pixel on the jeans' own denim,
+ * over its bands): two rows along its waistband, one over its hem, one down each inseam; its front pockets' openings,
+ * slanted from under its waistband to its side seams; its back pockets and its fly, each a panel in the denim's own
+ * colour (`SWATCH_HEX.denim`) with a thread's border. Where its waistband's foot is on a body (`under`, along her trunk:
+ * at the fly, at the front pockets, over the back pockets) the pieces under it stop. GAME TUNING by eye on her and on him.
+ */
+export function jeansStitching(denim: string, under: { readonly fly: number; readonly front: number; readonly back: number }): readonly Accent[] {
+  const thread = { colour: JEANS_THREAD, widthCm: 0.2 }, patch = { part: 'trunk' as const, colour: denim, border: JEANS_THREAD, borderCm: 0.2 };
+  return Object.freeze([
+    accentAt('piping', { ...thread, edge: 'waist', insetCm: 0.5 }),
+    accentAt('piping', { ...thread, edge: 'waist', insetCm: 3.6 }),
+    accentAt('piping', { ...thread, edge: 'leg', insetCm: 1.6 }),
+    accentAt('pinstripe', { ...thread, around: -90, aroundEnd: -90, from: 0.04, to: 0.95 }),
+    accentAt('sideStripe', { ...thread, around: 86, aroundEnd: 38, from: under.front - 0.15, to: under.front }),
+    accentAt('sidePanel', { ...patch, around: 146, aroundEnd: 19, from: under.back - 0.34, to: under.back - 0.1, cornerCm: 2 }),
+    accentAt('sidePanel', { ...patch, sides: 'L', around: 7, aroundEnd: 5, from: under.fly - 0.2, to: under.fly, cornerCm: 2.5 }),
+  ]);
+}
+/** Where a jeans' waistband's foot is (along her trunk, `jeansStitching`): hers at its mid rise, his low on his hips. GAME TUNING. */
+export const JEANS_UNDER = Object.freeze({
+  her: Object.freeze({ fly: 0.125, front: 0.14, back: 0.2 }),
+  // (his back pockets above the fold of his seat: at 0.14 they ran past it, and stepped where his trunk gives way to his leg)
+  his: Object.freeze({ fly: 0.058, front: 0.075, back: 0.23 }),
+});
 /** HIS OUTFITS' COLOURS (GAME TUNING): plain menswear colours. */
 export const MALE_COLOURS = Object.freeze({ black: '#232326', navy: '#26324f', charcoal: '#45464c', white: '#e6e6e2', heather: '#9a9ca2' });
 /**
@@ -698,6 +727,8 @@ export interface PaintedLayer {
   readonly dials?: Readonly<Partial<Record<'rise' | 'riseBack' | 'legCut' | 'legEnd' | 'legStart' | 'hem' | 'length' | 'neck' | 'neckline' | 'neckWidth' | 'sleeve', number>>>;
   /** A one-piece's or the catsuit's NECK SHAPE, at its own depth (before `dials`). */
   readonly neckShape?: NeckStyle | null;
+  /** Its accents (`accents.ts`): a pair of jeans' topstitching, its pockets and its fly. */
+  readonly accents?: readonly Accent[];
 }
 /**
  * THE CLOTH TOPS (Joshua, 2026-11-16: "Can we instead convert all the painted tops to the cloth sim ones? We have a few
@@ -942,6 +973,35 @@ export const OUTFITS: readonly BuiltInOutfit[] = [
     fabrics: { shirtSpandexLite: { family: 'jersey', colour: 0 } }, paint: skirtUnderwear(tint),
   })),
   ...SPACE_OUTFITS,
+  // SKINNY JEANS (Joshua, 2026-12-16: "blue jeans (skin tight/loose)"; of the shared clothes, painted skinny jeans first),
+  // in DENIM with their topstitching, pockets and fly (`jeansStitching`): hers in a mid wash under his sheet's grey crop
+  // tee, his in a dark wash under his white tee. Put after everything there was: no outfit has moved.
+  { name: 'painted skinny jeans + crop tee', garments: [], paint: [
+    { template: 'jeansSkinny', fabric: { family: 'denim', colour: 3 }, accents: jeansStitching(SWATCH_HEX.denim[3], JEANS_UNDER.her) },
+    { template: 'cropTee', fabric: { family: 'jersey', colour: 0, tint: SHEET_BOTTOMS.tee }, dials: { hem: SHEET_BOTTOMS_TEE_HEM } },
+  ] },
+  { name: 'his skinny jeans + tee', garments: [], his: true, paint: [
+    { template: 'jeansSkinnyLow', fabric: { family: 'denim', colour: 4 }, accents: jeansStitching(SWATCH_HEX.denim[4], JEANS_UNDER.his) },
+    { template: 'teeShort', fabric: { family: 'jersey', colour: 0, tint: MALE_COLOURS.white } },
+  ] },
+  // HIS OWN CARDS OF THE TOPS THERE ARE (Joshua, 2026-12-16, of more clothing options for the male model: "More outfit
+  // cards"): the henley, the polo and the button-up over his skinny jeans, and the raglan (its sleeves and neckband in its
+  // EDGING) over his athletic shorts. GAME TUNING: their colours. Put after everything there was. (NOT the tank: on him its
+  // armhole is ragged at the front of his armpit -- pictured 2026-12-16, asked of him)
+  ...([
+    ['his henley + jeans', 'henley', SHEET_TOPS.oatmeal, null, 'jeans'],
+    ['his polo shirt + jeans', 'polo', SHEET_TOPS.forest, null, 'jeans'],
+    ['his button-up shirt + jeans', 'buttonUp', MALE_COLOURS.white, null, 'jeans'],
+    ['his raglan tee + athletic shorts', 'teeRaglan', MALE_COLOURS.heather, MALE_COLOURS.navy, 'shorts'],
+  ] as const).map(([name, template, tint, edging, under]): BuiltInOutfit => ({
+    name, garments: [], his: true,
+    paint: [
+      under === 'jeans'
+        ? { template: 'jeansSkinnyLow', fabric: { family: 'denim', colour: 4 }, accents: jeansStitching(SWATCH_HEX.denim[4], JEANS_UNDER.his) }
+        : { template: 'shortsMale', fabric: { family: 'athletic', colour: 0, tint: MALE_COLOURS.black } },
+      { template, fabric: { family: 'jersey', colour: 0, tint }, ...(edging ? { edging: { family: 'jersey' as const, colour: 0, tint: edging } } : {}) },
+    ],
+  })),
 ];
 /**
  * OUTFITS KEPT OFF THE MENU (Joshua, 2026-12-03, of the A-line, the mini and the maxi, the cloth tee over them cut off and

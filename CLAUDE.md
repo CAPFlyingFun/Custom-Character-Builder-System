@@ -2118,6 +2118,49 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - After anything changes the hoop: `tests/bottomCut.test.ts`, `tests/skirtLine.test.ts`; then the room at 0, 100, 150
   and 200% from her front, the side view he marked and behind-below -- and a low skirt at 100 and 200%.
 
+## Denim, and painted skinny jeans
+
+- **DENIM, A SEVENTH FABRIC FAMILY, AND SKINNY JEANS FOR BOTH BODIES** (Joshua, 2026-12-16: "add more clothing options for the
+  male model… but, there was also other clothes both can share like cargo type pants 👖 blue jeans (skin tight/loose),
+  jackets/coat, 🧥 etc…"; asked which first, "Skinny jeans (painted)"). ON `claude-work`, NOT ON `main`, NOT YET SHOWN TO HIM
+  BUT IN PICTURES.
+- **DENIM** (`fabricLibrary.ts`, `scripts/makeDenimFabric.mjs`): a 3/1 right-hand twill drawn thread by thread at the pack's
+  1536 px -- an indigo (or dyed) warp over three rows of an undyed weft, each warp yarn its own shade with lighter slubs along
+  it, the weft a speck between the floats (`WEFT_SHOWS` 0.55: at 1 it drew a carbon-fibre check), the swatch mottled a little;
+  every noise repeats with the swatch. 100 warp ends and 84 picks a 4 cm tile. Its sixteen are washes and dyes
+  (`DENIM_COLOURS`: White -- the base a custom colour dyes --, Bleached, Light, Mid and Dark wash, Raw indigo, Black, Washed
+  black, Grey, Ecru, Stone, Khaki, Olive, Brown, Rust, Burgundy); `SWATCH_HEX.denim` is each cell's mean as the script
+  prints it (run it again after changing a shade, and copy them over: `tests/sarahLabFabric.test.ts` reads the atlas).
+  Roughness 0.95, stretch 0.3; its detail row `denim` (`detailMaterials.ts`: nipples 0, navel 32%, body 0 by the formula --
+  not his sheet's row; GAME TUNING).
+- **THE JEANS** (`paintTemplates.ts`, the group PANTS, a bottom): `jeansSkinny` (hers, `RISES.mid`: 0.2 / 0.23 / 0.28 of her
+  trunk, a finger under her navel at her front, higher behind) and `jeansSkinnyLow` (his, low on his hips, a little over his
+  underwear's waistband: 0.13 / 0.17 / 0.22), both to 0.96 of the leg, a 4 cm waistband and a 2 cm hem (`JEANS_BANDS`). Drawn
+  bottoms, as the leggings are. Each style its picture (`scripts/bakeStyleThumbs.mjs`, his with MALE=1).
+- **WHAT MAKES THEM JEANS ARE ACCENTS** (`sarahLabTool.ts` `jeansStitching`, `JEANS_UNDER`, `JEANS_THREAD`; an outfit's paint
+  layer may carry `accents` since then, put on as the piece's own, kept with a save as any): two rows of copper thread along
+  the waistband, one over the hem, one down each inseam; a slanted front pocket opening each side from under the waistband to
+  the side seam; the back pockets and the fly, each a panel in the denim's own mean colour with a thread's border. Each is
+  his to move or take off in STRIPES & PANELS. Where its waistband's foot is on each body (`JEANS_UNDER`, along the trunk) the
+  pieces under it stop: accents are drawn over a piece's bands. GAME TUNING by eye: the back pockets on her seat, from 0.34
+  to 0.1 under the waistband's foot behind (at 0.24 to 0.04 they sat on the small of her back, pictured).
+- TWO OUTFITS, put after everything there was: `painted skinny jeans + crop tee` (mid wash under his sheet's grey crop tee)
+  and `his skinny jeans + tee` (dark wash under his white tee). His back pockets are higher on his trunk (`JEANS_UNDER.his.back`
+  0.23): at 0.14 they ran past the fold of his seat and stepped where his trunk gives way to his leg (pictured).
+- **HIS OWN CARDS OF FOUR TOPS THERE WERE** (Joshua, the same day, of more for the male model: "More outfit cards"): `his henley
+  + jeans`, `his polo shirt + jeans`, `his button-up shirt + jeans`, `his raglan tee + athletic shorts`. NOT THE TANK: on him
+  its armhole is ragged at the front of his armpit (its armscye was drawn on her side profile: pictured, asked of him).
+- FOUND ON HIM, ASKED AND NOT FIXED: a painted shirt's hem band's SPAN over his groove draws a lighter blotch on his lower back
+  above the hem (the polo, forest green; faintly on the henley and the tee) -- gone with the span alone off
+  (`hemBand({ span: { on: false } })`), pictured.
+- PICTURED in the room 2026-12-16 (light skin, 1x, 0%, arms down): hers from her front, three-quarter, back, side and close
+  on her ankle; his the same. No error on the page.
+- NOT DONE: a curved (scoop) front pocket (a panel's border is all round it: the opening is a slanted stripe); belt loops,
+  rivets, a yoke, the coin pocket; the jeans at 100 and 200% and seated not looked at; loose jeans, cargo pants and his
+  other clothes (cloth: to be planned with him).
+- After anything changes them: `tests/sarahLabFabric.test.ts`, `tests/assetsMetered.test.ts`, `tests/stylePictures.test.ts`;
+  then the room: both outfits from the front, back and side.
+
 ## A modelled garment and the shapes laid on her afterwards
 
 - **Her bikini top takes her milk's and her baby's weight's shapes from her skin** (a fault Joshua found, 2026-11-14:
@@ -3710,6 +3753,12 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   and the hooks put back after). SKIRTS is `SKIRT_CASES`; RUN ALL runs every check that is not parked, one after another,
   STOP ending the batch. A NEW PIECE OF WORK ADDS ITS CASES THERE and he runs them from the work preview: the report's
   readings and pictures are what the lead reads back. `skirtThroughTee` reads the skirt against a cloth tee over it.
+  A case may name its BASE MODEL (`body`: the room's FEMALE / MALE pressed and waited for by the status line's
+  `data-model`, and the body before put back after). STAND leaves her arms where T-POSE put them: a case that wants them down
+  says `armsDown` (or `sitArmsDown`). HEMS · HER TOPS 1–8, 9–16 and HIS TOPS (`HEM_CASES_A`, `_B`, `_HIS`; Joshua,
+  2026-12-16, of the hem band checked on the henley alone: "Check the rest"): each painted top with a LENGTH at 0, 100 and
+  200% standing and seated at 100%, close on its hem (`HEM_VIEWS`); the sleeveless shirt and the 3/4 sleeve, which no outfit
+  wears, put on by `paintWear`. `tests/hemCases.test.ts`.
 - After anything changes them: `tests/bakeReport.test.ts`; then the room at `?bakeroom` (`QUERY='?bakeroom'` for
   `scripts/room/room.mjs`): a check run by its button, a picture pinned, SAVE REPORT unzipped.
 
