@@ -149,6 +149,25 @@ export interface FabricLow {
 export const LOW_SLIP_ATTRIBUTE = 'fabricRegionTint';
 /** GAME TUNING (her mesh's units, about a metre's): how round a painted shirt's hem is where its two lines cross (`FabricCut.skinHem`). */
 export const SKIN_HEM_ROUND = 0.02;
+/**
+ * A PAINTED SHIRT'S HEM IS LEVEL ON HER UP TO HER 50% BELLY, AND ON HER SKIN AS WELL FROM HER 100% (Joshua, 2026-12-15, of
+ * the henley at 0% from her front, its hem band made of her skin's points: "keep the bottom edge flat/straight as least at
+ * lower belly size… big is fine, but like from 0-50%, flat bottom edges. It looks weird with a slight upwards crest").
+ * `FabricCut.skinHem`'s two lines: under `level` % of her belly the level one alone (`ownHem`'s), from `skin` % the higher
+ * of the two as since 2026-11-24, eased between. GAME TUNING.
+ */
+export const SKIN_HEM_BELLY = Object.freeze({ level: 50, skin: 100 });
+/** How much of a painted shirt's hem is the line on her skin at a belly size (%): 0 level alone, 1 the higher of the two (`SKIN_HEM_BELLY`). */
+export function skinHemShare(bellyPct: number): number {
+  const t = Math.min(1, Math.max(0, (bellyPct - SKIN_HEM_BELLY.level) / (SKIN_HEM_BELLY.skin - SKIN_HEM_BELLY.level)));
+  return t * t * (3 - 2 * t);
+}
+/** A painted shirt's hem distance at a point (her units, + inside the shirt), as her skin's shader reads it: her rest height, her slip off her frame (y), her pulled slip (y), the hem's height, how much of it is on her skin (`skinHemShare`). */
+export function skinHemDistance(restY: number, frameSlipY: number, pulledSlipY: number, hemY: number, share: number): number {
+  const k = Math.max(SKIN_HEM_ROUND - Math.abs(pulledSlipY - frameSlipY), 0) / SKIN_HEM_ROUND;
+  const both = Math.max(frameSlipY, pulledSlipY) + k * k * SKIN_HEM_ROUND / 4;
+  return restY + frameSlipY + (both - frameSlipY) * share - hemY;
+}
 
 /**
  * A top's cut as a material reads it (`topCut.ts`; her mesh's own units): `texture`, its two drawings and her middle
@@ -279,6 +298,8 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
     fabricCutReach: { value: new THREE.Vector4(0, 0, 0, 1) },
     // (1: the hem is the top's own edge, level on her as she is shaped -- `FabricCut.ownHem`; 2: on her skin, `skinHem`)
     fabricCutHem: { value: 0 },
+    // (a painted shirt's: how much of its hem is the line on her skin, by her belly -- `SKIN_HEM_BELLY`, `setFabricSkinHem`)
+    fabricCutSkinShare: { value: 1 },
   });
   for (let i = 0; i < layers; i++) {
     if (cut) {
@@ -632,7 +653,7 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
       // where the paint's ramp crosses one half, antialiased over about a pixel
       ...(cut ? ['float fabricEdge(float m) { float w = max(fwidth(m) * 0.75, 0.002); return smoothstep(0.5 - w, 0.5 + w, m); }',
         'uniform sampler2D fabricCutMap;', 'uniform vec4 fabricCutRect;', 'uniform vec4 fabricCutDepth;', 'uniform vec4 fabricCutLimb;', 'uniform vec2 fabricCutSeam;',
-        'uniform vec4 fabricCutSide;', 'uniform vec3 fabricCutStart;', 'uniform float fabricCutHem;', 'uniform vec4 fabricCutStrap;', 'uniform vec4 fabricCutStrapAxis;', 'uniform vec4 fabricCutReach;',
+        'uniform vec4 fabricCutSide;', 'uniform vec3 fabricCutStart;', 'uniform float fabricCutHem;', 'uniform float fabricCutSkinShare;', 'uniform vec4 fabricCutStrap;', 'uniform vec4 fabricCutStrapAxis;', 'uniform vec4 fabricCutReach;',
         ...idx.flatMap((i) => [`uniform float fabricCutOn${i};`, `uniform vec4 fabricCutBand${i};`, `uniform vec4 fabricCutEdge${i};`]),
         // a top's cut at this pixel's own place (topCut.ts `cutAt`): x, how far inside its neck opening's rim -- looked
         // up where the pixel stands about her frame (its rest place and its movement off her frame, `fabricSlip`), in her
@@ -671,9 +692,9 @@ function patch(material: THREE.Material, layers: number, masked: boolean, withCu
           // against a sleeve's own across the one row that joins her arm to her trunk was a slope of many ranges a
           // pixel: a dotted hairline down the front of each shoulder of the leotard. Both are held to a hand's width)
           // (a painted shirt's, \`FabricCut.skinHem\`: the higher of its two places -- level on her as she is shaped, and on
-          // her skin -- rounded where they cross, 2 cm)
+          // her skin -- rounded where they cross, 2 cm; level alone at her small bellies, \`SKIN_HEM_BELLY\`)
           float hv = vFabricSlip.y * min(fabricCutHem, 1.0), hs = vFabricTint.y * (1.0 - fabricShowRegions), hk = max(${SKIN_HEM_ROUND.toFixed(3)} - abs(hs - hv), 0.0) / ${SKIN_HEM_ROUND.toFixed(3)};
-          float hd = vFabricPos.y + (fabricCutHem > 1.5 ? max(hv, hs) + hk * hk * ${(SKIN_HEM_ROUND / 4).toFixed(4)} : hv) - fabricCutLimb.z, sd = fabricCutLimb.y - vFabricAlong;
+          float hd = vFabricPos.y + (fabricCutHem > 1.5 ? mix(hv, max(hv, hs) + hk * hk * ${(SKIN_HEM_ROUND / 4).toFixed(4)}, fabricCutSkinShare) : hv) - fabricCutLimb.z, sd = fabricCutLimb.y - vFabricAlong;
           if (fabricCutLimb.z < -1.0) { hd = min(hd, 0.12); sd = min(sd, 0.12); }
           // (A BANDEAU, a tube -- topCut.ts BANDEAU, bandeauArms: its top edge where its bones carry the point; its edge at
           // her arms, at her rest place, no further out from her middle than her trunk reaches on that side of her -- the
@@ -1125,6 +1146,12 @@ export function setFabricCut(material: THREE.Material, cut: FabricCut | null): v
   (u.fabricCutStrapAxis.value as THREE.Vector4).fromArray(cut.strapAxis ?? [0, 0, 1, 0]);
   (u.fabricCutReach.value as THREE.Vector4).fromArray(cut.reach ?? [0, 0, 0, 1]);
   u.fabricCutHem.value = cut.skinHem ? 2 : cut.ownHem ? 1 : 0;
+}
+/** A painted shirt's hem: how much of it is the line on her skin now (`skinHemShare` of her belly). */
+export function setFabricSkinHem(material: THREE.Material, share: number): void {
+  const p = patched.get(material);
+  if (!p?.cut) return;
+  p.uniforms.fabricCutSkinShare.value = share;
 }
 /**
  * Each sleeve's end as her arm's bone carries it now (her left arm's, her right's): four numbers each, as

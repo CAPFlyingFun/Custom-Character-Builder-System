@@ -38,7 +38,7 @@ import {
   fabricFamily, matchSet as matchedSet, opacityOf, pickHex, setMatches, swatchRect, tileUnits, trimPick, IMAGE_TILE_CM, type FabricChoice, type FabricFamilyId, type FabricLayout,
   type FabricPick, type FabricSet, type OutfitConfig, type PaintTool,
 } from './fabricLibrary';
-import { LOW_SLIP_ATTRIBUTE, ensureRest, fabricAccentsWorn, fabricCutWorn, setFabricAccentFrame, setFabricFinishScale, fabricFieldWorn, fabricLowWorn, fabricSlip, fieldCells, setArmSkin, setDetailKeep, setFabricCut, setFabricLowOnSkin, setFabricCutArms, setFabricCutChest, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowMoon, setFabricLowSwing, setHang, setRegionOverlay, setUnder, type FabricCut, type FabricLayer, type FabricLow } from './fabricMaterial';
+import { LOW_SLIP_ATTRIBUTE, ensureRest, setFabricSkinHem, skinHemShare, fabricAccentsWorn, fabricCutWorn, setFabricAccentFrame, setFabricFinishScale, fabricFieldWorn, fabricLowWorn, fabricSlip, fieldCells, setArmSkin, setDetailKeep, setFabricCut, setFabricLowOnSkin, setFabricCutArms, setFabricCutChest, setFabricLayer, setFabricLow, setFabricLowFold, setFabricLowFoldStretch, setFabricLowInner, setFabricLowLegs, setFabricLowMoon, setFabricLowSwing, setHang, setRegionOverlay, setUnder, type FabricCut, type FabricLayer, type FabricLow } from './fabricMaterial';
 import { FOLD_LINE, LOW_CUT, bandInner, bandStations, foldEase, foldLift, foldNear, foldOf, foldStretch, frontMoon, innerMoon, stationEdges, hoopInside, isDrawnBottom, gussetUniform, legBlend, legPlanes, legSides, limbSkin, lowFrame, lowSpec, planeFront, planeShare, roomAt, swingOf, type BandPoint, type BandStations, type FrontMoon, type LowFrame, type LowLeg, type LowSpec } from './bottomCut';
 import { makePulledSlip, pulledSlipDriver, type PulledDriver } from './pulledSlip';
 import { accentPanel } from './accentPanel';
@@ -344,7 +344,7 @@ export interface FabricPanel {
   /** (a probe's) Her cleavage bridge left off (or put back): her painted skin alone where it would span her, to tell what is the sheet's and what her skin's. */
   bridgeLeftOff(off: boolean): void;
   /** (a probe's) A painted shirt's hem band (`hemBand.ts`): off or on, how far it stands (times its own), its fold (times its own); what it is laid on. */
-  hemBandTune(patch?: { readonly off?: boolean; readonly lift?: number; readonly roll?: number } | null): Record<string, unknown>;
+  hemBandTune(patch?: { readonly off?: boolean; readonly lift?: number; readonly roll?: number; readonly share?: number | null } | null): Record<string, unknown>;
   /**
    * (a probe's) Paint layer `index`'s FINISH and ACCENTS (accents.ts) set as the editor sets them (null: left as it is),
    * read back as kept; null where the layer has no fabric.
@@ -2082,6 +2082,16 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
    * painted, or switched off by a probe, it comes off.
    */
   let hemBand: HemBand | null = null;
+  /** (a probe's) How much of a painted shirt's hem is the line on her skin, in place of her belly's (`SKIN_HEM_BELLY`), or null. */
+  let skinShareTry: number | null = null;
+  /** A painted shirt's hem: level at her small bellies, on her skin as well at her big ones (`fabricMaterial.SKIN_HEM_BELLY`), each frame. */
+  function laySkinHem(): void {
+    const body = hooks.body();
+    if (!body) return;
+    const share = skinShareTry ?? skinHemShare(belly());
+    setFabricSkinHem(bodyMaterial(body), share);
+    hemBand?.setShare(share);
+  }
   let hemBandOff = false;
   function dressHemBand(body: THREE.Mesh, p: BodyPaint | null): void {
     let top = -1;
@@ -2398,7 +2408,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     setMatched: () => setMatch,
     clearAll,
     navelFlatten,
-    frame() { layFollow(); bridge?.update(); drape?.update(); hemBand?.update(); layHang(); layUnder(); laySlip(); layCutArms(); layLowSlip(); layLowLegs(); layLowSwing(); layLowBand(); },
+    frame() { layFollow(); laySkinHem(); bridge?.update(); drape?.update(); hemBand?.update(); layHang(); layUnder(); laySlip(); layCutArms(); layLowSlip(); layLowLegs(); layLowSwing(); layLowBand(); },
     slipState() {
       const body = hooks.body();
       if (!slip || slip.mesh !== body) return null;
@@ -2428,8 +2438,10 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     bridgeLeftOff(off) { bridgeOff = off; sync(); },
     hemBandTune(patch) {
       if (patch?.off !== undefined) { hemBandOff = !!patch.off; sync(); }
+      if (patch && 'share' in patch) skinShareTry = patch.share ?? null;
       if (hemBand && patch) { if (patch.lift !== undefined) hemBand.tune.lift = patch.lift; if (patch.roll !== undefined) hemBand.tune.roll = patch.roll; hemBand.reshape(); sync(); }
-      return hemBand ? { off: hemBandOff, ...hemBand.state(), tune: { ...hemBand.tune } } : { off: hemBandOff, worn: false };
+      const share = skinShareTry ?? skinHemShare(belly());
+      return hemBand ? { off: hemBandOff, share, ...hemBand.state(), tune: { ...hemBand.tune } } : { off: hemBandOff, share, worn: false };
     },
     accentsOn(index, finish, accents) {
       if (index < 0 || index >= PAINT_LAYER_COUNT || !paintChoices[index].fabric) return null;

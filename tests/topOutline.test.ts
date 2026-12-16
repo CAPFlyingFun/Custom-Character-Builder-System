@@ -617,3 +617,19 @@ const OLD_SUMS: Record<NeckStyle, number> = { crew: 2130584800, u: 3189439200, v
 // 1.1 to 2.5. Over her shoulder the two are one line; under the ridge the front's armhole leans out and the back's
 // comes in, and 4 cm of depth reaches that far)
 const BAR: Record<TopOutlineKind, readonly [number, number]> = { tank: [3.1, 3.1], sportsBra: [4.3, 4.3], camisole: [0.1, 0.1], mockNeck: [3.3, 3.1] };
+
+describe('a painted shirt\'s hem is level at her small bellies (Joshua, 2026-12-15: "from 0-50%, flat bottom edges")', () => {
+  it('is the level line alone to her 50%, the higher of the two from her 100%, eased between', async () => {
+    const { SKIN_HEM_BELLY, skinHemShare, skinHemDistance } = await import('../src/sarahlab/fabricMaterial');
+    expect(skinHemShare(0)).toBe(0);
+    expect(skinHemShare(SKIN_HEM_BELLY.level)).toBe(0);
+    expect(skinHemShare(SKIN_HEM_BELLY.skin)).toBe(1);
+    expect(skinHemShare(200)).toBe(1);
+    expect(skinHemShare(75)).toBeCloseTo(0.5, 12);
+    // level alone: her rest height and her slip off her frame, whatever her skin's line says
+    expect(skinHemDistance(0.5, 0.01, 0.2, 0.4, 0)).toBeCloseTo(0.11, 12);
+    // all of it: the higher of the two, rounded where they cross (as the shader since 2026-11-24)
+    expect(skinHemDistance(0.5, 0.01, 0.2, 0.4, 1)).toBeCloseTo(0.3, 12);
+    expect(skinHemDistance(0.5, 0.01, 0.01, 0.4, 1)).toBeCloseTo(0.11 + 0.005, 12);
+  });
+});

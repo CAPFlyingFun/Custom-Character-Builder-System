@@ -241,12 +241,14 @@ describe('a top\'s details in the shader', () => {
     // (2026-11-24, later: the bandeau a tube, its line round her taken out, its top edge measured where her bones carry a point, `fabricCutSide.w` under 0: b85b55ce… before)
     // (2026-12-08: a sleeveless tee's rounded armhole, `topCut.TEE_ARMHOLE`, and legwear's slanted top, `fabricLowLeg.w`: 74635bb4… before)
     // (2026-12-08, later: a crop top's side straps, `topCut.SIDE_STRAPS`, and the armhole's foot at her armpit, her arm's skin by it: 74619b60… before; the armhole's foot a level about her chest and her side's reach under it, the same evening: 81308090… before)
-    expect(compiled(true, 3, null).hash).toBe('7519819f0220c9ebcc910b132e87f51ca978e8b716375b7961a05f1cbe448d13');
+    // (2026-12-15: a painted shirt's hem level at her small bellies, `fabricMaterial.SKIN_HEM_BELLY`, `fabricCutSkinShare`: 7519819f… before)
+    expect(compiled(true, 3, null).hash).toBe('a99da2bc48e5e3a7e78e3efa148c2f527fb1a9d1e64c4f267806908d5b201334');
     // A HEM'S BAND IS THE TOP'S OWN FABRIC A SHADE DARKER: the EDGING colours its sleeves' share of the line, the rest is shaded
     expect(compiled(true, 3, null).fragmentShader).toContain('fbe = fabricCutBand0.z > 0.0 ? fabricCutValue.z : 1.0;');
     // (a sheet's program as it was: its stub has had her morphs' include since 2026-11-24, which a bandeau reads after: 3fac908e… on the stub before)
     // (and since 2026-12-08 the straps' and the armhole's uniforms are declared in it: 8d715132… before, then 2b748918…)
-    expect(compiled(false, 1, null).hash).toBe('38a7a8e107183347f284ec5c98ce4b2839f66915b19d458a98737303507a5f37');
+    // (2026-12-15: the painted hem's skin share's uniform declared in it, `fabricCutSkinShare`: 38a7a8e1… before)
+    expect(compiled(false, 1, null).hash).toBe('728f6ebfb8b4851ec2a314f0deccf77fcfd12823711b3245317be921864eef32');
     expect(compiled(true, 3, null).key).not.toContain('-detail');
     // A BANDEAU is a tube (topCut.ts `BANDEAU`, `bandeauArms`): its top edge where her bones alone carry a point, against
     // a level her chest's bone carries (the vertex stage's `vFabricAlong` while `fabricCutSide.w` is under 0), its edges at
@@ -294,7 +296,7 @@ describe('a top\'s details in the shader', () => {
     // (and a painted shirt's -- 2 -- the higher of that and its place on her skin, through her pulled slip as a drawn
     // bottom's waistband, rounded where they cross: `FabricCut.skinHem`)
     expect(skin.fragmentShader).toContain('float hv = vFabricSlip.y * min(fabricCutHem, 1.0), hs = vFabricTint.y * (1.0 - fabricShowRegions), hk = max(0.020 - abs(hs - hv), 0.0) / 0.020;');
-    expect(skin.fragmentShader).toContain('float hd = vFabricPos.y + (fabricCutHem > 1.5 ? max(hv, hs) + hk * hk * 0.0050 : hv) - fabricCutLimb.z, sd = fabricCutLimb.y - vFabricAlong;');
+    expect(skin.fragmentShader).toContain('float hd = vFabricPos.y + (fabricCutHem > 1.5 ? mix(hv, max(hv, hs) + hk * hk * 0.0050, fabricCutSkinShare) : hv) - fabricCutLimb.z, sd = fabricCutLimb.y - vFabricAlong;');
     // (a crop top's side straps with its hem since 2026-12-08: `topCut.SIDE_STRAPS`, off while fabricCutStrap.y is 0)
     expect(skin.fragmentShader).toContain('return vec3(neck, mix(max(hd, fabricCutStrapAt()), sd, a), a);');
     expect((skin.uniforms.fabricCutHem as { value: number }).value).toBe(0);

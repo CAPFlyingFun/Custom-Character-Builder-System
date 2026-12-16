@@ -20,7 +20,7 @@
  */
 import * as THREE from 'three';
 import { jiggleOf, patchJiggle, JIGGLE_ATTRIBUTE, PUSH_ATTRIBUTE, type Jiggle } from './softBody';
-import { AUX_ATTRIBUTE, LOW_SLIP_ATTRIBUTE, SKIN_HEM_ROUND } from './fabricMaterial';
+import { AUX_ATTRIBUTE, LOW_SLIP_ATTRIBUTE, SKIN_HEM_ROUND, skinHemDistance } from './fabricMaterial';
 
 /** GAME TUNING. */
 export const HEM_BAND = {
@@ -79,6 +79,8 @@ export class HemBand {
     hemBandAt: { value: new THREE.Vector4(0, 0, 0, 0) },
     hemBandShade: { value: new THREE.Vector4(0, 0, 0, 0) },
     hemBandRoll: { value: new THREE.Vector2(0, 0) },
+    // (how much of the hem is the line on her skin: `fabricMaterial.SKIN_HEM_BELLY`)
+    hemBandSkin: { value: 1 },
   };
 
   constructor(private readonly body: THREE.SkinnedMesh) {
@@ -107,6 +109,13 @@ export class HemBand {
     this.uniforms.hemBandRoll.value.set(HEM_BAND.roll.m * spec.unitsPerMetre, HEM_BAND.roll.rad * this.tune.roll);
   }
 
+  /** How much of the hem is the line on her skin (`fabricMaterial.skinHemShare` of her belly), as her skin's shader has it. */
+  setShare(share: number): void {
+    if (share === this.uniforms.hemBandSkin.value) return;
+    this.uniforms.hemBandSkin.value = share;
+    this.dirty = true;
+  }
+
   /** Her shape has changed: laid again at the next frame (at most every `HEM_BAND.rebuildMs`). */
   reshape(): void { this.dirty = true; }
 
@@ -130,12 +139,12 @@ export class HemBand {
         .replace('#include <common>', `#include <common>\nattribute vec3 ${HEM_PLACE};\nvarying vec3 vHemPlace;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvHemPlace = ${HEM_PLACE};`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vHemPlace;\nuniform vec4 hemBandAt;\nuniform vec4 hemBandShade;\nuniform vec2 hemBandRoll;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vHemPlace;\nuniform vec4 hemBandAt;\nuniform vec4 hemBandShade;\nuniform vec2 hemBandRoll;\nuniform float hemBandSkin;')
         // how far over the painted shirt's hem this pixel is, exactly as her skin reads it (fabricMaterial.ts fabricCutAt,
         // a painted shirt's: the higher of its two places, rounded where they cross); drawn from the hem to past its seam
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   float hemK = max(hemBandShade.w - abs(vHemPlace.z - vHemPlace.y), 0.0) / hemBandShade.w;
-  float hemD = vHemPlace.x + max(vHemPlace.y, vHemPlace.z) + hemK * hemK * hemBandShade.w * 0.25 - hemBandAt.x;
+  float hemD = vHemPlace.x + mix(vHemPlace.y, max(vHemPlace.y, vHemPlace.z) + hemK * hemK * hemBandShade.w * 0.25, hemBandSkin) - hemBandAt.x;
   float hemA = max(fwidth(hemD) * 0.75, 1e-7), hemDx = dFdx(hemD), hemDy = dFdy(hemD);
   float hemCover = smoothstep(-hemA, hemA, hemD) * (1.0 - smoothstep(hemBandAt.z - hemA, hemBandAt.z + hemA, hemD));
   if (hemCover <= 0.002) discard;`)
@@ -252,11 +261,8 @@ export class HemBand {
     this.builtVersions = this.versions();
     if (!index || !R) { this.triangles = 0; this.mesh.geometry.setDrawRange(0, 0); return; }
     // each of her points: how far over the hem it is, as her skin's shader reads it at a corner
-    const round = SKIN_HEM_ROUND, hd = new Float32Array(n);
-    for (let v = 0; v < n; v++) {
-      const hv = FS ? FS.getY(v) : 0, hs = PS ? PS.getY(v) : 0, k = Math.max(round - Math.abs(hs - hv), 0) / round;
-      hd[v] = R.getY(v) + Math.max(hv, hs) + k * k * round * 0.25 - spec.hemY;
-    }
+    const hd = new Float32Array(n), share = this.uniforms.hemBandSkin.value;
+    for (let v = 0; v < n; v++) hd[v] = skinHemDistance(R.getY(v), FS ? FS.getY(v) : 0, PS ? PS.getY(v) : 0, spec.hemY, share);
     const deep = (spec.band > 0 ? spec.band : spec.plain) + spec.seam[1] * (1 + HEM_BAND.seamPast), margin = HEM_BAND.margin;
     // her triangles round it (never her arm's: a shirt's hem is on her trunk and her hips), under the shirt's paint
     const keep: number[] = [];
