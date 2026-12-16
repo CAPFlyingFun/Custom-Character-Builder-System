@@ -1052,8 +1052,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `tests/bottomCut.test.ts`, `tests/topCut.test.ts`; then the room: the henley and a tee at 0, 100, 150 and 200% from her
   front, three-quarter, side and back, and seated.
 
-## A painted shirt's hem band, of her own skin's points (ON `claude-work`, NOT YET ON `main`)
+## A painted shirt's hem band, of her own skin's points (ON THE SITE SINCE v0.9.95)
 
+- **ON THE SITE SINCE v0.9.95** (Joshua, 2026-12-16, of the pictures with her skin under the span bare: "Looks great now! Good
+  to push:)"): the level hem, the band, its span and her bare skin under it.
 - **ITS HEM LEVEL TO HER 50% BELLY** (Joshua, 2026-12-15, of the hem on her skin's line at 0%: "keep the bottom edge
   flat/straight as least at lower belly size… from 0-50%, flat bottom edges. It looks weird with a slight upwards crest").
   `fabricMaterial.ts` `SKIN_HEM_BELLY`, `skinHemShare`, `skinHemDistance`, the uniform `fabricCutSkinShare`: a painted
