@@ -36,7 +36,7 @@ import type { BuildInfo } from '../ui/buildInfo';
 import { clock, dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
 import { parseGlb } from './gameSkin/dressedFile';
 import { SPACE_OUTFITS } from './spaceOutfits';
-import { ACCENT_CASES, BREEZY_CASES, SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
+import { ACCENT_CASES, BREEZY_CASES, HEM_CASES_A, HEM_CASES_B, HEM_CASES_HIS, SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
 import { checkForUpdate, pageEntry } from '../pwa/onDevice';
 import { gainOf, perfVerdict, readFrames, screenCap, type FrameTimes, type PerfReading, type PerfTry } from './perfCheck';
 
@@ -423,10 +423,23 @@ export function mountBakeRoom(opts: {
     await creaseLaid();
     for (const [label, view] of c.views) { checkpoint(); await aim(view); await snap(`${c.label}${also} · ${label}`); }
   }
+  /** Which base model is shown (the status line's `data-model`: 'v2-body', 'male-base'), or none while one is loading. */
+  const bodyNow = (): 'female' | 'male' | null => {
+    const m = document.querySelector<HTMLElement>('[data-field="sarahlab-status"]')?.dataset.model;
+    return !m ? null : m.includes('male') ? 'male' : 'female';
+  };
+  /** The room's FEMALE / MALE pressed, and waited for until that body is shown. */
+  async function onBody(want: 'female' | 'male'): Promise<void> {
+    if (bodyNow() === want) return;
+    press(`sarahlab:base:${want}`);
+    for (let k = 0; k < 1200; k++) { checkpoint(); if (bodyNow() === want) break; await wait(250); }
+    await settle(2500);
+  }
   async function runCase(r: Run, c: BakeCase, read: Record<string, unknown>): Promise<void> {
     const got: Record<string, unknown> = {};
     read[c.id] = got;
     await call('hold', false);
+    if (c.body) await r.step(`${c.id}: the ${c.body} base model`, () => onBody(c.body!));
     if (c.outfit) await r.step(`${c.id}: dressed`, async () => { if ((await wearing()) !== c.outfit) await call('wearOutfitNamed', c.outfit); await waitDressed2(c.outfit!); });
     if (c.belly !== undefined) await r.step(`${c.id}: belly ${c.belly}%`, async () => { if ((await call<number>('bump')) !== c.belly) { await call('bump', c.belly); await settle(1500); await waitDressed2(null); } });
     for (const [name, ...args] of c.set ?? []) got[`set ${name}`] = await call(name, ...args);
@@ -438,6 +451,7 @@ export function mountBakeRoom(opts: {
       if (pose === 'sit') { press('sarahlab:sit'); await call('animate', 4, 1 / 30); }
       else if (pose === 'tpose') { press('sarahlab:tpose'); await call('animate', 2.5, 1 / 30); }
       else if (pose === 'armsDown') { armsTo(0); await call('animate', 2.5, 1 / 30); }
+      else if (pose === 'sitArmsDown') { armsTo(0); await call('animate', 1, 1 / 30); press('sarahlab:sit'); await call('animate', 4, 1 / 30); }
       else if (pose === 'stand') await call('animate', 2.5, 1 / 30);
     });
     if (typeof pose === 'object') {
@@ -453,7 +467,7 @@ export function mountBakeRoom(opts: {
   }
   /** A list of cases, one after another; her outfit, belly and the hooks they move put back after. */
   const casesCheck = (name: string, cases: readonly BakeCase[]) => runCheck(name, async (r) => {
-    const was = { outfit: await wearing(), belly: await call<number>('bump') };
+    const was = { body: bodyNow(), outfit: await wearing(), belly: await call<number>('bump') };
     r.readings.was = was;
     const read: Record<string, unknown> = {};
     r.readings.cases = read;
@@ -462,6 +476,7 @@ export function mountBakeRoom(opts: {
       await call('hold', false);
       if (cases === SKIRT_CASES) for (const [name, ...args] of [['teeOverSkirt', true], ['skirtTop', true]] as const) { try { await call(name, ...args); } catch (e) { noteError(`${name}: ${String(e)}`); } }
       press('sarahlab:stand');
+      if (was.body && bodyNow() !== was.body) await onBody(was.body);
       if ((await call<number>('bump')) !== was.belly) await call('bump', was.belly);
       // (a case that painted her itself -- Breezy's -- is undone by her outfit put on afresh)
       if (was.outfit && ((await wearing()) !== was.outfit || cases.some((c) => c.set?.some(([n]) => n === 'paintWear')))) await call('wearOutfitNamed', was.outfit);
@@ -470,6 +485,7 @@ export function mountBakeRoom(opts: {
   const skirtsCheck = () => casesCheck('Skirts', SKIRT_CASES);
   const breezyCheck = () => casesCheck('Breezy', BREEZY_CASES);
   const accentsCheck = () => casesCheck('Accents', ACCENT_CASES);
+  const hemCheck = (part: 'A' | 'B' | 'his') => casesCheck(part === 'his' ? 'Hems · his tops' : `Hems · her tops ${part}`, part === 'A' ? HEM_CASES_A : part === 'B' ? HEM_CASES_B : HEM_CASES_HIS);
   // One suit per report keeps the review small enough to share from a phone.
   async function wornSpaceCheck(): Promise<void> {
     const outfit = await wearing();
@@ -602,6 +618,10 @@ export function mountBakeRoom(opts: {
       // (Breezy's armhole, straps and slant are drawn in the work preview alone: `paintTemplates.BREEZY_WIP`)
       ...(opts.preview ? [button(`BREEZY (${BREEZY_CASES.length} cases)`, 'breezy', () => void breezyCheck())] : []),
       button(`ACCENTS (${ACCENT_CASES.length} cases)`, 'accents', () => void accentsCheck()),
+      // (a painted shirt's hem band on every top: her sixteen in two halves, and his four on the male base model)
+      button(`HEMS · HER TOPS 1–8 (${HEM_CASES_A.length} cases)`, 'hems-a', () => void hemCheck('A')),
+      button(`HEMS · HER TOPS 9–16 (${HEM_CASES_B.length} cases)`, 'hems-b', () => void hemCheck('B')),
+      button(`HEMS · HIS TOPS (${HEM_CASES_HIS.length} cases)`, 'hems-his', () => void hemCheck('his')),
       button('CHECK WORN SPACE OUTFIT', 'space-outfit', () => void wornSpaceCheck()),
       button('PERFORMANCE', 'performance', () => void perfCheck()),
       button('STOP', 'stop', () => { stopAsked = true; say('stopping after this step…'); }));

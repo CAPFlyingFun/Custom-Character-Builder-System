@@ -18,12 +18,14 @@ export type CaseView = readonly [number, number, number, number, number];
 export interface BakeCase {
   readonly id: string;
   readonly label: string;
+  /** The base model it is run on (the room's FEMALE / MALE); absent, whichever is shown. */
+  readonly body?: 'female' | 'male';
   /** A built-in outfit by its full name (the room's `wearOutfitNamed`: the cards' names, those off the menu too). */
   readonly outfit?: string;
   /** Her belly, % (0 to 200). */
   readonly belly?: number;
-  /** STAND, WALK (moments: seconds into her walk, a picture set at each), SIT; T-POSE (her arms straight out) and STAND with ARMS at 0 (straight down). */
-  readonly pose?: 'stand' | 'sit' | 'tpose' | 'armsDown' | { readonly walk: readonly number[] };
+  /** STAND, WALK (moments: seconds into her walk, a picture set at each), SIT; T-POSE (her arms straight out) and STAND with ARMS at 0 (straight down); SIT with ARMS at 0 first. */
+  readonly pose?: 'stand' | 'sit' | 'tpose' | 'armsDown' | 'sitArmsDown' | { readonly walk: readonly number[] };
   /** Probe hooks called before it is let settle, [name, ...args] (the tee riding the skirt, the skirt's top's anchors…). */
   readonly set?: readonly (readonly [string, ...unknown[]])[];
   /** What to read once it has settled: the skirt and its top, and the skirt against the cloth tee over it. */
@@ -142,6 +144,60 @@ export const ACCENT_CASES: readonly BakeCase[] = Object.freeze([
   { id: 'tones-200', label: 'Two-tone suit · 200% · arms down', belly: 200, pose: 'armsDown', set: suitSet(TONES), views: [['three-quarter', B.threeQuarter], ['side', B.side]] },
   { id: 'gold-0', label: 'Gold metal suit · 0% · finish only', belly: 0, pose: 'armsDown', set: suitSet(GOLD), views: [['front', B.front], ['three-quarter', B.threeQuarter], ['shoulder front', B.shoulderFront]] },
 ]);
+
+/**
+ * A PAINTED SHIRT'S HEM BAND ON EVERY TOP (hemBand.ts; Joshua, 2026-12-16, of v0.9.95, checked on the henley alone: "Check
+ * the rest, but also need to enable for the male model"): each painted top with a LENGTH but the henley -- her sixteen,
+ * in two lists so a report stays small enough to share from a phone -- and his four painted tops on the male base model,
+ * standing at 0, 100 and 200% and seated at 100%. The two tops no outfit wears (the sleeveless shirt, the 3/4 sleeve)
+ * are put on by `paintWear` over the leggings the others have. GAME TUNING: the views, close on the hem.
+ */
+export const HEM_VIEWS = Object.freeze({
+  q: [0.6, 0.03, 115, 0, -0.1] as CaseView,
+  side: [1.57, 0.03, 115, 0, -0.1] as CaseView,
+  back: [3.14, 0.03, 115, 0, -0.1] as CaseView,
+  below: [2.6, -0.45, 105, 0, -0.18] as CaseView,
+});
+const H = HEM_VIEWS;
+type HemTop = readonly [id: string, label: string, how: { readonly outfit: string } | { readonly template: string }];
+const hemCases = (tops: readonly HemTop[], body?: 'female' | 'male'): readonly BakeCase[] => Object.freeze(tops.flatMap(([id, label, how]): BakeCase[] => {
+  const on = 'outfit' in how ? { outfit: how.outfit } : { set: [['takeOff', 'shirtSpandexLite'], ['paintWear', [{ template: 'leggingsFull', fabric: { family: 'athletic', colour: 1 } }, { template: how.template, fabric: { family: 'jersey', colour: 0 } }]]] as const };
+  // (her arms down: STAND keeps them where T-POSE, which lays her cloth afresh, put them)
+  const at = (belly: number, sit: boolean, views: readonly (readonly [string, CaseView])[]): BakeCase =>
+    ({ id: `hem-${id}-${sit ? 'sit' : 'stand'}-${belly}`, label: `${label} · ${sit ? 'seated · ' : ''}${belly}%`, ...(body ? { body } : {}), ...on, belly, pose: sit ? 'sitArmsDown' : 'armsDown', views });
+  return [
+    at(0, false, [['¾', H.q], ['back', H.back], ['below', H.below]]),
+    at(100, false, [['¾', H.q], ['side', H.side], ['below', H.below]]),
+    at(200, false, [['¾', H.q], ['side', H.side], ['below', H.below]]),
+    at(100, true, [['side', H.side], ['back', H.back]]),
+  ];
+}));
+export const HEM_CASES_A = hemCases([
+  ['tee', 'Crew tee', { outfit: 'painted tee + leggings' }],
+  ['u', 'U-neck tee', { outfit: 'painted U-neck tee + leggings' }],
+  ['v', 'V-neck tee', { outfit: 'painted V-neck tee + leggings' }],
+  ['scoop', 'Scoop-neck tee', { outfit: 'painted scoop-neck tee + leggings' }],
+  ['square', 'Square-neck tee', { outfit: 'painted square-neck tee + leggings' }],
+  ['ringer', 'Ringer tee', { outfit: 'painted ringer tee + leggings' }],
+  ['long', 'Long-sleeve tee', { outfit: 'painted long-sleeve tee + leggings' }],
+  ['sleeveless', 'Sleeveless shirt', { template: 'sleeveless' }],
+]);
+export const HEM_CASES_B = hemCases([
+  ['three-quarter', '3/4-sleeve tee', { template: 'teeThreeQuarter' }],
+  ['tank', 'Tank top', { outfit: 'painted tank top + leggings' }],
+  ['camisole', 'Camisole', { outfit: 'painted camisole + leggings' }],
+  ['mock', 'Mock-neck top', { outfit: 'painted mock-neck top + leggings' }],
+  ['raglan', 'Raglan tee', { outfit: 'painted raglan tee + leggings' }],
+  ['polo', 'Polo shirt', { outfit: 'painted polo shirt + leggings' }],
+  ['wrap', 'Wrap top', { outfit: 'painted wrap top + leggings' }],
+  ['button-up', 'Button-up shirt', { outfit: 'painted button-up shirt + leggings' }],
+]);
+export const HEM_CASES_HIS = hemCases([
+  ['his-tee', 'His tee', { outfit: 'his tee + athletic shorts' }],
+  ['his-v', 'His V-neck tee', { outfit: 'his V-neck tee + athletic shorts' }],
+  ['his-sleeveless', 'His sleeveless shirt', { outfit: 'his sleeveless shirt + athletic shorts' }],
+  ['his-long', 'His long-sleeve shirt', { outfit: 'his long-sleeve shirt + tights' }],
+], 'male');
 
 /** Float32 points from the hooks' base64. */
 export function pointsOf(b64: string): Float32Array {
