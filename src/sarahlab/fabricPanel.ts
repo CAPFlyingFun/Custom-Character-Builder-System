@@ -46,7 +46,7 @@ import { finishIsPlain, readAccents, readFinish, type Accent, type Finish, type 
 import { ACCENT_VEC4, accentFrame, packAccents, type AccentFrame } from './accentShapes';
 import { finishNumbers, glossOf } from './fabricFinish';
 import { MOTION_SHAPES } from './levelLine';
-import { ARMSCYE, CHEST_CUTOUT, NECK_RANGE, TOP_CUT, type CutoutParams, type CutoutShape, TOP_OUTLINES, cutPicture, hasNoHem, isCatsuit, isCutTop, isOnePiece, sleevePlane, takesTurtleneck, topFrame, type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind } from './topCut';
+import { ARMSCYE, CHEST_CUTOUT, NECK_RANGE, SHIRT_HEM_BAND, TOP_CUT, type CutoutParams, type CutoutShape, TOP_OUTLINES, cutPicture, hasNoHem, isCatsuit, isCutTop, isOnePiece, sleevePlane, takesTurtleneck, topFrame, type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind } from './topCut';
 import type { TopDetailSpec } from './topDetails';
 import { layCarried, poseTurns, settleCarry } from './designPose';
 import { besideShapes, makeFrameSlip, makeSkinSlip, slipDriver, type SlipDriver } from './skinSlip';
@@ -60,6 +60,7 @@ import { CleavageBridge } from './cleavageBridge';
 import { TINT_BASE_COLOUR, hexToLinear, readTint, tintLabel, tintPixels } from './fabricTint';
 import { keepUpload, pictureImage, pictureName } from './pictureStore';
 import { HEM_LIFT_FLAT, HEM_LIFT_RIBBED, TunicDrape } from './tunicDrape';
+import { HemBand } from './hemBand';
 import { AUTO_DETAIL, type DetailOverride, type SavedClothes } from './characterSaves';
 import {
   BAND_SHADE, BREEZY_WIP, COVERAGE_DIALS, COVERAGE_TEMPLATES, DEFAULT_SHIRT_LENGTH, DRAWN_NECK, GARMENT_SETS, PIECE_KIND_NAMES, TEMPLATE_GROUPS, coverage, cutLayer, designedField, dialValue, dialsFor, paintedShirtLength, PAINTED_SHIRT_DRAPE, pieceKind, shirtHem,
@@ -342,6 +343,8 @@ export interface FabricPanel {
   } | null;
   /** (a probe's) Her cleavage bridge left off (or put back): her painted skin alone where it would span her, to tell what is the sheet's and what her skin's. */
   bridgeLeftOff(off: boolean): void;
+  /** (a probe's) A painted shirt's hem band (`hemBand.ts`): off or on, how far it stands (times its own), its fold (times its own); what it is laid on. */
+  hemBandTune(patch?: { readonly off?: boolean; readonly lift?: number; readonly roll?: number } | null): Record<string, unknown>;
   /**
    * (a probe's) Paint layer `index`'s FINISH and ACCENTS (accents.ts) set as the editor sets them (null: left as it is),
    * read back as kept; null where the layer has no fabric.
@@ -2069,7 +2072,35 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       laySlip();
       dressBridge(body, p);
       dressDrape(body, p);
+      dressHemBand(body, p);
     }
+  }
+  /**
+   * A PAINTED SHIRT'S HEM BAND (`hemBand.ts`; Joshua, 2026-12-15: "let's add the painted hems back", following her skin's
+   * points): her own triangles under the topmost painted shirt's stitched band, a hair out along her facing, its edges
+   * the painted hem's own. With no painted shirt shown, its hem not painted (`FabricCut.skinHem`), while she is being
+   * painted, or switched off by a probe, it comes off.
+   */
+  let hemBand: HemBand | null = null;
+  let hemBandOff = false;
+  function dressHemBand(body: THREE.Mesh, p: BodyPaint | null): void {
+    let top = -1;
+    for (let i = PAINT_LAYER_COUNT - 1; i >= 0 && top < 0; i--) {
+      if (p && p.has(i) && layerShown(i) && paintChoices[i].fabric && templates[i] && templates[i]!.params.length !== null) top = i;
+    }
+    const map = regionMap(), worn = top >= 0 ? cutOf(templates[top]!.params) : null;
+    if (hemBandOff || !worn?.skinHem || painting || !p || !map || !(body as THREE.SkinnedMesh).isSkinnedMesh) { hemBand?.wear(null); return; }
+    if (hemBand && hemBand.mesh.parent !== body) { hemBand.dispose(); hemBand = null; }
+    if (!hemBand) hemBand = new HemBand(body as THREE.SkinnedMesh);
+    const c = paintChoices[top], U = worn.cut.frame.unitsPerMetre, fc = fabricCutOf(worn), l = layerFor(body, c, c.fabric, 'plain');
+    // a sweater's hem is turned and ribbed, and stands a little proud; every other fabric's lies flat (the drape's numbers)
+    const family = c.fabric ? fabricFamily(c.fabric.family) : null;
+    hemBand.wear({ hemY: fc.limb[2], band: worn.cut.spec.bands.hem, plain: SHIRT_HEM_BAND * U, shade: BAND_SHADE, seam: fc.seam, lift: (family?.id === 'sweater' ? HEM_LIFT_RIBBED : HEM_LIFT_FLAT) * map.trunkLength, unitsPerMetre: U }, (v) => p.coverAt(v, [top]));
+    const m = hemBand.mesh.material as THREE.Material;
+    setFabricLayer(hemBand.mesh, m, 0, l ? { ...l, accents: accentsOf(body, c) } : null, { layers: 1, masked: false, rest: null });
+    if (fabricAccentsWorn(m)) { const f = accentFrameFor(body); if (f) setFabricAccentFrame(m, f.uniform); }
+    setFabricFinishScale(m, hooks.unitsPerMetre?.(body) ?? hooks.unitsPerCm(body) * 100);
+    hemBand.dressed();
   }
   /**
    * The drape goes on with the topmost painted shirt (a template with a LENGTH) that is shown, in its fabric, down to
@@ -2367,7 +2398,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     setMatched: () => setMatch,
     clearAll,
     navelFlatten,
-    frame() { layFollow(); bridge?.update(); drape?.update(); layHang(); layUnder(); laySlip(); layCutArms(); layLowSlip(); layLowLegs(); layLowSwing(); layLowBand(); },
+    frame() { layFollow(); bridge?.update(); drape?.update(); hemBand?.update(); layHang(); layUnder(); laySlip(); layCutArms(); layLowSlip(); layLowLegs(); layLowSwing(); layLowBand(); },
     slipState() {
       const body = hooks.body();
       if (!slip || slip.mesh !== body) return null;
@@ -2395,6 +2426,11 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       };
     },
     bridgeLeftOff(off) { bridgeOff = off; sync(); },
+    hemBandTune(patch) {
+      if (patch?.off !== undefined) { hemBandOff = !!patch.off; sync(); }
+      if (hemBand && patch) { if (patch.lift !== undefined) hemBand.tune.lift = patch.lift; if (patch.roll !== undefined) hemBand.tune.roll = patch.roll; hemBand.reshape(); sync(); }
+      return hemBand ? { off: hemBandOff, ...hemBand.state(), tune: { ...hemBand.tune } } : { off: hemBandOff, worn: false };
+    },
     accentsOn(index, finish, accents) {
       if (index < 0 || index >= PAINT_LAYER_COUNT || !paintChoices[index].fabric) return null;
       const was = paintChoices[index];
@@ -2438,7 +2474,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       const stats = (a: number[]) => ({ worst: a[a.length - 1] ?? 0, most: a[Math.floor(a.length * 0.99)] ?? 0 });
       return { carry, off: stats(off), offNear: { ...stats(near), vertices: near.length } };
     },
-    reshaped() { bridge?.reshape(); drape?.reshape(); },
+    reshaped() { bridge?.reshape(); drape?.reshape(); hemBand?.reshape(); },
     setShirtLength,
     shirtLength: () => shirtLength,
     clothes,
@@ -2469,6 +2505,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     dispose() {
       bridge?.dispose(); bridge = null;
       drape?.dispose(); drape = null;
+      hemBand?.dispose(); hemBand = null;
       garmentChoices.clear();
       paintChoices.fill(DEFAULT_CHOICE);
       if (paint) for (let i = 0; i < PAINT_LAYER_COUNT; i++) paint.clear(i);
