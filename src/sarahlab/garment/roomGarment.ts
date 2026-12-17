@@ -208,7 +208,7 @@ export class RoomGarment {
 }
 
 /** Run `measure` with her morph targets as `bodyInputOf` reads her to tailor (her 'belly' target at 1, nothing else), then put them back. */
-function tailoredShape(body: THREE.SkinnedMesh, measure: () => void): void {
+export function tailoredShape(body: THREE.SkinnedMesh, measure: () => void): void {
   const inf = body.morphTargetInfluences, at = body.morphTargetDictionary?.belly;
   if (!inf || at === undefined) { measure(); return; }
   const now = inf.slice();
@@ -217,7 +217,7 @@ function tailoredShape(body: THREE.SkinnedMesh, measure: () => void): void {
 }
 
 /** Rest metres into her geometry's units, per particle (`bind.ts`: geom = (rest - offset) / scale): the fabric's rest surface. */
-function fabricRestOf(rest: Float32Array, scale: number, offset: readonly [number, number, number]): Float32Array {
+export function fabricRestOf(rest: Float32Array, scale: number, offset: readonly [number, number, number]): Float32Array {
   const out = new Float32Array(rest.length);
   for (let i = 0; i < rest.length; i += 3) for (let c = 0; c < 3; c++) out[i + c] = (rest[i + c] - offset[c]) / scale;
   return out;

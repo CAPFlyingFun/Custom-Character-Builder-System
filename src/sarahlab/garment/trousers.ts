@@ -4,7 +4,8 @@
  * rest"). The first of the loose trousers: CLOTH, made as the tee is (types.ts: measure -> pattern -> mesh -> sew -> place
  * -> run), so jeans, cargo pants and board shorts are the same pattern with other numbers.
  *
- * STAGE 1 (this file): her legs measured, and the pattern drafted from them.
+ * STAGE 1: her legs measured, and the pattern drafted from them. STAGE 2: laid round her and bound to her skin
+ * (`placeJoggers`, `tailorJoggers`), worn by the room as cloth (`roomTrousers.ts`).
  *
  * - HER LEGS (`measureLegs`): her CROTCH -- the highest level under her pelvis where nothing of her crosses her middle --
  *   and down each leg to her ankle, level by level, the girth of that leg alone (the convex outline of its slice, her
@@ -24,14 +25,16 @@
  * counter-clockwise from its outside: hem, side (the outseam), waist, rise, inseam. Plain TypeScript; metres. GAME TUNING
  * are the eases, shares and lengths in `JOGGERS`; MEASURED are her heights and girths.
  */
-import { convexHull2D, hullAt, perimeter, sliceTriangles } from './measure';
+import { convexHull2D, hullAt, measureBody, perimeter, sliceTriangles } from './measure';
+import { aroundHer, type Placed } from './place';
+import { BIND_TRUNK, bindParticles, type GarmentBinding } from './bind';
 import { bezier, densify, line, mirrorReverse, polyLength, smooth } from './curves';
 import { edgeKey, planSeams, sew, validate } from './sew';
 import { meshPiece } from './mesh';
 import type { BodyInput, BodyMeasure, GarmentReport, Pattern, PatternEdge, PatternPiece, PieceMesh, Seam, SewnGarment, Vec2 } from './types';
 
-/** One level of a leg: its height, its girth (metres round), and its middle (x, z). */
-export interface LegLevel { readonly y: number; readonly girth: number; readonly x: number; readonly z: number }
+/** One level of a leg: its height, its girth (metres round), its middle (x, z), and its convex outline ((x, z) pairs, counter-clockwise). */
+export interface LegLevel { readonly y: number; readonly girth: number; readonly x: number; readonly z: number; readonly hull: Float64Array }
 export interface LegMeasure {
   /** Her middle (x) where her legs part, and the height they part at. */
   readonly midX: number;
@@ -98,7 +101,7 @@ export function measureLegs(body: BodyInput): LegMeasure {
       const hull = convexHull2D(pts);
       let cx = 0, cz = 0;
       for (let i = 0; i < hull.length; i += 2) { cx += hull[i]; cz += hull[i + 1]; }
-      legs[k].push({ y, girth: perimeter(hull), x: cx / (hull.length / 2), z: cz / (hull.length / 2) });
+      legs[k].push({ y, girth: perimeter(hull), x: cx / (hull.length / 2), z: cz / (hull.length / 2), hull });
     }
   }
   return { midX, crotchY, legs, ankleY, kneeY };
@@ -218,4 +221,159 @@ export function sewJoggers(draft: JoggerDraft): { meshes: Map<string, PieceMesh>
   }
   const sewn = sew(draft.pattern, meshes);
   return { meshes, sewn, report: validate(sewn, draft.pattern, meshes) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Stage 2: laid round her
+
+/**
+ * GAME TUNING: how the cloth is laid round her before it is let hang. `off` metres off her skin at its waistband; under
+ * it the ease is spread round her too (`ease / 2 pi` more), over `easeIn` metres under the waistband. `blend`: from just
+ * under her crotch (`below`) up to `above` over it, each point goes from round its own leg to round her trunk.
+ */
+export const JOGGERS_LAY = Object.freeze({ off: 0.006, easeIn: 0.08, blend: Object.freeze({ below: 0.01, above: 0.06 }) });
+
+/** Each piece: front or back, and which of her legs (+1 her +x leg). Their planes: a front's x is her x, a back's is -her x. */
+const JOGGER_PIECES: Readonly<Record<string, { readonly front: boolean; readonly leg: 1 | -1 }>> = Object.freeze({
+  frontP: { front: true, leg: 1 }, frontM: { front: true, leg: -1 }, backP: { front: false, leg: 1 }, backM: { front: false, leg: -1 },
+});
+
+/** How far a convex outline ((x, z) pairs) reaches from (cx, cz) along the unit (dx, dz): where that ray leaves it. */
+export function outlineReach(hull: ArrayLike<number>, cx: number, cz: number, dx: number, dz: number): number {
+  const n = hull.length / 2;
+  let best = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, ax = hull[2 * i] - cx, az = hull[2 * i + 1] - cz, ex = hull[2 * j] - hull[2 * i], ez = hull[2 * j + 1] - hull[2 * i + 1];
+    // c + t d = a + s e  ->  t d - s e = a
+    const det = dx * -ez - dz * -ex;
+    if (Math.abs(det) < 1e-12) continue;
+    const t = (ax * -ez - az * -ex) / det, sAlong = (dx * az - dz * ax) / det;
+    if (t >= 0 && sAlong >= -1e-9 && sAlong <= 1 + 1e-9) best = Math.max(best, t);
+  }
+  return best;
+}
+
+/** A piece's outline's extent across its plane at height y (the least and most x where its edges cross y), or null. */
+export function spanAt(piece: PatternPiece, y: number): [number, number] | null {
+  let lo = Infinity, hi = -Infinity;
+  for (const e of piece.edges) for (let i = 1; i < e.points.length; i++) {
+    const a = e.points[i - 1], b = e.points[i];
+    if ((a[1] - y) * (b[1] - y) > 0) continue;
+    if (a[1] === b[1]) { lo = Math.min(lo, a[0], b[0]); hi = Math.max(hi, a[0], b[0]); continue; }
+    const x = a[0] + ((y - a[1]) / (b[1] - a[1])) * (b[0] - a[0]);
+    lo = Math.min(lo, x); hi = Math.max(hi, x);
+  }
+  return lo <= hi ? [lo, hi] : null;
+}
+
+/** A leg's middle and its outline's reach at height y along the unit (dx, dz), read between its levels (held at its ends). */
+function legAt(L: readonly LegLevel[], y: number, dx: number, dz: number): { x: number; z: number; r: number } {
+  const at = (l: LegLevel) => ({ x: l.x, z: l.z, r: outlineReach(l.hull, l.x, l.z, dx, dz) });
+  if (y >= L[0].y) return at(L[0]);
+  for (let i = 1; i < L.length; i++) if (L[i].y <= y) {
+    const u = (L[i - 1].y - y) / (L[i - 1].y - L[i].y), a = at(L[i - 1]), b = at(L[i]);
+    return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, r: a.r + (b.r - a.r) * u };
+  }
+  return at(L[L.length - 1]);
+}
+
+const smoothstep = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+
+/**
+ * THE JOGGERS LAID ROUND HER (rest metres): a first place for every particle, good enough that each binds to the right
+ * part of her -- a leg's front and back round that leg, the seat round her seat, the crotch under her. The cloth then
+ * hangs it: the PATTERN's lengths are the garment. Every particle is bound to her trunk's skin (her arms, which hang
+ * beside her thighs, are never its skin).
+ *
+ * - UNDER HER CROTCH a point at height y goes round its own leg: across its piece there (its inseam to its outseam, a
+ *   share t) is half way round the leg -- a front from her inner side through her front to her outer side, a back through
+ *   her back -- at that leg's outline's reach in that direction from its middle, and its ease (`legEase / 2 pi`) and
+ *   `off` more.
+ * - OVER IT, round her trunk: its across (her x) from her midline round her outline (`aroundHer`, the tee's), its seat's
+ *   ease spread round her from `easeIn` under the waistband. The crotch extension, past the centre line, goes on round.
+ * - BETWEEN, from `blend.below` under her crotch to `blend.above` over it, the two mixed.
+ */
+export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: BodyMeasure, params: JoggerParams = JOGGERS): Placed {
+  const n = sewn.count, sum = new Float64Array(n * 3), hits = new Uint16Array(n), L = JOGGERS_LAY;
+  const legs = draft.legs, yL = legs.crotchY, pieces = draft.pattern.pieces;
+  for (let v = 0; v < sewn.vertexParticle.length; v++) {
+    const piece = pieces[sewn.vertexPiece[v]], who = JOGGER_PIECES[piece.id];
+    if (!who) continue;
+    const u = sewn.uv[v * 2], y = sewn.uv[v * 2 + 1], hx = who.front ? u : -u, p = sewn.vertexParticle[v];
+    // round her trunk
+    const ease = smoothstep((draft.waistY - y) / L.easeIn) * (params.ease.seat / (2 * Math.PI));
+    const [tx, tz] = aroundHer(measure.form, y, who.front ? 1 : -1, hx, L.off + ease);
+    // round its leg: half way round from her inner side to her outer, through her front or her back
+    const span = spanAt(piece, y) ?? [u, u + 1e-6], width = Math.max(1e-6, span[1] - span[0]);
+    const lo = who.front ? span[0] : -span[1], t = Math.min(1, Math.max(0, (hx - lo) / width));
+    // (t runs from her least x to her most: for her +x leg from its inner side to its outer, for her -x leg the other way)
+    const fromInner = who.leg > 0 ? t : 1 - t, phi = (who.leg > 0 ? Math.PI * (1 - fromInner) : Math.PI * fromInner) * (who.front ? 1 : -1);
+    const dx = Math.cos(phi), dz = Math.sin(phi), leg = legAt(legs.legs[who.leg > 0 ? 0 : 1], y, dx, dz);
+    const r = leg.r + legEase(legs, Math.min(y, yL), params) / (2 * Math.PI) + L.off;
+    const lx = leg.x + dx * r, lz = leg.z + dz * r;
+    const k = smoothstep((y - (yL - L.blend.below)) / (L.blend.below + L.blend.above));
+    sum[p * 3] += lx + (tx - lx) * k; sum[p * 3 + 1] += y; sum[p * 3 + 2] += lz + (tz - lz) * k; hits[p]++;
+  }
+  const positions = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) if (hits[i]) for (let c = 0; c < 3; c++) positions[i * 3 + c] = sum[i * 3 + c] / hits[i];
+  return { positions, region: new Uint8Array(n).fill(BIND_TRUNK), trunkOnly: new Uint8Array(n).fill(1) };
+}
+
+/**
+ * Bound to her: each particle to the nearest of her trunk's skin, and a LEG's cloth under her crotch to that leg alone.
+ * Her inner thighs touch a hand under her crotch, and the inner side of a leg, laid with its ease, stood a centimetre or
+ * two past her middle: bound to the nearest of her, 62 of its particles took her other thigh as their skin (MEASURED on
+ * her body file). So it is bound in three: what is over her crotch (or on a seam joining her two legs) to all of her trunk,
+ * each leg's to her trunk with the other leg's side under her crotch left out.
+ */
+function bindJoggers(body: BodyInput, sewn: SewnGarment, draft: JoggerDraft, placed: Placed, options: { readonly scale: number; readonly offset: readonly [number, number, number] }): GarmentBinding {
+  const n = sewn.count, legs = draft.legs, P = body.positions, nV = P.length / 3;
+  // each particle's leg under her crotch (0: over it, or both)
+  const legOf = new Int8Array(n), seen = new Uint8Array(n);
+  for (let v = 0; v < sewn.vertexParticle.length; v++) {
+    const who = JOGGER_PIECES[draft.pattern.pieces[sewn.vertexPiece[v]].id], p = sewn.vertexParticle[v];
+    const g = who && sewn.uv[v * 2 + 1] < legs.crotchY ? who.leg : 0;
+    if (!seen[p]) { legOf[p] = g; seen[p] = 1; } else if (legOf[p] !== g) legOf[p] = 0;
+  }
+  const out = { count: n, tri: new Uint32Array(n * 3), bary: new Float32Array(n * 3), offset: new Float32Array(n), distance: new Float32Array(n) };
+  for (const g of [0, 1, -1] as const) {
+    const ids: number[] = [];
+    for (let i = 0; i < n; i++) if (legOf[i] === g) ids.push(i);
+    if (!ids.length) continue;
+    // the other leg's side under her crotch counts as not hers to take (as her arms are)
+    let arm = body.arm;
+    if (g !== 0) { arm = Float32Array.from(body.arm); for (let v = 0; v < nV; v++) if (P[v * 3 + 1] < legs.crotchY + 0.01 && (P[v * 3] - legs.midX) * g < 0) arm[v] = 1; }
+    const sub = new Float32Array(ids.length * 3);
+    ids.forEach((i, k) => { sub[k * 3] = placed.positions[i * 3]; sub[k * 3 + 1] = placed.positions[i * 3 + 1]; sub[k * 3 + 2] = placed.positions[i * 3 + 2]; });
+    const b = bindParticles({ positions: P, triangles: body.triangles, arm, normals: body.normals }, sub, new Uint8Array(ids.length).fill(BIND_TRUNK), { scale: options.scale, offset: options.offset });
+    ids.forEach((i, k) => { for (let c = 0; c < 3; c++) { out.tri[i * 3 + c] = b.tri[k * 3 + c]; out.bary[i * 3 + c] = b.bary[k * 3 + c]; } out.offset[i] = b.offset[k]; out.distance[i] = b.distance[k]; });
+  }
+  return out;
+}
+
+/** The joggers tailored to her, end to end: measured, drafted, meshed, sewn, laid round her and bound. */
+export interface TailoredJoggers {
+  readonly measure: BodyMeasure;
+  readonly legs: LegMeasure;
+  readonly draft: JoggerDraft;
+  readonly meshes: ReadonlyMap<string, PieceMesh>;
+  readonly sewn: SewnGarment;
+  readonly report: GarmentReport;
+  readonly placed: Placed;
+  readonly binding: GarmentBinding;
+  /** Her trunk's girth where its waistband sits, and the waistband's length as cut (metres). */
+  readonly waist: { readonly girth: number; readonly cut: number };
+  readonly ms: number;
+}
+
+export function tailorJoggers(body: BodyInput, options: { readonly scale: number; readonly offset: readonly [number, number, number]; readonly params?: JoggerParams; readonly measure?: BodyMeasure }): TailoredJoggers {
+  const t0 = globalThis.performance?.now() ?? Date.now();
+  const params = options.params ?? JOGGERS, measure = options.measure ?? measureBody(body), legs = measureLegs(body);
+  const draft = draftJoggers(measure, legs, params), { meshes, sewn, report } = sewJoggers(draft);
+  const placed = placeJoggers(sewn, draft, measure, params);
+  const binding = bindJoggers(body, sewn, draft, placed, options);
+  let cut = 0;
+  for (const piece of draft.pattern.pieces) { const e = piece.edges.find((q) => q.name === 'waist'); if (e) cut += polyLength(e.points); }
+  const ms = (globalThis.performance?.now() ?? Date.now()) - t0;
+  return { measure, legs, draft, meshes, sewn, report, placed, binding, waist: { girth: trunkGirth(measure, draft.waistY), cut }, ms };
 }

@@ -53,7 +53,7 @@ function outlineAt(form: DressForm, y: number): Float64Array {
   return h;
 }
 
-function aroundHer(form: DressForm, y: number, side: 1 | -1, bodyX: number, off: number): [number, number] {
+export function aroundHer(form: DressForm, y: number, side: 1 | -1, bodyX: number, off: number): [number, number] {
   const h = outlineAt(form, y);
   const n = h.length / 2;
   if (n < 3) return [bodyX, side * 0.1];

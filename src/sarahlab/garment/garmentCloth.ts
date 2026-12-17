@@ -219,6 +219,11 @@ export interface GarmentClothOptions {
   /** The neckline's own edge rests at this share of its pattern length, over the params' own `neckBand`: `GarmentCloth`'s. */
   readonly neckBand?: number;
   /**
+   * The opening it is HELD by, by its edges' name: 'neck' (absent) for a top; 'waist' for a pair of trousers, its
+   * waistband held to her as a top's neckline is (`neckBand` its elastic: its own edge's share of its length).
+   */
+  readonly held?: string;
+  /**
    * Whether the body pieces bridge her armpit (`LOOSE_OVER_ARM`). Default true. A set-in turns it off for now: its back
    * piece lies over the back of her shoulder up to the armhole, skin her arm carries, and without a floor there her skin
    * showed through at the back of each armhole; with the rule off it keeps Stage 2's small pinch at the back of the
@@ -386,9 +391,9 @@ export class GarmentCloth {
     const restP = body.geometry.getAttribute('position');
     this.detail = options.detail ? new GarmentDetail(options.detail, n, options.detailDomes !== false, { count: restP.count, at: (v, o) => { o[0] = restP.getX(v); o[1] = restP.getY(v); o[2] = restP.getZ(v); } }, sewn.triangles) : null;
     this.skin = this.skinFor(options.binding);
-    // which particles are the neck's (the opening whose edges are named 'neck')
-    const neck: number[] = [];
-    for (const o of sewn.openings) if (o.edges.some((e) => e.endsWith(':neck'))) neck.push(...o.particles);
+    // which particles are the neck's (the opening whose edges are named 'neck', or what it is held by: `held`)
+    const neck: number[] = [], heldBy = `:${options.held ?? 'neck'}`;
+    for (const o of sewn.openings) if (o.edges.some((e) => e.endsWith(heldBy))) neck.push(...o.particles);
     // the pattern's rest lengths, world units; the neckline's own edge at `neckBand` of it (a band sewn on shorter than
     // the opening, as a tee's rib is, holds the neckline in when her arms pull at it)
     this.onNeck = new Uint8Array(n);
