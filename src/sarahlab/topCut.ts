@@ -311,14 +311,19 @@ export interface TeeArmhole { readonly cz: number; readonly cv: number; readonly
 interface ArmholeRow { readonly places: Float32Array; readonly u0: number; readonly u1: number; readonly v0: number; readonly v1: number; readonly foot: number; readonly shoulder: number; readonly U: number }
 const armholeLater = new WeakMap<TopFrame, () => ArmholeRow | null>();
 const armholeLaid = new WeakMap<TopFrame, ArmholeRow | null>();
-/** A sleeveless tee's armhole on her frame at a size (`armholeSize`), its row laid the first time it is asked; undefined when her arm's skin was not told, null with no row. */
-export function frameArmhole(frame: TopFrame, size?: number | null): TeeArmhole | null | undefined {
-  let row = armholeLaid.get(frame);
+/** The row joining her arm's skin to her trunk's on her frame, laid the first time it is asked; undefined when her arm's skin was not told, null with no row. */
+function frameArmholeRow(frame: TopFrame): ArmholeRow | null | undefined {
   if (!armholeLaid.has(frame)) {
     const lay = armholeLater.get(frame);
     if (!lay) return undefined;
-    row = lay(); armholeLaid.set(frame, row); armholeLater.delete(frame);
+    armholeLaid.set(frame, lay()); armholeLater.delete(frame);
   }
+  return armholeLaid.get(frame);
+}
+/** A sleeveless tee's armhole on her frame at a size (`armholeSize`), its row laid the first time it is asked; undefined when her arm's skin was not told, null with no row. */
+export function frameArmhole(frame: TopFrame, size?: number | null): TeeArmhole | null | undefined {
+  const row = frameArmholeRow(frame);
+  if (row === undefined) return undefined;
   return row ? armholeSized(row, armholeSize(size), shoulderDepth(frame)) : null;
 }
 /** The oblong's say at a place (her units, + inside): how far inside its rim, by its own shape (`TEE_ARMHOLE.power`), open above its middle. */
@@ -791,15 +796,17 @@ function outlineSpec(p: Pick<CoverageParams, 'neckFront'> & { readonly band?: Pa
   const trunk = frame.neckY - frame.hipY, half = Math.min(O.strapIn * wide, O.strapOut - 0.012) * U;
   const dipY = Math.min(frame.hipY + (p.neckFront ?? 1 - O.depth * U / trunk) * trunk, ridgeAt(frame, half) - 0.004 * U);
   const bound = (p.band?.neck ?? OUTLINE_BANDS.neck) * U, cami = kind === 'camisole';
+  // (stretched down past the row joining his arm's skin to his trunk's: `OUTLINE_ROW`)
+  const k = outlineStretch(frame, ARMSCYES[kind]), c0 = ARMSCYES[kind][0][1], armDrop = k === 1 ? O.armDrop : c0 + (O.armDrop - c0) * k;
   return {
     style: p.neckShape && p.neckShape in NECK_STYLES ? p.neckShape : O.neck, half, dipY, sleeve: -U, ...(p.cutout ? { cutout: cutoutOn(p.cutout, frame) } : {}),
     hemY: hemTrunk === null ? -Infinity : frame.hipY + hemTrunk * trunk,
     bands: { neck: bound, sleeve: 0, hem: (p.band?.hem ?? OUTLINE_BANDS.hem) * U },
     sideBlend: OUTLINE_SIDE_BLEND * U,
     outline: {
-      kind, strapIn: half, strapOut: O.strapOut * U, armX: O.armX * U, armY: frame.neckY - O.armDrop * U, frontY: frame.neckY - O.armDrop * U, limit: O.armLimit * U,
+      kind, strapIn: half, strapOut: O.strapOut * U, armX: O.armX * U, armY: frame.neckY - armDrop * U, frontY: frame.neckY - armDrop * U, limit: O.armLimit * U,
       side: {
-        z0: shoulderDepth(frame), gate: armscyeGate(O.strapOut * U, bound, O.armLimit * U, U), curve: ARMSCYES[kind],
+        z0: shoulderDepth(frame), gate: armscyeGate(O.strapOut * U, bound, O.armLimit * U, U), curve: stretched(ARMSCYES[kind], k),
         // (a camisole's bodice begins at its peak: nothing over it but its strap)
         startX: O.strapOut * U, startY: cami ? camiPeakY(dipY, ridgeAt(frame, O.strapOut * U), U) : Infinity, slope: cami ? CAMI_FALL.slope : 0,
       },
@@ -819,6 +826,28 @@ function outlineSpec(p: Pick<CoverageParams, 'neckFront'> & { readonly band?: Pa
  * two lines wants a wider `TOP_CUT.range` (the shader's).
  */
 export const OUTLINE_SIDE_BLEND = 0.04;
+/**
+ * AN OUTLINE'S ARMHOLE ON A BODY WHOSE ARM'S SKIN REACHES FURTHER DOWN HIS SIDE THAN HERS (a fault found 2026-12-16 on the male
+ * base model; Joshua: "fix the back and tank"). The armscyes (`ARMSCYES`) were drawn on her: their foot 17.9 cm under her
+ * neck joint, the row of triangles joining her arm's skin to her trunk's ending 18.7 cm under it, so all of that row is in
+ * the opening. His arm's skin is told by his arm's bones' reach (`bodyRegions.mapBody`'s `armReach`) and its row runs down
+ * his side to 25 to 26 cm under his (MEASURED on his rest skin, both sides): under her foot it was covered, and along it the
+ * cloth's edge was her trunk's distance and her arm's, a vertex at a time -- his tank's armhole ragged down his side. So on a
+ * body whose row's foot (`frameArmhole`'s row) is deeper than `drop` under the armscye's own foot by more than `slack`, the
+ * armscye is stretched down below its first point until its foot is `drop` over that row's foot, and the front's limit with
+ * it. Hers is the curve as drawn (her row's foot is 0.8 cm under it): her tops are as they were to the bit. GAME TUNING.
+ */
+export const OUTLINE_ROW = Object.freeze({ drop: 0.008, slack: 0.005 });
+/** How much an outline's armscye is stretched down on this frame (1: as drawn), from its row (`OUTLINE_ROW`). */
+export function outlineStretch(frame: TopFrame, curve: readonly P2[]): number {
+  const row = frameArmholeRow(frame);
+  if (!row || !curve.length) return 1;
+  const U = frame.unitsPerMetre, foot = (frame.neckY - row.v0) / U, first = curve[0][1], last = curve[curve.length - 1][1];
+  const want = foot - OUTLINE_ROW.drop;
+  return want > last + OUTLINE_ROW.slack && last > first ? (want - first) / (last - first) : 1;
+}
+/** An armscye stretched down below its first point (`outlineStretch`). */
+const stretched = (curve: readonly P2[], k: number): readonly P2[] => (k === 1 ? curve : curve.map((p): P2 => [p[0], curve[0][1] + (p[1] - curve[0][1]) * k]));
 /** GAME TUNING (metres): an outline's bound edge -- round its neck, its straps and its armholes alike -- and no band at its hem unless its template says. */
 export const OUTLINE_BANDS: TopBands = Object.freeze({ neck: 0.01, sleeve: 0, hem: 0 });
 /** A style's NECKLINE setting until the slider moves it: its lowest point on her trunk (0 her hip joints, 1 the base of her neck). */

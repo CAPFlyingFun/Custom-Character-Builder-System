@@ -17,7 +17,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import {
   ARMSCYE, ARMSCYES, BANDEAU, CAMI_FALL, NECK_STYLES, SHIRT_HEM_BAND, TOP_OUTLINES, SIDE_REACH, armSide, armscyeAt, bandeauArms, bandeauPath, armscyeGate, armscyePath, cutAt, cutEdgeAt, isCutTop, midDepthAt, neckDefault, outlinePath, ridgeAt, smoothMax, topCut, topCutSpec, topFrame,
-  type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind,
+  type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind, outlineStretch, OUTLINE_ROW
 } from '../src/sarahlab/topCut';
 import { loadBody } from '../scripts/preview/body.mjs';
 import { BREEZY_WIP, COVERAGE_TEMPLATES, OUTLINE_NECK, PAINTED_SHIRT_DRAPE, dialsFor, templateCut, withDial, wornParams, type CoverageParams } from '../src/sarahlab/paintTemplates';
@@ -411,6 +411,21 @@ describe('a top\'s outline on her own rest skin (the room\'s body file)', () => 
       // outer rim of her right one)
       expect(Math.min(...areola.map((v) => cutAt(cut, P[v * 3], P[v * 3 + 1], P[v * 3 + 2], 0))) / MM, kind).toBeGreaterThan(10);
     }
+  }, 60_000);
+
+  it('an outline\'s armscye is as drawn on her (her row joining her arm\'s skin to her trunk\'s ends under its foot), and stretched on a body whose row runs deeper (OUTLINE_ROW)', async () => {
+    const her = await loadHerBody(), m = her.map, J = m.joints!, U = her.unitsPerMetre, P = m.rest!, isArm = (v: number) => Number.isFinite(m.arm[v]);
+    const joints = { neck: J.neck, hipL: J.hipL, hipR: J.hipR, shoulderL: J.shoulderL, elbowL: J.elbowL, wristL: J.wristL, shoulderR: J.shoulderR, elbowR: J.elbowR, wristR: J.wristR };
+    const f = topFrame({ rest: P, index: her.index, unitsPerMetre: U, facing: m.facing, joints, armSkin: isArm });
+    for (const kind of Object.keys(ARMSCYES) as (keyof typeof ARMSCYES)[]) expect(outlineStretch(f, ARMSCYES[kind]), kind).toBe(1);
+    // her arm's skin told 7 cm further down her side (a stand-in for his: his row runs to 25 to 26 cm under his neck joint)
+    const low = (v: number) => isArm(v) || (Math.abs(P[v * 3] - J.neck[0]) > 0.08 * U && P[v * 3 + 1] > J.neck[1] - 0.26 * U && P[v * 3 + 1] < J.neck[1] - 0.1 * U);
+    const g = topFrame({ rest: P, index: her.index, unitsPerMetre: U, facing: m.facing, joints, armSkin: low });
+    const k = outlineStretch(g, ARMSCYES.tank), C = ARMSCYES.tank;
+    expect(k).toBeGreaterThan(1.1);
+    const foot = C[0][1] + (C[C.length - 1][1] - C[0][1]) * k;
+    expect(foot).toBeGreaterThan(0.2);
+    void OUTLINE_ROW;
   }, 60_000);
 
   it('MEASURED: a bandeau is a tube on her: all of her trunk from its top edge to its hem, her armpits between their creases, her arms not, and no edge along the row that joins her arm\'s skin to her trunk\'s', async () => {

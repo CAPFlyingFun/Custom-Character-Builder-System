@@ -951,6 +951,27 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   mock neck's collar is its bound edge alone; a camisole whose top edge is taken lower has no band from its peak to
   its armscye past its limit; the tank's neck opening is the scoop's, with the scoop's chip at its corner at her
   smallest bust.
+- **A COLLAR'S SHADOW ENDS BESIDE ITS RIM** (a fault found 2026-12-17 on his polo, fixed on `claude-work`, NOT YET ON `main`;
+  `topDetails.ts` `collarRimReach`, the pack's slot 31). A pixel's distance from the neck opening is read off the cut's
+  picture, which holds it to `TOP_CUT.range` (30 mm); the polo's and the button-up's collar is 28 mm wide and its shadow reached
+  `shadowReach` (8 mm) past it, so where the distance stops at 30 mm the shadow was 84% of its full and never ended: ALL OF BOTH
+  SHIRTS MORE THAN 3 CM FROM THE NECK WAS 15% DARKER than its fabric, on her and on him, since v0.9.27. Beside its rim it now
+  reaches 1.5 mm (the range less its width, less half a millimetre); beside its points' edges in front `shadowReach` as before.
+  Both shirts are their fabric's colour now: a little lighter than they were (pictured for him, before and after, his polo's
+  back and his button-up's front). Their cards and style pictures are to be baked again once he has seen it.
+  `tests/topDetails.test.ts` ("a collar's shadow ends beside its rim").
+- **AN OUTLINE'S ARMHOLE ON HIM** (Joshua, 2026-12-16: "Yes, fix the back and tank"; on `claude-work`, NOT YET ON `main`;
+  `topCut.ts` `OUTLINE_ROW`, `outlineStretch`). Her armscyes (`ARMSCYES`) end 17.9 cm under her neck joint and the row joining her
+  arm's skin to her trunk's ends 18.7 cm under it, so all of that row is in the opening. His arm's skin is told by his arm's
+  bones' reach (`MALE_ARM_REACH`) and its row runs down his side to 25.6 and 26.4 cm under his neck joint (MEASURED on his rest
+  skin): under the armscye's foot it was covered, and along it the edge was his trunk's distance and his arm's a vertex at a
+  time -- his tank's armhole ragged down his side. On a body whose row's foot (`frameArmhole`'s row) is deeper than 8 mm under
+  the armscye's own foot by 5 mm more, the armscye is stretched down below its first point until its foot is 8 mm over the
+  row's, and the front's limit with it: a deep, men's tank armhole. Hers is as drawn, to the bit (`tests/topOutline.test.ts`:
+  her four outlines' stretch 1; a stand-in row 26 cm down stretches the tank's past 20 cm). PICTURED on him (light skin, 1x,
+  arms down): his tank from his front three-quarter, side and back, one smooth edge; a corner where the front's limit meets the
+  armscye on his chest's side (asked of him). FOUND, NOT FIXED, HERS AS WELL: in a T-POSE an outline's armhole is ragged on both
+  bodies (its drawings are of her rest shape; pictured, her tank and his) -- picture an outline with the arms down.
 - After anything changes an outline, an armscye, a detail or the edge's lines: `tests/topOutline.test.ts`,
   `tests/topDetails.test.ts`, `tests/topCut.test.ts`, `tests/stylePictures.test.ts`; then the room: the four outlines
   from her front, three-quarter, side and back, and the sports bra's and the crop tee's hems at 0%.
@@ -2148,11 +2169,16 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   and `his skinny jeans + tee` (dark wash under his white tee). His back pockets are higher on his trunk (`JEANS_UNDER.his.back`
   0.23): at 0.14 they ran past the fold of his seat and stepped where his trunk gives way to his leg (pictured).
 - **HIS OWN CARDS OF FOUR TOPS THERE WERE** (Joshua, the same day, of more for the male model: "More outfit cards"): `his henley
-  + jeans`, `his polo shirt + jeans`, `his button-up shirt + jeans`, `his raglan tee + athletic shorts`. NOT THE TANK: on him
-  its armhole is ragged at the front of his armpit (its armscye was drawn on her side profile: pictured, asked of him).
-- FOUND ON HIM, ASKED AND NOT FIXED: a painted shirt's hem band's SPAN over his groove draws a lighter blotch on his lower back
-  above the hem (the polo, forest green; faintly on the henley and the tee) -- gone with the span alone off
-  (`hemBand({ span: { on: false } })`), pictured.
+  + jeans`, `his polo shirt + jeans`, `his button-up shirt + jeans`, `his raglan tee + athletic shorts`. NOT THE TANK (yet): on
+  him its armhole was ragged down his side ("An outline's armhole on him", "A painted top, drawn").
+- THE LIGHTER BLOTCH ON HIS LOWER BACK OVER A PAINTED SHIRT'S HEM SPAN WAS THE POLO'S, NOT THE SPAN'S (Joshua, 2026-12-16: "Yes, fix
+  the back and tank"; found 2026-12-17, fixed on `claude-work`, NOT YET ON `main`): the polo and the button-up were 15% darker all
+  over than their fabric, their collar's shadow never ending (`topDetails.collarRimReach`, "A painted top, drawn"); the hem band,
+  drawn without the collar, showed the true colour over its span's ease. MEASURED after, his forest polo from his back: the band
+  48.9 / 72.9 / 61.1 of 255 where the shirt beside it is 49.1 / 73.8 / 60.0 (18 to 26% lighter in linear light before). What
+  it was NOT, each tried in the room first: the span's lighting by her facing (`lit`), her normal map on the band, her own normals
+  on the band, its transparency, his skin's relief (`skinDetail`); a white tee and an oatmeal henley read the band 3% darker
+  than the shirt (its stitched band's shade), the polo 8 to 11% lighter.
 - PICTURED in the room 2026-12-16 (light skin, 1x, 0%, arms down): hers from her front, three-quarter, back, side and close
   on her ankle; his the same. No error on the page.
 - NOT DONE: a curved (scoop) front pocket (a panel's border is all round it: the opening is a slanted stripe); belt loops,
