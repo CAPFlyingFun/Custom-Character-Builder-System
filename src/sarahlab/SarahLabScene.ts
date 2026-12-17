@@ -41,7 +41,10 @@ import { BodyCrease, CREASE_SETTLE_MS, unitBefore } from './bodyCrease';
 import { FACE_REST_OFFSET, FACE_REST_SCALE, HER_FACE, faceHasDetails, faceNeedsDetails, faceSpecOf, patchFaceRig, restFromWorld, setFaceRig, type FaceRigState } from './faceRig';
 import { MALE_FACE } from './maleFace';
 import { DRAW_LIFT, REST_SCALE, RoomGarment } from './garment/roomGarment';
-import { RoomTrousers } from './garment/roomTrousers';
+import { JOGGERS_CLOTH, RoomTrousers } from './garment/roomTrousers';
+import { JOGGERS } from './garment/trousers';
+/** A probe's joggers against their GAME TUNING: their eases and shares, their cloth's bend compliance, their waistband's grip. */
+type JoggersTune = { ease?: Partial<typeof JOGGERS.ease>; front?: Partial<typeof JOGGERS.front>; spacing?: number; waist?: number; bend?: number; grip?: number; cloth?: Partial<import('./clothSim').ClothSettings>; hemUp?: number; backRaise?: number; rebind?: boolean };
 import { ClothSkirt } from './clothSkirt';
 import { tightOf } from './skirt/waistCord';
 import { CLOTH_LAYERS, ClothUnder, besideCloth, cinchUnder, coveredBy, holdInside, raiseOver, underTop } from './clothLayers';
@@ -3895,6 +3898,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   /** Stage 2b's procedural tee, put on her by a probe (`?probe=cloth` garment()) for review; never by the room itself. */
   let garmentRoom: RoomGarment | null = null, garmentPoseKey = '', garmentShapeKey = '', garmentRefit = false, garmentRefitAge = Infinity;
   /** The cloth joggers a probe put on her (`joggers`; garment/roomTrousers.ts), and their dressing's clock. */
+  /** Whether a pose switch carries the joggers as they hung (garmentCloth.ts `restart`), or lays them where they are bound: a probe's. */
+  let trousersCarry = false, trousersRelay = 0, trousersRelayFrames = 0;
   let trousersRoom: RoomTrousers | null = null, trousersPoseKey = '', trousersShapeKey = '', trousersRefit = false, trousersRefitAge = Infinity, trousersDressT = 0;
   /**
    * A SKIRT AS CLOTH (`clothSkirt.ts`, `skirt/skirtDraft.ts`; Joshua, 2026-11-16: paint and cloth together, its top over
@@ -5230,7 +5235,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * THE CLOTH JOGGERS (garment/roomTrousers.ts) put on her, or taken off (`on` false): tailored to her as she is now, in a
    * material of their own, eased on weightless and let hang as the tee is (`TROUSERS_DRESS`). On him, by his own rig.
    */
-  function putOnJoggers(on: boolean, colour = 0x8c8f96): RoomTrousers | null {
+  function putOnJoggers(on: boolean, colour = 0x8c8f96, tune: JoggersTune = {}): RoomTrousers | null {
     if (trousersRoom) { three.remove(trousersRoom.cloth.mesh); (trousersRoom.cloth.mesh.material as THREE.Material).dispose(); trousersRoom.dispose(); trousersRoom = null; trousersPoseKey = ''; }
     if (!on) return null;
     const body = skinned.find((m) => !!m.geometry.getAttribute('_cloth_cover'));
@@ -5244,6 +5249,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     trousersRoom = new RoomTrousers({
       body, settings, standOff, unitsPerMetre: M, material,
       ...(hisRig ? { scale: hisRig.scale, offset: hisRig.offset, rig: hisRig, fabricScale: 1 / M } : { scale: FACE_REST_SCALE, offset: FACE_REST_OFFSET, designRest }), fitScale: garmentFitScale(),
+      params: { ...JOGGERS, ease: { ...JOGGERS.ease, ...(tune.ease ?? {}) }, ...(tune.front ? { front: { ...JOGGERS.front, ...tune.front } } : {}), ...(tune.spacing ? { spacing: tune.spacing } : {}), ...(tune.waist !== undefined ? { waist: tune.waist } : {}), ...(tune.hemUp !== undefined ? { hemUp: tune.hemUp } : {}), ...(tune.backRaise !== undefined ? { backRaise: tune.backRaise } : {}) },
+      ...(tune.bend !== undefined ? { bendCompliance: tune.bend } : {}), ...(tune.grip !== undefined ? { waistGrip: tune.grip } : {}), ...(tune.cloth ? { cloth: { ...JOGGERS_CLOTH, ...tune.cloth } } : {}), ...(tune.rebind !== undefined ? { rebindAtSettle: tune.rebind } : {}),
     });
     three.add(trousersRoom.cloth.mesh);
     trousersPoseKey = clothPoseNow();
@@ -12408,7 +12415,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       // for her shape as the tee is, eased on weightless and held at the waist where it settled, then let hang and held
       // again where it hangs (TROUSERS_DRESS); seated, the stool holds it
       if (trousersRoom && model?.visible) {
-        if (clothPoseNow() !== trousersPoseKey) { trousersPoseKey = clothPoseNow(); if (!sitMoving) trousersRoom.cloth.restart(true); }
+        // (a probe may lay it afresh again some frames on, `joggersCarry`: laid in mid-stride where it was bound as it
+        // settled standing, its legs were torn -- MEASURED -- so none, and it is worn through her legs' jump)
+        if (clothPoseNow() !== trousersPoseKey) { trousersPoseKey = clothPoseNow(); if (!sitMoving) { trousersRoom.cloth.restart(trousersCarry); trousersRelay = trousersRelayFrames; } }
+        else if (trousersRelay > 0 && --trousersRelay === 0 && !sitMoving) trousersRoom.cloth.restart(false);
         trousersRoom.capsules = { ...trousersRoom.capsules, stool: sitAmount > 0 && stool.visible ? { x: stool.position.x, z: stool.position.z, radius: 0.21 * M, top: stool.scale.y } : null };
         model.updateMatrixWorld(true);
         trousersRefitAge += dt;
@@ -13451,8 +13461,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return { ms: t.ms, report: { ...t.report, seams: t.report.seams.map((q) => ({ name: q.name, a: q.lengthA, b: q.lengthB })) }, notes: t.draft.notes, particles: t.sewn.count };
         },
         // THE CLOTH JOGGERS (garment/roomTrousers.ts): put on her (or taken off: false), and what was tailored
-        joggers: (on = true, colour?: number) => {
-          const r = putOnJoggers(on, colour);
+        joggers: (on = true, colour?: number, tune: JoggersTune = {}) => {
+          const r = putOnJoggers(on, colour, tune);
           if (!r) return null;
           const t = r.tailored;
           return { ms: t.ms, particles: t.sewn.count, triangles: t.sewn.triangles.length / 3, problems: t.report.problems, waist: t.waist, waistY: t.draft.waistY, crotchY: t.legs.crotchY, hemY: t.draft.hemY };
@@ -13463,7 +13473,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           const x = trousersRoom.cloth.positions;
           let bad = 0, lo = Infinity, hi = -Infinity;
           for (let i = 0; i < x.length; i += 3) { if (!Number.isFinite(x[i]) || !Number.isFinite(x[i + 1])) { bad++; continue; } lo = Math.min(lo, x[i + 1]); hi = Math.max(hi, x[i + 1]); }
-          return { stats: trousersRoom.cloth.stats(), strain: trousersRoom.cloth.strain(), bad, lowest: lo / M, highest: hi / M, dressed: trousersDressT };
+          return { stats: trousersRoom.cloth.stats(), strain: trousersRoom.cloth.strain(), bad, lowest: lo / M, highest: hi / M, dressed: trousersDressT, crossed: trousersRoom.crossed() };
         },
         // per particle its least and most strain and sharpest fold (garmentCloth.ts `strainMap`), and where it was cut
         // (its piece and pattern place: the first render vertex of each particle), base64 Float32s
@@ -13474,6 +13484,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           for (let v = 0; v < sw.vertexParticle.length; v++) { const p = sw.vertexParticle[v]; if (!Number.isNaN(cut[p * 3])) continue; cut[p * 3] = sw.vertexPiece[v]; cut[p * 3 + 1] = sw.uv[v * 2]; cut[p * 3 + 2] = sw.uv[v * 2 + 1]; }
           return { strain: b64(trousersRoom.cloth.strainMap()), cut: b64(cut), rest: b64(trousersRoom.tailored.placed.positions) };
         },
+        // whether a pose switch carries it as it hung (true) or lays it where it is bound (false, as it is)
+        joggersCarry: (on?: boolean, relay?: number) => { if (on !== undefined) trousersCarry = on; if (relay !== undefined) trousersRelayFrames = relay; return { carry: trousersCarry, relay: trousersRelayFrames }; },
         // which of her limbs it collides with (the stool comes with SIT)
         joggersCapsules: (arms: boolean, legs: boolean) => { if (!trousersRoom) return false; trousersRoom.capsules = { arms, legs, stool: null }; return true; },
         // its particles now (world units, base64 Float32), for a reading against her skin

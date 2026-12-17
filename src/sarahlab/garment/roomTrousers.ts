@@ -22,7 +22,7 @@ import { bodyInputOf, SARAH_V2_RIG, type GarmentRig } from './bodyInput';
 import { bodyCapsules, type CapsuleRequest } from './capsules';
 import { GarmentCloth } from './garmentCloth';
 import { DRAW_LIFT, fabricRestOf, REST_SCALE, tailoredShape } from './roomGarment';
-import { JOGGERS, tailorJoggers, type JoggerParams, type TailoredJoggers } from './trousers';
+import { JOGGERS, joggerLegs, otherLegSkin, tailorJoggers, type JoggerParams, type TailoredJoggers } from './trousers';
 import type { BodyInput } from './types';
 
 /**
@@ -31,6 +31,17 @@ import type { BodyInput } from './types';
  * gathers. GAME TUNING.
  */
 export const WAIST_GRIP = 0.02;
+
+/** Its cloth's bend compliance: GAME TUNING (a tee's is BEND_COMPLIANCE, 1e-5; at it a jogger stood stiff, a lump on each hip). */
+export const JOGGERS_BEND = 1e-4;
+/**
+ * Its cloth against the room's tee (CLOTH_TUNE_DEFAULT): as heavy as gravity (the tee's WEIGHT is half of it) and held to
+ * her skin a fifth as firmly (GRIP 0.15 up and down her, 0.03 across), so it hangs from its waistband and falls past her
+ * hips; with the tee's grip and weight its legs rode up to her thighs (pictured). It stretches as the tee does: stiffer
+ * (give 1e-7, up to 1.1x), her legs' jump from standing to mid-stride as her walk begins, in one frame, tore it to
+ * twenty-five times its length (MEASURED), where at the tee's it walks whole. GAME TUNING.
+ */
+export const JOGGERS_CLOTH: Partial<ClothSettings> = Object.freeze({ gravity: [0, -981, 0] as [number, number, number], friction: 0.15, frictionAcross: 0.03 });
 
 export interface RoomTrousersOptions {
   readonly body: THREE.SkinnedMesh;
@@ -49,6 +60,14 @@ export interface RoomTrousersOptions {
   readonly fabricScale?: number;
   /** The FIT dial against its default (as `RoomGarment`'s). */
   readonly fitScale?: number;
+  /** Its bend compliance (`JOGGERS_BEND` absent). */
+  readonly bendCompliance?: number;
+  /** Its waistband's own edge this much round her more than her girth (`WAIST_GRIP` absent). */
+  readonly waistGrip?: number;
+  /** Its cloth over the room's (`JOGGERS_CLOTH` absent). */
+  readonly cloth?: Partial<ClothSettings>;
+  /** Bound where it lies as it settles, as a tee is (GarmentCloth's `rebindAtSettle`): true absent. */
+  readonly rebindAtSettle?: boolean;
 }
 
 export class RoomTrousers {
@@ -57,6 +76,17 @@ export class RoomTrousers {
   capsules: CapsuleRequest = { arms: false, legs: false, stool: null };
   private readonly options: RoomTrousersOptions;
   private capsuleBuffer: Capsules | undefined;
+  /** Each particle's leg (`joggerLegs`), and her vertices each leg's cloth may not take as its skin (`otherLegSkin`). */
+  readonly legOf!: Int8Array;
+  readonly otherSkin!: Int8Array;
+
+  /** How many of its particles are bound now to skin of her other leg (a probe's: none, by `rebindOk`). */
+  crossed(): number {
+    const b = this.cloth.boundNow, L = this.legOf, O = this.otherSkin;
+    let k = 0;
+    for (let p = 0; p < L.length; p++) { const g = L[p]; if (g && (O[b.tri[p * 3]] === g || O[b.tri[p * 3 + 1]] === g || O[b.tri[p * 3 + 2]] === g)) k++; }
+    return k;
+  }
 
   constructor(options: RoomTrousersOptions) {
     this.options = options;
@@ -66,13 +96,20 @@ export class RoomTrousers {
     design(() => { input = bodyInputOf(options.body, rig === SARAH_V2_RIG ? { belly: 1 } : {}, { ...rig, scale: options.scale, offset: options.offset }); });
     this.tailored = tailorJoggers(input, { scale: options.scale, offset: options.offset, params: options.params ?? JOGGERS });
     const t = this.tailored, J = rig.joints;
-    const grip = Math.min(1, Math.max(0.6, (t.waist.girth + WAIST_GRIP) / Math.max(1e-6, t.waist.cut)));
+    // bound where it lies as it settles, as a tee is, but a leg's cloth never to her other leg (`rebindOk`: between her
+    // thighs a leg's cloth lies as near her other thigh as its own; a probe counts it, `crossed`). Held where it was
+    // TAILORED instead (`rebindAtSettle` false), the waistband was snapped back to where it was laid and the cloth thrown
+    // off her as it was let hang (MEASURED: torn to seventeen times its length)
+    const legOf = joggerLegs(t.sewn, t.draft), other = otherLegSkin(input, t.legs);
+    this.legOf = legOf; this.otherSkin = other;
+    const rebindOk = (p: number, a: number, b: number, c: number) => { const g = legOf[p]; return g === 0 || (other[a] !== g && other[b] !== g && other[c] !== g); };
+    const grip = Math.min(1, Math.max(0.6, (t.waist.girth + (options.waistGrip ?? WAIST_GRIP)) / Math.max(1e-6, t.waist.cut)));
     this.cloth = new GarmentCloth({
       body: options.body, sewn: t.sewn, binding: t.binding, trunkOnly: t.placed.trunkOnly, armBones: rig.armBones,
       carryPairs: [[J.hip[0], J.pelvis], [J.hip[1], J.pelvis]],
-      settings: { ...options.settings, restScale: REST_SCALE * (options.fitScale ?? 1) }, standOff: options.standOff, material: options.material, unitsPerMetre: options.unitsPerMetre,
+      settings: { ...options.settings, ...(options.cloth ?? JOGGERS_CLOTH), restScale: REST_SCALE * (options.fitScale ?? 1) }, standOff: options.standOff, material: options.material, unitsPerMetre: options.unitsPerMetre,
       tailoredShape: (measure) => design(() => tailoredShape(options.body, measure)),
-      held: 'waist', neckBand: grip, armpitRule: false,
+      held: 'waist', neckBand: grip, armpitRule: false, rebindOk, rebindAtSettle: options.rebindAtSettle ?? true, bendCompliance: options.bendCompliance ?? JOGGERS_BEND,
       drawLift: DRAW_LIFT * options.unitsPerMetre, fabricRest: fabricRestOf(t.placed.positions, options.fabricScale ?? options.scale, options.offset),
     });
     this.cloth.mesh.name = 'sarah-procedural-joggers';

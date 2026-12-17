@@ -224,6 +224,21 @@ export interface GarmentClothOptions {
    */
   readonly held?: string;
   /**
+   * Whether particle `p` may be bound, as it settles, to her triangle of these three vertices (absent: any). A trouser
+   * leg's cloth between her thighs lies as near her other thigh as its own, and bound to it there as it settled, it was
+   * laid across her stride as she walked: torn to twenty times its length.
+   */
+  readonly rebindOk?: (p: number, a: number, b: number, c: number) => boolean;
+  /**
+   * False: `settle` holds it where it is BOUND, as tailored, and binds nothing anew (true, absent: bound where it lies, as
+   * a tee is). A tee lies on her; a jogger's leg hangs off her, and bound to its skin contacts as it hung, it was laid
+   * torn across her stride as her walk began (MEASURED: twenty times its length), and bound again as tailored, a new
+   * reader of her skin started its contacts afresh and the legs rode up to her thighs standing.
+   */
+  readonly rebindAtSettle?: boolean;
+  /** Its bend compliance (`BEND_COMPLIANCE`, a tee's, absent): a heavier, softer cloth bends more easily. */
+  readonly bendCompliance?: number;
+  /**
    * Whether the body pieces bridge her armpit (`LOOSE_OVER_ARM`). Default true. A set-in turns it off for now: its back
    * piece lies over the back of her shoulder up to the armhole, skin her arm carries, and without a floor there her skin
    * showed through at the back of each armhole; with the rule off it keeps Stage 2's small pinch at the back of the
@@ -479,7 +494,7 @@ export class GarmentCloth {
     const sim = new ClothSim({
       count: n, triangles: this.slotTris, rest: start, pin: this.pinNow, mass: this.massNow,
       restLength: (a, b) => this.restOf(this.order[a], this.order[b]), bendFlat: true, capsuleMask: this.maskNow,
-    }, { ...(this.sim?.settings ?? { selfDistance: SELF_DISTANCE * this.options.unitsPerMetre, ...settings, bendCompliance: BEND_COMPLIANCE }) });
+    }, { ...(this.sim?.settings ?? { selfDistance: SELF_DISTANCE * this.options.unitsPerMetre, ...settings, bendCompliance: this.options.bendCompliance ?? BEND_COMPLIANCE }) });
     if (carry) {
       const x = carry.positions, was = carrySlots ?? this.slotOf, kept = new Uint8Array(n);
       let joined = 0;
@@ -880,10 +895,23 @@ export class GarmentCloth {
     // her skin under every particle as it lies NOW (the frame's own reading was taken before its step moved them)
     this.skin.update(x, this.after);
     this.settlePose = this.skin.poseMatrices();
+    if (this.options.rebindAtSettle === false) {
+      // (held where it is bound, its binding and its skin's contacts as they are: `rebindAtSettle`)
+      const held = (d: number) => (d <= PIN_IN ? 1 : d >= PIN_OUT ? 0 : 1 - (d - PIN_IN) / (PIN_OUT - PIN_IN));
+      this.pinDrafted = Float32Array.from(this.neckDistance, (d) => held(d));
+      this.settled = true;
+      const wasSim = this.sim, wasSlots = this.slotOf.slice();
+      this.layout();
+      this.sim = this.build(wasSim, wasSlots);
+      return;
+    }
     const now = this.skin.contactBinding(x, 0.0005 / 0.9), was = this.binding, n = this.sewn.count;
     const tri = was.tri.slice(0, n * 3), bary = was.bary.slice(0, n * 3), offset = was.offset.slice(0, n);
+    const ok = this.options.rebindOk;
     for (let i = 0; i < m; i++) {
       const p = this.order[i];
+      // (a skin it may not be bound to -- a trouser leg's, her other leg -- leaves it bound as it was)
+      if (ok && !ok(p, now.tri[i * 3], now.tri[i * 3 + 1], now.tri[i * 3 + 2])) continue;
       for (let c = 0; c < 3; c++) { tri[p * 3 + c] = now.tri[i * 3 + c]; bary[p * 3 + c] = now.bary[i * 3 + c]; }
       offset[p] = now.offset[i];
     }

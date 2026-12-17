@@ -98,6 +98,41 @@ export function aroundHer(form: DressForm, y: number, side: 1 | -1, bodyX: numbe
   return [px + (ox / ol) * (off + left), pz + (oz / ol) * (off + left)];
 }
 
+/**
+ * How far round her outline at y from her midline (front: side +1, back: -1) to her side toward `sign` of x, metres: the
+ * arc `aroundHer` walks before it stops at her side.
+ */
+export function sideArc(form: DressForm, y: number, side: 1 | -1, sign: 1 | -1): number {
+  const h = outlineAt(form, y), n = h.length / 2;
+  if (n < 3) return 0;
+  let zLo = Infinity, zHi = -Infinity;
+  for (let q = 0; q < n; q++) { zLo = Math.min(zLo, h[2 * q + 1]); zHi = Math.max(zHi, h[2 * q + 1]); }
+  const zSide = (zLo + zHi) / 2;
+  // the walk aroundHer takes, with as far to go as there is
+  const far = aroundHerArc(h, side, sign, zSide);
+  return far;
+}
+function aroundHerArc(h: Float64Array, side: 1 | -1, sign: 1 | -1, zSide: number): number {
+  const n = h.length / 2;
+  let cross = -1, crossT = 0, crossZ = -Infinity;
+  for (let k = 0; k < n; k++) {
+    const l = (k + 1) % n, xa = h[2 * k], xb = h[2 * l];
+    if ((xa < 0) === (xb < 0) || xa === xb) continue;
+    const t = xa / (xa - xb), z = h[2 * k + 1] + t * (h[2 * l + 1] - h[2 * k + 1]);
+    if (side * z > crossZ) { crossZ = side * z; cross = k; crossT = t; }
+  }
+  if (cross < 0) return 0;
+  const dir = (side > 0) === (sign > 0) ? -1 : 1, l0 = (cross + 1) % n;
+  let px = h[2 * cross] + crossT * (h[2 * l0] - h[2 * cross]), pz = h[2 * cross + 1] + crossT * (h[2 * l0 + 1] - h[2 * cross + 1]);
+  let k = dir < 0 ? l0 : cross, walked = 0;
+  for (let step = 0; step < n; step++) {
+    const q = (k + dir + n) % n, qx = h[2 * q], qz = h[2 * q + 1], l = Math.hypot(qx - px, qz - pz);
+    if (side * (qz - zSide) < 0) { const t = Math.max(0, Math.min(1, side * (pz - zSide) / Math.max(1e-12, side * (pz - qz)))); return walked + t * l; }
+    walked += l; k = q; px = qx; pz = qz;
+  }
+  return walked;
+}
+
 const sub = (a: Vec3, b: Vec3): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const norm = (a: readonly number[]): [number, number, number] => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const cross = (a: readonly number[], b: readonly number[]): [number, number, number] => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
