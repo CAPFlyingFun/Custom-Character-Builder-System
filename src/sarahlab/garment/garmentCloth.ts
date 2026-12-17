@@ -219,10 +219,11 @@ export interface GarmentClothOptions {
   /** The neckline's own edge rests at this share of its pattern length, over the params' own `neckBand`: `GarmentCloth`'s. */
   readonly neckBand?: number;
   /**
-   * The opening it is HELD by, by its edges' name: 'neck' (absent) for a top; 'waist' for a pair of trousers, its
-   * waistband held to her as a top's neckline is (`neckBand` its elastic: its own edge's share of its length).
+   * The openings it is HELD by, by their edges' name: 'neck' (absent) for a top; for joggers 'waist' and 'hem', its
+   * waistband and its cuffs held to her as a top's neckline is (`neckBand` their elastic: their own edges' share of their
+   * length).
    */
-  readonly held?: string;
+  readonly held?: string | readonly string[];
   /**
    * Whether particle `p` may be bound, as it settles, to her triangle of these three vertices (absent: any). A trouser
    * leg's cloth between her thighs lies as near her other thigh as its own, and bound to it there as it settled, it was
@@ -407,8 +408,8 @@ export class GarmentCloth {
     this.detail = options.detail ? new GarmentDetail(options.detail, n, options.detailDomes !== false, { count: restP.count, at: (v, o) => { o[0] = restP.getX(v); o[1] = restP.getY(v); o[2] = restP.getZ(v); } }, sewn.triangles) : null;
     this.skin = this.skinFor(options.binding);
     // which particles are the neck's (the opening whose edges are named 'neck', or what it is held by: `held`)
-    const neck: number[] = [], heldBy = `:${options.held ?? 'neck'}`;
-    for (const o of sewn.openings) if (o.edges.some((e) => e.endsWith(heldBy))) neck.push(...o.particles);
+    const neck: number[] = [], heldBy = (typeof options.held === 'string' ? [options.held] : options.held ?? ['neck']).map((e) => `:${e}`);
+    for (const o of sewn.openings) if (o.edges.some((e) => heldBy.some((h) => e.endsWith(h)))) neck.push(...o.particles);
     // the pattern's rest lengths, world units; the neckline's own edge at `neckBand` of it (a band sewn on shorter than
     // the opening, as a tee's rib is, holds the neckline in when her arms pull at it)
     this.onNeck = new Uint8Array(n);

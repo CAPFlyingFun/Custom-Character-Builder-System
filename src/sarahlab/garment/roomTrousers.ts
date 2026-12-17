@@ -66,6 +66,12 @@ export interface RoomTrousersOptions {
   readonly waistGrip?: number;
   /** Its cloth over the room's (`JOGGERS_CLOTH` absent). */
   readonly cloth?: Partial<ClothSettings>;
+  /**
+   * Its cuffs held at her ankles as its waistband is held at her waist (absent: held; false, they hang): a jogger's cuff is
+   * elastic. Hanging, its legs rode up her shins as she walked and sat, a stride's knee pushing each up and nothing
+   * bringing it down again (pictured, on her and on him).
+   */
+  readonly cuffs?: boolean;
   /** Bound where it lies as it settles, as a tee is (GarmentCloth's `rebindAtSettle`): true absent. */
   readonly rebindAtSettle?: boolean;
 }
@@ -109,7 +115,7 @@ export class RoomTrousers {
       carryPairs: [[J.hip[0], J.pelvis], [J.hip[1], J.pelvis]],
       settings: { ...options.settings, ...(options.cloth ?? JOGGERS_CLOTH), restScale: REST_SCALE * (options.fitScale ?? 1) }, standOff: options.standOff, material: options.material, unitsPerMetre: options.unitsPerMetre,
       tailoredShape: (measure) => design(() => tailoredShape(options.body, measure)),
-      held: 'waist', neckBand: grip, armpitRule: false, rebindOk, rebindAtSettle: options.rebindAtSettle ?? true, bendCompliance: options.bendCompliance ?? JOGGERS_BEND,
+      held: options.cuffs === false ? 'waist' : ['waist', 'hem'], neckBand: grip, armpitRule: false, rebindOk, rebindAtSettle: options.rebindAtSettle ?? true, bendCompliance: options.bendCompliance ?? JOGGERS_BEND,
       drawLift: DRAW_LIFT * options.unitsPerMetre, fabricRest: fabricRestOf(t.placed.positions, options.fabricScale ?? options.scale, options.offset),
     });
     this.cloth.mesh.name = 'sarah-procedural-joggers';

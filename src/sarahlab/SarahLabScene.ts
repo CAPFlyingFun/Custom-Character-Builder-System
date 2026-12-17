@@ -44,7 +44,7 @@ import { DRAW_LIFT, REST_SCALE, RoomGarment } from './garment/roomGarment';
 import { JOGGERS_CLOTH, RoomTrousers } from './garment/roomTrousers';
 import { JOGGERS } from './garment/trousers';
 /** A probe's joggers against their GAME TUNING: their eases and shares, their cloth's bend compliance, their waistband's grip. */
-type JoggersTune = { ease?: Partial<typeof JOGGERS.ease>; front?: Partial<typeof JOGGERS.front>; spacing?: number; waist?: number; bend?: number; grip?: number; cloth?: Partial<import('./clothSim').ClothSettings>; hemUp?: number; backRaise?: number; rebind?: boolean };
+type JoggersTune = { ease?: Partial<typeof JOGGERS.ease>; front?: Partial<typeof JOGGERS.front>; spacing?: number; waist?: number; bend?: number; grip?: number; cloth?: Partial<import('./clothSim').ClothSettings>; hemUp?: number; backRaise?: number; rebind?: boolean; cuffs?: boolean };
 import { ClothSkirt } from './clothSkirt';
 import { tightOf } from './skirt/waistCord';
 import { CLOTH_LAYERS, ClothUnder, besideCloth, cinchUnder, coveredBy, holdInside, raiseOver, underTop } from './clothLayers';
@@ -5250,7 +5250,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       body, settings, standOff, unitsPerMetre: M, material,
       ...(hisRig ? { scale: hisRig.scale, offset: hisRig.offset, rig: hisRig, fabricScale: 1 / M } : { scale: FACE_REST_SCALE, offset: FACE_REST_OFFSET, designRest }), fitScale: garmentFitScale(),
       params: { ...JOGGERS, ease: { ...JOGGERS.ease, ...(tune.ease ?? {}) }, ...(tune.front ? { front: { ...JOGGERS.front, ...tune.front } } : {}), ...(tune.spacing ? { spacing: tune.spacing } : {}), ...(tune.waist !== undefined ? { waist: tune.waist } : {}), ...(tune.hemUp !== undefined ? { hemUp: tune.hemUp } : {}), ...(tune.backRaise !== undefined ? { backRaise: tune.backRaise } : {}) },
-      ...(tune.bend !== undefined ? { bendCompliance: tune.bend } : {}), ...(tune.grip !== undefined ? { waistGrip: tune.grip } : {}), ...(tune.cloth ? { cloth: { ...JOGGERS_CLOTH, ...tune.cloth } } : {}), ...(tune.rebind !== undefined ? { rebindAtSettle: tune.rebind } : {}),
+      ...(tune.bend !== undefined ? { bendCompliance: tune.bend } : {}), ...(tune.grip !== undefined ? { waistGrip: tune.grip } : {}), ...(tune.cloth ? { cloth: { ...JOGGERS_CLOTH, ...tune.cloth } } : {}), ...(tune.rebind !== undefined ? { rebindAtSettle: tune.rebind } : {}), ...(tune.cuffs !== undefined ? { cuffs: tune.cuffs } : {}),
     });
     three.add(trousersRoom.cloth.mesh);
     trousersPoseKey = clothPoseNow();

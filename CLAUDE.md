@@ -2191,26 +2191,55 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - After anything changes them: `tests/sarahLabFabric.test.ts`, `tests/assetsMetered.test.ts`, `tests/stylePictures.test.ts`;
   then the room: both outfits from the front, back and side.
 
-## Cloth joggers (the loose trousers), stage 1: the pattern
+## Cloth joggers (the loose trousers): the pattern, and worn in the room
 
 - **THE FIRST OF THE LOOSE TROUSERS, CLOTH, MADE AS THE TEE IS** (Joshua, 2026-12-16, of clothes both bodies share: "cargo type
   pants, blue jeans (skin tight/loose), jackets/coat"; of his own: "Sweatpants / joggers"; then "fix the back and tank, then
-  start the rest"). `garment/trousers.ts`: her legs measured, a pattern drafted from them, meshed and sewn by the tee's own
-  `mesh.ts` and `sew.ts` (types.ts: measure -> pattern -> mesh -> sew -> place -> run). ON `claude-work`, NOTHING IN THE ROOM YET.
+  start the rest"; 2026-12-17: "what's next? Pants?"). `garment/trousers.ts`: her legs measured, a pattern drafted from them,
+  meshed and sewn by the tee's own `mesh.ts` and `sew.ts`, laid round her and bound; `garment/roomTrousers.ts` wears them as
+  the procedural tee is worn (`GarmentCloth`). ON `claude-work`, NOT ON `main`, A PROBE'S ONLY (`joggers(on, colour, tune)`,
+  `joggersState`, `joggersMaps`, `joggersPoints`, `joggersCarry`, `joggersCapsules`): NOT AN OUTFIT YET.
   - HER LEGS (`measureLegs`): her crotch -- the highest level under her pelvis where nothing of her crosses her middle -- and
-    each leg's girth (its slice's convex outline, her arms' skin left out) every 2 cm down to her ankle joint.
+    each leg's girth and convex outline (her arms' skin left out) every 2 cm down to her ankle joint.
   - FOUR PIECES, a front and a back for each leg (`draftJoggers`, `JOGGERS`, GAME TUNING): its waistband 45% of the way from
-    her high hip to her waist; above her crotch a piece is its share of her trunk's girth and 12 cm (the front 46% of a half),
-    below it of her leg's girth and its ease (thigh 10 cm, knee 10, calf 8, the cuff 6), the front 48%, the leg TAPERING from
-    her thigh to the cuff (each level the most of her leg's girth under it: followed girth for girth its seams waved in and
-    out down her leg, pictured flat); even about a crease line, its crotch extension what the leg is wider than the seat; the
-    back's waist rising 3 cm at her back's middle, the crotch points 2 cm under her crotch (the back's 3). Seams: an outseam
-    and an inseam a leg, the front rise and the back rise.
-  - MEASURED on her body file (0%): her crotch 0.819 m, her ankle joints 0.110, its waistband 1.074; 4,427 cloth points, 8,632
-    triangles, the least angle 28.7 degrees; ONE sheet, THREE openings (her waist, her two ankles), V - E + F -1; outseams
-    0.988 / 0.994 m, inseams 0.701 / 0.693, the front rise 0.325, the back 0.347. `tests/joggersDraft.test.ts`.
-  - NEXT (stage 2): laid round her legs and seat, bound to her skin, its waist held by a cord as a skirt's is
-    (`skirt/waistCord.ts`) and its cuffs at her ankles, run by the room's cloth; then his body, standing, walking and seated.
+    her high hip to her waist; above her crotch a piece is its share of her trunk's girth and its ease -- 8 cm over her seat
+    from her hip's widest down, easing to 5 cm at its waistband (a pattern's waist is cut to her waist: cut with the seat's
+    ease to the top, its gathered waist stood its sides out in a lump on each hip, pictured) -- the front 46% of a half;
+    below it her leg's girth and its ease (thigh 10 cm, knee 10, calf 8, the cuff 6), the front 48%, the leg TAPERING from
+    her thigh to the cuff (each level the most of her leg's girth under it); even about a crease line, its crotch
+    extension what the leg is wider than the seat; the back's waist rising 3 cm at her back's middle, the crotch points 2
+    cm under her crotch (the back's 3); its hem 3 cm over her ankle joint (`hemUp`: at it, the cuff lay on her instep).
+    Seams: an outseam and an inseam a leg, the front rise and the back rise: ONE sheet, THREE openings.
+  - LAID ROUND HER (`placeJoggers`, `JOGGERS_LAY`): under her crotch each point round its own leg -- half way round from her
+    inner side to her outer through her front or her back, at that leg's outline's reach and its ease -- over it round her
+    trunk (`place.ts` `aroundHer`, its width spread over her arc to her side, `sideArc`), mixed between from 1 cm under her
+    crotch to 6 over it.
+  - BOUND EACH LEG TO ITS OWN LEG (`bindJoggers`, `otherLegSkin`): her inner thighs touch under her crotch, and a leg's
+    inner side laid with its ease stood past her middle -- bound to the nearest of her, 62 particles took her other thigh
+    (MEASURED). Never as it settles either (`GarmentCloth.rebindOk`).
+  - WORN (`RoomTrousers`): held by its WAISTBAND AND ITS CUFFS as a tee by its neckline (`GarmentCloth.held` 'waist' and
+    'hem'), their edges at her girth there and 2 cm (`WAIST_GRIP`: the elastic). Its own cloth (`JOGGERS_CLOTH`): as heavy as
+    gravity, a fifth of the tee's grip, the tee's stretch; bending 1e-4 (`JOGGERS_BEND`). Bound where it lies as it settles,
+    as a tee is; a pose switch lays it where it is bound, not carried (`joggersCarry`). Not her arms' capsules (pushed out
+    of her forearms, which hang against her hips, it stood out in two lumps of their shape); seated, the stool's.
+  - WRONG TURNS, EACH MEASURED IN THE ROOM: stiffer cloth (give 1e-7, up to 1.1x) -- torn to twenty-five times its length as
+    her legs jump from standing to mid-stride in one frame as her walk begins; the tee's grip and weight -- its legs rode up
+    to her thighs standing; held as TAILORED as it settled (no new binding) -- its waistband snapped back where it was laid,
+    the cloth thrown off her (seventeen times its length); laid again in mid-stride two frames after a pose switch where it
+    was bound as it settled standing -- torn; cuffs hanging free -- its legs rode up her shins walking and seated, a stride's
+    knee pushing each up and nothing bringing it down.
+  - MEASURED in the room 2026-12-17 (light skin, 1x, her belly at 0%, a painted crop tee over her athletic bikini bottom):
+    4,492 particles, tailored in 0.9 s; standing its hem 18 cm off the floor (its cuff gathered over her ankle), strain at
+    most 2.1 (four edges over 1.4); walking 1.5 to 2 s in, its lowest 14 to 16 cm, strain 4.6 to 5.4 at the most (some 200
+    to 470 edges over 1.4); seated whole to her ankles. HIM (his base model, charcoal): 3,961 particles, standing and
+    walking the same. PICTURED for Joshua: her standing from three sides, two strides and seated; him standing from three
+    sides and two strides.
+  - NOT RIGHT YET, AND NAMED: a soft lump at the side of each hip under the waistband (smaller than it was); a small notch at
+    her knee seated; a few edges stretched four and five times in a stride; not looked at over a bump (it is cut at her 0%
+    and cut again for her shape as the tee is); no fabric choice (a plain colour); a phone NOT MEASURED.
+  - After anything changes them: `tests/joggersDraft.test.ts`, `tests/joggersPlace.test.ts`, the garment tests
+    (`tests/garment*.test.ts`); then the room: `joggers(true)` standing from her front, three-quarter and back, as her walk
+    begins and two strides on, and seated -- on her and on him.
 
 ## A modelled garment and the shapes laid on her afterwards
 
