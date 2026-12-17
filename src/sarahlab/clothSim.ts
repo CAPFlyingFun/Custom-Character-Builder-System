@@ -73,6 +73,14 @@ export interface ClothTopology {
   readonly bendFlat?: boolean;
   /** Per particle, 1 where it is pushed out of the capsules `step` is handed (her arms, legs, a seat), 0 or absent: never. */
   readonly capsuleMask?: Uint8Array;
+  /**
+   * Per particle, a LEASH to its pin target (`SkinContacts.pinTarget`): free (no pin, its full mass) within `leashLength`
+   * of it (world units), and past that drawn back toward that sphere by `leash` of the way a substep. 0 or absent: none.
+   * A jogger's cuff: let slide a little up and down her leg as she strides, brought back when her bent knee draws it up
+   * her calf (roomTrousers.ts).
+   */
+  readonly leash?: Float32Array;
+  readonly leashLength?: Float32Array;
 }
 
 /**
@@ -121,6 +129,14 @@ export interface ClothSettings {
    * for nothing a fold needed: one forms over frames). Absent or 0: none (the room's tee).
    */
   selfDistance?: number;
+  /**
+   * World units. A particle further under its skin's plane than this is not put out by it (absent: always). The plane is
+   * the nearest of her the particle's contact walked to, and a walk is local: cloth that has moved round a limb can keep a
+   * plane on the far side of it, and put out by that it is thrown back through the limb in one substep -- a trouser leg's
+   * cloth in front of a striding shin was put out through it, and her leg stood in front of its own leg (roomTrousers.ts).
+   * Deeper than this the capsules have it (their own rule: radially out of the limb).
+   */
+  floorDepth?: number;
 }
 
 export interface ClothStepStats {
@@ -222,6 +238,8 @@ export class ClothSim {
   private selfHead: Int32Array | null = null;
   private selfNext: Int32Array | null = null;
   private readonly capsuleMask: Uint8Array | null;
+  private readonly leash: Float32Array | null;
+  private readonly leashLength: Float32Array | null;
   private capsuleScratch = new Float64Array(0);
 
   constructor(topology: ClothTopology, settings?: Partial<ClothSettings>) {
@@ -316,6 +334,8 @@ export class ClothSim {
       this.bendRest[e] = topology.bendFlat ? flatDistance(lengthOf, count, bendEdges[e * 2], bendEdges[e * 2 + 1], c, d) ?? distance(rest, c, d) : distance(rest, c, d);
     }
     this.capsuleMask = topology.capsuleMask && topology.capsuleMask.length >= count ? topology.capsuleMask : null;
+    this.leash = topology.leash && topology.leashLength && topology.leash.length >= count && topology.leashLength.length >= count && topology.leash.some((v) => v > 0) ? topology.leash : null;
+    this.leashLength = this.leash ? topology.leashLength! : null;
   }
 
   /**
@@ -380,6 +400,7 @@ export class ClothSim {
     const bs = before.standOff, as = after.standOff, bt = before.pinTarget, at = after.pinTarget;
     let deepest = 0, contacts = 0;
 
+    const floorDepth = s.floorDepth !== undefined && s.floorDepth > 0 ? s.floorDepth : Infinity;
     const selfD = s.selfDistance !== undefined && Number.isFinite(s.selfDistance) && s.selfDistance > 0 ? s.selfDistance : 0;
     for (let sub = 0; sub < substeps; sub++) {
       const f = (sub + 1) / substeps, g = 1 - f;
@@ -409,6 +430,18 @@ export class ClothSim {
         x[i3] += p * (g * bt[i3] + f * at[i3] - x[i3]);
         x[i3 + 1] += p * (g * bt[i3 + 1] + f * at[i3 + 1] - x[i3 + 1]);
         x[i3 + 2] += p * (g * bt[i3 + 2] + f * at[i3 + 2] - x[i3 + 2]);
+      }
+
+      // 4b. leashes: past its length from its target, drawn back toward that sphere.
+      const leash = this.leash, leashLength = this.leashLength;
+      if (leash && leashLength) for (let i = 0, i3 = 0; i < n; i++, i3 += 3) {
+        const p = leash[i];
+        if (!(p > 0) || pin[i] > 0) continue;
+        const dx = g * bt[i3] + f * at[i3] - x[i3], dy = g * bt[i3 + 1] + f * at[i3 + 1] - x[i3 + 1], dz = g * bt[i3 + 2] + f * at[i3 + 2] - x[i3 + 2];
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz), L = leashLength[i];
+        if (d <= L) continue;
+        const k = Math.min(1, p) * (1 - L / d);
+        x[i3] += dx * k; x[i3 + 1] += dy * k; x[i3 + 2] += dz * k;
       }
 
       // 5. the strain limit, against the unscaled rest length; the end nearer the pins holds.
@@ -447,7 +480,7 @@ export class ClothSim {
         nx *= inl; ny *= inl; nz *= inl;
         const px = g * bp[i3] + f * ap[i3], py = g * bp[i3 + 1] + f * ap[i3 + 1], pz = g * bp[i3 + 2] + f * ap[i3 + 2];
         const d = (x[i3] - px) * nx + (x[i3 + 1] - py) * ny + (x[i3 + 2] - pz) * nz - (g * bs[i] + f * as[i]);
-        if (d >= 0) continue;
+        if (d >= 0 || -d > floorDepth) continue;
         x[i3] -= nx * d; x[i3 + 1] -= ny * d; x[i3 + 2] -= nz * d;
         if (-d > deepest) deepest = -d;
         if (last) contacts++;

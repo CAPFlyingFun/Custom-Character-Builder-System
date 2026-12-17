@@ -21,8 +21,8 @@ import type { Capsules, ClothSettings } from '../clothSim';
 import { bodyInputOf, SARAH_V2_RIG, type GarmentRig } from './bodyInput';
 import { bodyCapsules, type CapsuleRequest } from './capsules';
 import { GarmentCloth } from './garmentCloth';
-import { DRAW_LIFT, fabricRestOf, REST_SCALE, tailoredShape } from './roomGarment';
-import { JOGGERS, joggerLegs, otherLegSkin, tailorJoggers, type JoggerParams, type TailoredJoggers } from './trousers';
+import { fabricRestOf, REST_SCALE, tailoredShape } from './roomGarment';
+import { JOGGERS, joggerLegs, otherLegSkin, outlineReach, tailorJoggers, type JoggerParams, type LegMeasure, type TailoredJoggers } from './trousers';
 import type { BodyInput } from './types';
 
 /**
@@ -32,8 +32,11 @@ import type { BodyInput } from './types';
  */
 export const WAIST_GRIP = 0.02;
 
-/** Its cloth's bend compliance: GAME TUNING (a tee's is BEND_COMPLIANCE, 1e-5; at it a jogger stood stiff, a lump on each hip). */
-export const JOGGERS_BEND = 1e-4;
+/**
+ * Its cloth's bend compliance: GAME TUNING (a tee's is BEND_COMPLIANCE, 1e-5; at it a jogger stood stiff, a lump on each
+ * hip; at 1e-4 the lump was smaller; at 3e-4, with less ease over her seat, the cloth lies on her hip's side -- MEASURED).
+ */
+export const JOGGERS_BEND = 3e-4;
 /**
  * Its cloth against the room's tee (CLOTH_TUNE_DEFAULT): as heavy as gravity (the tee's WEIGHT is half of it) and held to
  * her skin a fifth as firmly (GRIP 0.15 up and down her, 0.03 across), so it hangs from its waistband and falls past her
@@ -41,7 +44,90 @@ export const JOGGERS_BEND = 1e-4;
  * (give 1e-7, up to 1.1x), her legs' jump from standing to mid-stride as her walk begins, in one frame, tore it to
  * twenty-five times its length (MEASURED), where at the tee's it walks whole. GAME TUNING.
  */
-export const JOGGERS_CLOTH: Partial<ClothSettings> = Object.freeze({ gravity: [0, -981, 0] as [number, number, number], friction: 0.15, frictionAcross: 0.03 });
+export const JOGGERS_CLOTH: Partial<ClothSettings> = Object.freeze({ gravity: [0, -981, 0] as [number, number, number], friction: 0.15, frictionAcross: 0.03, floorDepth: 2.5 });
+
+/**
+ * Drawn this far out from where it is simulated (metres), along her skin's normal: a fleece's thickness, and over her
+ * springs' play as she walks (her thighs' springs move her drawn skin up to a centimetre, which her skin under the cloth
+ * follows on the CPU as well as it can) -- at the tee's 3 mm her skin showed through a thigh in patches mid-stride
+ * (pictured). GAME TUNING.
+ */
+export const JOGGERS_LIFT = 0.006;
+
+/**
+ * ITS CUFFS ARE ON A LEASH (`cuffs` 'leash', as it is; GarmentCloth's `heldLeash`): free, at their full weight, within
+ * `CUFF_LEASH` of their place at her ankle, and past that drawn back toward it by `CUFF_PULL` of the way a substep. Each
+ * cuff's own edge is an elastic, drawn in to her girth where it sits and `CUFF_GRIP` more. GAME TUNING, all MEASURED in the
+ * room (her walk's moments, standing and seated):
+ * - PINNED there (even softly, at 0.02 of the way a substep), a stride's bent knee and swung thigh wanted more length
+ *   than lay between its cuff and its waistband, and its leg was pulled open in front, her shin through it, in most
+ *   moments of a walk (430 to 920 of its edges past 1.4 times their length);
+ * - FREE, her bent knee seated drew its cuffs up her calves to her knees, stretched two and three times round (their
+ *   rings' middles 49 cm off the floor seated), and standing they lay over her shoes.
+ */
+export const CUFF_LEASH = 0.03;
+/**
+ * EACH LEG'S CLOTH IS TETHERED to where it lies on her (GarmentCloth's `tethers`): under her crotch a particle may go
+ * `LEG_TETHER` (metres) from where its binding carries it and is drawn back past that by `LEG_TETHER_PULL` of the way a
+ * substep -- inside it, it hangs and slides as cloth. Untethered, a striding shin went out through the front of its leg in
+ * some moments of a walk (her skin's floors and her legs' capsules push a particle straight out of her, and the cloth
+ * round a fast shin was pushed aside, not along: MEASURED, its edges three and four times their length there). GAME TUNING.
+ */
+export const LEG_TETHER = 0.04;
+export const LEG_TETHER_PULL = 0.1;
+export const CUFF_PULL = 0.05;
+export const CUFF_GRIP = 0.015;
+
+/**
+ * EACH LEG A CHAIN OF CAPSULES INSIDE HER SKIN, carried by her own bones (`legChains`): stations down each leg from
+ * `top` under her crotch to `ankle` over her ankle joint, `step` apart, each the middle of her leg there and `share` of
+ * the largest circle inside its outline (so the chain is inside her skin all the way, and only catches cloth that has
+ * gone into her). A station over her knee is carried by her thigh's bone, from her knee down by her shin's. Her skin's
+ * floor under each particle is one plane, from the nearest of her it walked to, and a walk is local: cloth that has gone
+ * round a limb can keep a plane on its far side (clothSim.ts `floorDepth`). A capsule is solid and moves with her a
+ * substep at a time. GAME TUNING; MEASURED in the room, inside her skin by 3 to 11 mm standing.
+ */
+export const LEG_CHAIN = Object.freeze({ top: 0.03, ankle: 0.04, step: 0.06, share: 0.85 });
+
+/** A cuff's own edge's share of its length as cut, drawn in to her girth where it sits and `grip` more (0.6 .. 1). */
+function cuffGrip(t: TailoredJoggers, grip: number): number {
+  const legs = t.legs, y = t.draft.hemY;
+  let girth = 0, n = 0;
+  for (const L of legs.legs) { if (!L.length) continue; let l = L[0]; for (const q of L) if (Math.abs(q.y - y) < Math.abs(l.y - y)) l = q; girth += l.girth; n++; }
+  // its edge as cut: every piece's hem edge, both legs (four edges, two to a cuff)
+  let cut = 0;
+  for (const piece of t.draft.pattern.pieces) { const e = piece.edges.find((q) => q.name === 'hem'); if (!e) continue; for (let i = 1; i < e.points.length; i++) cut += Math.hypot(e.points[i][0] - e.points[i - 1][0], e.points[i][1] - e.points[i - 1][1]); }
+  if (!n || !(cut > 0)) return 1;
+  return Math.min(1, Math.max(0.6, (girth / n + grip) / (cut / 2)));
+}
+
+interface LegStation { readonly bone: number; readonly at: THREE.Vector3; readonly r: number }
+
+/** Each leg's stations (`LEG_CHAIN`): its bone, its place in her bind space (bindMatrix x her rest), its radius (metres). */
+function legChains(body: THREE.SkinnedMesh, legs: LegMeasure, rig: GarmentRig): LegStation[][] {
+  const J = rig.joints, m = new THREE.Matrix4(), toRest = body.bindMatrix.clone().invert(), restY = (bone: number) => {
+    const p = new THREE.Vector3().setFromMatrixPosition(m.copy(body.skeleton.boneInverses[bone]).invert()).applyMatrix4(toRest);
+    return p.y * rig.scale + rig.offset[1];
+  };
+  const out: LegStation[][] = [];
+  for (let s = 0; s < 2; s++) {
+    const L = legs.legs[s], kneeY = restY(J.knee[s]), chain: LegStation[] = [];
+    if (!L.length) { out.push(chain); continue; }
+    const from = legs.crotchY - LEG_CHAIN.top, to = legs.ankleY + LEG_CHAIN.ankle;
+    for (let y = from; y >= to - 1e-9; y -= LEG_CHAIN.step) {
+      // the level nearest y (they are LEG_STEP apart)
+      let l = L[0];
+      for (const q of L) if (Math.abs(q.y - y) < Math.abs(l.y - y)) l = q;
+      let r = Infinity;
+      for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; r = Math.min(r, outlineReach(l.hull, l.x, l.z, Math.cos(a), Math.sin(a))); }
+      if (!(r > 0.01 && r < 0.2)) continue;
+      const geom = new THREE.Vector3((l.x - rig.offset[0]) / rig.scale, (l.y - rig.offset[1]) / rig.scale, (l.z - rig.offset[2]) / rig.scale).applyMatrix4(body.bindMatrix);
+      chain.push({ bone: l.y > kneeY ? J.hip[s] : J.knee[s], at: geom, r: r * LEG_CHAIN.share });
+    }
+    out.push(chain);
+  }
+  return out;
+}
 
 export interface RoomTrousersOptions {
   readonly body: THREE.SkinnedMesh;
@@ -66,14 +152,24 @@ export interface RoomTrousersOptions {
   readonly waistGrip?: number;
   /** Its cloth over the room's (`JOGGERS_CLOTH` absent). */
   readonly cloth?: Partial<ClothSettings>;
-  /**
-   * Its cuffs held at her ankles as its waistband is held at her waist (absent: held; false, they hang): a jogger's cuff is
-   * elastic. Hanging, its legs rode up her shins as she walked and sat, a stride's knee pushing each up and nothing
-   * bringing it down again (pictured, on her and on him).
-   */
-  readonly cuffs?: boolean;
+  /** Its cuffs on a leash (`CUFF_LEASH`, absent), pinned at her ankles as its waistband is ('held'), or free ('free'). */
+  readonly cuffs?: 'leash' | 'held' | 'free';
+  /** How firmly a leash or a pin draws them back, of the way a substep (`CUFF_PULL` absent). */
+  readonly cuffHold?: number;
+  /** Each leg's tether (metres: `LEG_TETHER` absent; 0 none). */
+  readonly legTether?: number;
+  /** Its leash (metres: `CUFF_LEASH` absent). */
+  readonly cuffLeash?: number;
+  /** Each cuff's own edge this much round her more than her girth where it sits (`CUFF_GRIP` absent). */
+  readonly cuffGrip?: number;
   /** Bound where it lies as it settles, as a tee is (GarmentCloth's `rebindAtSettle`): true absent. */
   readonly rebindAtSettle?: boolean;
+  /** Drawn this far out from where it is simulated, metres (`JOGGERS_LIFT` absent). */
+  readonly drawLift?: number;
+  /** Drawn out along her skin's normal, not its own (GarmentCloth's `liftAlongSkin`): on absent. */
+  readonly liftAlongSkin?: boolean;
+  /** Each leg's chain of capsules inside her skin (`LEG_CHAIN`): on absent. */
+  readonly legChains?: boolean;
 }
 
 export class RoomTrousers {
@@ -82,6 +178,10 @@ export class RoomTrousers {
   capsules: CapsuleRequest = { arms: false, legs: false, stool: null };
   private readonly options: RoomTrousersOptions;
   private capsuleBuffer: Capsules | undefined;
+  private allCapsules: Capsules | undefined;
+  /** Each leg's capsule chain (`LEG_CHAIN`), and whether it is worn (a probe may switch it). */
+  private readonly chains: LegStation[][];
+  chainsOn: boolean;
   /** Each particle's leg (`joggerLegs`), and her vertices each leg's cloth may not take as its skin (`otherLegSkin`). */
   readonly legOf!: Int8Array;
   readonly otherSkin!: Int8Array;
@@ -108,25 +208,59 @@ export class RoomTrousers {
     // off her as it was let hang (MEASURED: torn to seventeen times its length)
     const legOf = joggerLegs(t.sewn, t.draft), other = otherLegSkin(input, t.legs);
     this.legOf = legOf; this.otherSkin = other;
+    const tetherLen = options.legTether ?? LEG_TETHER, tethers = new Float32Array(legOf.length);
+    if (tetherLen > 0) for (let p = 0; p < legOf.length; p++) if (legOf[p] !== 0) tethers[p] = tetherLen;
     const rebindOk = (p: number, a: number, b: number, c: number) => { const g = legOf[p]; return g === 0 || (other[a] !== g && other[b] !== g && other[c] !== g); };
     const grip = Math.min(1, Math.max(0.6, (t.waist.girth + (options.waistGrip ?? WAIST_GRIP)) / Math.max(1e-6, t.waist.cut)));
+    // (a cuff's elastic: her leg's girth where it sits against its own edge as cut, both legs' mean)
+    const cuffs = options.cuffs ?? 'leash', cuff = cuffGrip(t, options.cuffGrip ?? CUFF_GRIP);
     this.cloth = new GarmentCloth({
       body: options.body, sewn: t.sewn, binding: t.binding, trunkOnly: t.placed.trunkOnly, armBones: rig.armBones,
       carryPairs: [[J.hip[0], J.pelvis], [J.hip[1], J.pelvis]],
       settings: { ...options.settings, ...(options.cloth ?? JOGGERS_CLOTH), restScale: REST_SCALE * (options.fitScale ?? 1) }, standOff: options.standOff, material: options.material, unitsPerMetre: options.unitsPerMetre,
       tailoredShape: (measure) => design(() => tailoredShape(options.body, measure)),
-      held: options.cuffs === false ? 'waist' : ['waist', 'hem'], neckBand: grip, armpitRule: false, rebindOk, rebindAtSettle: options.rebindAtSettle ?? true, bendCompliance: options.bendCompliance ?? JOGGERS_BEND,
-      drawLift: DRAW_LIFT * options.unitsPerMetre, fabricRest: fabricRestOf(t.placed.positions, options.fabricScale ?? options.scale, options.offset),
+      held: cuffs === 'free' ? 'waist' : ['waist', 'hem'], heldHold: { hem: options.cuffHold ?? CUFF_PULL }, ...(cuffs === 'leash' ? { heldLeash: { hem: options.cuffLeash ?? CUFF_LEASH } } : {}), bands: { hem: cuff }, neckBand: grip, armpitRule: false, neighbourSeed: true, tethers, tetherPull: LEG_TETHER_PULL, rebindOk, rebindAtSettle: options.rebindAtSettle ?? true, bendCompliance: options.bendCompliance ?? JOGGERS_BEND,
+      drawLift: (options.drawLift ?? JOGGERS_LIFT) * options.unitsPerMetre, liftAlongSkin: options.liftAlongSkin !== false, fabricRest: fabricRestOf(t.placed.positions, options.fabricScale ?? options.scale, options.offset),
     });
     this.cloth.mesh.name = 'sarah-procedural-joggers';
+    this.chains = legChains(options.body, t.legs, rig);
+    this.chainsOn = options.legChains !== false;
   }
+
+  /** (a probe's) The capsules it was last stepped with: segment ends and radii, world units. */
+  lastCapsules(): { a: number[]; b: number[]; radius: number[] } | null {
+    const c = this.allCapsules ?? this.capsuleBuffer;
+    return c ? { a: Array.from(c.a), b: Array.from(c.b), radius: Array.from(c.radius) } : null;
+  }
+
+  /** How many capsules the legs' chains make now. */
+  get chainCapsules(): number { return this.chainsOn ? this.chains.reduce((n, c) => n + Math.max(0, c.length - 1), 0) : 0; }
 
   /** One frame of the cloth, her capsules read from her as she is now. */
   frame(dt: number): void {
     const J = (this.options.rig ?? SARAH_V2_RIG).joints;
     const caps = bodyCapsules(this.options.body, { shoulder: J.shoulder, elbow: J.elbow, wrist: J.wrist, hip: J.hip, knee: J.knee }, this.tailored.measure, this.capsules, this.options.unitsPerMetre, this.capsuleBuffer);
     this.capsuleBuffer = caps;
-    this.cloth.frame(dt, caps.count ? caps : undefined);
+    const chained = this.chainCapsules;
+    if (!chained) { this.cloth.frame(dt, caps.count ? caps : undefined); return; }
+    // the legs' chains after her own capsules (the stool, seated), in world units as she stands this frame
+    const count = caps.count + chained, all = this.allCapsules && this.allCapsules.count === count ? this.allCapsules : { count, a: new Float32Array(count * 3), b: new Float32Array(count * 3), radius: new Float32Array(count) };
+    this.allCapsules = all;
+    all.a.set(caps.a.subarray(0, caps.count * 3)); all.b.set(caps.b.subarray(0, caps.count * 3)); all.radius.set(caps.radius.subarray(0, caps.count));
+    const body = this.options.body, bones = body.skeleton.bones, inv = body.skeleton.boneInverses, toWorld = new THREE.Matrix4().multiplyMatrices(body.matrixWorld, body.bindMatrixInverse);
+    const carry = new Map<number, THREE.Matrix4>(), p = new THREE.Vector3(), q = new THREE.Vector3(), u = this.options.unitsPerMetre;
+    const at = (st: LegStation, out: THREE.Vector3) => {
+      let m4 = carry.get(st.bone);
+      if (!m4) { m4 = new THREE.Matrix4().multiplyMatrices(bones[st.bone].matrixWorld, inv[st.bone]).premultiply(toWorld); carry.set(st.bone, m4); }
+      return out.copy(st.at).applyMatrix4(m4);
+    };
+    let k = caps.count;
+    for (const chain of this.chains) for (let i = 0; i + 1 < chain.length; i++, k++) {
+      at(chain[i], p); at(chain[i + 1], q);
+      all.a[k * 3] = p.x; all.a[k * 3 + 1] = p.y; all.a[k * 3 + 2] = p.z; all.b[k * 3] = q.x; all.b[k * 3 + 1] = q.y; all.b[k * 3 + 2] = q.z;
+      all.radius[k] = Math.min(chain[i].r, chain[i + 1].r) * u;
+    }
+    this.cloth.frame(dt, all);
   }
 
   dispose(): void { this.cloth.dispose(); }

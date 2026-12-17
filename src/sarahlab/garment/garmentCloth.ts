@@ -216,6 +216,12 @@ export interface GarmentClothOptions {
    * nipples under a tee with no ease -- the cloth is drawn over it; the simulation is untouched. Default 0.
    */
   readonly drawLift?: number;
+  /**
+   * Lifted along her skin's own normal at each particle's contact, not its own (absent: its own). Its own turns over
+   * where the cloth folds onto itself, and a trouser leg's folds, lifted along it, were drawn into her: her skin through
+   * them in patches as she walked (roomTrousers.ts).
+   */
+  readonly liftAlongSkin?: boolean;
   /** The neckline's own edge rests at this share of its pattern length, over the params' own `neckBand`: `GarmentCloth`'s. */
   readonly neckBand?: number;
   /**
@@ -224,6 +230,33 @@ export interface GarmentClothOptions {
    * length).
    */
   readonly held?: string | readonly string[];
+  /**
+   * How firmly each held opening is held, by its edges' name, of a full pin (absent: 1, held in full). Below 1 its band is
+   * a soft pin, drawn toward its place on her each substep by that share: it gives when the cloth over it is pulled and
+   * comes back when it is let go -- a jogger's cuff (roomTrousers.ts `CUFF_PULL`).
+   */
+  readonly heldHold?: Readonly<Record<string, number>>;
+  /**
+   * A held opening held on a LEASH instead of a pin, by its edges' name: metres it may go from its place on her before
+   * it is drawn back (by `heldHold` of the way a substep). Its band is not pinned: free, at its full weight, inside it.
+   */
+  readonly heldLeash?: Readonly<Record<string, number>>;
+  /**
+   * TETHERS, per particle (metres; 0 none): once settled, a particle may go this far from where its binding carries it
+   * on her (its pin target) and is drawn back past that by `tetherPull` of the way a substep -- a long-range attachment
+   * that keeps a trouser leg round her leg however fast she moves it (roomTrousers.ts `LEG_TETHER`). Not a held opening's
+   * (its own leash or pin is that).
+   */
+  readonly tethers?: Float32Array;
+  readonly tetherPull?: number;
+  /** Its skin's walk tries its cloth neighbours' contacts when its own is far (clothSkin.ts `neighbourSeed`): off absent. */
+  readonly neighbourSeed?: boolean;
+  /**
+   * An opening whose own edge is an elastic of its own, by its edges' name: that edge rests at this share of its pattern
+   * length (over `neckBand`, which is every held opening's). A jogger's cuff: drawn in round her ankle, it can not
+   * ride up over her calf nor down over her heel, and it is held by nothing else (roomTrousers.ts `CUFF_GRIP`).
+   */
+  readonly bands?: Readonly<Record<string, number>>;
   /**
    * Whether particle `p` may be bound, as it settles, to her triangle of these three vertices (absent: any). A trouser
    * leg's cloth between her thighs lies as near her other thigh as its own, and bound to it there as it settled, it was
@@ -363,6 +396,13 @@ export class GarmentCloth {
   private last: ClothStepStats | null = null;
   /** Per particle, how far along the cloth from the drafted neckline's opening (metres; Infinity past PIN_OUT and more). */
   private readonly neckDistance: Float32Array;
+  /** Each particle's share of a full pin where it is held (`heldHold`): 1 but in a softly held opening's band. */
+  private readonly holdOf: Float32Array;
+  /** Each particle's leash (metres; 0 none: `heldLeash`), and its pull and length worn now (world units). */
+  private readonly leashOf: Float32Array;
+  private leashDrafted = new Float32Array(0);
+  private leashNow = new Float32Array(0);
+  private leashLenNow = new Float32Array(0);
   /** Per particle, 1 on the drafted neckline's opening. */
   private readonly onNeck: Uint8Array;
   /** Per particle, the drafted neckline's hold once the garment has settled (`settle`), 0 before. */
@@ -415,12 +455,34 @@ export class GarmentCloth {
     this.onNeck = new Uint8Array(n);
     for (const p of neck) this.onNeck[p] = 1;
     const band = options.neckBand ?? 1;
+    // (an unheld opening's own edge as an elastic: `bands`)
+    const bandOf = new Float32Array(n).fill(1);
+    for (const [name, share] of Object.entries(options.bands ?? {})) for (const o of sewn.openings) if (o.edges.some((e) => e.endsWith(`:${name}`))) for (const p of o.particles) bandOf[p] = share;
     this.restLengths = new Map();
     for (let e = 0; e < sewn.edgeRest.length; e++) {
       const a = sewn.edges[e * 2], b = sewn.edges[e * 2 + 1];
-      this.restLengths.set(a * n + b, sewn.edgeRest[e] * options.unitsPerMetre * (this.onNeck[a] && this.onNeck[b] ? band : 1));
+      this.restLengths.set(a * n + b, sewn.edgeRest[e] * options.unitsPerMetre * (bandOf[a] !== 1 && bandOf[a] === bandOf[b] ? bandOf[a] : this.onNeck[a] && this.onNeck[b] ? band : 1));
     }
     this.neckDistance = distanceAlong(sewn, neck);
+    // (an opening held less than in full: its band's particles -- those nearer it than any other held opening -- at its share)
+    this.holdOf = new Float32Array(n).fill(1);
+    for (const [name, hold] of Object.entries(options.heldHold ?? {})) {
+      if (!(hold < 1)) continue;
+      const own: number[] = [];
+      for (const o of sewn.openings) if (o.edges.some((e) => e.endsWith(`:${name}`))) own.push(...o.particles);
+      if (!own.length) continue;
+      const d = distanceAlong(sewn, own);
+      for (let p = 0; p < n; p++) if (d[p] <= this.neckDistance[p] + 1e-9) this.holdOf[p] = Math.max(0, hold);
+    }
+    this.leashOf = new Float32Array(n);
+    for (const [name, length] of Object.entries(options.heldLeash ?? {})) {
+      if (!(length > 0)) continue;
+      const own: number[] = [];
+      for (const o of sewn.openings) if (o.edges.some((e) => e.endsWith(`:${name}`))) own.push(...o.particles);
+      if (!own.length) continue;
+      const d = distanceAlong(sewn, own);
+      for (let p = 0; p < n; p++) if (d[p] <= this.neckDistance[p] + 1e-9) this.leashOf[p] = length;
+    }
     this.pinDrafted = new Float32Array(n);
     this.slotOf = new Int32Array(n).fill(-1);
     this.worn = new Uint8Array(n);
@@ -479,7 +541,7 @@ export class GarmentCloth {
 
   private skinFor(binding: ClothBinding): ClothSkin {
     const o = this.options;
-    const skin = new ClothSkin(o.body, binding, { thickness: this.skin?.thickness ?? o.standOff, armBones: o.armBones, trunkOnly: o.trunkOnly, ...(o.armpitRule === false ? {} : { looseOverArm: LOOSE_OVER_ARM }), rescueOver: RESCUE_OVER * o.unitsPerMetre, neighbours: neighboursOf(this.sewn) });
+    const skin = new ClothSkin(o.body, binding, { thickness: this.skin?.thickness ?? o.standOff, armBones: o.armBones, trunkOnly: o.trunkOnly, ...(o.armpitRule === false ? {} : { looseOverArm: LOOSE_OVER_ARM }), rescueOver: RESCUE_OVER * o.unitsPerMetre, neighbours: neighboursOf(this.sewn), neighbourSeed: o.neighbourSeed === true });
     skin.floorUnderArm = this.underArmFloor ?? true;
     return skin;
   }
@@ -493,7 +555,7 @@ export class GarmentCloth {
     const start = new Float32Array(n * 3);
     this.skin.initial(start);
     const sim = new ClothSim({
-      count: n, triangles: this.slotTris, rest: start, pin: this.pinNow, mass: this.massNow,
+      count: n, triangles: this.slotTris, rest: start, pin: this.pinNow, mass: this.massNow, leash: this.leashNow, leashLength: this.leashLenNow,
       restLength: (a, b) => this.restOf(this.order[a], this.order[b]), bendFlat: true, capsuleMask: this.maskNow,
     }, { ...(this.sim?.settings ?? { selfDistance: SELF_DISTANCE * this.options.unitsPerMetre, ...settings, bendCompliance: this.options.bendCompliance ?? BEND_COMPLIANCE }) });
     if (carry) {
@@ -587,9 +649,9 @@ export class GarmentCloth {
   layOut(): void {
     if (this.laidOut) return;
     // (the hug is rewritten in place by `layout`: where it held the cloth until now is kept for `join`)
-    const wasSim = this.sim, wasSlots = this.slotOf.slice(), wasPin = this.pinNow, wasMass = this.massNow, wasHug = this.hug ? this.hug.slice() : null;
+    const wasSim = this.sim, wasSlots = this.slotOf.slice(), wasPin = this.pinNow, wasMass = this.massNow, wasLeash = this.leashNow, wasHug = this.hug ? this.hug.slice() : null;
     const moved = this.layout();
-    if (moved || !sameValues(wasPin, this.pinNow) || !sameValues(wasMass, this.massNow)) this.sim = this.build(wasSim, wasSlots, wasHug);
+    if (moved || !sameValues(wasPin, this.pinNow) || !sameValues(wasMass, this.massNow) || !sameValues(wasLeash, this.leashNow)) this.sim = this.build(wasSim, wasSlots, wasHug);
     this.easeHug();
   }
 
@@ -715,6 +777,7 @@ export class GarmentCloth {
     }
     const held = (d: number) => (d <= PIN_IN ? 1 : d >= PIN_OUT ? 0 : 1 - (d - PIN_IN) / (PIN_OUT - PIN_IN));
     this.pinNow = new Float32Array(m); this.massNow = new Float32Array(m).fill(1); this.maskNow = new Uint8Array(m);
+    this.leashNow = new Float32Array(m); this.leashLenNow = new Float32Array(m);
     let hugged = false;
     const offset = this.binding.offset, close = (HUG_CLEARANCE * this.options.unitsPerMetre) / (this.skin.worldScale || 1);
     const hug = this.hug ?? new Float32Array(n);
@@ -727,6 +790,9 @@ export class GarmentCloth {
       // a cut neckline is held as the drafted one is, once settled, and to her skin under it
       if (this.settled && neckCut) { const h = held(nearNeck[p]); if (h > 0) { pin = Math.max(pin, h * this.pinScale); hug[p] = Math.min(offset[p], close); hugged = true; this.hugged[p] = 1; } }
       this.pinNow[i] = pin;
+      if (this.settled && this.leashDrafted.length === n) { this.leashNow[i] = this.leashDrafted[p]; this.leashLenNow[i] = this.leashOf[p] * this.options.unitsPerMetre; }
+      const tether = this.options.tethers?.[p] ?? 0;
+      if (this.settled && tether > 0 && !(this.leashNow[i] > 0)) { this.leashNow[i] = this.options.tetherPull ?? 0.1; this.leashLenNow[i] = tether * this.options.unitsPerMetre; }
       // its edges weigh as a hem does -- the neckline's are held instead
       const nearNeckline = this.onNeck[p] === 1 || (neckCut && nearNeck[p] < PIN_OUT);
       if (!nearNeckline && (edge[p] === 1 || nearCut[p] < CUT_EDGE_BAND)) this.massNow[i] = EDGE_MASS;
@@ -899,7 +965,7 @@ export class GarmentCloth {
     if (this.options.rebindAtSettle === false) {
       // (held where it is bound, its binding and its skin's contacts as they are: `rebindAtSettle`)
       const held = (d: number) => (d <= PIN_IN ? 1 : d >= PIN_OUT ? 0 : 1 - (d - PIN_IN) / (PIN_OUT - PIN_IN));
-      this.pinDrafted = Float32Array.from(this.neckDistance, (d) => held(d));
+      this.pinDrafted = Float32Array.from(this.neckDistance, (d, p) => (this.leashOf[p] > 0 ? 0 : held(d) * this.holdOf[p])); this.leashDrafted = Float32Array.from(this.neckDistance, (d, p) => (this.leashOf[p] > 0 ? held(d) * this.holdOf[p] : 0));
       this.settled = true;
       const wasSim = this.sim, wasSlots = this.slotOf.slice();
       this.layout();
@@ -919,7 +985,7 @@ export class GarmentCloth {
     if (m < n) this.bindUnworn(x, tri, bary, offset);
     this.rebind({ count: n, tri, bary, offset });
     const held = (d: number) => (d <= PIN_IN ? 1 : d >= PIN_OUT ? 0 : 1 - (d - PIN_IN) / (PIN_OUT - PIN_IN));
-    this.pinDrafted = Float32Array.from(this.neckDistance, (d) => held(d));
+    this.pinDrafted = Float32Array.from(this.neckDistance, (d, p) => (this.leashOf[p] > 0 ? 0 : held(d) * this.holdOf[p])); this.leashDrafted = Float32Array.from(this.neckDistance, (d, p) => (this.leashOf[p] > 0 ? held(d) * this.holdOf[p] : 0));
     this.settled = true;
     const wasSim = this.sim, wasSlots = this.slotOf.slice();
     this.layout();
@@ -1143,13 +1209,13 @@ export class GarmentCloth {
     const swap = this.before; this.before = this.after; this.after = swap;
     const t1 = performance.now();
     const normals = this.sim.normals(), P = this.position.array as Float32Array, N = this.normal.array as Float32Array, vp = this.sewn.vertexParticle, slot = this.slotOf;
-    const lift = this.options.drawLift ?? 0;
+    const lift = this.options.drawLift ?? 0, L = this.options.liftAlongSkin ? this.before.normal : normals;
     for (let v = 0; v < vp.length; v++) {
       const s = slot[vp[v]];
       if (s < 0) continue;
       const q = s * 3, o = v * 3;
       N[o] = normals[q]; N[o + 1] = normals[q + 1]; N[o + 2] = normals[q + 2];
-      P[o] = x[q] + lift * N[o]; P[o + 1] = x[q + 1] + lift * N[o + 1]; P[o + 2] = x[q + 2] + lift * N[o + 2];
+      P[o] = x[q] + lift * L[q]; P[o + 1] = x[q + 1] + lift * L[q + 1]; P[o + 2] = x[q + 2] + lift * L[q + 2];
     }
     this.position.needsUpdate = true; this.normal.needsUpdate = true;
     // her navel drawn finely onto the cloth over it (navelPatch.ts, navelSurface.ts)
@@ -1235,6 +1301,16 @@ export class GarmentCloth {
       if (r.length < k || ratio > r[r.length - 1].ratio) { r.push({ ratio, a: O[i], b: O[j], at: [x[i * 3], x[i * 3 + 1], x[i * 3 + 2]], off: [off(i), off(j)], floor: [c.standOff[i], c.standOff[j]] }); r.sort((p, q) => q.ratio - p.ratio); if (r.length > k) r.pop(); }
     }
     return r;
+  }
+
+  /**
+   * (a probe's) Each worn particle's last contact, by particle: the nearest point of her skin it was given (world), her
+   * normal there, the floor it keeps and which slot it runs in (-1: not worn). Copies.
+   */
+  contactsNow(): { point: Float32Array; normal: Float32Array; standOff: Float32Array } {
+    const n = this.sewn.count, c = this.before, O = this.order, point = new Float32Array(n * 3).fill(NaN), normal = new Float32Array(n * 3).fill(NaN), standOff = new Float32Array(n).fill(NaN);
+    for (let s = 0; s < O.length; s++) { const p = O[s]; for (let k = 0; k < 3; k++) { point[p * 3 + k] = c.point[s * 3 + k]; normal[p * 3 + k] = c.normal[s * 3 + k]; } standOff[p] = c.standOff[s]; }
+    return { point, normal, standOff };
   }
 
   /**

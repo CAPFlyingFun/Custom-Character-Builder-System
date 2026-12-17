@@ -53,12 +53,17 @@ const CROTCH_SCAN = 0.002;
  * GAME TUNING: what joggers are cut with.
  * - `waist`: where its waistband sits, 0 her high hip .. 1 her waist (`BodyMeasure.highHip`, `.waist`).
  * - `ease` (metres round, more than her): at its waistband (the elastic gathers it), over her seat (from her hip's widest
- *   down), at the top of her thigh, at her knee, her calf, and the cuff; between them, straight.
+ *   down), at the top of her thigh, at her knee, her calf, and the cuff; between them, straight. Her seat's 5 cm (8 cm
+ *   and the waist's 5 stood out in a soft lump at each hip under the waistband, from her front and her back: MEASURED in
+ *   the room, the cloth 2.5 cm off her side there, 1.5 now -- pictured).
  * - `hemUp`: its hem this far over her ankle joint (at it, the cuff lay on her instep and stood stretched three times its
  *   length at its outer corner: MEASURED in the room).
  * - `front`: a front piece's share of the girth -- of her trunk above her crotch, of her leg below it.
  * - `backRaise`: the back's waist this much higher at the middle of her back; `crotchDrop`: both crotch points this far
  *   under her crotch (a back's a little more: `backDrop`).
+ * - `stack`: its leg cut this much longer than her leg from her knee to its cuff, laid round her gathered (`stackOf`): a
+ *   jogger's leg stacks over its cuff, and that length is what her knee bent sitting and striding takes up. Cut to her
+ *   length, a knee bent seated drew its cuff up to her mid-calf, and held there a stride tore it (MEASURED in the room).
  * - `spacing`: the cloth's points this far apart (the tee's are 1 to 1.2 cm).
  */
 export interface JoggerParams {
@@ -67,14 +72,16 @@ export interface JoggerParams {
   readonly front: { readonly seat: number; readonly leg: number };
   readonly backRaise: number; readonly crotchDrop: number; readonly backDrop: number;
   readonly hemUp: number;
+  readonly stack: number;
   readonly spacing: number;
 }
 export const JOGGERS: JoggerParams = Object.freeze({
   waist: 0.45,
-  ease: Object.freeze({ waist: 0.05, seat: 0.08, thigh: 0.1, knee: 0.1, calf: 0.08, cuff: 0.06 }),
+  ease: Object.freeze({ waist: 0.04, seat: 0.05, thigh: 0.1, knee: 0.1, calf: 0.08, cuff: 0.06 }),
   front: Object.freeze({ seat: 0.46, leg: 0.48 }),
   backRaise: 0.03, crotchDrop: 0.02, backDrop: 0.01,
   hemUp: 0.03,
+  stack: 0.06,
   spacing: 0.016,
 });
 
@@ -152,6 +159,8 @@ export interface JoggerDraft {
   readonly legs: LegMeasure;
   /** Where its waistband sits (her height), its crotch points' heights, and its hem's. */
   readonly waistY: number; readonly crotchY: number; readonly hemY: number;
+  /** Its leg's stack (`JoggerParams.stack`): from `kneeY` down, the pattern is `k` times her length (`stackOf`). */
+  readonly stack: { readonly kneeY: number; readonly k: number };
   /** Each front and back piece's half-girths as drafted at a few heights, for the tests and the report. */
   readonly widths: { readonly y: number; readonly front: number; readonly back: number }[];
   /** The rises' lengths as cut (the front's and the back's edge, waist to crotch point). */
@@ -164,6 +173,16 @@ const edge = (name: string, points: readonly Vec2[], spacing: number): PatternEd
  * One piece as drafted with its side at +x (a front of her +x leg): its outline counter-clockwise -- hem (inner end to
  * outer), side up, waist in to the centre, rise down and out to the crotch point, inseam down to the hem.
  */
+/** Its leg's stack from her legs and its params: under her knee, `k` of the pattern's length to a length of her leg. */
+function stackFor(legs: LegMeasure, p: JoggerParams): { kneeY: number; k: number } {
+  const hemY = legs.ankleY + p.hemUp, span = Math.max(0.05, legs.kneeY - hemY);
+  return { kneeY: legs.kneeY, k: 1 + Math.max(0, p.stack ?? 0) / span };
+}
+/** A height of her leg as the pattern has it (under her knee, its stack's length). */
+export function patternY(stack: { readonly kneeY: number; readonly k: number }, y: number): number { return y >= stack.kneeY ? y : stack.kneeY - (stack.kneeY - y) * stack.k; }
+/** A height of the pattern as her leg has it (`patternY` turned round). */
+export function bodyY(stack: { readonly kneeY: number; readonly k: number }, y: number): number { return y >= stack.kneeY ? y : stack.kneeY - (stack.kneeY - y) / stack.k; }
+
 function legPiece(id: string, side: 'front' | 'back', legs: LegMeasure, measure: BodyMeasure, waistY: number, p: JoggerParams): { piece: PatternPiece; widths: { y: number; w: number }[]; rise: number } {
   const share = side === 'front' ? p.front : { seat: 1 - p.front.seat, leg: 1 - p.front.leg };
   const crotchY = legs.crotchY - p.crotchDrop - (side === 'back' ? p.backDrop : 0), hemY = legs.ankleY + p.hemUp;
@@ -178,9 +197,10 @@ function legPiece(id: string, side: 'front' | 'back', legs: LegMeasure, measure:
   const legW = (y: number) => (legGirth(legs, y) + legEase(legs, y, p)) * share.leg;
   const wSeatC = seatW(legs.crotchY), wLegC = legW(legs.crotchY - 0.005);
   const ext = Math.max(0.03, wLegC - wSeatC), crease = (wSeatC - ext) / 2;
-  const step = 0.01, outer: Vec2[] = [], inner: Vec2[] = [], widths: { y: number; w: number }[] = [];
-  // the side seam: from the hem up to the crotch even about the crease, then the seat's side up to the waist
-  for (let y = hemY; y < crotchY; y += step) { const w = legW(y); outer.push([crease + w / 2, y]); inner.push([crease - w / 2, y]); widths.push({ y, w }); }
+  const step = 0.01, outer: Vec2[] = [], inner: Vec2[] = [], widths: { y: number; w: number }[] = [], stack = stackFor(legs, p);
+  // the side seam: from the hem up to the crotch even about the crease, then the seat's side up to the waist (under her
+  // knee each of her heights at the pattern's, its stack's, `patternY`)
+  for (let y = hemY; y < crotchY; y += step) { const w = legW(y), py = patternY(stack, y); outer.push([crease + w / 2, py]); inner.push([crease - w / 2, py]); widths.push({ y, w }); }
   // (between the crotch point's height and her crotch the leg's width runs on into the seat's: one smooth side seam)
   for (let y = crotchY; y < waistY; y += step) { const w = y < legs.crotchY ? Math.max(seatW(y), crease + legW(y) / 2) : seatW(y); outer.push([w, y]); widths.push({ y, w: w + ext }); }
   outer.push([seatW(waistY), waistY]);
@@ -221,7 +241,7 @@ export function draftJoggers(measure: BodyMeasure, legs: LegMeasure, params: Jog
     s('frontRise', 'frontP', 'rise', 'frontM', 'rise'), s('backRise', 'backM', 'rise', 'backP', 'rise'),
   ];
   const widths = f.widths.filter((_, i) => i % 10 === 0).map((q) => ({ y: q.y, front: q.w, back: b.widths.find((r) => Math.abs(r.y - q.y) < 0.006)?.w ?? 0 }));
-  return { pattern: { pieces, seams }, legs, waistY, crotchY: legs.crotchY - p.crotchDrop, hemY: legs.ankleY + p.hemUp, widths, rise: { front: f.rise, back: b.rise } };
+  return { pattern: { pieces, seams }, legs, waistY, crotchY: legs.crotchY - p.crotchDrop, hemY: legs.ankleY + p.hemUp, stack: stackFor(legs, p), widths, rise: { front: f.rise, back: b.rise } };
 }
 
 /** The pattern meshed and sewn, and what `validate` says of it. */
@@ -244,7 +264,7 @@ export function sewJoggers(draft: JoggerDraft): { meshes: Map<string, PieceMesh>
  * it the ease is spread round her too (`ease / 2 pi` more), over `easeIn` metres under the waistband. `blend`: from just
  * under her crotch (`below`) up to `above` over it, each point goes from round its own leg to round her trunk.
  */
-export const JOGGERS_LAY = Object.freeze({ off: 0.006, easeIn: 0.08, blend: Object.freeze({ below: 0.01, above: 0.06 }) });
+export const JOGGERS_LAY = Object.freeze({ off: 0.006, easeIn: 0.08, blend: Object.freeze({ below: 0.01, above: 0.06 }), fold: 0.035 });
 
 /** Each piece: front or back, and which of her legs (+1 her +x leg). Their planes: a front's x is her x, a back's is -her x. */
 const JOGGER_PIECES: Readonly<Record<string, { readonly front: boolean; readonly leg: 1 | -1 }>> = Object.freeze({
@@ -305,6 +325,8 @@ const smoothstep = (t: number) => { const u = Math.min(1, Math.max(0, t)); retur
  * - OVER IT, round her trunk: its across (her x) from her midline round her outline (`aroundHer`, the tee's), its seat's
  *   ease spread round her from `easeIn` under the waistband. The crotch extension, past the centre line, goes on round.
  * - BETWEEN, from `blend.below` under her crotch to `blend.above` over it, the two mixed.
+ * - UNDER HER KNEE its stack (`JoggerParams.stack`) is laid gathered: at her height for its own (`bodyY`), in and out
+ *   round her leg in folds `fold` apart, as deep as takes up its length (laid flat and pressed short, it stood out stiff).
  */
 export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: BodyMeasure, params: JoggerParams = JOGGERS): Placed {
   const n = sewn.count, sum = new Float64Array(n * 3), hits = new Uint16Array(n), L = JOGGERS_LAY;
@@ -312,12 +334,12 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
   for (let v = 0; v < sewn.vertexParticle.length; v++) {
     const piece = pieces[sewn.vertexPiece[v]], who = JOGGER_PIECES[piece.id];
     if (!who) continue;
-    const u = sewn.uv[v * 2], y = sewn.uv[v * 2 + 1], hx = who.front ? u : -u, p = sewn.vertexParticle[v];
+    const u = sewn.uv[v * 2], yP = sewn.uv[v * 2 + 1], y = bodyY(draft.stack, yP), hx = who.front ? u : -u, p = sewn.vertexParticle[v];
     // round her trunk
     const ease = smoothstep((draft.waistY - y) / L.easeIn) * (Math.max(0, params.ease.seat - params.ease.waist) / (2 * Math.PI)) + params.ease.waist / (2 * Math.PI);
     // (its width to its side seam spread over her arc to her side: walked as cut, the ease the piece has over her was
     // piled at her side and stood there as a fold down each hip -- pictured)
-    const span = spanAt(piece, y) ?? [u, u + 1e-6], width = Math.max(1e-6, span[1] - span[0]);
+    const span = spanAt(piece, yP) ?? [u, u + 1e-6], width = Math.max(1e-6, span[1] - span[0]);
     const toSide = Math.abs(who.front ? span[who.leg > 0 ? 1 : 0] : span[who.leg > 0 ? 0 : 1]), arc = sideArc(measure.form, y, who.front ? 1 : -1, who.leg);
     const spread = hx * who.leg > 0 && toSide > 1e-3 && arc > 0 ? Math.min(1, arc / toSide) : 1;
     const [tx, tz] = aroundHer(measure.form, y, who.front ? 1 : -1, hx * spread, L.off + ease);
@@ -326,7 +348,10 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
     // (t runs from her least x to her most: for her +x leg from its inner side to its outer, for her -x leg the other way)
     const fromInner = who.leg > 0 ? t : 1 - t, phi = (who.leg > 0 ? Math.PI * (1 - fromInner) : Math.PI * fromInner) * (who.front ? 1 : -1);
     const dx = Math.cos(phi), dz = Math.sin(phi), leg = legAt(legs.legs[who.leg > 0 ? 0 : 1], y, dx, dz);
-    const r = leg.r + legEase(legs, Math.min(y, yL), params) / (2 * Math.PI) + L.off;
+    // (its stack's folds: a triangle wave in and out of `fold` length, as deep as makes its length the pattern's)
+    const st = draft.stack, under = y < st.kneeY && st.k > 1 ? Math.min(1, (st.kneeY - y) / L.fold) : 0;
+    const phase = ((st.kneeY - y) / L.fold) % 1, depth = (L.fold / 4) * Math.sqrt(Math.max(0, st.k * st.k - 1));
+    const r = leg.r + legEase(legs, Math.min(y, yL), params) / (2 * Math.PI) + L.off + under * depth * (2 * Math.abs(phase - 0.5) * 2 - 1);
     const lx = leg.x + dx * r, lz = leg.z + dz * r;
     const k = smoothstep((y - (yL - L.blend.below)) / (L.blend.below + L.blend.above));
     sum[p * 3] += lx + (tx - lx) * k; sum[p * 3 + 1] += y; sum[p * 3 + 2] += lz + (tz - lz) * k; hits[p]++;

@@ -119,6 +119,14 @@ export interface ClothSkinOptions {
    */
   neighbours?: { readonly start: Uint32Array; readonly list: Uint32Array };
   /**
+   * Every update, a particle whose walk ends further than `rescueOver` from it tries its cloth neighbours' contacts as
+   * well (`neighbours`), and takes one under half as far (squared) -- not a share of them a turn, as `rescueOver`'s search
+   * is. A jogger seated: a patch on her inner thigh by her knee kept its contacts 15 cm off across the fold of her lap
+   * while its neighbours' lay on her thigh, and her skin showed through it (MEASURED: 4.5 mm under her, never put out).
+   * Absent: off.
+   */
+  neighbourSeed?: boolean;
+  /**
    * Her triangles to walk over (three body vertex indices each), in place of her drawn index: her opening's area is
    * drawn by its own patch (vulvaMesh.ts) and left out of her index, so a garment over it -- her bikini bottom's gusset
    * -- would find a hole in her there. Absent: her drawn index, as before.
@@ -209,6 +217,7 @@ export class ClothSkin {
   private rescueStamp = 0;
   private readonly rescueQueue: number[] = [];
   private readonly neighbours: { readonly start: Uint32Array; readonly list: Uint32Array } | null;
+  private readonly neighbourSeed: boolean;
   /** How many particles the last update moved to a nearer triangle (for a probe). */
   rescued = 0;
   private readonly looseOverArm: number;
@@ -451,6 +460,7 @@ export class ClothSkin {
     this.rescue2 = options?.rescueOver !== undefined ? options.rescueOver * options.rescueOver : Infinity;
     if (Number.isFinite(this.rescue2)) { this.rescueSeen = new Uint32Array(nT); this.rescueChecked = new Float32Array(this.count); }
     this.neighbours = options?.neighbours ?? null;
+    this.neighbourSeed = options?.neighbourSeed === true;
 
     this.world = new Float32Array(nV * 3);
     this.bindPos = new Float32Array(nV * 3);
@@ -712,6 +722,14 @@ export class ClothSkin {
         }
         if (bestT < 0) break;
         t = bestT; d = bestD; qx = bx; qy = by; qz = bz; reg = br; qv = bv; qw = bw;
+      }
+      // (still far: its cloth neighbours' contacts, `neighbourSeed`)
+      const nb = this.neighbours;
+      if (this.neighbourSeed && nb && d > this.rescue2) for (let j = nb.start[f], end = nb.start[f + 1]; j < end; j++) {
+        const u = last[nb.list[j]];
+        if (u === t || (keepOff && armTri[u])) continue;
+        const du = this.closest(u, px, py, pz);
+        if (du < d * 0.5) { t = u; d = du; qx = this.qx; qy = this.qy; qz = this.qz; reg = this.reg; qv = this.bv; qw = this.bw; }
       }
       last[f] = t;
       P[i3] = qx; P[i3 + 1] = qy; P[i3 + 2] = qz;

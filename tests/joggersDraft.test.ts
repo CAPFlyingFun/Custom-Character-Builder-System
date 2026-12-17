@@ -10,7 +10,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { polyLength } from '../src/sarahlab/garment/curves';
 import { hullAt, measureBody, perimeter } from '../src/sarahlab/garment/measure';
-import { JOGGERS, draftJoggers, measureLegs, sewJoggers, type JoggerDraft, type LegMeasure } from '../src/sarahlab/garment/trousers';
+import { JOGGERS, bodyY, draftJoggers, measureLegs, patternY, sewJoggers, type JoggerDraft, type LegMeasure } from '../src/sarahlab/garment/trousers';
 import type { BodyMeasure, GarmentReport } from '../src/sarahlab/garment/types';
 import { loadSarahInput } from './garmentSarahBody';
 
@@ -85,5 +85,18 @@ describe('the joggers\' pattern', () => {
         expect(round, `y ${w.y.toFixed(2)}`).toBeGreaterThan(hers);
       }
     }
+  });
+
+  it('is cut its stack longer than her leg under her knee, and the same over it', () => {
+    const st = draft.stack;
+    expect(st.kneeY).toBeCloseTo(legs.kneeY, 6);
+    // under her knee its pattern is k of her length, its hem `stack` under hers; over it, one to one
+    expect(patternY(st, draft.hemY)).toBeCloseTo(draft.hemY - JOGGERS.stack, 6);
+    expect(patternY(st, legs.kneeY + 0.1)).toBeCloseTo(legs.kneeY + 0.1, 9);
+    for (const y of [draft.hemY, (draft.hemY + legs.kneeY) / 2, legs.kneeY, 0.9]) expect(bodyY(st, patternY(st, y))).toBeCloseTo(y, 9);
+    // its outseam as cut: the leg's pieces reach `stack` lower than her hem
+    const front = draft.pattern.pieces.find((p) => p.id === 'frontP')!;
+    const lowest = Math.min(...front.edges.flatMap((e) => e.points.map((q) => q[1])));
+    expect(lowest).toBeCloseTo(draft.hemY - JOGGERS.stack, 3);
   });
 });
