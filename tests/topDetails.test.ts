@@ -10,8 +10,8 @@ import { createHash } from 'node:crypto';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { cutAt, neckDefault, topCut, topCutSpec, topFrame, type TopCut, type TopFrame } from '../src/sarahlab/topCut';
-import { DETAIL_LOOK, TOP_DETAIL_STYLES, detailOf, topDetailAt, topDetailGlsl, topDetailSpec, type TopDetailParams, type TopDetailSpec } from '../src/sarahlab/topDetails';
+import { TOP_CUT, cutAt, neckDefault, topCut, topCutSpec, topFrame, type TopCut, type TopFrame } from '../src/sarahlab/topCut';
+import { DETAIL_LOOK, TOP_DETAIL_STYLES, collarRimReach, detailOf, topDetailAt, topDetailGlsl, topDetailSpec, type TopDetailParams, type TopDetailSpec } from '../src/sarahlab/topDetails';
 import { setFabricCut, setFabricLayer } from '../src/sarahlab/fabricMaterial';
 import { COVERAGE_TEMPLATES, pieceKind, templateDetail } from '../src/sarahlab/paintTemplates';
 import { hasNoHem, isCutTop } from '../src/sarahlab/topCut';
@@ -147,6 +147,22 @@ describe('a top\'s details on her own rest skin (the room\'s body file)', () => 
       }
       // and its point is where it is told: 4 cm (the polo) out from her middle, under the rim's lowest point
       expect(P[28]).toBeCloseTo(TOP_DETAIL_STYLES[name].detail.collar!.pointOut, 6);
+    }
+  });
+
+  it('a collar\'s shadow ends beside its rim, before the cut picture stops measuring (a fault found 2026-12-17: the polo and the button-up 15% darker all over)', () => {
+    for (const name of ['polo', 'buttonUp'] as const) {
+      const { detail } = dressed(name), P = Float32Array.from(detail.pack), w = TOP_DETAIL_STYLES[name].detail.collar!.width;
+      P[22] = 0;
+      expect(P[31]).toBeCloseTo(collarRimReach(w), 6);
+      expect(w + collarRimReach(w)).toBeLessThan(TOP_CUT.range);
+      // her back, and her front under the collar's points, where the neck's distance reads as far as the picture holds:
+      // the cloth as it is
+      for (const [u, y, front] of [[0, frame.neckY - 0.25, 0], [0.08, frame.neckY - 0.3, 0], [0.1, frame.neckY - 0.25, 1], [0.03, frame.hipY + 0.05, 1]] as const) {
+        expect(detailOf(P, u, y, front, 1, TOP_CUT.range, 0.016, 0.0005).shade, `${name} ${u}, ${y}, ${front}`).toBe(1);
+      }
+      // right beside its rim, its shadow
+      expect(detailOf(P, 0, frame.neckY - 0.25, 0, 1, w + 0.0002, 0.016, 0.0005).shade).toBeLessThan(0.9);
     }
   });
 

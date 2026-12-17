@@ -71,9 +71,21 @@ export interface TopDetailSpec { readonly pack: Float32Array; readonly unitsPerM
  * 4 wrap: its crossing's top (u, y) and its side end (u, y)
  * 5 pocket: its middle's u (0 with no width: none), its top, half its width, its bottom
  * 6 raglan's power (0: none), wrap's binding (0: none), knot radius, the buttons' tone (-1 the edging, else a grey)
- * 7 collar's point (u, y), metres to her units (U), 0
+ * 7 collar's point (u, y), metres to her units (U), the reach of the collar's shadow beside its rim (`COLLAR_RIM_REACH`)
  */
 export const DETAIL_PACK = 32;
+
+/**
+ * HOW FAR THE COLLAR'S SHADOW REACHES BESIDE ITS RIM (metres; its points' edges in front keep `DETAIL_LOOK.shadowReach`). The
+ * neck opening's distance is read off the cut's picture, which holds it to `TOP_CUT.range` (30 mm) and no further; a collar
+ * 28 mm wide had its shadow reach 8 mm past that, and where the distance stops at 30 mm the shadow never ended: ALL OF THE
+ * POLO AND THE BUTTON-UP more than 3 cm from the neck was 15% darker than its fabric (a fault found 2026-12-17, MEASURED in the
+ * room on his forest polo: its hem band, drawn without the collar, 18 to 26% lighter in linear light than the shirt beside it --
+ * a lighter patch on his lower back over the span of its hem). So the rim's shadow ends before the picture's range does.
+ */
+export function collarRimReach(width: number): number {
+  return Math.max(0.0005, Math.min(DETAIL_LOOK.shadowReach, TOP_CUT.range - width - 0.0005));
+}
 
 export function topDetailSpec(params: TopDetailParams, spec: TopCutSpec, frame: TopFrame): TopDetailSpec {
   const U = frame.unitsPerMetre, P = new Float32Array(DETAIL_PACK), top = spec.dipY;
@@ -94,6 +106,7 @@ export function topDetailSpec(params: TopDetailParams, spec: TopCutSpec, frame: 
     const ox = spec.half + 0.006 * U;
     P.set([c.width * U, ox, ridgeAt(frame, ox) - c.width * U, top], 8);
     P.set([c.pointOut * U, top - c.pointDrop * U], 28);
+    P[31] = collarRimReach(c.width) * U;
   }
   const r = params.raglan;
   if (r) {
@@ -159,12 +172,14 @@ export function detailOf(P: ArrayLike<number>, u: number, y: number, front: numb
     const lo = Math.hypot(px - ox, py - oy), sOuter = ((px - ox) * (y - oy) - (py - oy) * (ua - ox)) / lo;
     const lq = Math.hypot(px, py - qy), sInner = ((py - qy) * ua - px * (y - qy)) / lq;
     const leaf = Math.min(Math.min(-sOuter, -sInner), ox - ua);
-    const c = Math.max(P[8] - neck, leaf - (1 - fr) * 0.05 * U);
+    const lf = leaf - (1 - fr) * 0.05 * U, c = Math.max(P[8] - neck, lf);
     const on = fill(c);
     shade *= 1 + (L.raised - 1) * on;
     shade *= 1 - L.edgeDark * stroke(c, L.edgeLine * U);
     shade *= 1 - L.seamDark * stroke(c - L.stitchIn * U, L.seam * U) * on;
-    shade *= 1 - L.shadow * (1 - smooth(0, L.shadowReach * U, -c)) * fill(-c);
+    // (beside its rim within `collarRimReach`, beside its points' edges `shadowReach`: the nearer's)
+    const rim = P[31] > 0 ? P[31] : L.shadowReach * U;
+    shade *= 1 - L.shadow * (1 - Math.min(smooth(0, rim, neck - P[8]), smooth(0, L.shadowReach * U, -lf))) * fill(-c);
   }
   // a raglan: her sleeves, and her shoulder outward of the seam from the rim to her underarm, in the second colour --
   // its neckband with them; the seam the same curve in (|u|, y) on her front and her back
@@ -254,11 +269,12 @@ vec3 fabricTopDetail(vec4 D[8], float u, float y, float front, float trunk, floa
     float lo = length(vec2(px - ox, py - oy)), sOuter = ((px - ox) * (y - oy) - (py - oy) * (ua - ox)) / lo;
     float lq = length(vec2(px, py - qy)), sInner = ((py - qy) * ua - px * (y - qy)) / lq;
     float leaf = min(min(-sOuter, -sInner), ox - ua);
-    float c = max(D[2].x - neck, leaf - (1.0 - fr) * 0.05 * U), on = fabricTdFill(c, aa);
+    float lf = leaf - (1.0 - fr) * 0.05 * U, c = max(D[2].x - neck, lf), on = fabricTdFill(c, aa);
     shade *= 1.0 + ${g(L.raised - 1)} * on;
     shade *= 1.0 - ${g(L.edgeDark)} * fabricTdStroke(c, ${g(L.edgeLine)} * U, aa);
     shade *= 1.0 - ${g(L.seamDark)} * fabricTdStroke(c - ${g(L.stitchIn)} * U, ${g(L.seam)} * U, aa) * on;
-    shade *= 1.0 - ${g(L.shadow)} * (1.0 - smoothstep(0.0, ${g(L.shadowReach)} * U, -c)) * fabricTdFill(-c, aa);
+    float rim = D[7].w > 0.0 ? D[7].w : ${g(L.shadowReach)} * U;
+    shade *= 1.0 - ${g(L.shadow)} * (1.0 - min(smoothstep(0.0, rim, neck - D[2].x), smoothstep(0.0, ${g(L.shadowReach)} * U, -lf))) * fabricTdFill(-c, aa);
   }
   if (D[6].x > 0.0) {
     float xa = D[3].x, ya = D[3].y, xb = D[3].z, yb = D[3].w, p = D[6].x;
