@@ -16,11 +16,11 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import {
-  ARMSCYE, ARMSCYES, BANDEAU, CAMI_FALL, NECK_STYLES, SHIRT_HEM_BAND, TOP_OUTLINES, SIDE_REACH, armSide, armscyeAt, bandeauArms, bandeauPath, armscyeGate, armscyePath, cutAt, cutEdgeAt, isCutTop, midDepthAt, neckDefault, outlinePath, ridgeAt, smoothMax, topCut, topCutSpec, topFrame,
+  ARMSCYE, ARMSCYE_CORNER, ARMSCYES, BANDEAU, CAMI_FALL, NECK_STYLES, SHIRT_HEM_BAND, TOP_OUTLINES, SIDE_REACH, armSide, armscyeAt, bandeauArms, bandeauPath, armscyeGate, armscyePath, cutAt, cutEdgeAt, isCutTop, midDepthAt, neckDefault, outlinePath, ridgeAt, smoothMax, topCut, topCutSpec, topFrame,
   type NeckStyle, type TopCut, type TopFrame, type TopOutlineKind, outlineStretch, OUTLINE_ROW
 } from '../src/sarahlab/topCut';
 import { loadBody } from '../scripts/preview/body.mjs';
-import { BREEZY_WIP, COVERAGE_TEMPLATES, OUTLINE_NECK, PAINTED_SHIRT_DRAPE, dialsFor, templateCut, withDial, wornParams, type CoverageParams } from '../src/sarahlab/paintTemplates';
+import { BREEZY_WIP, COVERAGE_TEMPLATES, OUTLINE_NECK, PAINTED_SHIRT_DRAPE, dialValue, dialsFor, templateCut, withDial, wornParams, type CoverageParams } from '../src/sarahlab/paintTemplates';
 import { readBody } from '../scripts/sarahV2SideLock.mjs';
 import { seamDepth, type BodyMap } from '../src/sarahlab/bodyRegions';
 import { loadHerBody } from './herBodyMap';
@@ -539,11 +539,26 @@ describe('the outline tops\' templates', () => {
     // sleeveless
     for (const id of ['tank', 'sportsBra', 'camisole', 'mockNeck']) expect(templateCut(map, t(id), frame)!.spec.sleeve).toBeLessThan(0);
   });
+  it('ARMHOLE CORNER: unset it is the 5 mm it always was; set, the cut rounds its armhole\'s corner by it (Joshua, 2026-12-17: "Can we make the corner size adjustable?")', () => {
+    const tank = t('tank');
+    expect(dialValue(tank, 'armCorner')).toBeCloseTo(ARMSCYE.join * 100, 9);
+    const set = withDial(tank, 'armCorner', 3);
+    expect(set.armCorner).toBeCloseTo(0.03, 9);
+    expect(dialValue(set, 'armCorner')).toBeCloseTo(3, 9);
+    // held to its range
+    expect(withDial(tank, 'armCorner', 100).armCorner).toBeCloseTo(ARMSCYE_CORNER.range[1], 9);
+    expect(withDial(tank, 'armCorner', 0).armCorner).toBeCloseTo(ARMSCYE_CORNER.range[0], 9);
+    const f = frame, U = f.unitsPerMetre;
+    expect(topCutSpec(tank, f, 0.2).outline!.side.join).toBeCloseTo(ARMSCYE.join * U, 9);
+    expect(topCutSpec(set, f, 0.2).outline!.side.join).toBeCloseTo(0.03 * U, 9);
+  });
+
   it('offer NECKLINE (a camisole\'s top edge), SLEEVE on the crop tee and its HEM; no SLEEVE on a sleeveless outline', () => {
-    expect(dialsFor(t('tank'))).toEqual(['neck']);
-    expect(dialsFor(t('camisole'))).toEqual(['neck']);
-    expect(dialsFor(t('mockNeck'))).toEqual([]);
-    expect(dialsFor(t('sportsBra'))).toEqual(['hem', 'neck']);
+    // (and since 2026-12-17 each outline its ARMHOLE CORNER: `ARMSCYE_CORNER`)
+    expect(dialsFor(t('tank'))).toEqual(['neck', 'armCorner']);
+    expect(dialsFor(t('camisole'))).toEqual(['neck', 'armCorner']);
+    expect(dialsFor(t('mockNeck'))).toEqual(['armCorner']);
+    expect(dialsFor(t('sportsBra'))).toEqual(['hem', 'neck', 'armCorner']);
     // (since 2026-12-08 a drawn tee's NECKLINE runs to a turtleneck, and it has an ARMHOLE for when its SLEEVE is at its least)
     // (Breezy's ARMHOLE and SIDE STRAPS are the work preview's alone: BREEZY_WIP)
     const was = BREEZY_WIP.on;

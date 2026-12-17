@@ -17,7 +17,7 @@ import { BODY_REGIONS, type BodyMap } from './bodyRegions';
 import { leotardFrontStencil } from './leotardStencil';
 import { bikiniBottomField } from './bikiniBottomStencil';
 import { ATHLETIC_BOTTOM, athleticBottomCarry, athleticBottomField } from './athleticBottomStencil';
-import { CHEST_CUTOUT, NECK_RANGE, NECK_STYLES, SHIRT_HEM_BAND, SIDE_STRAPS, type CutoutParams, type StrapParams, TOP_OUTLINES, armholeSize, cutCoverage, hasNoHem, isCutTop, isOnePiece, takesTurtleneck, topCut, topCutSpec, type CutTopKind, type NeckStyle, type TopBands, type TopCut, type TopFrame } from './topCut';
+import { CHEST_CUTOUT, NECK_RANGE, NECK_STYLES, SHIRT_HEM_BAND, SIDE_STRAPS, type CutoutParams, type StrapParams, TOP_OUTLINES, armholeSize, cutCoverage, hasNoHem, isCutTop, isOnePiece, takesTurtleneck, topCut, topCutSpec, type CutTopKind, type NeckStyle, type TopBands, type TopCut, type TopFrame, ARMSCYE_CORNER, armCornerOf } from './topCut';
 import { waistLine, type LowBands } from './bottomCut';
 import { TOP_DETAIL_STYLES, topDetailSpec, type TopDetailName, type TopDetailSpec } from './topDetails';
 
@@ -56,6 +56,12 @@ export interface CoverageParams {
   readonly legSlant?: number | null;
   /** A drawn tee's ARMHOLE with no sleeve (`topCut.armholeSize`): 0 the smallest, 1 the largest. Absent: its default. (Not `armhole`, an outline's own.) */
   readonly armOpening?: number | null;
+  /**
+   * An outline top's ARMHOLE CORNER (`topCut.ARMSCYE_CORNER`; Joshua, 2026-12-17, of the corner on his tank where its front
+   * meets its armhole: "Can we make the corner size adjustable?"): how round, in metres, the corner is where its armhole's
+   * side profile meets its front and its back. Absent or null: `ARMSCYE.join` (5 mm), as always.
+   */
+  readonly armCorner?: number | null;
   /**
    * A crop top's SIDE STRAPS (`topCut.SIDE_STRAPS`; Joshua, 2026-12-08, his Breezy: "the side belt/strap connector"): their
    * width (metres; 0 none), how far round her from her front (degrees) and how low they go (metres over her hip joints).
@@ -751,7 +757,7 @@ export const BAND_DIAL = Object.freeze({ min: 0.5, max: 12, unset: 3,
    * breaks up in the fold under her belly. Its cause is not looked for yet. */
   hoopMax: 1.5 });
 /** The sliders a template offers, and the parameter each moves. */
-export interface CoverageDial { readonly id: 'rise' | 'riseBack' | 'band' | 'legCut' | 'legEnd' | 'legStart' | 'legSlant' | 'armOpening' | 'strapWidth' | 'strapRound' | 'strapDown' | 'hem' | 'length' | 'neck' | 'neckline' | 'neckWidth' | 'cutoutWidth' | 'cutoutHeight' | 'cutoutDrop' | 'sleeve'; readonly name: string; readonly min: number; readonly max: number }
+export interface CoverageDial { readonly id: 'rise' | 'riseBack' | 'band' | 'legCut' | 'legEnd' | 'legStart' | 'legSlant' | 'armOpening' | 'armCorner' | 'strapWidth' | 'strapRound' | 'strapDown' | 'hem' | 'length' | 'neck' | 'neckline' | 'neckWidth' | 'cutoutWidth' | 'cutoutHeight' | 'cutoutDrop' | 'sleeve'; readonly name: string; readonly min: number; readonly max: number }
 export const COVERAGE_DIALS: readonly CoverageDial[] = Object.freeze([
   { id: 'rise', name: 'WAISTBAND (FRONT)', min: -0.2, max: 0.7 },
   { id: 'riseBack', name: 'HIPS & BACK RISE', min: 0, max: 0.6 },
@@ -776,6 +782,8 @@ export const COVERAGE_DIALS: readonly CoverageDial[] = Object.freeze([
   { id: 'sleeve', name: 'SLEEVE', min: -0.05, max: 1 },
   // (a drawn tee's armhole with its SLEEVE at its least: `topCut.TEE_ARMHOLE`)
   { id: 'armOpening', name: 'ARMHOLE · NO SLEEVE', min: 0, max: 1 },
+  // (an outline's armhole corner, in CENTIMETRES on her: `topCut.ARMSCYE_CORNER`)
+  { id: 'armCorner', name: 'ARMHOLE CORNER (CM)', min: ARMSCYE_CORNER.range[0] * 100, max: ARMSCYE_CORNER.range[1] * 100 },
   // (a crop top's side straps, in CENTIMETRES and DEGREES on her: `topCut.SIDE_STRAPS`)
   { id: 'strapWidth', name: 'SIDE STRAPS · WIDTH (CM)', min: 0, max: SIDE_STRAPS.most * 100 },
   { id: 'strapRound', name: 'SIDE STRAPS · ROUND HER (°)', min: SIDE_STRAPS.roundRange[0], max: SIDE_STRAPS.roundRange[1] },
@@ -807,6 +815,8 @@ export function dialsFor(p: CoverageParams): CoverageDial['id'][] {
   if (takesTurtleneck(p) && p.cutout) out.push('cutoutWidth', 'cutoutHeight', 'cutoutDrop');
   // (a top of an outline is sleeveless: its armholes are its own)
   if (p.hemFront !== null && !(p.top && (p.top in TOP_OUTLINES || p.top === 'bandeau'))) out.push('sleeve');
+  // (an outline's own armholes: how round the corner where each meets its front and its back)
+  if (p.top && p.top in TOP_OUTLINES) out.push('armCorner');
   // (and its armhole, for when its sleeve is at its least: a drawn tee's, `topCut.TEE_ARMHOLE`)
   if (BREEZY_WIP.on && p.hemFront !== null && takesTurtleneck(p) && !hasNoHem(p)) out.push('armOpening');
   // (a crop top's side straps, down from its own hem: `topCut.SIDE_STRAPS`)
@@ -834,6 +844,7 @@ export function dialValue(p: CoverageParams, dial: CoverageDial['id']): number {
     case 'cutoutDrop': return (p.cutout?.drop ?? CHEST_CUTOUT.default.drop) * 100;
     case 'sleeve': return p.sleeve;
     case 'armOpening': return armholeSize(p.armOpening);
+    case 'armCorner': return armCornerOf(p.armCorner) * 100;
     case 'strapWidth': return (p.straps?.width ?? 0) * 100;
     case 'strapRound': return p.straps?.round ?? SIDE_STRAPS.round;
     case 'strapDown': return (p.straps?.down ?? SIDE_STRAPS.down) * 100;
@@ -860,6 +871,7 @@ export function withDial(p: CoverageParams, dial: CoverageDial['id'], value: num
     case 'cutoutDrop': return p.cutout ? { ...p, cutout: { ...p.cutout, drop: value / 100 } } : p;
     case 'sleeve': return { ...p, sleeve: value };
     case 'armOpening': return { ...p, armOpening: armholeSize(value) };
+    case 'armCorner': return { ...p, armCorner: armCornerOf(value / 100) };
     case 'strapWidth': return { ...p, straps: { ...strapsOf(p), width: Math.min(SIDE_STRAPS.most, Math.max(0, value / 100)) } };
     case 'strapRound': return { ...p, straps: { ...strapsOf(p), round: Math.min(SIDE_STRAPS.roundRange[1], Math.max(SIDE_STRAPS.roundRange[0], value)) } };
     case 'strapDown': return { ...p, straps: { ...strapsOf(p), down: Math.min(SIDE_STRAPS.downRange[1], Math.max(SIDE_STRAPS.downRange[0], value / 100)) } };

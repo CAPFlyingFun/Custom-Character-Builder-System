@@ -1110,7 +1110,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     // (everything a cut and what is drawn on it are laid from: a kind of its own -- an outline, the crop tee -- and a
     // hem of its own where a top has no LENGTH are among it since 2026-11-14. Without them a camisole whose NECKLINE
     // was moved to a tank's wore the tank's cut)
-    const key = JSON.stringify([params.neckStyle, params.neckShape ?? null, params.neckWide ?? null, params.cutout ?? null, params.neckFront, params.sleeve, params.length, params.band ?? null, params.top ?? null, params.length === null ? params.hemFront : null, params.detail ?? null, params.sleeve < -0.04 ? params.armOpening ?? null : null, params.straps && params.straps.width > 0 ? params.straps : null]);
+    const key = JSON.stringify([params.neckStyle, params.neckShape ?? null, params.neckWide ?? null, params.cutout ?? null, params.neckFront, params.sleeve, params.length, params.band ?? null, params.top ?? null, params.length === null ? params.hemFront : null, params.detail ?? null, params.sleeve < -0.04 ? params.armOpening ?? null : null, params.straps && params.straps.width > 0 ? params.straps : null, params.armCorner ?? null]);
     let made = cuts.get(key);
     if (made) cuts.delete(key);
     else {
@@ -1150,7 +1150,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       texture, rect: [f.x0, f.y0, 1 / (f.cols * f.cell), 1 / (f.rows * f.cell)], depth: [f.zLo, f.zHi - f.zLo, cut.spec.sideBlend ?? TOP_CUT.sideBlend * U, TOP_CUT.range * U],
       armL: level ?? arm(f.arms[0]), armR: level ?? arm(f.arms[1]), limb: [f.mid, cut.spec.sleeve, Number.isFinite(cut.spec.hemY) ? cut.spec.hemY : -1e9, f.facing], seam: [CUT_SEAM.dark, CUT_SEAM.halfWidth * U],
       // (a sleeveless tee's armhole -- `topCut.TEE_ARMHOLE` -- in the side's numbers, w 0, and its start's)
-      side: S ? [S.z0, S.gate, ARMSCYE.feather * U, ARMSCYE.join * U] : B ? [B.z0, B.base, 0, -1] : H ? [H.cz, H.cv, H.wu, 0] : null,
+      side: S ? [S.z0, S.gate, ARMSCYE.feather * U, S.join ?? ARMSCYE.join * U] : B ? [B.z0, B.base, 0, -1] : H ? [H.cz, H.cv, H.wu, 0] : null,
       start: S && Number.isFinite(S.startY) ? [S.startX, S.startY, S.slope] : H ? [H.hv, H.gateTop, H.gateBottom] : null, reach: H ? [H.z0, H.base, H.level, U] : undefined,
       // (a crop top's side straps, looked up at her pulled slip: `topCut.SIDE_STRAPS`, `layLowSlip`)
       straps: T ? [T.phi, T.half, T.endY, T.topY] : null, strapAxis: T ? T.axis : null,

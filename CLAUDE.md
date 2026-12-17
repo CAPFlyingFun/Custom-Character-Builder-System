@@ -970,7 +970,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   row's, and the front's limit with it: a deep, men's tank armhole. Hers is as drawn, to the bit (`tests/topOutline.test.ts`:
   her four outlines' stretch 1; a stand-in row 26 cm down stretches the tank's past 20 cm). PICTURED on him (light skin, 1x,
   arms down): his tank from his front three-quarter, side and back, one smooth edge; a corner where the front's limit meets the
-  armscye on his chest's side (asked of him). FOUND, NOT FIXED, HERS AS WELL: in a T-POSE an outline's armhole is ragged on both
+  armscye on his chest's side -- HIS TO ROUND NOW (Joshua, 2026-12-17: "Can we make the corner size adjustable?"): ARMHOLE
+  CORNER (CM) on every outline top (`topCut.ARMSCYE_CORNER`, `armCornerOf`, `CoverageParams.armCorner`, the side spec's `join`:
+  the `smoothMax` rounding of the armscye's drawing into her front's and back's, on the CPU and the shader's `fabricCutSide.w`),
+  0.2 to 6 cm, unset 0.5 (`ARMSCYE.join`, as always: every look saved before is as it was). PICTURED on his tank at 0.5, 2, 4 and
+  6 cm from his front three-quarter: the corner a curve by 4. FOUND, NOT FIXED, HERS AS WELL: in a T-POSE an outline's armhole is ragged on both
   bodies (its drawings are of her rest shape; pictured, her tank and his) -- picture an outline with the arms down.
 - After anything changes an outline, an armscye, a detail or the edge's lines: `tests/topOutline.test.ts`,
   `tests/topDetails.test.ts`, `tests/topCut.test.ts`, `tests/stylePictures.test.ts`; then the room: the four outlines

@@ -719,7 +719,7 @@ export interface TopOutlineSpec {
    * `z0`: her shoulder joints' depth, the drawing's origin along z. A camisole's is cut off besides by a line of its own
    * (`CAMI_FALL`): nothing of it over `startY` out to `startX`, lower by `slope` for each unit further out.
    */
-  readonly side: { readonly z0: number; readonly gate: number; readonly curve: readonly P2[]; readonly startX: number; readonly startY: number; readonly slope: number };
+  readonly side: { readonly z0: number; readonly gate: number; readonly curve: readonly P2[]; readonly startX: number; readonly startY: number; readonly slope: number; readonly join?: number };
   readonly front: 'neck' | 'straight' | 'collar'; readonly back: 'scoop' | 'racer' | 'straight' | 'collar';
   readonly backY: number; readonly racerX: number; readonly racerY: number; readonly sag: number; readonly corner: number; readonly collarY: number;
 }
@@ -748,7 +748,7 @@ export function isCutTop(p: Pick<CoverageParams, 'hemFront' | 'strap' | 'topFron
  * of her neck) give the rim, its SLEEVE (0 her shoulder joint, 1 her wrist) the sleeves' ends, `hemTrunk` (her hem on
  * her trunk) the hem.
  */
-export function topCutSpec(p: Pick<CoverageParams, 'neckFront' | 'neckStyle' | 'sleeve'> & { readonly armOpening?: number | null; readonly noArmhole?: boolean; readonly straps?: StrapParams | null; readonly band?: Partial<TopBands> | null; readonly top?: CutTopKind | null; readonly neckShape?: NeckStyle | null; readonly neckWide?: number | null; readonly cutout?: CutoutParams | null; readonly topFront?: number | null; readonly topSide?: number | null; readonly topBack?: number | null }, frame: TopFrame, hemTrunk: number | null): TopCutSpec {
+export function topCutSpec(p: Pick<CoverageParams, 'neckFront' | 'neckStyle' | 'sleeve'> & { readonly armOpening?: number | null; readonly noArmhole?: boolean; readonly straps?: StrapParams | null; readonly band?: Partial<TopBands> | null; readonly top?: CutTopKind | null; readonly neckShape?: NeckStyle | null; readonly neckWide?: number | null; readonly cutout?: CutoutParams | null; readonly topFront?: number | null; readonly topSide?: number | null; readonly topBack?: number | null; readonly armCorner?: number | null }, frame: TopFrame, hemTrunk: number | null): TopCutSpec {
   if (p.top && p.top in TOP_OUTLINES) return outlineSpec(p, p.top as TopOutlineKind, frame, hemTrunk);
   if (p.top === 'bandeau') return bandeauSpec(p, frame, hemTrunk);
   const shape = p.neckShape ?? p.neckStyle, style: NeckStyle = (shape in NECK_STYLES ? shape : 'crew') as NeckStyle, S = NECK_STYLES[style], U = frame.unitsPerMetre;
@@ -786,7 +786,7 @@ export function bandeauPath(spec: TopCutSpec, frame: TopFrame, front: boolean): 
   return [[frame.x0 - range * 4, y], [frame.x0 + frame.cols * frame.cell + range * 4, y]];
 }
 /** An outline's spec on her: its own numbers, its NECKLINE (the front's depth, or a camisole's top edge) and its hem; no sleeves. */
-function outlineSpec(p: Pick<CoverageParams, 'neckFront'> & { readonly band?: Partial<TopBands> | null; readonly neckShape?: NeckStyle | null; readonly neckWide?: number | null; readonly cutout?: CutoutParams | null }, kind: TopOutlineKind, frame: TopFrame, hemTrunk: number | null): TopCutSpec {
+function outlineSpec(p: Pick<CoverageParams, 'neckFront'> & { readonly band?: Partial<TopBands> | null; readonly neckShape?: NeckStyle | null; readonly neckWide?: number | null; readonly cutout?: CutoutParams | null; readonly armCorner?: number | null }, kind: TopOutlineKind, frame: TopFrame, hemTrunk: number | null): TopCutSpec {
   const O = TOP_OUTLINES[kind] as unknown as Readonly<Record<string, number>> & { readonly neck: NeckStyle; readonly front: string; readonly back: string }, U = frame.unitsPerMetre;
   const n = (k: string) => (O[k] ?? 0) * U;
   // (a one-piece's NECK WIDTH and NECK SHAPE, `NECK_RANGE`: its straps' inner edges move, never past 1.2 cm inside their
@@ -809,6 +809,8 @@ function outlineSpec(p: Pick<CoverageParams, 'neckFront'> & { readonly band?: Pa
         z0: shoulderDepth(frame), gate: armscyeGate(O.strapOut * U, bound, O.armLimit * U, U), curve: stretched(ARMSCYES[kind], k),
         // (a camisole's bodice begins at its peak: nothing over it but its strap)
         startX: O.strapOut * U, startY: cami ? camiPeakY(dipY, ridgeAt(frame, O.strapOut * U), U) : Infinity, slope: cami ? CAMI_FALL.slope : 0,
+        // (how round its corner with her front's and her back's drawing: `ARMSCYE_CORNER`)
+        join: armCornerOf(p.armCorner) * U,
       },
       front: collarY !== null ? 'collar' : O.front as TopOutlineSpec['front'], back: collarY !== null ? 'collar' : O.back as TopOutlineSpec['back'],
       backY: frame.neckY - n('backDrop'), racerX: n('racerX'), racerY: frame.neckY - n('racerDrop'), sag: n('sag'), corner: collarY !== null && !(O.corner > 0) ? TOP_OUTLINES.mockNeck.corner * U : n('corner'), collarY: collarY ?? frame.neckY + n('collar'),
@@ -1088,6 +1090,15 @@ export function outlinePath(spec: TopCutSpec, frame: TopFrame, front: boolean): 
  * GAME TUNING but the curves, which are his.
  */
 export const ARMSCYE = Object.freeze({ feather: 0.002, join: 0.005 });
+/**
+ * AN OUTLINE'S ARMHOLE CORNER, HIS TO SET (Joshua, 2026-12-17, of the corner on his tank's chest where its front's limit meets
+ * its armhole's side profile: "Can we make the corner size adjustable?"; `CoverageParams.armCorner`, the dial ARMHOLE CORNER):
+ * the rounding `ARMSCYE.join` is (5 mm, unset), from `range`'s least to its most (metres; GAME TUNING). A rounder corner
+ * covers a little more where the two edges near one another: at most a quarter of it, at the corner itself.
+ */
+export const ARMSCYE_CORNER = Object.freeze({ range: Object.freeze([0.002, 0.06] as const) });
+/** An outline's armhole corner (metres) as set, held to its range; unset, `ARMSCYE.join`. */
+export const armCornerOf = (v: number | null | undefined): number => (v === null || v === undefined || !Number.isFinite(v) ? ARMSCYE.join : Math.min(ARMSCYE_CORNER.range[1], Math.max(ARMSCYE_CORNER.range[0], v)));
 const armscye = (points: readonly (readonly [number, number])[]): readonly P2[] => Object.freeze(points.map((p): P2 => Object.freeze([p[0], p[1]] as const)));
 export const ARMSCYES: Readonly<Record<TopOutlineKind, readonly P2[]>> = Object.freeze({
   tank: armscye([[0.082, 0.04], [0.0855, 0.045], [0.0885, 0.05], [0.0907, 0.055], [0.0927, 0.06], [0.0939, 0.065], [0.095, 0.07], [0.0958, 0.0725], [0.097, 0.075], [0.1015, 0.08], [0.1062, 0.085], [0.1107, 0.09], [0.1149, 0.095], [0.1186, 0.1], [0.1216, 0.105], [0.124, 0.11], [0.1257, 0.115], [0.1267, 0.12], [0.1272, 0.125], [0.127, 0.13], [0.126, 0.135], [0.1242, 0.14], [0.1204, 0.145], [0.1147, 0.15], [0.1067, 0.155], [0.0972, 0.16], [0.0862, 0.165], [0.0732, 0.17], [0.0572, 0.175], [0.0462, 0.1778], [0.0342, 0.179], [0.0202, 0.179]]),
@@ -1250,7 +1261,7 @@ function neckAt(cut: TopCut, x: number, y: number, z: number): number {
   let d = cellAt(frame, cut.back, x, y) * (1 - side) + cellAt(frame, cut.front, x, y) * side;
   // an outline's armscye: what her side's drawing covers is covered, whatever her front's and her back's say
   const arm = armscyeAt(cut, x, y, z);
-  if (arm !== null) d = smoothMax(d, arm, ARMSCYE.join * U);
+  if (arm !== null) d = smoothMax(d, arm, cut.spec.outline?.side.join ?? ARMSCYE.join * U);
   return d >= 0.98 * TOP_CUT.range * U ? Infinity : d;
 }
 /**
