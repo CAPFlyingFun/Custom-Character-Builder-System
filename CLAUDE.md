@@ -2187,6 +2187,27 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - After anything changes them: `tests/sarahLabFabric.test.ts`, `tests/assetsMetered.test.ts`, `tests/stylePictures.test.ts`;
   then the room: both outfits from the front, back and side.
 
+## Cloth joggers (the loose trousers), stage 1: the pattern
+
+- **THE FIRST OF THE LOOSE TROUSERS, CLOTH, MADE AS THE TEE IS** (Joshua, 2026-12-16, of clothes both bodies share: "cargo type
+  pants, blue jeans (skin tight/loose), jackets/coat"; of his own: "Sweatpants / joggers"; then "fix the back and tank, then
+  start the rest"). `garment/trousers.ts`: her legs measured, a pattern drafted from them, meshed and sewn by the tee's own
+  `mesh.ts` and `sew.ts` (types.ts: measure -> pattern -> mesh -> sew -> place -> run). ON `claude-work`, NOTHING IN THE ROOM YET.
+  - HER LEGS (`measureLegs`): her crotch -- the highest level under her pelvis where nothing of her crosses her middle -- and
+    each leg's girth (its slice's convex outline, her arms' skin left out) every 2 cm down to her ankle joint.
+  - FOUR PIECES, a front and a back for each leg (`draftJoggers`, `JOGGERS`, GAME TUNING): its waistband 45% of the way from
+    her high hip to her waist; above her crotch a piece is its share of her trunk's girth and 12 cm (the front 46% of a half),
+    below it of her leg's girth and its ease (thigh 10 cm, knee 10, calf 8, the cuff 6), the front 48%, the leg TAPERING from
+    her thigh to the cuff (each level the most of her leg's girth under it: followed girth for girth its seams waved in and
+    out down her leg, pictured flat); even about a crease line, its crotch extension what the leg is wider than the seat; the
+    back's waist rising 3 cm at her back's middle, the crotch points 2 cm under her crotch (the back's 3). Seams: an outseam
+    and an inseam a leg, the front rise and the back rise.
+  - MEASURED on her body file (0%): her crotch 0.819 m, her ankle joints 0.110, its waistband 1.074; 4,427 cloth points, 8,632
+    triangles, the least angle 28.7 degrees; ONE sheet, THREE openings (her waist, her two ankles), V - E + F -1; outseams
+    0.988 / 0.994 m, inseams 0.701 / 0.693, the front rise 0.325, the back 0.347. `tests/joggersDraft.test.ts`.
+  - NEXT (stage 2): laid round her legs and seat, bound to her skin, its waist held by a cord as a skirt's is
+    (`skirt/waistCord.ts`) and its cuffs at her ankles, run by the room's cloth; then his body, standing, walking and seated.
+
 ## A modelled garment and the shapes laid on her afterwards
 
 - **Her bikini top takes her milk's and her baby's weight's shapes from her skin** (a fault Joshua found, 2026-11-14:
