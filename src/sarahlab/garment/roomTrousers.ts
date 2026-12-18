@@ -98,7 +98,7 @@ export const LEG_CHAIN = Object.freeze({ top: 0.03, ankle: 0.04, step: 0.06, sha
  * seat's skin slid down her as she sat and took the joggers off her seat (pictured). As a skirt's back (clothSkirt.ts
  * `SKIRT_BACK`). GAME TUNING.
  */
-export const JOGGERS_BACK = Object.freeze({ loose: 55, held: 115, pin: 0.08 });
+export const JOGGERS_BACK = Object.freeze({ loose: 55, held: 115, pin: 0.3 });
 /** Each particle's share of the pelvis's carry (`JOGGERS_BACK`), by its laid place's angle round her axis (0, cz). */
 function carryShares(placed: Float32Array, cz: number): Float32Array {
   const n = placed.length / 3, out = new Float32Array(n), a0 = (JOGGERS_BACK.loose * Math.PI) / 180, a1 = (JOGGERS_BACK.held * Math.PI) / 180;

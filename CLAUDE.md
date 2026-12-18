@@ -2272,10 +2272,12 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     a front over the line's middle laid by the line (walked round her outline there it lay on a chord through her belly);
     its elastic drawn in to the line's length. Cut again `SKIRT_RECUT_AFTER` after her shape last changes, as a skirt is, and
     dressed afresh (some 1.1 s a cut on the build machine).
-  - CARRIED WHOLE BY HER PELVIS (GarmentCloth's `heldCarry`), but at the small of her back held softly (`JOGGERS_BACK`: 8% of a
-    pin within 55 degrees of her back's middle, all of it from 115): rigid all round, seated it stood off her back in a flap a
-    hand high; held by her skin, her seat's skin took it down her as she sat (both pictured). Her skin facing down over it
-    (`CARRY_OVERHANG`, her belly's underside) does not put it out of her: put out a particle at a time its top edge stood in teeth.
+  - CARRIED WHOLE BY HER PELVIS (GarmentCloth's `heldCarry`), but at the small of her back held softly (`JOGGERS_BACK`: 30% of a
+    pin within 55 degrees of her back's middle, all of it from 115; at 8% its back sank at her 150% standing, her bikini over
+    it): rigid all round, seated it stood off her back in a flap a hand high; held by her skin, her seat's skin took it down
+    her as she sat (both pictured). Her skin facing well down over it (`CARRY_OVERHANG` 0.6, her belly's underside) does not
+    put it out of her: put out a particle at a time its top edge stood in teeth (at 0.3 her 25% belly's lower front came
+    through its waistband in specks -- pictured).
   - MEASURED 2026-12-17 (light skin, 1x): standing at 0, 25, 50, 73, 100, 150 and 200%, 14 to 24 edges over 1.4; four
     moments of a walk at 0% 7 to 150, at 100% 27 to 123, at 200% 29, 73, 671 and 32; seated 80, 140 and 142 at 0, 100 and
     200%. PICTURED for Joshua: the seven sizes from her front, side, three-quarter and back; walking and seated at 0, 100, 200%.

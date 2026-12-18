@@ -48,7 +48,7 @@ import { carryCloth, clothWeights, poseTurn, type ClothWeights, type PoseMatrice
 /** The neckline band held: fully within PIN_IN of the opening, easing to nothing at PIN_OUT (metres along the cloth). */
 const PIN_IN = 0.012, PIN_OUT = 0.03;
 /** `heldCarry`: a carried particle is not put out of her by skin over it facing further down than this (its normal's y under minus it): GAME TUNING. */
-const CARRY_OVERHANG = 0.3;
+const CARRY_OVERHANG = 0.6;
 /**
  * How firmly that band is held to her, of a full pin. FULL, as it always was. TRIED 2026-11-16 at 0.3 for the crease
  * his tee makes from her armpit to her shoulder with her arms at 90 degrees (Joshua: "in real life, the shirt can
