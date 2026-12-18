@@ -22,8 +22,7 @@ import type { BodyInput } from './garment/types';
 import { SKIRT_CUT, SKIRT_FIT, draftSkirt, heldSpans, hemOf, type SkirtDraft, type SkirtSettings } from './skirt/skirtDraft';
 import { CLOTH_LAYERS, ClothUnder, raiseOver } from './clothLayers';
 import { SKIRT_CORD, WaistCord, cordFollow, cordTubePoints, cordTubeTriangles, tightOf, type CordOutline } from './skirt/waistCord';
-import { dressForm, trunkReachRound } from './garment/measure';
-import { reachOf } from './skirt/skirtDraft';
+import { cordOutlineRound } from './skirt/skirtDraft';
 
 /**
  * GAME TUNING: a woven skirt -- worn at the size it is cut (restScale 1), folding more easily than a tee's knit, slipping
@@ -235,20 +234,7 @@ export interface ClothSkirtStats { readonly worldPerMetre: number; readonly skin
  * skin's own reach there (`skin`: not spanning her hollows, nor from her bump to her hips).
  */
 export function cordOutline(body: BodyInput, d: SkirtDraft): CordOutline | null {
-  const cols = d.columns, [cx, cz] = d.axis;
-  let lo = Infinity, hi = -Infinity;
-  for (let c = 0; c < cols; c++) { if (d.ringY[c] < lo) lo = d.ringY[c]; if (d.ringY[c] > hi) hi = d.ringY[c]; }
-  const step = 0.005, form = dressForm(body, lo - 0.25, hi + 0.08, step), levels = form.hulls.length;
-  if (!levels) return null;
-  const table = new Float64Array(levels * cols).fill(NaN);
-  for (let i = 0; i < levels; i++) { const h = form.hulls[i]; if (h.length >= 6) for (let c = 0; c < cols; c++) table[i * cols + c] = reachOf(h, cx, cz, (c / cols) * Math.PI * 2); }
-  // (and her skin's own reach, for where it may start: `trunkReachRound`)
-  const own = trunkReachRound(body, form.y0, form.y0 + (levels - 1) * step, step, cx, cz, cols);
-  const read = (t: Float64Array, c: number, y: number): number => {
-    const f = Math.min(levels - 1, Math.max(0, (y - form.y0) / form.step)), i = Math.min(levels - 1, Math.floor(f)), j = Math.min(levels - 1, i + 1), p = t[i * cols + c], q = t[j * cols + c];
-    return p !== p ? (q !== q ? 0 : q) : q !== q ? p : p + (f - i) * (q - p);
-  };
-  return { reach: (c, y) => read(table, c, y), skin: (c, y) => read(own.table, c, y) };
+  return cordOutlineRound(body, d.columns, d.axis, d.ringY);
 }
 
 export class ClothSkirt {

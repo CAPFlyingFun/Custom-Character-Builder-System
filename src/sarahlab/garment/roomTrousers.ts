@@ -25,6 +25,22 @@ import { fabricRestOf, REST_SCALE, tailoredShape } from './roomGarment';
 import { measureBody } from './measure';
 import { JOGGERS, joggerLegs, otherLegSkin, outlineReach, tailorJoggers, type JoggerParams, type LegMeasure, type TailoredJoggers } from './trousers';
 import type { BodyInput } from './types';
+import { SKIRT_CORD, WaistCord, tightOf } from '../skirt/waistCord';
+import { cordOutlineRound } from '../skirt/skirtDraft';
+
+/**
+ * ITS WAIST CORD, EXACTLY A SKIRT'S (Joshua, 2026-12-18, of the joggers sitting low with her bikini showing over them: "how
+ * did we do the skirts? I thought we had a wristband with adjustable tightness to keep it from falling down… we need to do
+ * the same with the pants"; "make it exactly like the skirt and see how that works first"): `skirt/waistCord.ts`'s
+ * `WaistCord` on its waistband's line (trousers.ts `joggerLine`, the same 72 columns round the same kind of axis as a
+ * skirt's ring) -- an elastic loop started `SKIRT_CORD.startUp` over the line (her front `front.up`) where her outline lets
+ * it, let fall onto her and held by her hips' skin and its elastic, in her rest frame as her pelvis carries it, TIGHTNESS
+ * its length (`tight`), LET IT FALL to the floor (`falling`). Its carried waistband (GarmentCloth's `heldCarry`) goes where
+ * the cord has gone: each carried particle's place where it settled, moved by the cord's move from the line at its own way
+ * round her (`carryShift`), then carried by her pelvis. The cord reads her skin under it off the waistband's own top edge
+ * (the edge particle nearest each column, last frame). Not drawn as a tube: a jogger's waistband is its own band.
+ */
+export const JOGGERS_CORD = Object.freeze({ on: true });
 
 /**
  * Its waistband's own edge rests this far round her more than her girth where it sits (metres): the elastic. Cut with the
@@ -204,6 +220,11 @@ export interface RoomTrousersOptions {
   /** Latched, its waistband's pin at the small of her back, of a full one (`JOGGERS_BACK.pin` absent; 1: carried there by her skin instead, `heldCarryShare`). A probe's. */
   readonly backPin?: number;
   readonly latch?: { readonly input: BodyInput; readonly inside: ArrayLike<number> | null; readonly belly: number; readonly skin?: ArrayLike<number> | null; readonly carry?: boolean };
+  /** Latched and carried: its waist cord (`JOGGERS_CORD`), at this TIGHTNESS (0..1; `SKIRT_CORD.tight` absent); false: none (its waistband carried where it settled, as before). */
+  readonly cord?: boolean;
+  readonly tight?: number;
+  /** World units of the room's floor (let fall, nothing goes under it). */
+  readonly floor?: number;
 }
 
 export class RoomTrousers {
@@ -216,6 +237,21 @@ export class RoomTrousers {
   /** Each leg's capsule chain (`LEG_CHAIN`), and whether it is worn (a probe may switch it). */
   private readonly chains: LegStation[][];
   chainsOn: boolean;
+  /** Its waist cord (`JOGGERS_CORD`), or null. */
+  readonly cord: WaistCord | null = null;
+  /** the line as cut (her rest frame, metres: columns x 3), the cord's points now, her skin under them, the edge particle read for each column, each particle's way round her in columns */
+  private readonly cordRing: Float32Array | null = null;
+  private readonly cordAt: Float32Array | null = null;
+  private readonly cordSkin: { point: Float32Array; normal: Float32Array } | null = null;
+  private readonly cordPick: Int32Array | null = null;
+  private readonly cordColumn: Float32Array | null = null;
+  private readonly cordShift: Float32Array | null = null;
+  private cordPrimed = false;
+  private readonly cm = new THREE.Matrix4();
+  private readonly cmInv = new THREE.Matrix4();
+  private readonly cBind = new THREE.Matrix4();
+  private readonly cBindInv = new THREE.Matrix4();
+  private readonly cv = new THREE.Vector3();
   /** Each particle's leg (`joggerLegs`), and her vertices each leg's cloth may not take as its skin (`otherLegSkin`). */
   readonly legOf!: Int8Array;
   readonly otherSkin!: Int8Array;
@@ -265,6 +301,86 @@ export class RoomTrousers {
     this.cloth.mesh.name = 'sarah-procedural-joggers';
     this.chains = legChains(options.body, t.legs, rig);
     this.chainsOn = options.legChains !== false;
+    // ITS WAIST CORD (`JOGGERS_CORD`), latched and carried
+    const line = t.draft.line, waistOpening = t.sewn.openings.find((o) => o.edges.some((e) => e.endsWith(':waist')));
+    if (latch && latch.carry !== false && line && waistOpening && options.cord !== false && JOGGERS_CORD.on) {
+      const C = line.cols, step = (Math.PI * 2) / C, ring = new Float32Array(C * 3);
+      for (let c = 0; c < C; c++) { ring[c * 3] = Math.sin(c * step) * line.r[c]; ring[c * 3 + 1] = line.y[c]; ring[c * 3 + 2] = line.cz + Math.cos(c * step) * line.r[c]; }
+      (this as { cord: WaistCord | null }).cord = new WaistCord([0, line.cz], ring, C, tightOf({ tight: options.tight }), cordOutlineRound(latch.input, C, [0, line.cz], line.y));
+      const n = t.sewn.count, P = t.placed.positions, col = new Float32Array(n), angle = (p: number) => { let a = Math.atan2(P[p * 3], P[p * 3 + 2] - line.cz) / step; if (a < 0) a += C; return a; };
+      for (let p = 0; p < n; p++) col[p] = angle(p);
+      // (each column's skin is read off the waistband's top edge particle nearest it round her)
+      const pick = new Int32Array(C).fill(-1), best = new Float32Array(C).fill(Infinity);
+      for (const p of waistOpening.particles) for (let c = 0; c < C; c++) { let d = Math.abs(col[p] - c); d = Math.min(d, C - d); if (d < best[c]) { best[c] = d; pick[c] = p; } }
+      const self = this as unknown as { cordRing: Float32Array; cordAt: Float32Array; cordSkin: { point: Float32Array; normal: Float32Array }; cordPick: Int32Array; cordColumn: Float32Array; cordShift: Float32Array };
+      self.cordRing = ring; self.cordAt = new Float32Array(C * 3); self.cordSkin = { point: new Float32Array(C * 3), normal: new Float32Array(C * 3) }; self.cordPick = pick; self.cordColumn = col; self.cordShift = new Float32Array(n * 3);
+      this.cBind.copy(options.body.bindMatrix); this.cBindInv.copy(options.body.bindMatrix).invert();
+      this.cloth.carryShift = self.cordShift;
+    }
+  }
+
+  /** Laid afresh (a pose switch: GarmentCloth's `restart`), its cord back where it started, to fall again (as a skirt's). */
+  restart(carry = false): void { if (this.cord && !this.cord.falling) { this.cord.reset(); this.cordPrimed = false; } this.cloth.restart(carry); }
+  /** Its waist cord's TIGHTNESS (0..1), at once. */
+  setTight(t: number): void { if (this.cord) this.cord.tight = t; }
+  /** LET IT FALL off her to the floor (true), or put it back on her (false: the cord where it started, the cloth laid afresh). */
+  setFalling(on: boolean): void {
+    const cord = this.cord;
+    if (!cord || cord.falling === on) return;
+    cord.falling = on;
+    this.cloth.loose = on;
+    this.cloth.ground = on && this.options.floor !== undefined ? this.options.floor : null;
+    if (!on) { cord.reset(); this.cordPrimed = false; this.cloth.restart(false); }
+  }
+  get falling(): boolean { return !!this.cord?.falling; }
+
+  /**
+   * One frame of its waist cord: her skin under its points (the waistband's top edge, last frame, into her rest frame), her
+   * rest frame's down, the step, and each particle's shift from the line by where the cord is now (`carryShift`).
+   */
+  private stepCord(dt: number): void {
+    const cord = this.cord, ring = this.cordRing, at = this.cordAt, skin = this.cordSkin, pick = this.cordPick, col = this.cordColumn, shift = this.cordShift;
+    if (!cord || !ring || !at || !skin || !pick || !col || !shift) return;
+    const M = this.cloth.carryMatrixNow(this.cm);
+    if (!M) return;
+    const o = this.options, inv = this.cmInv.copy(M).invert(), v = this.cv, C = cord.columns, P = skin.point, N = skin.normal;
+    // (her rest frame: carried back by her pelvis into her bind frame, out of it into her geometry, into metres)
+    const toRest = (x: number, y: number, z: number, out: Float32Array, k: number) => {
+      v.set(x, y, z).applyMatrix4(inv).applyMatrix4(this.cBindInv);
+      out[k] = v.x * o.scale + o.offset[0]; out[k + 1] = v.y * o.scale + o.offset[1]; out[k + 2] = v.z * o.scale + o.offset[2];
+    };
+    if (this.cordPrimed) {
+      for (let c = 0; c < C; c++) {
+        const i = c * 3;
+        if (!this.cloth.skinUnder(pick[c], P, N, i)) { N[i] = N[i + 1] = N[i + 2] = 0; continue; }
+        toRest(P[i], P[i + 1], P[i + 2], P, i);
+        v.set(N[i], N[i + 1], N[i + 2]).transformDirection(inv).transformDirection(this.cBindInv);
+        N[i] = v.x; N[i + 1] = v.y; N[i + 2] = v.z;
+      }
+      v.set(0, -1, 0).transformDirection(inv).transformDirection(this.cBindInv);
+      const down: [number, number, number] = [v.x, v.y, v.z];
+      // (let fall: the floor under her middle, in her rest frame)
+      if (cord.falling && o.floor !== undefined) {
+        let mx = 0, mz = 0;
+        for (let c = 0; c < C; c++) { mx += ring[c * 3]; mz += ring[c * 3 + 2]; }
+        v.set((mx / C - o.offset[0]) / o.scale, 0, (mz / C - o.offset[2]) / o.scale).applyMatrix4(this.cBind).applyMatrix4(M);
+        const f = new Float32Array(3);
+        toRest(v.x, o.floor + (SKIRT_CORD.casing / 2) * o.unitsPerMetre, v.z, f, 0);
+        cord.floor = f[1];
+      }
+      cord.step(dt, down, skin);
+    }
+    this.cordPrimed = true;
+    // each particle's move: the cord's from the line at its own way round her, in her bind frame
+    cord.points(at);
+    const n = col.length, b = this.cBind.elements;
+    for (let p = 0; p < n; p++) {
+      const a = col[p], i = Math.floor(a) % C, j = (i + 1) % C, u = a - Math.floor(a);
+      const dx = ((at[i * 3] - ring[i * 3]) * (1 - u) + (at[j * 3] - ring[j * 3]) * u) / o.scale;
+      const dy = ((at[i * 3 + 1] - ring[i * 3 + 1]) * (1 - u) + (at[j * 3 + 1] - ring[j * 3 + 1]) * u) / o.scale;
+      const dz = ((at[i * 3 + 2] - ring[i * 3 + 2]) * (1 - u) + (at[j * 3 + 2] - ring[j * 3 + 2]) * u) / o.scale;
+      shift[p * 3] = b[0] * dx + b[4] * dy + b[8] * dz; shift[p * 3 + 1] = b[1] * dx + b[5] * dy + b[9] * dz; shift[p * 3 + 2] = b[2] * dx + b[6] * dy + b[10] * dz;
+    }
   }
 
   /** (a probe's) The capsules it was last stepped with: segment ends and radii, world units. */
@@ -278,6 +394,7 @@ export class RoomTrousers {
 
   /** One frame of the cloth, her capsules read from her as she is now. */
   frame(dt: number): void {
+    this.stepCord(dt);
     const J = (this.options.rig ?? SARAH_V2_RIG).joints;
     const caps = bodyCapsules(this.options.body, { shoulder: J.shoulder, elbow: J.elbow, wrist: J.wrist, hip: J.hip, knee: J.knee }, this.tailored.measure, this.capsules, this.options.unitsPerMetre, this.capsuleBuffer);
     this.capsuleBuffer = caps;

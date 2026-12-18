@@ -2281,6 +2281,24 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - MEASURED 2026-12-17 (light skin, 1x): standing at 0, 25, 50, 73, 100, 150 and 200%, 14 to 24 edges over 1.4; four
     moments of a walk at 0% 7 to 150, at 100% 27 to 123, at 200% 29, 73, 671 and 32; seated 80, 140 and 142 at 0, 100 and
     200%. PICTURED for Joshua: the seven sizes from her front, side, three-quarter and back; walking and seated at 0, 100, 200%.
+- **ITS WAIST CORD, EXACTLY A SKIRT'S** (Joshua, 2026-12-18, of them sitting low, her bikini over them: "how did we do the
+  skirts? I thought we had a wristband with adjustable tightness to keep it from falling down… we need to do the same with
+  the pants"; "make it exactly like the skirt and see how that works first"; ON `claude-work`, A PROBE'S: `joggers(on, colour,
+  { tight, cord })`, `joggersCord(tight, fall)`). `roomTrousers.ts` `JOGGERS_CORD`: the skirt's `WaistCord` on its line
+  (`joggerLine`: the same 72 columns round the same kind of axis), its outline `skirtDraft.cordOutlineRound` (the skirt's
+  `cordOutline`, shared): started 3 cm over the line (her front 4) where her outline lets it, let fall onto her hips and held
+  by them, TIGHTNESS its length, LET IT FALL to the floor (GarmentCloth's `loose`: its tethers and cuffs' leashes let go;
+  `ground`). Its carried waistband goes where the cord has gone: each carried particle's place moved by the cord's move from
+  the line at its own way round her (GarmentCloth's `carryShift`, kept out of what `recordCarry` records the second time)
+  before her pelvis carries it. The cord reads her skin off the waistband's top edge (`skinUnder`). A pose switch lays the
+  cord afresh to fall again (`RoomTrousers.restart`), as a skirt's. Not drawn as a tube. Hers alone (his are not latched).
+  MEASURED in the room 2026-12-18 (light skin, 1x, a painted crop tee over her athletic bikini bottom), cm over the line,
+  front / side / back, 5 s standing: 0% +3.9, +3.9, +2.9 (at her waist: her bikini covered); 100% +0.7, +0.1, +1.0 (its front
+  does not climb under her bump, as a skirt's at 200%); 200% +1.0, -0.3, +1.0; TIGHTNESS 0 at 100% slid to its limits (front
+  -2), at 1 held (+1). Walking at 0% 14 to 170 edges over 1.4, at 100% 72 to 197; seated 252 and 227 (before it, 4 to 139,
+  25 to 129, 153 and 207). Let fall at 100%: to the floor round her shoes in 3 s; put back, on her again. FOUND: at her 0%
+  with her arms at 0 her forearm stands through the cloth at her hip (the cloth lies nearer her hip under a waistband at her
+  waist; her arms are not its capsules): gone with ARMS at 10. `tests/joggersLatch.test.ts` (its cord's start).
 - NOT RIGHT YET, AND NAMED:
   - at her 200%, a light fleck of its inside at one flank of its waistband standing, and seated a patch of it under her belly
     and a corner standing up at her side; at her 100% seated a smaller corner there;

@@ -19,6 +19,8 @@ import { measureBody } from '../src/sarahlab/garment/measure';
 import { JOGGERS, JOGGERS_LATCH, UNDER_BELLY, lineQuarter, lineSide, tailorJoggers, type TailoredJoggers } from '../src/sarahlab/garment/trousers';
 import type { BodyInput } from '../src/sarahlab/garment/types';
 import { SKIRT_UNDER_BAND } from '../src/sarahlab/sarahLabTool';
+import { SKIRT_CORD, WaistCord } from '../src/sarahlab/skirt/waistCord';
+import { cordOutlineRound } from '../src/sarahlab/skirt/skirtDraft';
 import { loadHerBody, type HerBody } from './herBodyMap';
 
 let her: HerBody, frame: LowFrame, limb: Float32Array, zero: BodyInput, ownY = 0;
@@ -121,5 +123,24 @@ describe('the joggers latched on her', () => {
     // (evened along itself after it is lowered, some columns come back up toward it: MEASURED 2.0 mm at the least, where
     // before it lay 0.1 mm under it)
     expect(worst).toBeGreaterThan(0.0015);
+  }, 120_000);
+});
+
+describe("the joggers' waist cord, exactly a skirt's (roomTrousers.ts `JOGGERS_CORD`)", () => {
+  const cordOn = (size: Size) => {
+    const { t, input } = at(size), L = t.draft.line!, C = L.cols, step = (Math.PI * 2) / C, ring = new Float32Array(C * 3);
+    for (let c = 0; c < C; c++) { ring[c * 3] = Math.sin(c * step) * L.r[c]; ring[c * 3 + 1] = L.y[c]; ring[c * 3 + 2] = L.cz + Math.cos(c * step) * L.r[c]; }
+    return { cord: new WaistCord([0, L.cz], ring, C, SKIRT_CORD.tight, cordOutlineRound(input, C, [0, L.cz], L.y)), C };
+  };
+  it('starts over its line where her outline lets it: her front 4 cm and the rest 3 at her 0%; under a grown bump, its back 3 and its front not', () => {
+    const none = cordOn('none'), q = Math.round(none.C / 4);
+    expect(none.cord.startOver(0)).toBeCloseTo(SKIRT_CORD.front.up, 2);
+    expect(none.cord.startOver(2 * q)).toBeCloseTo(SKIRT_CORD.startUp, 2);
+    for (let c = 0; c < none.C; c++) { expect(none.cord.startOver(c)).toBeGreaterThanOrEqual(0); expect(none.cord.startOver(c)).toBeLessThanOrEqual(SKIRT_CORD.front.up + 1e-6); }
+    const full = cordOn('full');
+    expect(full.cord.startOver(2 * q)).toBeCloseTo(SKIRT_CORD.startUp, 2);
+    expect(full.cord.startOver(0)).toBeLessThan(0.01);
+    // its own length at TIGHTNESS 50% is `grip` shorter than the loop it starts on
+    expect(full.cord.length).toBeCloseTo(full.cord.cut * (1 - SKIRT_CORD.grip), 6);
   }, 120_000);
 });

@@ -419,6 +419,19 @@ export class GarmentCloth {
   /** `heldCarry`: each carried particle's place in that bone's bind frame where it settled (rest units), and which are carried. */
   private carryRest: Float32Array | null = null;
   private carryOn: Uint8Array | null = null;
+  /**
+   * `heldCarry`: each particle's shift from where it settled, in that bone's bind frame (rest units; particles x 3), added
+   * before it is carried -- a jogger's waistband following its waist cord (roomTrousers.ts `JOGGERS_CORD`). Null: none.
+   */
+  carryShift: Float32Array | null = null;
+  /**
+   * LET FALL (a jogger let fall by its waist cord: roomTrousers.ts): its tethers and its cuffs' leashes let go, and no
+   * particle under `ground` (world units, null: none) -- the room's floor.
+   */
+  private looseNow = false;
+  ground: number | null = null;
+  get loose(): boolean { return this.looseNow; }
+  set loose(on: boolean) { if (on !== this.looseNow) { this.looseNow = on; this.laidOut = false; } }
   private readonly carryM = new THREE.Matrix4();
   private readonly carryTo = new THREE.Matrix4();
   private readonly carryV = new THREE.Vector3();
@@ -814,8 +827,8 @@ export class GarmentCloth {
       // a cut neckline is held as the drafted one is, once settled, and to her skin under it
       if (this.settled && neckCut) { const h = held(nearNeck[p]); if (h > 0) { pin = Math.max(pin, h * this.pinScale); hug[p] = Math.min(offset[p], close); hugged = true; this.hugged[p] = 1; } }
       this.pinNow[i] = pin;
-      if (this.settled && this.leashDrafted.length === n) { this.leashNow[i] = this.leashDrafted[p]; this.leashLenNow[i] = this.leashOf[p] * this.options.unitsPerMetre; }
-      const tether = this.options.tethers?.[p] ?? 0;
+      if (this.settled && this.leashDrafted.length === n && !this.looseNow) { this.leashNow[i] = this.leashDrafted[p]; this.leashLenNow[i] = this.leashOf[p] * this.options.unitsPerMetre; }
+      const tether = this.looseNow ? 0 : this.options.tethers?.[p] ?? 0;
       if (this.settled && tether > 0 && !(this.leashNow[i] > 0)) { this.leashNow[i] = this.options.tetherPull ?? 0.1; this.leashLenNow[i] = tether * this.options.unitsPerMetre; }
       // its edges weigh as a hem does -- the neckline's are held instead
       const nearNeckline = this.onNeck[p] === 1 || (neckCut && nearNeck[p] < PIN_OUT);
@@ -1019,6 +1032,20 @@ export class GarmentCloth {
     this.recordCarry();
   }
 
+  /** `heldCarry`'s bone as her skeleton has it now, world (her bind frame into the world, by that bone), or null. */
+  carryMatrixNow(out: THREE.Matrix4): THREE.Matrix4 | null { return this.carryMatrix(out); }
+  /**
+   * Her skin under particle `p` as the last frame read it (world: its point and facing into `point` and `normal` at `o`),
+   * or false: not worn, or no skin found under it.
+   */
+  skinUnder(p: number, point: Float32Array, normal: Float32Array, o: number): boolean {
+    const i = this.slotOf[p];
+    if (!(i >= 0) || i >= this.active) return false;
+    const N = this.before.normal, P = this.before.point;
+    if (N[i * 3] === 0 && N[i * 3 + 1] === 0 && N[i * 3 + 2] === 0) return false;
+    for (let k = 0; k < 3; k++) { point[o + k] = P[i * 3 + k]; normal[o + k] = N[i * 3 + k]; }
+    return true;
+  }
   /** `heldCarry`'s bone as her skeleton has it now, world (her bind frame into the world, by that bone). */
   private carryMatrix(out: THREE.Matrix4): THREE.Matrix4 | null {
     const bone = this.options.heldCarry, body = this.options.body, sk = body.skeleton;
@@ -1036,6 +1063,10 @@ export class GarmentCloth {
       if (!(this.pinNow[i] > 0)) continue;
       const p = this.order[i];
       v.set(x[i * 3], x[i * 3 + 1], x[i * 3 + 2]).applyMatrix4(inv);
+      // (carried already, less its shift now: where it lies is where it settled, shifted -- `carryShift`; the first time,
+      // where it lies is where it was laid, unshifted)
+      const sh = this.carryShift;
+      if (sh && this.carryOn?.[p]) { v.x -= sh[p * 3]; v.y -= sh[p * 3 + 1]; v.z -= sh[p * 3 + 2]; }
       rest[p * 3] = v.x; rest[p * 3 + 1] = v.y; rest[p * 3 + 2] = v.z; on[p] = 1;
     }
     this.carryRest = rest; this.carryOn = on;
@@ -1047,11 +1078,13 @@ export class GarmentCloth {
     if (!on || !rest || !this.settled) return;
     const M = this.carryMatrix(this.carryM);
     if (!M) return;
-    const T = contacts.pinTarget, Nn = contacts.normal, v = this.carryV, share = this.options.heldCarryShare;
+    const T = contacts.pinTarget, Nn = contacts.normal, v = this.carryV, share = this.options.heldCarryShare, shift = this.carryShift;
     for (let i = 0; i < this.active; i++) {
       const p = this.order[i];
       if (!on[p] || !(this.pinNow[i] > 0)) continue;
-      v.set(rest[p * 3], rest[p * 3 + 1], rest[p * 3 + 2]).applyMatrix4(M);
+      v.set(rest[p * 3], rest[p * 3 + 1], rest[p * 3 + 2]);
+      if (shift) { v.x += shift[p * 3]; v.y += shift[p * 3 + 1]; v.z += shift[p * 3 + 2]; }
+      v.applyMatrix4(M);
       const k = share ? share[p] : 1;
       if (!(k > 0)) continue;
       T[i * 3] += (v.x - T[i * 3]) * k; T[i * 3 + 1] += (v.y - T[i * 3 + 1]) * k; T[i * 3 + 2] += (v.z - T[i * 3 + 2]) * k;
@@ -1277,6 +1310,8 @@ export class GarmentCloth {
     this.sim.settings.damping = damping; this.sim.settings.gravity = gravity;
     // another cloth worn over this one holds it in to her (`clothLayers.ts` `cinchUnder`)
     this.belt?.(this.after, n, this.sim.positions, this.sim.velocities);
+    // (let fall: nothing through the floor)
+    if (this.ground !== null) { const g = this.ground, X = this.sim.positions; for (let i = 1; i < n * 3; i += 3) if (X[i] < g) X[i] = g; }
     this.capsBefore = capsules ? snapshotCapsules(capsules, this.capsBefore) : null;
     const swap = this.before; this.before = this.after; this.after = swap;
     const t1 = performance.now();

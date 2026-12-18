@@ -29,9 +29,9 @@
  *
  * Pure: no three, no DOM.
  */
-import { dressForm, hullAt } from '../garment/measure';
+import { dressForm, hullAt, trunkReachRound } from '../garment/measure';
 import type { BodyInput } from '../garment/types';
-import { SKIRT_CORD, tightOf } from './waistCord';
+import { SKIRT_CORD, tightOf, type CordOutline } from './waistCord';
 
 export type SkirtTop = 'over' | 'under';
 export interface SkirtSettings {
@@ -399,6 +399,30 @@ export function reachOf(h: ArrayLike<number>, cx: number, cz: number, a: number)
     if (t > best && u >= -1e-9 && u <= 1 + 1e-9) best = t;
   }
   return best;
+}
+
+/**
+ * HER OUTLINE ROUND HER WHERE A WAIST CORD CAN BE (`waistCord.ts` `CordOutline`), for a ring of `columns` round `axis`
+ * (x, z) whose heights as cut are `ringY` (her rest frame, metres): her dress form (her trunk and legs, her arms left out)
+ * from 25 cm under its lowest to 8 cm over its highest, 5 mm a step, read in each column's way round her from the axis;
+ * between two steps, between their reaches. And her skin's own reach there (`skin`: not spanning her hollows, nor from
+ * her bump to her hips). A skirt's ring (clothSkirt.ts `cordOutline`) and a jogger's waistband (roomTrousers.ts) alike.
+ */
+export function cordOutlineRound(body: BodyInput, columns: number, axis: readonly [number, number], ringY: ArrayLike<number>): CordOutline | null {
+  const cols = columns, [cx, cz] = axis;
+  let lo = Infinity, hi = -Infinity;
+  for (let c = 0; c < cols; c++) { if (ringY[c] < lo) lo = ringY[c]; if (ringY[c] > hi) hi = ringY[c]; }
+  const step = 0.005, form = dressForm(body, lo - 0.25, hi + 0.08, step), levels = form.hulls.length;
+  if (!levels) return null;
+  const table = new Float64Array(levels * cols).fill(NaN);
+  for (let i = 0; i < levels; i++) { const h = form.hulls[i]; if (h.length >= 6) for (let c = 0; c < cols; c++) table[i * cols + c] = reachOf(h, cx, cz, (c / cols) * Math.PI * 2); }
+  // (and her skin's own reach, for where it may start: `trunkReachRound`)
+  const own = trunkReachRound(body, form.y0, form.y0 + (levels - 1) * step, step, cx, cz, cols);
+  const read = (t: Float64Array, c: number, y: number): number => {
+    const f = Math.min(levels - 1, Math.max(0, (y - form.y0) / form.step)), i = Math.min(levels - 1, Math.floor(f)), j = Math.min(levels - 1, i + 1), p = t[i * cols + c], q = t[j * cols + c];
+    return p !== p ? (q !== q ? 0 : q) : q !== q ? p : p + (f - i) * (q - p);
+  };
+  return { reach: (c, y) => read(table, c, y), skin: (c, y) => read(own.table, c, y) };
 }
 
 /**
