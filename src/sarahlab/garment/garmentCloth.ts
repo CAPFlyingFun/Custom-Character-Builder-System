@@ -252,6 +252,15 @@ export interface GarmentClothOptions {
   /** Its skin's walk tries its cloth neighbours' contacts when its own is far (clothSkin.ts `neighbourSeed`): off absent. */
   readonly neighbourSeed?: boolean;
   /**
+   * ITS HELD BAND CARRIED WHOLE BY ONE BONE (a jogger's waistband, latched at her hips as a skirt's top is: roomTrousers.ts
+   * `latch`; clothSkirt.ts `holdTop`), this bone's index in her skeleton: once settled, each pinned particle's target is
+   * where it settled, carried by that bone -- never by its own spot of her skin -- so no pose of her legs bends it and her
+   * belly's skin moves under it. Her skin still puts it out of her. Absent: each by its own spot of her skin.
+   */
+  readonly heldCarry?: number;
+  /** Her triangles its skin reader walks (clothSkin.ts `triangles`): all of hers, her opening's area among them, where it is bound to them (a jogger latched under her belly: its line runs over her opening's area at her 200%). Absent: her drawn index. */
+  readonly skinTriangles?: ArrayLike<number>;
+  /**
    * An opening whose own edge is an elastic of its own, by its edges' name: that edge rests at this share of its pattern
    * length (over `neckBand`, which is every held opening's). A jogger's cuff: drawn in round her ankle, it can not
    * ride up over her calf nor down over her heel, and it is held by nothing else (roomTrousers.ts `CUFF_GRIP`).
@@ -398,6 +407,12 @@ export class GarmentCloth {
   private readonly neckDistance: Float32Array;
   /** Each particle's share of a full pin where it is held (`heldHold`): 1 but in a softly held opening's band. */
   private readonly holdOf: Float32Array;
+  /** `heldCarry`: each carried particle's place in that bone's bind frame where it settled (rest units), and which are carried. */
+  private carryRest: Float32Array | null = null;
+  private carryOn: Uint8Array | null = null;
+  private readonly carryM = new THREE.Matrix4();
+  private readonly carryTo = new THREE.Matrix4();
+  private readonly carryV = new THREE.Vector3();
   /** Each particle's leash (metres; 0 none: `heldLeash`), and its pull and length worn now (world units). */
   private readonly leashOf: Float32Array;
   private leashDrafted = new Float32Array(0);
@@ -541,7 +556,7 @@ export class GarmentCloth {
 
   private skinFor(binding: ClothBinding): ClothSkin {
     const o = this.options;
-    const skin = new ClothSkin(o.body, binding, { thickness: this.skin?.thickness ?? o.standOff, armBones: o.armBones, trunkOnly: o.trunkOnly, ...(o.armpitRule === false ? {} : { looseOverArm: LOOSE_OVER_ARM }), rescueOver: RESCUE_OVER * o.unitsPerMetre, neighbours: neighboursOf(this.sewn), neighbourSeed: o.neighbourSeed === true });
+    const skin = new ClothSkin(o.body, binding, { thickness: this.skin?.thickness ?? o.standOff, armBones: o.armBones, trunkOnly: o.trunkOnly, ...(o.armpitRule === false ? {} : { looseOverArm: LOOSE_OVER_ARM }), rescueOver: RESCUE_OVER * o.unitsPerMetre, neighbours: neighboursOf(this.sewn), neighbourSeed: o.neighbourSeed === true, ...(o.skinTriangles ? { triangles: o.skinTriangles } : {}) });
     skin.floorUnderArm = this.underArmFloor ?? true;
     return skin;
   }
@@ -970,6 +985,7 @@ export class GarmentCloth {
       const wasSim = this.sim, wasSlots = this.slotOf.slice();
       this.layout();
       this.sim = this.build(wasSim, wasSlots);
+      this.recordCarry();
       return;
     }
     const now = this.skin.contactBinding(x, 0.0005 / 0.9), was = this.binding, n = this.sewn.count;
@@ -991,6 +1007,44 @@ export class GarmentCloth {
     this.layout();
     this.sim = this.build(wasSim, wasSlots);
     this.easeHug();
+    this.recordCarry();
+  }
+
+  /** `heldCarry`'s bone as her skeleton has it now, world (her bind frame into the world, by that bone). */
+  private carryMatrix(out: THREE.Matrix4): THREE.Matrix4 | null {
+    const bone = this.options.heldCarry, body = this.options.body, sk = body.skeleton;
+    if (bone === undefined || !sk.bones[bone] || !sk.boneInverses[bone]) return null;
+    return out.multiplyMatrices(sk.bones[bone].matrixWorld, sk.boneInverses[bone]).premultiply(this.carryTo.multiplyMatrices(body.matrixWorld, body.bindMatrixInverse));
+  }
+
+  /** `heldCarry`: where each pinned particle lies now, in its bone's frame (at `settle`). */
+  private recordCarry(): void {
+    const M = this.carryMatrix(this.carryM);
+    if (!M) return;
+    const n = this.sewn.count, m = this.active, x = this.sim.positions, inv = M.invert(), v = this.carryV;
+    const rest = this.carryRest ?? new Float32Array(n * 3), on = new Uint8Array(n);
+    for (let i = 0; i < m; i++) {
+      if (!(this.pinNow[i] > 0)) continue;
+      const p = this.order[i];
+      v.set(x[i * 3], x[i * 3 + 1], x[i * 3 + 2]).applyMatrix4(inv);
+      rest[p * 3] = v.x; rest[p * 3 + 1] = v.y; rest[p * 3 + 2] = v.z; on[p] = 1;
+    }
+    this.carryRest = rest; this.carryOn = on;
+  }
+
+  /** `heldCarry`: each carried particle's target, where it settled carried by its bone now (into `contacts`, slot order). */
+  private carryTargets(contacts: SkinContacts): void {
+    const on = this.carryOn, rest = this.carryRest;
+    if (!on || !rest || !this.settled) return;
+    const M = this.carryMatrix(this.carryM);
+    if (!M) return;
+    const T = contacts.pinTarget, v = this.carryV;
+    for (let i = 0; i < this.active; i++) {
+      const p = this.order[i];
+      if (!on[p] || !(this.pinNow[i] > 0)) continue;
+      v.set(rest[p * 3], rest[p * 3 + 1], rest[p * 3 + 2]).applyMatrix4(M);
+      T[i * 3] = v.x; T[i * 3 + 1] = v.y; T[i * 3 + 2] = v.z;
+    }
   }
 
   /**
@@ -1189,6 +1243,8 @@ export class GarmentCloth {
     if (this.fitSet !== this.setVersion && this.layoutAge >= REFIT_SETTLE && this.options.tailoredShape) this.refit();
     const n = this.active, x = this.sim.positions;
     const skinMs = this.skin.update(x.subarray(0, n * 3), this.after);
+    // its held band carried whole by its bone (`heldCarry`)
+    this.carryTargets(this.after);
     // her pose as this frame read it: a pose switch next frame carries the cloth from it (`restart`)
     this.lastPose = this.skin.poseMatrices();
     // her navel and nipples: domes over them stand in for her skin (garmentDetail.ts, the cloth tee's method)

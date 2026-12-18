@@ -381,7 +381,7 @@ export function ringOn(line: ArrayLike<number>, cx: number, cz: number, cols: nu
   return { y, r, found: found / cols };
 }
 /** A ring of numbers evened with its neighbours', `times` over (a quarter of each neighbour, half of its own). */
-function evened(v: Float64Array, times: number): Float64Array {
+export function evened(v: Float64Array, times: number): Float64Array {
   let a = v;
   for (let k = 0; k < times; k++) { const b = new Float64Array(a.length), n = a.length; for (let c = 0; c < n; c++) b[c] = 0.5 * a[c] + 0.25 * (a[(c + 1) % n] + a[(c + n - 1) % n]); a = b; }
   return a;

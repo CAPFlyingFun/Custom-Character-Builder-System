@@ -22,6 +22,7 @@ import { bodyInputOf, SARAH_V2_RIG, type GarmentRig } from './bodyInput';
 import { bodyCapsules, type CapsuleRequest } from './capsules';
 import { GarmentCloth } from './garmentCloth';
 import { fabricRestOf, REST_SCALE, tailoredShape } from './roomGarment';
+import { measureBody } from './measure';
 import { JOGGERS, joggerLegs, otherLegSkin, outlineReach, tailorJoggers, type JoggerParams, type LegMeasure, type TailoredJoggers } from './trousers';
 import type { BodyInput } from './types';
 
@@ -170,6 +171,18 @@ export interface RoomTrousersOptions {
   readonly liftAlongSkin?: boolean;
   /** Each leg's chain of capsules inside her skin (`LEG_CHAIN`): on absent. */
   readonly legChains?: boolean;
+  /**
+   * ITS WAISTBAND LATCHED AT HER HIPS AND GIVING WAY UNDER HER BELLY (trousers.ts `JOGGERS_LATCH`; Joshua, 2026-12-17: "Lock
+   * the pants top like how you did the skirt that as the belly grows it gives way"): cut on her as she stands now
+   * (`input`, her shape fields and every morph she wears but her pose's and her motion's, as a skirt is), on its line --
+   * `inside` how far inside the under-belly leggings' waistband each of `input`'s points is (`bottomCut.hoopInside`),
+   * `belly` her belly's share; `skin` all of her triangles, her opening's area among them, as `input` has them (at her
+   * 200% the under-belly line runs over her opening's area, where her drawn list has a hole, and was not found round her
+   * in front -- MEASURED; a skirt's the same) -- its own level waist and her legs read off her at her 0% (`designRest`); its waistband
+   * carried whole by her pelvis once it has settled (GarmentCloth's `heldCarry`). The room cuts it again as her shape
+   * changes (as a skirt is), so it is not let out for her shape as a tee is (no `tailoredShape`). Absent: as it was.
+   */
+  readonly latch?: { readonly input: BodyInput; readonly inside: ArrayLike<number> | null; readonly belly: number; readonly skin?: ArrayLike<number> | null };
 }
 
 export class RoomTrousers {
@@ -200,7 +213,13 @@ export class RoomTrousers {
     const rig = options.rig ?? SARAH_V2_RIG;
     let input!: BodyInput;
     design(() => { input = bodyInputOf(options.body, rig === SARAH_V2_RIG ? { belly: 1 } : {}, { ...rig, scale: options.scale, offset: options.offset }); });
-    this.tailored = tailorJoggers(input, { scale: options.scale, offset: options.offset, params: options.params ?? JOGGERS });
+    const params = options.params ?? JOGGERS, latch = options.latch;
+    if (latch) {
+      // its own level waist on her at her 0% (on a grown belly her waist and high hip are read on her bump), and her legs
+      const own = measureBody(input), ownY = own.highHip.y + (own.waist.y - own.highHip.y) * params.waist;
+      this.tailored = tailorJoggers(latch.input, { scale: options.scale, offset: options.offset, params, latch: { inside: latch.inside, belly: latch.belly, ownY, legs: input } });
+      input = latch.input;
+    } else this.tailored = tailorJoggers(input, { scale: options.scale, offset: options.offset, params });
     const t = this.tailored, J = rig.joints;
     // bound where it lies as it settles, as a tee is, but a leg's cloth never to her other leg (`rebindOk`: between her
     // thighs a leg's cloth lies as near her other thigh as its own; a probe counts it, `crossed`). Held where it was
@@ -218,7 +237,7 @@ export class RoomTrousers {
       body: options.body, sewn: t.sewn, binding: t.binding, trunkOnly: t.placed.trunkOnly, armBones: rig.armBones,
       carryPairs: [[J.hip[0], J.pelvis], [J.hip[1], J.pelvis]],
       settings: { ...options.settings, ...(options.cloth ?? JOGGERS_CLOTH), restScale: REST_SCALE * (options.fitScale ?? 1) }, standOff: options.standOff, material: options.material, unitsPerMetre: options.unitsPerMetre,
-      tailoredShape: (measure) => design(() => tailoredShape(options.body, measure)),
+      ...(latch ? { heldCarry: J.pelvis, ...(latch.skin ? { skinTriangles: latch.skin } : {}) } : { tailoredShape: (measure: () => void) => design(() => tailoredShape(options.body, measure)) }),
       held: cuffs === 'free' ? 'waist' : ['waist', 'hem'], heldHold: { hem: options.cuffHold ?? CUFF_PULL }, ...(cuffs === 'leash' ? { heldLeash: { hem: options.cuffLeash ?? CUFF_LEASH } } : {}), bands: { hem: cuff }, neckBand: grip, armpitRule: false, neighbourSeed: true, tethers, tetherPull: LEG_TETHER_PULL, rebindOk, rebindAtSettle: options.rebindAtSettle ?? true, bendCompliance: options.bendCompliance ?? JOGGERS_BEND,
       drawLift: (options.drawLift ?? JOGGERS_LIFT) * options.unitsPerMetre, liftAlongSkin: options.liftAlongSkin !== false, fabricRest: fabricRestOf(t.placed.positions, options.fabricScale ?? options.scale, options.offset),
     });
