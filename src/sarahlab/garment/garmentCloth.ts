@@ -47,6 +47,8 @@ import { carryCloth, clothWeights, poseTurn, type ClothWeights, type PoseMatrice
 
 /** The neckline band held: fully within PIN_IN of the opening, easing to nothing at PIN_OUT (metres along the cloth). */
 const PIN_IN = 0.012, PIN_OUT = 0.03;
+/** `heldCarry`: a carried particle is not put out of her by skin over it facing further down than this (its normal's y under minus it): GAME TUNING. */
+const CARRY_OVERHANG = 0.3;
 /**
  * How firmly that band is held to her, of a full pin. FULL, as it always was. TRIED 2026-11-16 at 0.3 for the crease
  * his tee makes from her armpit to her shoulder with her arms at 90 degrees (Joshua: "in real life, the shirt can
@@ -1038,12 +1040,16 @@ export class GarmentCloth {
     if (!on || !rest || !this.settled) return;
     const M = this.carryMatrix(this.carryM);
     if (!M) return;
-    const T = contacts.pinTarget, v = this.carryV;
+    const T = contacts.pinTarget, Nn = contacts.normal, v = this.carryV;
     for (let i = 0; i < this.active; i++) {
       const p = this.order[i];
       if (!on[p] || !(this.pinNow[i] > 0)) continue;
       v.set(rest[p * 3], rest[p * 3 + 1], rest[p * 3 + 2]).applyMatrix4(M);
       T[i * 3] = v.x; T[i * 3 + 1] = v.y; T[i * 3 + 2] = v.z;
+      // (her skin over it facing down -- the underside of her belly, which overhangs a jogger's waistband at her 150 and
+      // 200% -- does not put it out of her: it moves with her breath and her springs, not her pelvis, and put out a
+      // particle at a time the band's top edge stood in teeth with its inside showing; it is under her belly's lip there)
+      if (Nn[i * 3 + 1] < -CARRY_OVERHANG) { Nn[i * 3] = 0; Nn[i * 3 + 1] = 0; Nn[i * 3 + 2] = 0; }
     }
   }
 

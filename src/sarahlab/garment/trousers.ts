@@ -233,6 +233,7 @@ export function joggerLine(body: BodyInput, ownY: number, inside: ArrayLike<numb
     y[c] = S ? ownY + give * (S[c] - ownY) : ownY;
     r[c] = rH ? rL + give * (rH[c] - rL) : rL;
   }
+  if (give > 0) clearUnderBelly(body, y, r, cz);
   // her skin under it: the hoop's own `inside`, its level set moved from the hoop's line up to this one, column by column
   // (read between the two columns a point lies between)
   let covered: BodyInput | null = null;
@@ -252,6 +253,8 @@ export function joggerLine(body: BodyInput, ownY: number, inside: ArrayLike<numb
     for (const v of y) { if (v < lo) lo = v; if (v > hi) hi = v; }
     const form = dressForm(covered, lo - 0.02, hi + 0.01, 0.005);
     for (let c = 0; c < cols; c++) { const k = reachOf(hullAt(form, y[c] - LINE_UNDER), 0, cz, c * step); if (k > 0.03) r[c] = k; }
+    // (evened along itself as the hoop's line is: read column by column off her outline it steps where the outline does)
+    r.set(evened(r, SKIRT_LINE.smooth));
   }
   let length = 0;
   for (let c = 0; c < cols; c++) {
@@ -259,6 +262,35 @@ export function joggerLine(body: BodyInput, ownY: number, inside: ArrayLike<numb
     length += Math.hypot(Math.sin(b) * r[d] - Math.sin(a) * r[c], y[d] - y[c], Math.cos(b) * r[d] - Math.cos(a) * r[c]);
   }
   return { cols, y, r, cz, give, covered, length };
+}
+
+/**
+ * A LITTLE UNDER THE LIP OF HER BELLY (`UNDER_BELLY`): at her 200% the line lies in the crease where her bump overhangs her
+ * hips, and its waistband touched the bump's underside, 0.5 to 1 mm off it (MEASURED); carried by her pelvis, her bump's
+ * breath and springs put it out of her a particle at a time and its top edge stood in teeth with its inside showing
+ * (pictured; at her 150% it lies clear and is smooth). So where skin of hers facing down overhangs a column (its normal
+ * `down` and more downward, within `reach` of the waistband's place round her, `out` past her skin, and `above` over it),
+ * that column is lowered to `clear` under the lowest of it -- a dip under her belly, not the whole line (straightened
+ * again from her sides, her 100%'s front went under her crotch: MEASURED) -- and the line is evened along itself. GAME TUNING.
+ */
+export const UNDER_BELLY = Object.freeze({ clear: 0.012, down: 0.3, reach: 0.03, out: 0.012, above: 0.12 });
+function clearUnderBelly(body: BodyInput, y: Float64Array, r: Float64Array, cz: number): void {
+  const N = body.normals, P = body.positions, A = body.arm, n = P.length / 3, cols = y.length, step = (Math.PI * 2) / cols, U = UNDER_BELLY;
+  if (!N) return;
+  const lowest = new Float64Array(cols).fill(Infinity), place = Array.from({ length: cols }, (_, c) => [Math.sin(c * step) * (r[c] + U.out), Math.cos(c * step) * (r[c] + U.out)]);
+  for (let v = 0; v < n; v++) {
+    if (A[v] >= 0.5 || !(N[v * 3 + 1] < -U.down)) continue;
+    const x = P[v * 3], h = P[v * 3 + 1], z = P[v * 3 + 2] - cz;
+    let a = Math.atan2(x, z) / step;
+    if (a < 0) a += cols;
+    for (const c of [Math.floor(a) % cols, Math.ceil(a) % cols]) {
+      if (Math.hypot(x - place[c][0], z - place[c][1]) > U.reach) continue;
+      if (h > y[c] && h < y[c] + U.above && h < lowest[c]) lowest[c] = h;
+    }
+  }
+  let moved = false;
+  for (let c = 0; c < cols; c++) if (lowest[c] - y[c] < U.clear) { y[c] = lowest[c] - U.clear; moved = true; }
+  if (moved) y.set(evened(y, SKIRT_LINE.smooth));
 }
 
 /** Its line's side height (where its pattern's side seams end): the mean of its two side columns. */
@@ -352,9 +384,17 @@ function legPiece(id: string, side: 'front' | 'back', legs: LegMeasure, measure:
   // there up what it goes round is the line's way round her, not the outline of her skin under it)
   const readTo = quarter ? waistY - LINE_READ : waistY;
   const hullW = (y: number) => ((trunkGirth(measure, Math.min(y, readTo)) + easeAt(Math.min(y, readTo))) / 2) * share.seat;
-  let lineW = 0;
-  if (curved) { const qf = lineQuarter(curved, false), qb = lineQuarter(curved, true); lineW = ((2 * (qf.run + qb.run) + p.ease.waist) / 2) * share.seat; }
-  const seatW = (y: number) => (quarter ? Math.max(hullW(y), lineW * Math.min(1, Math.max(0, (y - (frontMiddle - LINE_READ)) / LINE_READ))) : hullW(y));
+  // (a FRONT over its line's front's middle is the line's own way round her, its run from her middle to her side and its
+  // share of the waist's ease, eased in from `LINE_READ` under it: there the line goes back into the crease under her
+  // belly, a way round her narrower than her skin under it, and cut as her skin under it its waistband was 8% longer
+  // than the line and drew in to it in teeth along its top edge -- pictured at her 150 and 200%. A back is her own
+  // girth up to her sides, its waist rising over them)
+  const lineW = curved && side === 'front' ? lineQuarter(curved, false).run + (p.ease.waist / 2) * share.seat : 0;
+  const seatW = (y: number) => {
+    if (!lineW) return hullW(y);
+    const w = Math.min(1, Math.max(0, (y - (frontMiddle - LINE_READ)) / LINE_READ));
+    return hullW(y) + (lineW - hullW(y)) * w;
+  };
   // below: the leg's width, even about the crease line
   const legW = (y: number) => (legGirth(legs, y) + legEase(legs, y, p)) * share.leg;
   const wSeatC = seatW(legs.crotchY), wLegC = legW(legs.crotchY - 0.005);

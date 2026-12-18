@@ -44,7 +44,7 @@ import { DRAW_LIFT, REST_SCALE, RoomGarment } from './garment/roomGarment';
 import { JOGGERS_CLOTH, RoomTrousers } from './garment/roomTrousers';
 import { JOGGERS } from './garment/trousers';
 /** A probe's joggers against their GAME TUNING: their eases and shares, their cloth's bend compliance, their waistband's grip. */
-type JoggersTune = { ease?: Partial<typeof JOGGERS.ease>; front?: Partial<typeof JOGGERS.front>; spacing?: number; waist?: number; bend?: number; grip?: number; cloth?: Partial<import('./clothSim').ClothSettings>; hemUp?: number; backRaise?: number; rebind?: boolean; cuffs?: 'leash' | 'held' | 'free'; cuffHold?: number; cuffLeash?: number; chains?: boolean; cuffGrip?: number; liftSkin?: boolean; lift?: number; stack?: number; crotchDrop?: number; backDrop?: number; tether?: number; latch?: boolean };
+type JoggersTune = { ease?: Partial<typeof JOGGERS.ease>; front?: Partial<typeof JOGGERS.front>; spacing?: number; waist?: number; bend?: number; grip?: number; cloth?: Partial<import('./clothSim').ClothSettings>; hemUp?: number; backRaise?: number; rebind?: boolean; cuffs?: 'leash' | 'held' | 'free'; cuffHold?: number; cuffLeash?: number; chains?: boolean; cuffGrip?: number; liftSkin?: boolean; lift?: number; stack?: number; crotchDrop?: number; backDrop?: number; tether?: number; latch?: boolean; lock?: boolean };
 import { ClothSkirt } from './clothSkirt';
 import { tightOf } from './skirt/waistCord';
 import { CLOTH_LAYERS, ClothUnder, besideCloth, cinchUnder, coveredBy, holdInside, raiseOver, underTop } from './clothLayers';
@@ -5254,7 +5254,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // ON HER, LATCHED AT HER HIPS AND GIVING WAY UNDER HER BELLY (roomTrousers.ts `latch`): her shape as it stands -- her
     // rest places with her shape fields as laid, every morph she wears but her pose's and her motion's -- and the
     // under-belly leggings' waistband as it lies on her at this size (`fabricPanel.hoopOn`), as a skirt is cut
-    let latch: { input: ReturnType<typeof bodyInputOf>; inside: Float32Array | null; belly: number; skin: Uint32Array | null } | undefined;
+    let latch: { input: ReturnType<typeof bodyInputOf>; inside: Float32Array | null; belly: number; skin: Uint32Array | null; carry: boolean } | undefined;
     if (!his && tune.latch !== false) {
       const worn: Record<string, number> = {}, inf = body.morphTargetInfluences ?? [];
       for (const [name, at] of Object.entries(body.morphTargetDictionary ?? {})) if (inf[at] && !MOTION_SHAPES.has(name)) worn[name] = inf[at];
@@ -5262,7 +5262,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       const every = skinTrianglesOf(body), skin = every && every !== body.geometry.index?.array ? (every instanceof Uint32Array ? every : Uint32Array.from(every)) : null;
       const drawn = bodyInputOf(body, worn), input = skin ? { ...drawn, triangles: skin } : drawn, P = input.positions, places = new Float32Array(P.length);
       for (let i = 0; i < P.length; i += 3) { places[i] = (P[i] - FACE_REST_OFFSET[0]) / FACE_REST_SCALE; places[i + 1] = (P[i + 1] - FACE_REST_OFFSET[1]) / FACE_REST_SCALE; places[i + 2] = (P[i + 2] - FACE_REST_OFFSET[2]) / FACE_REST_SCALE; }
-      latch = { input, inside: fabric ? fabric.hoopOn(SKIRT_UNDER_BAND, places) : null, belly: bump / 100, skin };
+      latch = { input, inside: fabric ? fabric.hoopOn(SKIRT_UNDER_BAND, places) : null, belly: bump / 100, skin, carry: tune.lock !== false };
     }
     trousersLatched = !!latch; trousersRecut = false; trousersRecutAge = 0; trousersColour = colour; trousersTune = tune;
     trousersRoom = new RoomTrousers({

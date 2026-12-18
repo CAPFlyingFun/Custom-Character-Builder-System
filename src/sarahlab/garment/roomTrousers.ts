@@ -182,7 +182,7 @@ export interface RoomTrousersOptions {
    * carried whole by her pelvis once it has settled (GarmentCloth's `heldCarry`). The room cuts it again as her shape
    * changes (as a skirt is), so it is not let out for her shape as a tee is (no `tailoredShape`). Absent: as it was.
    */
-  readonly latch?: { readonly input: BodyInput; readonly inside: ArrayLike<number> | null; readonly belly: number; readonly skin?: ArrayLike<number> | null };
+  readonly latch?: { readonly input: BodyInput; readonly inside: ArrayLike<number> | null; readonly belly: number; readonly skin?: ArrayLike<number> | null; readonly carry?: boolean };
 }
 
 export class RoomTrousers {
@@ -237,7 +237,7 @@ export class RoomTrousers {
       body: options.body, sewn: t.sewn, binding: t.binding, trunkOnly: t.placed.trunkOnly, armBones: rig.armBones,
       carryPairs: [[J.hip[0], J.pelvis], [J.hip[1], J.pelvis]],
       settings: { ...options.settings, ...(options.cloth ?? JOGGERS_CLOTH), restScale: REST_SCALE * (options.fitScale ?? 1) }, standOff: options.standOff, material: options.material, unitsPerMetre: options.unitsPerMetre,
-      ...(latch ? { heldCarry: J.pelvis, ...(latch.skin ? { skinTriangles: latch.skin } : {}) } : { tailoredShape: (measure: () => void) => design(() => tailoredShape(options.body, measure)) }),
+      ...(latch ? { ...(latch.carry === false ? {} : { heldCarry: J.pelvis }), ...(latch.skin ? { skinTriangles: latch.skin } : {}) } : { tailoredShape: (measure: () => void) => design(() => tailoredShape(options.body, measure)) }),
       held: cuffs === 'free' ? 'waist' : ['waist', 'hem'], heldHold: { hem: options.cuffHold ?? CUFF_PULL }, ...(cuffs === 'leash' ? { heldLeash: { hem: options.cuffLeash ?? CUFF_LEASH } } : {}), bands: { hem: cuff }, neckBand: grip, armpitRule: false, neighbourSeed: true, tethers, tetherPull: LEG_TETHER_PULL, rebindOk, rebindAtSettle: options.rebindAtSettle ?? true, bendCompliance: options.bendCompliance ?? JOGGERS_BEND,
       drawLift: (options.drawLift ?? JOGGERS_LIFT) * options.unitsPerMetre, liftAlongSkin: options.liftAlongSkin !== false, fabricRest: fabricRestOf(t.placed.positions, options.fabricScale ?? options.scale, options.offset),
     });
