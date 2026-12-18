@@ -13529,7 +13529,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           const c = trousersRoom.cord;
           if (!c) return { cord: false };
           const cm = (v: number) => +(v * 100).toFixed(2), q = Math.round(c.columns / 4), at = (k: number) => cm(c.overCut(k % c.columns));
-          return { cord: true, falling: c.falling, tight: c.tight, ownCm: cm(c.length), lyingCm: cm(c.lying()), cutCm: cm(c.cut), overLineCm: { front: at(0), side: +((at(q) + at(3 * q)) / 2).toFixed(2), back: at(2 * q) }, startOverCm: { front: cm(c.startOver(0)), side: cm((c.startOver(q) + c.startOver(3 * q)) / 2), back: cm(c.startOver(2 * q)) }, dropCm: { front: cm(c.dropAt(0)), side: cm((c.dropAt(q) + c.dropAt(3 * q)) / 2), back: cm(c.dropAt(2 * q)) }, heightM: { front: +c.y[0].toFixed(4), side: +((c.y[q] + c.y[3 * q]) / 2).toFixed(4), back: +c.y[2 * q].toFixed(4) } };
+          return { cord: true, falling: c.falling, tight: c.tight, ownCm: cm(c.length), lyingCm: cm(c.lying()), cutCm: cm(c.cut), overLineCm: { front: at(0), side: +((at(q) + at(3 * q)) / 2).toFixed(2), back: at(2 * q) }, startOverCm: { front: cm(c.startOver(0)), side: cm((c.startOver(q) + c.startOver(3 * q)) / 2), back: cm(c.startOver(2 * q)) }, dropCm: { front: cm(c.dropAt(0)), side: cm((c.dropAt(q) + c.dropAt(3 * q)) / 2), back: cm(c.dropAt(2 * q)) }, heightM: { front: +c.y[0].toFixed(4), side: +((c.y[q] + c.y[3 * q]) / 2).toFixed(4), back: +c.y[2 * q].toFixed(4) }, yCm: Array.from(c.y, (v) => +(v * 100).toFixed(2)) };
         },
         // each particle's last contact on her skin (GarmentCloth.contactsNow): point and normal world units, base64 Float32
         joggersContacts: () => {

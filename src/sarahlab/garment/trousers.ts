@@ -26,7 +26,7 @@
  * are the eases, shares and lengths in `JOGGERS`; MEASURED are her heights and girths.
  */
 import { convexHull2D, dressForm, hullAt, measureBody, perimeter, sliceTriangles } from './measure';
-import { SKIRT_LINE, evened, latchedHeights, reachOf, ringOn, underLine } from '../skirt/skirtDraft';
+import { SKIRT_CUT, SKIRT_LINE, draftSkirt, evened, reachOf, ringOn, underLine } from '../skirt/skirtDraft';
 import { aroundHer, sideArc, type Placed } from './place';
 import { BIND_TRUNK, bindParticles, type GarmentBinding } from './bind';
 import { bezier, densify, line, mirrorReverse, polyLength, smooth } from './curves';
@@ -174,7 +174,19 @@ function legEase(legs: LegMeasure, y: number, p: JoggerParams): number {
  * cut again as her belly changes and carried whole by her pelvis (roomTrousers.ts). GAME TUNING: `full` (a share of her
  * belly: 0.5 her 50%), `cols` (the skirt's columns).
  */
-export const JOGGERS_LATCH = Object.freeze({ cols: 72, full: 0.5 });
+export const JOGGERS_LATCH = Object.freeze({ cols: 72, full: 0.5, dip: false });
+/**
+ * IN FRONT OF HER SIDES IT IS THE SKIRT'S OWN RING (Joshua, 2026-12-18, of the joggers' top beside the pencil skirt's, a
+ * couple of centimetres lower in front and at her sides with her bikini showing over it: "make it the same as the skirt
+ * since pants normally don't ride that low"): an under-belly skirt drafted on her as she stands (`draftSkirt`), its ring's
+ * heights (found ON its latched lines at her reach there, `ringReach`) and its reach (less its `ease`), column for column;
+ * behind her sides the under-belly line's own height and reach, up over her seat. Its reach was read before on her skin
+ * under the joggers' own line, 3 mm under it -- a slice that holds only the cut's edge (MEASURED on her body file at her
+ * 100%: 6.9 cm in front of its axis where the skirt's ring is 12.0, and 12.0 at her back's middle where the line's own is
+ * 17.6), so its front lay in the crease under her bump; the skirt reads it as `ringReach` does. The skirt's settings here are
+ * only for its ring: the pencil's top (`SKIRT_UNDER`), FIT 1 (no second cut), LENGTH 0 (its fewest rows).
+ */
+const SKIRT_UNDER = Object.freeze({ top: 'under' as const, length: 0, flare: 0, fit: 1, tucked: false });
 /** Its line's reach is read on her skin this far under it (metres): at the line itself her skin under it is the line's own edge. */
 const LINE_UNDER = 0.003;
 
@@ -199,7 +211,7 @@ export interface JoggerLine {
  * under-belly leggings' waistband each of her points is (`bottomCut.hoopInside`; null, or a line not found round her: its
  * own waist alone), `belly` her belly's share (1 her 100%).
  */
-export function joggerLine(body: BodyInput, ownY: number, inside: ArrayLike<number> | null, belly: number, latch: { readonly cols: number; readonly full: number } = JOGGERS_LATCH): JoggerLine {
+export function joggerLine(body: BodyInput, ownY: number, inside: ArrayLike<number> | null, belly: number, latch: { readonly cols: number; readonly full: number; readonly dip?: boolean } = JOGGERS_LATCH): JoggerLine {
   const cols = latch.cols, step = (Math.PI * 2) / cols;
   const u = Math.min(1, Math.max(0, belly / Math.max(1e-6, latch.full)));
   let give = inside && inside.length * 3 === body.positions.length ? u * u * (3 - 2 * u) : 0;
@@ -210,7 +222,7 @@ export function joggerLine(body: BodyInput, ownY: number, inside: ArrayLike<numb
   if (hi > lo) cz = (lo + hi) / 2;
   // the skirt's line, where it has given way: the under-belly waistband's line on her (`underLine`, `ringOn`, evened as a
   // skirt's is) and latched (`latchedHeights`)
-  let yH: Float64Array | null = null, rH: Float64Array | null = null, S: Float64Array | null = null;
+  let yH: Float64Array | null = null, rH: Float64Array | null = null, S: Float64Array | null = null, rS: Float64Array | null = null;
   if (give > 0) {
     const cut = underLine(body, inside!, SKIRT_LINE.inside);
     let zMin = Infinity, zMax = -Infinity;
@@ -219,10 +231,16 @@ export function joggerLine(body: BodyInput, ownY: number, inside: ArrayLike<numb
       const c0 = (zMin + zMax) / 2, on = ringOn(cut.line, 0, c0, cols);
       if (on.found >= SKIRT_LINE.least) {
         cz = c0; yH = evened(on.y, SKIRT_LINE.smooth); rH = evened(on.r, SKIRT_LINE.smooth);
-        // (latched in front, as a skirt's; behind her sides the under-belly waistband's own line, up over her seat to the
-        // small of her back: a skirt's is level with her hips there, and a jogger's back there showed what she wore under it)
-        const z = Array.from(rH, (v, c) => Math.cos(c * step) * v), q = Math.round(cols / 4), zSide = (z[q % cols] + z[(3 * q) % cols]) / 2, lat = latchedHeights(yH, z, cols).y;
-        S = Float64Array.from(lat, (v, c) => (z[c] >= zSide ? v : yH![c]));
+        // (in front of her sides the skirt's own ring, `SKIRT_UNDER`; behind them the under-belly waistband's own line, up
+        // over her seat to the small of her back: a skirt's is level with her hips there, and a jogger's back there showed
+        // what she wore under it)
+        const z = Array.from(rH, (v, c) => Math.cos(c * step) * v), q = Math.round(cols / 4), zSide = (z[q % cols] + z[(3 * q) % cols]) / 2;
+        const d = draftSkirt(body, SKIRT_UNDER, inside);
+        if (d.latched && d.columns === cols && Math.abs(d.axis[1] - c0) < 1e-6) {
+          const ring = d.rest, ease = SKIRT_CUT.ease;
+          S = Float64Array.from(yH, (v, c) => (z[c] >= zSide ? d.ringY[c] : v));
+          rS = Float64Array.from(rH, (v, c) => (z[c] >= zSide ? Math.max(0.03, Math.hypot(ring[c * 3] - d.axis[0], ring[c * 3 + 2] - d.axis[1]) - ease) : v));
+        }
       }
     }
     if (!S) give = 0;
@@ -231,9 +249,9 @@ export function joggerLine(body: BodyInput, ownY: number, inside: ArrayLike<numb
   for (let c = 0; c < cols; c++) {
     const rL = reachOf(hull, 0, cz, c * step);
     y[c] = S ? ownY + give * (S[c] - ownY) : ownY;
-    r[c] = rH ? rL + give * (rH[c] - rL) : rL;
+    r[c] = rS ? rL + give * (rS[c] - rL) : rL;
   }
-  if (give > 0) clearUnderBelly(body, y, r, cz);
+  if (give > 0 && latch.dip) clearUnderBelly(body, y, r, cz);
   // her skin under it: the hoop's own `inside`, its level set moved from the hoop's line up to this one, column by column
   // (read between the two columns a point lies between)
   let covered: BodyInput | null = null;
@@ -246,15 +264,8 @@ export function joggerLine(body: BodyInput, ownY: number, inside: ArrayLike<numb
       shifted[v] = inside[v] + (y[i] - yH[i]) * (1 - t) + (y[j] - yH[j]) * t;
     }
     covered = underLine(body, shifted, SKIRT_LINE.inside).covered;
-    // its reach where it is: her skin under it a little under it, toward each column (the hoop's own reach is at the
-    // hoop's line, which over her belly's flanks stands higher and further out than the latched line under it: laid
-    // there, its waistband stood off her hips and the cloth under it hung from there in a shelf -- pictured at her 200%)
-    let lo = Infinity, hi = -Infinity;
-    for (const v of y) { if (v < lo) lo = v; if (v > hi) hi = v; }
-    const form = dressForm(covered, lo - 0.02, hi + 0.01, 0.005);
-    for (let c = 0; c < cols; c++) { const k = reachOf(hullAt(form, y[c] - LINE_UNDER), 0, cz, c * step); if (k > 0.03) r[c] = k; }
-    // (evened along itself as the hoop's line is: read column by column off her outline it steps where the outline does)
-    r.set(evened(r, SKIRT_LINE.smooth));
+    // (its reach is the skirt's ring's and the line's own, `SKIRT_UNDER`: read on her skin 3 mm under it, the slice held
+    // only the cut's edge)
   }
   let length = 0;
   for (let c = 0; c < cols; c++) {
@@ -274,6 +285,9 @@ export function joggerLine(body: BodyInput, ownY: number, inside: ArrayLike<numb
  * again from her sides, her 100%'s front went under her crotch: MEASURED) -- and the line is evened along itself. GAME TUNING.
  */
 export const UNDER_BELLY = Object.freeze({ clear: 0.012, down: 0.3, reach: 0.03, out: 0.012, above: 0.12 });
+// (OFF SINCE 2026-12-18, `JOGGERS_LATCH.dip`: its front is the skirt's ring now, and a skirt's has no such dip -- Joshua: "make
+// it the same as the skirt". Its waist cord holds the band, and her skin facing down over it puts none of it out:
+// roomTrousers.ts, GarmentCloth's `CARRY_OVERHANG`.)
 function clearUnderBelly(body: BodyInput, y: Float64Array, r: Float64Array, cz: number): void {
   const N = body.normals, P = body.positions, A = body.arm, n = P.length / 3, cols = y.length, step = (Math.PI * 2) / cols, U = UNDER_BELLY;
   if (!N) return;
@@ -552,11 +566,15 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
   const frontMiddle = quarterF ? quarterF.h[0] : -Infinity, hullKept = new Map<number, Float64Array>();
   const hullOf = (y: number) => { const k = Math.round(y / 0.0005); let h = hullKept.get(k); if (!h) { h = hullAt(measure.form, k * 0.0005); hullKept.set(k, h); } return h; };
   /** A front's point by the line: `f` its share of the way from its middle to her side, at height y, `off` out. */
+  // (its reach, as the skirt's ring's is read, `ringReach`: the line's own on the line, her skin's under it from
+  // `LINE_READ` down, eased between -- at the line her skin under it is cut there, and a slice of it holds only the edge)
   const lineAt = (f: number, sgn: number, y: number, off: number): [number, number] => {
-    const a = sgn * quarterAngle(quarterF!, f), yr = Math.min(y, draft.waistY - LINE_UNDER);
-    let R = reachOf(hullOf(yr), 0, curved!.cz, a);
-    if (!(R > 0.03)) { const k = ((a / ((Math.PI * 2) / curved!.cols)) % curved!.cols + curved!.cols) % curved!.cols, i = Math.floor(k) % curved!.cols; R = curved!.r[i]; }
-    return [Math.sin(a) * (R + off), curved!.cz + Math.cos(a) * (R + off)];
+    const a = sgn * quarterAngle(quarterF!, f), yr = Math.min(y, draft.waistY - LINE_UNDER), L0 = curved!, C = L0.cols;
+    const k = ((a / ((Math.PI * 2) / C)) % C + C) % C, i = Math.floor(k) % C, j = (i + 1) % C, t = k - Math.floor(k);
+    const rLine = L0.r[i] * (1 - t) + L0.r[j] * t, yLine = L0.y[i] * (1 - t) + L0.y[j] * t;
+    const skin = reachOf(hullOf(yr), 0, L0.cz, a), w = Math.min(1, Math.max(0, (yLine - y) / LINE_READ));
+    const R = skin > 0.03 ? rLine + (skin - rLine) * w : rLine;
+    return [Math.sin(a) * (R + off), L0.cz + Math.cos(a) * (R + off)];
   };
   for (let v = 0; v < sewn.vertexParticle.length; v++) {
     const piece = pieces[sewn.vertexPiece[v]], who = JOGGER_PIECES[piece.id];

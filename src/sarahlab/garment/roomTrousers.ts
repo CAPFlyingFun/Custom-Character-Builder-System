@@ -26,7 +26,7 @@ import { measureBody } from './measure';
 import { JOGGERS, joggerLegs, otherLegSkin, outlineReach, tailorJoggers, type JoggerParams, type LegMeasure, type TailoredJoggers } from './trousers';
 import type { BodyInput } from './types';
 import { SKIRT_CORD, WaistCord, tightOf } from '../skirt/waistCord';
-import { cordOutlineRound } from '../skirt/skirtDraft';
+import { SKIRT_CUT, cordOutlineRound } from '../skirt/skirtDraft';
 
 /**
  * ITS WAIST CORD, EXACTLY A SKIRT'S (Joshua, 2026-12-18, of the joggers sitting low with her bikini showing over them: "how
@@ -305,7 +305,10 @@ export class RoomTrousers {
     const line = t.draft.line, waistOpening = t.sewn.openings.find((o) => o.edges.some((e) => e.endsWith(':waist')));
     if (latch && latch.carry !== false && line && waistOpening && options.cord !== false && JOGGERS_CORD.on) {
       const C = line.cols, step = (Math.PI * 2) / C, ring = new Float32Array(C * 3);
-      for (let c = 0; c < C; c++) { ring[c * 3] = Math.sin(c * step) * line.r[c]; ring[c * 3 + 1] = line.y[c]; ring[c * 3 + 2] = line.cz + Math.cos(c * step) * line.r[c]; }
+      // (its ring as a skirt's is cut: the line's reach and the skirt's `ease` -- at the line's own reach its start was held
+      // in at her sides, 2.2 cm up where a skirt's is 3, and it came to rest 1.8 cm under the skirt's there: MEASURED at her 100%)
+      const ease = SKIRT_CUT.ease;
+      for (let c = 0; c < C; c++) { const R = line.r[c] + ease; ring[c * 3] = Math.sin(c * step) * R; ring[c * 3 + 1] = line.y[c]; ring[c * 3 + 2] = line.cz + Math.cos(c * step) * R; }
       (this as { cord: WaistCord | null }).cord = new WaistCord([0, line.cz], ring, C, tightOf({ tight: options.tight }), cordOutlineRound(latch.input, C, [0, line.cz], line.y));
       const n = t.sewn.count, P = t.placed.positions, col = new Float32Array(n), angle = (p: number) => { let a = Math.atan2(P[p * 3], P[p * 3 + 2] - line.cz) / step; if (a < 0) a += C; return a; };
       for (let p = 0; p < n; p++) col[p] = angle(p);

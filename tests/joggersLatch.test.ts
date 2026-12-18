@@ -20,13 +20,13 @@ import { JOGGERS, JOGGERS_LATCH, UNDER_BELLY, lineQuarter, lineSide, tailorJogge
 import type { BodyInput } from '../src/sarahlab/garment/types';
 import { SKIRT_UNDER_BAND } from '../src/sarahlab/sarahLabTool';
 import { SKIRT_CORD, WaistCord } from '../src/sarahlab/skirt/waistCord';
-import { cordOutlineRound } from '../src/sarahlab/skirt/skirtDraft';
+import { SKIRT_CUT, cordOutlineRound, draftSkirt } from '../src/sarahlab/skirt/skirtDraft';
 import { loadHerBody, type HerBody } from './herBodyMap';
 
 let her: HerBody, frame: LowFrame, limb: Float32Array, zero: BodyInput, ownY = 0;
 const SIZES = { none: [{ belly: 1 }, 0], quarter: [{ belly: 0.75 }, 0.25], full: [{}, 1], twice: [{ belly200: 1 }, 2] } as const;
 type Size = keyof typeof SIZES;
-const cut: Partial<Record<Size, { t: TailoredJoggers; input: BodyInput; hipY: number }>> = {};
+const cut: Partial<Record<Size, { t: TailoredJoggers; input: BodyInput; hipY: number; inside: ArrayLike<number> }>> = {};
 
 const at = (size: Size) => {
   if (cut[size]) return cut[size]!;
@@ -35,7 +35,7 @@ const at = (size: Size) => {
   for (let i = 0; i < P.length; i++) places[i] = (P[i] - FACE_REST_OFFSET[i % 3]) / FACE_REST_SCALE;
   const inside = hoopInside(frame, lowSpec(COVERAGE_TEMPLATES.find((t) => t.id === SKIRT_UNDER_BAND)!.params, frame), limb, places)!;
   const t = tailorJoggers(input, { scale: FACE_REST_SCALE, offset: FACE_REST_OFFSET, latch: { inside, belly, ownY, legs: zero } });
-  cut[size] = { t, input, hipY: (input.joints.hip[0][1] + input.joints.hip[1][1]) / 2 };
+  cut[size] = { t, input, hipY: (input.joints.hip[0][1] + input.joints.hip[1][1]) / 2, inside };
   return cut[size]!;
 };
 
@@ -109,20 +109,25 @@ describe('the joggers latched on her', () => {
     }
   }, 180_000);
 
-  it('dips under the lip of her belly where her skin overhangs it', () => {
-    const { t, input } = at('twice'), L = t.draft.line!, cols = L.cols, step = (Math.PI * 2) / cols, P = input.positions, N = input.normals!, U = UNDER_BELLY;
-    let worst = Infinity;
-    for (let v = 0; v < P.length / 3; v++) {
-      if (!(N[v * 3 + 1] < -U.down) || input.arm[v] >= 0.5) continue;
-      const x = P[v * 3], h = P[v * 3 + 1], z = P[v * 3 + 2] - L.cz;
-      let k = Math.atan2(x, z) / step; if (k < 0) k += cols;
-      const c = Math.round(k) % cols, px = Math.sin(c * step) * (L.r[c] + U.out), pz = Math.cos(c * step) * (L.r[c] + U.out);
-      if (Math.hypot(x - px, z - pz) > U.reach * 0.5 || h < L.y[c] || h > L.y[c] + U.above) continue;
-      worst = Math.min(worst, h - L.y[c]);
+  it("in front of her sides is the skirt's own ring, its heights and its reach (`SKIRT_UNDER`), and dips under nothing", () => {
+    for (const size of ['full', 'twice'] as const) {
+      const { t, input, inside } = at(size), L = t.draft.line!, cols = L.cols, step = (Math.PI * 2) / cols;
+      const d = draftSkirt(input, { top: 'under', length: 0, flare: 0, fit: 1, tucked: false }, inside);
+      expect(d.latched).toBe(true);
+      expect(d.axis[1]).toBeCloseTo(L.cz, 9);
+      const z = Array.from({ length: cols }, (_, c) => Math.cos(c * step)), q = cols / 4;
+      let front = 0;
+      for (let c = 0; c < cols; c++) {
+        if (c >= q && c <= 3 * q) continue;
+        front++;
+        expect(L.y[c]).toBeCloseTo(d.ringY[c], 6);
+        expect(L.r[c]).toBeCloseTo(Math.hypot(d.rest[c * 3] - d.axis[0], d.rest[c * 3 + 2] - d.axis[1]) - SKIRT_CUT.ease, 6);
+      }
+      expect(front).toBe(cols / 2 - 1);
+      void z;
     }
-    // (evened along itself after it is lowered, some columns come back up toward it: MEASURED 2.0 mm at the least, where
-    // before it lay 0.1 mm under it)
-    expect(worst).toBeGreaterThan(0.0015);
+    expect(JOGGERS_LATCH.dip).toBe(false);
+    void UNDER_BELLY;
   }, 120_000);
 });
 
@@ -132,14 +137,16 @@ describe("the joggers' waist cord, exactly a skirt's (roomTrousers.ts `JOGGERS_C
     for (let c = 0; c < C; c++) { ring[c * 3] = Math.sin(c * step) * L.r[c]; ring[c * 3 + 1] = L.y[c]; ring[c * 3 + 2] = L.cz + Math.cos(c * step) * L.r[c]; }
     return { cord: new WaistCord([0, L.cz], ring, C, SKIRT_CORD.tight, cordOutlineRound(input, C, [0, L.cz], L.y)), C };
   };
-  it('starts over its line where her outline lets it: her front 4 cm and the rest 3 at her 0%; under a grown bump, its back 3 and its front not', () => {
+  it('starts over its line where her outline lets it, as a skirt\'s: her front 4 cm and the rest 3 at her 0%; at her 100% its front up onto her bump, at her 200% not', () => {
     const none = cordOn('none'), q = Math.round(none.C / 4);
     expect(none.cord.startOver(0)).toBeCloseTo(SKIRT_CORD.front.up, 2);
     expect(none.cord.startOver(2 * q)).toBeCloseTo(SKIRT_CORD.startUp, 2);
     for (let c = 0; c < none.C; c++) { expect(none.cord.startOver(c)).toBeGreaterThanOrEqual(0); expect(none.cord.startOver(c)).toBeLessThanOrEqual(SKIRT_CORD.front.up + 1e-6); }
-    const full = cordOn('full');
+    // (under a grown bump as a skirt's: at her 100% its front climbs onto her bump, at her 200% it can not)
+    const full = cordOn('full'), twice = cordOn('twice');
     expect(full.cord.startOver(2 * q)).toBeCloseTo(SKIRT_CORD.startUp, 2);
-    expect(full.cord.startOver(0)).toBeLessThan(0.01);
+    expect(full.cord.startOver(0)).toBeGreaterThan(0.03);
+    expect(twice.cord.startOver(0)).toBeLessThan(0.01);
     // its own length at TIGHTNESS 50% is `grip` shorter than the loop it starts on
     expect(full.cord.length).toBeCloseTo(full.cord.cut * (1 - SKIRT_CORD.grip), 6);
   }, 120_000);

@@ -2299,7 +2299,27 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   25 to 129, 153 and 207). Let fall at 100%: to the floor round her shoes in 3 s; put back, on her again. FOUND: at her 0%
   with her arms at 0 her forearm stands through the cloth at her hip (the cloth lies nearer her hip under a waistband at her
   waist; her arms are not its capsules): gone with ARMS at 10. `tests/joggersLatch.test.ts` (its cord's start).
+- **IN FRONT OF HER SIDES ITS LINE IS THE SKIRT'S OWN RING** (Joshua, 2026-12-18, of the pants beside the pencil skirt, 2 cm lower
+  in front and at her sides from her 100% and her bikini showing: "make it the same as the skirt since pants normally don't ride
+  that low"; `trousers.ts` `SKIRT_UNDER`, `JOGGERS_LATCH.dip`). An under-belly skirt drafted on her as she stands (`draftSkirt`):
+  its ring's heights and reach (less its `ease`) column for column in front of her sides, the under-belly line's own behind them;
+  its reach read as the skirt's `ringReach` is (`placeJoggers`' `lineAt`: the line's own on the line, her skin's from `LINE_READ`
+  under it). Read on her skin 3 mm under its own line before, the slice held only the cut's edge (MEASURED on her body file at
+  her 100%: 6.9 cm ahead of its axis where the skirt's ring is 12.0): its front lay in the crease under her bump, and its cord's
+  front could not climb onto her bump. The dip under her belly's lip (`UNDER_BELLY`) is off: a skirt's has none. Its cord's ring
+  is cut with the skirt's `ease` (at the line's own reach its start was held in at her sides, 2.2 cm up for 3). MEASURED in the
+  room 2026-12-18 (light skin, 1x, beside the pencil skirt over the same bikini and crop tee; its cord after 5 s, all 72
+  columns): in front of her sides the pants 0.27 to 1.21 cm under the skirt at her 100% (0.56 on the mean; her front 87.5
+  against 88.0, her side 98.4 against 99.5), 0.02 to 0.90 at her 200% (0.30); behind them up over her seat (105.8 at her back's
+  middle where the skirt's is 101.3). Before: 2.3 cm under in front and 1.9 at her sides at her 100%. At her 0% as it was
+  (+3.7, +4.0, +2.9 over its line). Standing 25 to 36 edges over 1.4; walking at her 100% 135 to 172 (6.4 at the most);
+  seated 212. `tests/joggersLatch.test.ts` ("in front of her sides is the skirt's own ring").
 - NOT RIGHT YET, AND NAMED:
+  - FROM HER 100%, A V OF HER BIKINI DOWN THE MIDDLE OF ITS FRONT, from under her bump to her crotch (pictured; "pants
+    before" had it too): MEASURED, the front rise's points lie 6 to 8 cm behind the front of her mound (z 0.00 to 0.02 m at
+    0.78 to 0.87 m high), their skin under them her groin's folds either side -- the front rise is drafted by height alone
+    (the line's front to her crotch, 6 cm at her 100%) where the way over her mound from under her bump is twice that, and its
+    pull draws the middle of its front into her. ASKED OF HIM before it is changed;
   - at her 200%, a light fleck of its inside at one flank of its waistband standing, and seated a patch of it under her belly
     and a corner standing up at her side; at her 100% seated a smaller corner there;
   - at her 200% one moment of four of a walk, its front leg bunched at her knee (671 edges over 1.4): NOT LOOKED INTO;
