@@ -90,6 +90,25 @@ export const CUFF_GRIP = 0.015;
  */
 export const LEG_CHAIN = Object.freeze({ top: 0.03, ankle: 0.04, step: 0.06, share: 0.85 });
 
+/**
+ * LATCHED, ITS WAISTBAND AT THE SMALL OF HER BACK RIDES HER SKIN (`latch`; GarmentCloth's `heldCarryShare`): within `loose`
+ * degrees of her back's middle its waistband is held by its own spot of her skin, from `held` on carried whole by her
+ * pelvis, eased between. Carried by her pelvis all round, seated at her 200% it stood off the small of her back in a flap
+ * a hand high (her pelvis tips back as she sits, her lower back does not -- pictured); held by her skin all round, her
+ * seat's skin slid down her as she sat and took the joggers off her seat (pictured). As a skirt's back (clothSkirt.ts
+ * `SKIRT_BACK`). GAME TUNING.
+ */
+export const JOGGERS_BACK = Object.freeze({ loose: 55, held: 115, pin: 0.08 });
+/** Each particle's share of the pelvis's carry (`JOGGERS_BACK`), by its laid place's angle round her axis (0, cz). */
+function carryShares(placed: Float32Array, cz: number): Float32Array {
+  const n = placed.length / 3, out = new Float32Array(n), a0 = (JOGGERS_BACK.loose * Math.PI) / 180, a1 = (JOGGERS_BACK.held * Math.PI) / 180;
+  for (let p = 0; p < n; p++) {
+    const d = Math.PI - Math.abs(Math.atan2(placed[p * 3], placed[p * 3 + 2] - cz)), u = Math.min(1, Math.max(0, (d - a0) / (a1 - a0)));
+    out[p] = u * u * (3 - 2 * u);
+  }
+  return out;
+}
+
 /** A cuff's own edge's share of its length as cut, drawn in to her girth where it sits and `grip` more (0.6 .. 1). */
 function cuffGrip(t: TailoredJoggers, grip: number): number {
   const legs = t.legs, y = t.draft.hemY;
@@ -182,6 +201,8 @@ export interface RoomTrousersOptions {
    * carried whole by her pelvis once it has settled (GarmentCloth's `heldCarry`). The room cuts it again as her shape
    * changes (as a skirt is), so it is not let out for her shape as a tee is (no `tailoredShape`). Absent: as it was.
    */
+  /** Latched, its waistband's pin at the small of her back, of a full one (`JOGGERS_BACK.pin` absent; 1: carried there by her skin instead, `heldCarryShare`). A probe's. */
+  readonly backPin?: number;
   readonly latch?: { readonly input: BodyInput; readonly inside: ArrayLike<number> | null; readonly belly: number; readonly skin?: ArrayLike<number> | null; readonly carry?: boolean };
 }
 
@@ -220,7 +241,7 @@ export class RoomTrousers {
       this.tailored = tailorJoggers(latch.input, { scale: options.scale, offset: options.offset, params, latch: { inside: latch.inside, belly: latch.belly, ownY, legs: input } });
       input = latch.input;
     } else this.tailored = tailorJoggers(input, { scale: options.scale, offset: options.offset, params });
-    const t = this.tailored, J = rig.joints;
+    const t = this.tailored, J = rig.joints, backPin = options.backPin ?? JOGGERS_BACK.pin;
     // bound where it lies as it settles, as a tee is, but a leg's cloth never to her other leg (`rebindOk`: between her
     // thighs a leg's cloth lies as near her other thigh as its own; a probe counts it, `crossed`). Held where it was
     // TAILORED instead (`rebindAtSettle` false), the waistband was snapped back to where it was laid and the cloth thrown
@@ -237,7 +258,7 @@ export class RoomTrousers {
       body: options.body, sewn: t.sewn, binding: t.binding, trunkOnly: t.placed.trunkOnly, armBones: rig.armBones,
       carryPairs: [[J.hip[0], J.pelvis], [J.hip[1], J.pelvis]],
       settings: { ...options.settings, ...(options.cloth ?? JOGGERS_CLOTH), restScale: REST_SCALE * (options.fitScale ?? 1) }, standOff: options.standOff, material: options.material, unitsPerMetre: options.unitsPerMetre,
-      ...(latch ? { ...(latch.carry === false ? {} : { heldCarry: J.pelvis }), ...(latch.skin ? { skinTriangles: latch.skin } : {}) } : { tailoredShape: (measure: () => void) => design(() => tailoredShape(options.body, measure)) }),
+      ...(latch ? { ...(latch.carry === false ? {} : { heldCarry: J.pelvis, ...(backPin < 1 ? { heldPinShare: Float32Array.from(carryShares(t.placed.positions, t.draft.line?.cz ?? 0), (k) => backPin + (1 - backPin) * k) } : { heldCarryShare: carryShares(t.placed.positions, t.draft.line?.cz ?? 0) }) }), ...(latch.skin ? { skinTriangles: latch.skin } : {}) } : { tailoredShape: (measure: () => void) => design(() => tailoredShape(options.body, measure)) }),
       held: cuffs === 'free' ? 'waist' : ['waist', 'hem'], heldHold: { hem: options.cuffHold ?? CUFF_PULL }, ...(cuffs === 'leash' ? { heldLeash: { hem: options.cuffLeash ?? CUFF_LEASH } } : {}), bands: { hem: cuff }, neckBand: grip, armpitRule: false, neighbourSeed: true, tethers, tetherPull: LEG_TETHER_PULL, rebindOk, rebindAtSettle: options.rebindAtSettle ?? true, bendCompliance: options.bendCompliance ?? JOGGERS_BEND,
       drawLift: (options.drawLift ?? JOGGERS_LIFT) * options.unitsPerMetre, liftAlongSkin: options.liftAlongSkin !== false, fabricRest: fabricRestOf(t.placed.positions, options.fabricScale ?? options.scale, options.offset),
     });

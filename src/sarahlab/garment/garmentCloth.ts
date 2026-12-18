@@ -260,6 +260,13 @@ export interface GarmentClothOptions {
    * belly's skin moves under it. Her skin still puts it out of her. Absent: each by its own spot of her skin.
    */
   readonly heldCarry?: number;
+  /**
+   * `heldCarry`'s share for each particle (0..1; absent, all of it): the rest of its target is its own spot of her skin's,
+   * as it is without `heldCarry` -- a jogger's waistband at the small of her back (roomTrousers.ts `JOGGERS_BACK`).
+   */
+  readonly heldCarryShare?: Float32Array;
+  /** Each held particle's pin, of its full (0..1; absent, all of it): a soft hold where it is under 1 (a jogger's waistband at the small of her back: roomTrousers.ts `JOGGERS_BACK`). */
+  readonly heldPinShare?: Float32Array;
   /** Her triangles its skin reader walks (clothSkin.ts `triangles`): all of hers, her opening's area among them, where it is bound to them (a jogger latched under her belly: its line runs over her opening's area at her 200%). Absent: her drawn index. */
   readonly skinTriangles?: ArrayLike<number>;
   /**
@@ -802,7 +809,7 @@ export class GarmentCloth {
     this.hugged.fill(0);
     for (let i = 0; i < m; i++) {
       const p = order[i];
-      let pin = this.settled ? this.pinDrafted[p] * this.pinScale : 0;
+      let pin = this.settled ? this.pinDrafted[p] * this.pinScale * (this.options.heldPinShare?.[p] ?? 1) : 0;
       const neckCut = nearNeck[p] < Infinity;
       // a cut neckline is held as the drafted one is, once settled, and to her skin under it
       if (this.settled && neckCut) { const h = held(nearNeck[p]); if (h > 0) { pin = Math.max(pin, h * this.pinScale); hug[p] = Math.min(offset[p], close); hugged = true; this.hugged[p] = 1; } }
@@ -1040,12 +1047,15 @@ export class GarmentCloth {
     if (!on || !rest || !this.settled) return;
     const M = this.carryMatrix(this.carryM);
     if (!M) return;
-    const T = contacts.pinTarget, Nn = contacts.normal, v = this.carryV;
+    const T = contacts.pinTarget, Nn = contacts.normal, v = this.carryV, share = this.options.heldCarryShare;
     for (let i = 0; i < this.active; i++) {
       const p = this.order[i];
       if (!on[p] || !(this.pinNow[i] > 0)) continue;
       v.set(rest[p * 3], rest[p * 3 + 1], rest[p * 3 + 2]).applyMatrix4(M);
-      T[i * 3] = v.x; T[i * 3 + 1] = v.y; T[i * 3 + 2] = v.z;
+      const k = share ? share[p] : 1;
+      if (!(k > 0)) continue;
+      T[i * 3] += (v.x - T[i * 3]) * k; T[i * 3 + 1] += (v.y - T[i * 3 + 1]) * k; T[i * 3 + 2] += (v.z - T[i * 3 + 2]) * k;
+      if (k < 0.5) continue;
       // (her skin over it facing down -- the underside of her belly, which overhangs a jogger's waistband at her 150 and
       // 200% -- does not put it out of her: it moves with her breath and her springs, not her pelvis, and put out a
       // particle at a time the band's top edge stood in teeth with its inside showing; it is under her belly's lip there)
