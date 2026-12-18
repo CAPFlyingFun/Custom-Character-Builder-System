@@ -2251,14 +2251,44 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   WALK whole, 25 to 158 edges over 1.4, 3.6 at the most; seated whole to her ankles, no skin through it (113 edges over 1.4;
   263 before). HIM (charcoal): standing, four moments of a walk (25 to 140) and seated whole. PICTURED for Joshua: her hips
   before and after, four strides, seated; him walking and seated.
+- **ITS WAISTBAND LATCHED AT HER HIPS, GIVING WAY UNDER HER BELLY AS IT GROWS** (Joshua, 2026-12-17, of its front in a pouch
+  under her belly at 100% and a flap at 200%, cut for her 0% and let out over her bump: "Lock the pants top like how you did
+  the skirt that as the belly grows it gives way"). On her, ON `claude-work`, NOT ON `main`, a probe's still (`joggers`,
+  `latch: false` as it was; `lock: false` held by her skin; `backPin`). His are as they were.
+  - ITS LINE (`trousers.ts` `JOGGERS_LATCH`, `joggerLine`): at her 0% its own level waist (18.7 cm over her hip joints); from
+    her 50% (`full`) the skirt's latched line in front (`latchedHeights` on the under-belly leggings' hoop: straight from her
+    sides down under her belly) and the hoop's own line behind her sides, up over her seat (level with her hips, as a skirt's,
+    her bikini showed over its back -- pictured); between, each column eased (a smoothstep of her belly). It dips 1.2 cm under
+    skin of hers facing down over it (`UNDER_BELLY`: at her 200% it touched her belly's underside, 0.5 to 1 mm off it). Its
+    reach is her skin's a little under it (`LINE_UNDER`; the hoop's own reach stands out over her belly's flanks: laid there
+    it stood off her hips in a shelf -- pictured). MEASURED in the room, metres from the floor (front / side / back): 25%
+    1.001, 1.030, 1.064; 50% 0.887, 0.981, 1.051; 100% 0.848, 0.979, 1.051; 200% 0.800, 0.952, 1.054 (her 0%'s 1.072 all
+    round).
+  - CUT ON IT (`tailorJoggers`'s `latch`): her shape as she stands, on all of her triangles (`skinTrianglesOf`: at her 200% the
+    line runs over her opening's area, where her drawn list has a hole, and was not found round her in front); what it goes
+    round her skin under the line alone (`underLine`'s `covered`, as a skirt's); her legs off her 0% (at 200% her belly hangs
+    under her crotch's level); a front's waist the line's own quarter, its width there the line's way round her (cut as her
+    skin under it, it was 8% longer than the line and drew in to it in teeth -- pictured); its waistband laid on the line and
+    a front over the line's middle laid by the line (walked round her outline there it lay on a chord through her belly);
+    its elastic drawn in to the line's length. Cut again `SKIRT_RECUT_AFTER` after her shape last changes, as a skirt is, and
+    dressed afresh (some 1.1 s a cut on the build machine).
+  - CARRIED WHOLE BY HER PELVIS (GarmentCloth's `heldCarry`), but at the small of her back held softly (`JOGGERS_BACK`: 8% of a
+    pin within 55 degrees of her back's middle, all of it from 115): rigid all round, seated it stood off her back in a flap a
+    hand high; held by her skin, her seat's skin took it down her as she sat (both pictured). Her skin facing down over it
+    (`CARRY_OVERHANG`, her belly's underside) does not put it out of her: put out a particle at a time its top edge stood in teeth.
+  - MEASURED 2026-12-17 (light skin, 1x): standing at 0, 25, 50, 73, 100, 150 and 200%, 14 to 24 edges over 1.4; four
+    moments of a walk at 0% 7 to 150, at 100% 27 to 123, at 200% 29, 73, 671 and 32; seated 80, 140 and 142 at 0, 100 and
+    200%. PICTURED for Joshua: the seven sizes from her front, side, three-quarter and back; walking and seated at 0, 100, 200%.
 - NOT RIGHT YET, AND NAMED:
-  - OVER A BUMP its front falls under her belly in a pouch (100%), a hanging flap at 200%: cut at her 0% (pictured). ASKED OF
-    HIM: under her belly as the skirts sit, or over it with a panel.
-  - a speck of her skin a moment at the side of a hip under its waistband in some strides; at a sharp corner its waistband's
-    top edge stands up a little at her side behind; a phone NOT MEASURED.
-- After anything changes them: `tests/joggersDraft.test.ts`, `tests/joggersPlace.test.ts`, `tests/clothSimLeash.test.ts`,
+  - at her 200%, a light fleck of its inside at one flank of its waistband standing, and seated a patch of it under her belly
+    and a corner standing up at her side; at her 100% seated a smaller corner there;
+  - at her 200% one moment of four of a walk, its front leg bunched at her knee (671 edges over 1.4): NOT LOOKED INTO;
+  - a speck of her skin a moment at the side of a hip under its waistband in some strides; a phone NOT MEASURED.
+- After anything changes them: `tests/joggersDraft.test.ts`, `tests/joggersPlace.test.ts`, `tests/joggersLatch.test.ts`, `tests/clothSimLeash.test.ts`,
   the garment and cloth tests (`tests/garment*.test.ts`, `tests/cloth*.test.ts`); then the room: `joggers(true)` standing
-  from her front, three-quarter and back, EIGHT MOMENTS of a walk a fifth of a second apart, and seated -- on her and on him.
+  from her front, three-quarter and back, EIGHT MOMENTS of a walk a fifth of a second apart, and seated -- on her and on him;
+  and on her at 0, 25, 50, 100, 150 and 200% standing, close under her belly at 150 and 200%, and seated at 100 and 200% from
+  her side and back.
 
 ## A modelled garment and the shapes laid on her afterwards
 
