@@ -87,6 +87,23 @@ describe('the joggers\' pattern', () => {
     }
   });
 
+  it('splits her seat evenly front and back, and gives the back of her leg `backLeg` of its ease (Joshua: "the backend seems too loose")', () => {
+    expect(JOGGERS.front.seat).toBe(0.5);
+    expect(JOGGERS.backLeg).toBe(0.5);
+    // under her crotch a front is as it was; a back narrower over her knee (less of its ease the nearer her crotch), and
+    // under her knee as it was (taken off the back of her calf too, her rear leg in a stride tore it open there)
+    const plain = draftJoggers(measure, legs, { ...JOGGERS, backLeg: 1 });
+    let over = 0;
+    for (let i = 0; i < draft.widths.length; i++) {
+      const w = draft.widths[i], p = plain.widths[i];
+      if (w.y > legs.crotchY - 0.05) continue;
+      expect(w.front, `y ${w.y.toFixed(2)}`).toBeCloseTo(p.front, 9);
+      if (w.y > legs.kneeY + 0.05) { expect(w.back, `y ${w.y.toFixed(2)}`).toBeLessThan(p.back - 0.005); over++; }
+      else if (w.y <= legs.kneeY) expect(w.back, `y ${w.y.toFixed(2)}`).toBeCloseTo(p.back, 9);
+    }
+    expect(over).toBeGreaterThan(0);
+  });
+
   it('is cut its stack longer than her leg under her knee, and the same over it', () => {
     const st = draft.stack;
     expect(st.kneeY).toBeCloseTo(legs.kneeY, 6);

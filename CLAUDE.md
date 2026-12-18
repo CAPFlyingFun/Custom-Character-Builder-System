@@ -2314,15 +2314,40 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   middle where the skirt's is 101.3). Before: 2.3 cm under in front and 1.9 at her sides at her 100%. At her 0% as it was
   (+3.7, +4.0, +2.9 over its line). Standing 25 to 36 edges over 1.4; walking at her 100% 135 to 172 (6.4 at the most);
   seated 212. `tests/joggersLatch.test.ts` ("in front of her sides is the skirt's own ring").
+- **ITS FRONT AS LONG AS HER BODY UNDER HER BELLY** (Joshua, 2026-12-18, of a V of her bikini down the middle of its front from
+  her 100%, asked whether to cut its front seam as long as her body's curve there: "yes"; `trousers.ts` `FRONT_LIFT`,
+  `frontLift`, `frontReach`, `JoggerDraft.frontLift`). Its front was cut by height alone: at her 100% the line's front is 4.4 cm
+  over her crotch and 10.4 cm ahead of her skin there, and drawn taut from its waistband to its crotch the middle of its front
+  took the short way, through her (its points 6 to 8 cm behind the front of her mound, in her groin's folds). Now each column
+  of a front, at its share of the way from its middle to her side, is cut as long as her body from her crotch up to the line
+  there (walked round the outline of her skin, as cloth spans the hollows between her thighs) and 12% of that more at its
+  middle (none from 0.6 out; at 1 cm whatever its length, at her 200% where the column is 2.3 cm tall it stood in a frill),
+  none from 0.75 of the way to her side (its side seam the back's length), the line's `give` of it: higher in the pattern
+  (`up`), laid back at her height (`down`), and the cloth hangs out over her. MEASURED on her body file, her body there longer
+  than its height at the middle of a front: 2.7 cm at her 50%, 3.6 at 100%, 5.0 at 150%, 0.8 at 200%, none from 0.7 out; its
+  front rise 16.8 cm at her 100% (13.5 before). The probe's `joggers(on, colour, { frontLift: null })` cuts it by height.
+- **ITS BACK TAKEN IN** (Joshua, the same day: "the backend seems too loose. Can it be tighter?"; `JOGGERS.front.seat` 0.5,
+  `backLeg` 0.5). Its seat was 0.46 a front: MEASURED on her body file at her 0%, her front half way round her to her side is
+  26.6 cm over her seat and her back 25.7, and each back piece was 3.9 cm wider than her back there, each front 1.4 narrower
+  than her front. Now an even split, and a back piece takes half its leg's ease at her crotch, all of it again by her knee.
+  MEASURED in the room (light skin, 1x, standing, p50 of how far the cloth stands off the back of her thighs): 2.1 cm at her
+  100% (2.4 with the old seat and the long front), 0.9 at 200% (1.6). TRIED AND TAKEN OUT, each pictured: her own front and back
+  (`sideArc`) and 3.5 cm of ease in front, 1.5 behind -- its waistband slipped 6 cm under its line at her sides at her 200% and
+  stood off her there in flaps; half the ease down the back of her whole leg -- at her 200% striding, the back of her rear
+  calf tore open (915 edges over 1.4 in one moment); a front of 0.48 -- the V again at her 100% (one run of one). The probe's
+  `joggers(on, colour, { front: { seat }, backLeg })`.
+- MEASURED in the room 2026-12-18 with both (light skin, 1x, the painted crop tee over her athletic bikini bottom): standing
+  12, 56, 48 and 32 edges over 1.4 at her 0, 100, 150 and 200%; of its points within 3 cm of the middle of its front at her
+  100%, 31 of 56 with her groin's folds under them (55 of 70 before); walking at her 200%, two runs of six
+  moments a quarter second apart, 45 to 140; at her 100% 76 to 217; at her 0% 15 to 172; seated 135 and 168 at her 200%, 189
+  at her 100%, 235 at her 0%. PICTURED from her front, low front, three-quarter, side and back at 0, 100, 150 and 200%, four
+  moments of a walk from her back at 100 and 200%, and seated.
 - NOT RIGHT YET, AND NAMED:
-  - FROM HER 100%, A V OF HER BIKINI DOWN THE MIDDLE OF ITS FRONT, from under her bump to her crotch (pictured; "pants
-    before" had it too): MEASURED, the front rise's points lie 6 to 8 cm behind the front of her mound (z 0.00 to 0.02 m at
-    0.78 to 0.87 m high), their skin under them her groin's folds either side -- the front rise is drafted by height alone
-    (the line's front to her crotch, 6 cm at her 100%) where the way over her mound from under her bump is twice that, and its
-    pull draws the middle of its front into her. ASKED OF HIM before it is changed;
+  - at her 200% its waistband's top a little uneven at her front's sides, and behind her a little under the line at her sides;
   - at her 200%, a light fleck of its inside at one flank of its waistband standing, and seated a patch of it under her belly
     and a corner standing up at her side; at her 100% seated a smaller corner there;
-  - at her 200% one moment of four of a walk, its front leg bunched at her knee (671 edges over 1.4): NOT LOOKED INTO;
+  - at her 200% one moment of four of a walk, its front leg bunched at her knee (671 edges over 1.4; with the old seat in two
+    runs of six, a crack across the back of one knee, 253): NOT LOOKED INTO further;
   - a speck of her skin a moment at the side of a hip under its waistband in some strides; a phone NOT MEASURED.
 - After anything changes them: `tests/joggersDraft.test.ts`, `tests/joggersPlace.test.ts`, `tests/joggersLatch.test.ts`, `tests/clothSimLeash.test.ts`,
   the garment and cloth tests (`tests/garment*.test.ts`, `tests/cloth*.test.ts`); then the room: `joggers(true)` standing

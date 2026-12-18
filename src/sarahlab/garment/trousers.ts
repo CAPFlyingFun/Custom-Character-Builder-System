@@ -14,7 +14,7 @@
  * - FOUR PIECES, A FRONT AND A BACK FOR EACH LEG, from her waistband to her ankle. Each piece at a height is its share of
  *   what the garment goes round there: above her crotch her trunk's girth and `ease.seat`, a front piece `front.seat` of a
  *   half of it; below, her leg's girth and that height's ease (`ease`: thigh, knee, calf; the CUFF at her ankle), a front
- *   piece `front.leg` of it. A pattern maker's CREASE LINE: below the crotch each piece is even about one upright line, and
+ *   piece `front.leg` of it, a back the rest and, at the top of her thigh, `backLeg` of its ease. A pattern maker's CREASE LINE: below the crotch each piece is even about one upright line, and
  *   the CROTCH EXTENSION is what the leg is wider than the seat at the crotch, past the centre line -- toward the other leg
  *   -- so it goes under her between her legs. The rise curves into it; the back's rise is raised at its waist
  *   (`backRaise`) and its crotch is lower (`crotchDrop`, the seat's room to sit).
@@ -59,7 +59,14 @@ const CROTCH_SCAN = 0.002;
  *   the room, the cloth 2.5 cm off her side there, 1.5 now -- pictured).
  * - `hemUp`: its hem this far over her ankle joint (at it, the cuff lay on her instep and stood stretched three times its
  *   length at its outer corner: MEASURED in the room).
- * - `front`: a front piece's share of the girth -- of her trunk above her crotch, of her leg below it.
+ * - `front`: a front piece's share of the girth -- of her trunk above her crotch, of her leg below it. `backLeg`: a back
+ *   piece takes this share of its leg's ease at her crotch, all of it again by her knee (Joshua, 2026-12-18, of them from
+ *   her back: "the backend seems too loose. Can it be tighter?"). The seat was 0.46 a front: MEASURED on her body file at her 0%, her front half way round her to her
+ *   side (`sideArc`, where the side seams hang) is 26.6 cm over her seat and her back 25.7 -- each back piece was cut 3.9
+ *   cm wider than her back there, each front 1.4 cm narrower than her front. At 0.5, and half the ease at the back of her
+ *   thighs, the cloth stands off the back of her thighs 2.1 cm at her 100% (2.4 before) and 0.9 at her 200% (1.6), p50,
+ *   MEASURED in the room (with half the ease down to her ankle; at her 200% striding, the back of her rear calf tore open). Cut instead as her own front and back (`sideArc`) and 3.5 cm of ease in front, 1.5 behind, its
+ *   waistband slipped 6 cm under its line at her sides at her 200% and stood off her there in flaps (pictured).
  * - `backRaise`: the back's waist this much higher at the middle of her back; `crotchDrop`: both crotch points this far
  *   under her crotch (a back's a little more: `backDrop`).
  * - `stack`: its leg cut this much longer than her leg from her knee to its cuff, laid round her gathered (`stackOf`): a
@@ -71,15 +78,19 @@ export interface JoggerParams {
   readonly waist: number;
   readonly ease: { readonly waist: number; readonly seat: number; readonly thigh: number; readonly knee: number; readonly cuff: number; readonly calf: number };
   readonly front: { readonly seat: number; readonly leg: number };
+  readonly backLeg: number;
   readonly backRaise: number; readonly crotchDrop: number; readonly backDrop: number;
   readonly hemUp: number;
   readonly stack: number;
   readonly spacing: number;
+  /** On a line that has given way, its fronts cut as long as her body under her belly (`FRONT_LIFT`); null, by height alone. */
+  readonly frontLift?: FrontLiftParams | null;
 }
 export const JOGGERS: JoggerParams = Object.freeze({
   waist: 0.45,
   ease: Object.freeze({ waist: 0.04, seat: 0.05, thigh: 0.1, knee: 0.1, calf: 0.08, cuff: 0.06 }),
-  front: Object.freeze({ seat: 0.46, leg: 0.48 }),
+  front: Object.freeze({ seat: 0.5, leg: 0.48 }),
+  backLeg: 0.5,
   backRaise: 0.03, crotchDrop: 0.02, backDrop: 0.01,
   hemUp: 0.03,
   stack: 0.06,
@@ -342,6 +353,104 @@ export function quarterAngle(quarter: { readonly s: Float64Array }, f: number): 
   return Math.PI / 2;
 }
 
+/**
+ * On a line that has given way: where a FRONT's cloth stands round her at height y, at its share `f` of the way from its
+ * middle to her side (`f` along the line's front quarter, `quarterAngle`) and `off` out -- on the line at the line, her
+ * skin under it from `LINE_READ` down (its reach as the skirt's ring's is read, `ringReach`: at the line her skin under it
+ * is cut there, and a slice of it holds only the edge), eased between. `placeJoggers` lays a front's top by it, and
+ * `frontLift` walks it down her to know how long a front's cloth must be.
+ */
+export function frontReach(line: JoggerLine, form: DressForm, waistY: number): (f: number, sgn: number, y: number, off: number) => [number, number] {
+  const quarterF = lineQuarter(line, false), kept = new Map<number, Float64Array>(), C = line.cols;
+  const hullOf = (y: number) => { const k = Math.round(y / 0.0005); let h = kept.get(k); if (!h) { h = hullAt(form, k * 0.0005); kept.set(k, h); } return h; };
+  return (f, sgn, y, off) => {
+    const a = sgn * quarterAngle(quarterF, f), yr = Math.min(y, waistY - LINE_UNDER);
+    const k = ((a / ((Math.PI * 2) / C)) % C + C) % C, i = Math.floor(k) % C, j = (i + 1) % C, t = k - Math.floor(k);
+    const rLine = line.r[i] * (1 - t) + line.r[j] * t, yLine = line.y[i] * (1 - t) + line.y[j] * t;
+    const skin = reachOf(hullOf(yr), 0, line.cz, a), w = Math.min(1, Math.max(0, (yLine - y) / LINE_READ));
+    const R = skin > 0.03 ? rLine + (skin - rLine) * w : rLine;
+    return [Math.sin(a) * (R + off), line.cz + Math.cos(a) * (R + off)];
+  };
+}
+
+/**
+ * A FRONT AS LONG AS HER BODY UNDER HER BELLY (Joshua, 2026-12-18, of a V of her bikini down the middle of their front from
+ * her 100%, and asked whether its front seam should be cut as long as her body's curve there: "yes"). On a line that has
+ * given way its front's middle is under her bump, and from there her body goes DOWN AND BACK to her crotch: at her 100% the
+ * line's front is 4.4 cm over her crotch and 10.4 cm ahead of where her skin is at her crotch (MEASURED on her body file).
+ * Cut by height alone the front was as short as the 4.4 cm, and drawn taut from its waistband to its crotch it took the
+ * short way, through her: its middle 6 to 8 cm behind the front of her, in her groin's folds, and her bikini between.
+ *
+ * So each column of a front, at its share `f` of the way from its middle to her side, is cut as long as her body is from
+ * her crotch up to the line there (`frontReach` walked from `y0`, her crotch, up to the line in `step`s: what it goes round,
+ * the outline of her skin, spans the hollows between her thighs as cloth does), and `ease` of that more at its middle (a
+ * share: at her 200% the line's front is 2.3 cm over her crotch, and a centimetre more stood in a frill), none from
+ * `easeTo` of the way out; from `sideFrom` of the way to her side, eased to none (its side seam is the back's length). Its
+ * line's `give` of it: nothing on a level line. Each height of her in a column is cut that much higher (`up`), and laid
+ * back at her height (`down`): the cloth, its length its own, then hangs out over her. MEASURED, how much longer than its
+ * height her body is at the middle of a front: 2.7 cm at her 50%, 3.6 at her 100%, 5.0 at her 150%, 0.8 at her 200% (the
+ * line there is 2.3 cm over her crotch); none from 0.7 of the way to her side. GAME TUNING but where MEASURED.
+ */
+export const FRONT_LIFT = Object.freeze({ cols: 20, step: 0.004, ease: 0.12, easeTo: 0.6, sideFrom: 0.75 });
+export type FrontLiftParams = typeof FRONT_LIFT;
+
+/** A front's columns cut as long as her body (`FRONT_LIFT`): `up` a height of her to the pattern's at a column `f`, `down` back. */
+export interface FrontLift {
+  /** Her crotch: under it nothing is lifted. */
+  readonly y0: number;
+  /** The front's waist at its side, across the pattern: a column's `f` is its x over this. */
+  readonly end: number;
+  /** How much higher its waist is cut at its middle than the line there (metres). */
+  readonly most: number;
+  up(f: number, y: number): number;
+  down(f: number, yP: number): number;
+}
+
+export function frontLift(line: JoggerLine, form: DressForm, waistY: number, y0: number, least: number, end: number, lift: FrontLiftParams = FRONT_LIFT): FrontLift {
+  const q = lineQuarter(line, false), at = frontReach(line, form, waistY), cols = lift.cols;
+  const topAt = (f: number) => {
+    let k = 1; while (k < q.s.length - 1 && q.s[k] < f) k++;
+    const u = Math.min(1, Math.max(0, (f - q.s[k - 1]) / Math.max(1e-9, q.s[k] - q.s[k - 1])));
+    return Math.max(least, q.h[k - 1] + (q.h[k] - q.h[k - 1]) * u);
+  };
+  const ys: Float64Array[] = [], ps: Float64Array[] = [];
+  let most = 0;
+  for (let c = 0; c <= cols; c++) {
+    const f = c / cols, top = topAt(f), g = line.give * (1 - smoothstep((f - lift.sideFrom) / (1 - lift.sideFrom))), e = lift.ease * (1 - smoothstep(f / lift.easeTo));
+    const n = Math.max(1, Math.ceil((top - y0) / lift.step)), y = new Float64Array(n + 1), pp = new Float64Array(n + 1);
+    let S = 0, prev = at(f, 1, y0, 0);
+    y[0] = y0; pp[0] = y0;
+    for (let i = 1; i <= n; i++) {
+      const yi = y0 + ((top - y0) * i) / n, c3 = at(f, 1, yi, 0);
+      S += Math.hypot(c3[0] - prev[0], (top - y0) / n, c3[1] - prev[1]); prev = c3;
+      const h = yi - y0;
+      y[i] = yi; pp[i] = yi + g * Math.max(0, S - h + e * S);
+    }
+    ys.push(y); ps.push(pp);
+    if (c === 0) most = pp[n] - y[n];
+  }
+  const column = (c: number, yy: number) => {
+    const y = ys[c], pp = ps[c], n = y.length - 1;
+    if (yy >= y[n]) return pp[n] + (yy - y[n]);
+    let lo = 0, hi = n;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (y[m] <= yy) lo = m; else hi = m; }
+    const t = (yy - y[lo]) / Math.max(1e-12, y[hi] - y[lo]);
+    return pp[lo] + (pp[hi] - pp[lo]) * t;
+  };
+  const up = (f: number, yy: number) => {
+    if (yy <= y0) return yy;
+    const k = Math.min(1, Math.max(0, f)) * cols, i = Math.min(cols - 1, Math.floor(k)), t = k - i;
+    return column(i, yy) * (1 - t) + column(i + 1, yy) * t;
+  };
+  const down = (f: number, yP: number) => {
+    if (yP <= y0) return yP;
+    let lo = y0, hi = yP;
+    for (let it = 0; it < 48; it++) { const m = (lo + hi) / 2; if (up(f, m) < yP) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  };
+  return { y0, end, most, up, down };
+}
+
 export interface JoggerDraft {
   readonly pattern: Pattern;
   readonly legs: LegMeasure;
@@ -355,6 +464,8 @@ export interface JoggerDraft {
   readonly rise: { readonly front: number; readonly back: number };
   /** Its waistband's line (`JOGGERS_LATCH`), where it was cut on one; `waistY` is then the line's side height. */
   readonly line: JoggerLine | null;
+  /** On a line that has given way, its fronts cut as long as her body under her belly (`FRONT_LIFT`); else null. */
+  readonly frontLift: FrontLift | null;
 }
 
 const edge = (name: string, points: readonly Vec2[], spacing: number): PatternEdge => ({ name, points, spacing });
@@ -377,7 +488,7 @@ export function patternY(stack: { readonly kneeY: number; readonly k: number }, 
 /** A height of the pattern as her leg has it (`patternY` turned round). */
 export function bodyY(stack: { readonly kneeY: number; readonly k: number }, y: number): number { return y >= stack.kneeY ? y : stack.kneeY - (stack.kneeY - y) / stack.k; }
 
-function legPiece(id: string, side: 'front' | 'back', legs: LegMeasure, measure: BodyMeasure, waistY: number, p: JoggerParams, waistLine: JoggerLine | null = null): { piece: PatternPiece; widths: { y: number; w: number }[]; rise: number } {
+function legPiece(id: string, side: 'front' | 'back', legs: LegMeasure, measure: BodyMeasure, waistY: number, p: JoggerParams, waistLine: JoggerLine | null = null): { piece: PatternPiece; widths: { y: number; w: number }[]; rise: number; lift: FrontLift | null } {
   const share = side === 'front' ? p.front : { seat: 1 - p.front.seat, leg: 1 - p.front.leg };
   const crotchY = legs.crotchY - p.crotchDrop - (side === 'back' ? p.backDrop : 0), hemY = legs.ankleY + p.hemUp;
   // (on a line that has given way, `waistY` is its side height, and its waist at the middle the line's there -- never
@@ -410,7 +521,10 @@ function legPiece(id: string, side: 'front' | 'back', legs: LegMeasure, measure:
     return hullW(y) + (lineW - hullW(y)) * w;
   };
   // below: the leg's width, even about the crease line
-  const legW = (y: number) => (legGirth(legs, y) + legEase(legs, y, p)) * share.leg;
+  // (a back takes `backLeg` of its leg's ease at the top of her thigh, under her seat, where it hung loose, and all of it
+  // again by her knee: taken off the back of her calf as well, her rear leg in a stride at her 200% tore it open there)
+  const backAt = (y: number) => (side === 'back' ? 1 + (p.backLeg - 1) * Math.min(1, Math.max(0, (y - legs.kneeY) / Math.max(1e-6, legs.crotchY - legs.kneeY))) : 1);
+  const legW = (y: number) => (legGirth(legs, y) + legEase(legs, y, p) * backAt(y)) * share.leg;
   const wSeatC = seatW(legs.crotchY), wLegC = legW(legs.crotchY - 0.005);
   const ext = Math.max(0.03, wLegC - wSeatC), crease = (wSeatC - ext) / 2;
   const step = 0.01, outer: Vec2[] = [], inner: Vec2[] = [], widths: { y: number; w: number }[] = [], stack = stackFor(legs, p);
@@ -438,6 +552,15 @@ function legPiece(id: string, side: 'front' | 'back', legs: LegMeasure, measure:
   const crotchPt: Vec2 = [crease - legW(crotchY) / 2, crotchY];
   const turn = Math.max(0.01, Math.min(top - crotchY - 0.02, (side === 'back' ? 0.09 : 0.07)));
   const rise = [...line([0, top], [0, crotchY + turn]), ...bezier([0, crotchY + turn], [0, crotchY + turn * 0.35], [crotchPt[0] * 0.45, crotchY], crotchPt).slice(1)];
+  // (a front on a line that has given way: its columns cut as long as her body under her belly, `FRONT_LIFT` -- its waist
+  // and its rise over her crotch higher, its side seam as it was)
+  const liftParams = p.frontLift === undefined ? FRONT_LIFT : p.frontLift;
+  const lift = side === 'front' && curved && curved.give > 0 && liftParams ? frontLift(curved, measure.form, waistY, legs.crotchY, least, end[0], liftParams) : null;
+  if (lift) {
+    const lifted = (q: Vec2): Vec2 => [q[0], lift.up(Math.max(0, q[0]) / Math.max(1e-6, end[0]), q[1])];
+    waist = waist.map((q, i) => (i === 0 ? q : lifted(q)));
+    for (let i = 0; i < rise.length; i++) rise[i] = lifted(rise[i]);
+  }
   // the inseam: from the crotch point down to the hem's inner end, even about the crease
   const innerEdge = densify(smooth([crotchPt, ...inner.filter((q) => q[1] < crotchY - 0.03).reverse()], 6));
   const hemEdge = line(innerEdge[innerEdge.length - 1], sideEdge[0]);
@@ -446,7 +569,7 @@ function legPiece(id: string, side: 'front' | 'back', legs: LegMeasure, measure:
     id, role: 'torso', side: 0, symmetric: false, spacing: sp,
     edges: [edge('hem', hemEdge, sp * 0.8), edge('side', sideEdge, sp), edge('waist', waist, sp * 0.8), edge('rise', rise, sp * 0.7), edge('inseam', innerEdge, sp)],
   };
-  return { piece, widths, rise: polyLength(rise) };
+  return { piece, widths, rise: polyLength(rise), lift };
 }
 
 /** The same piece mirrored (x -> -x) and its outline walked the other way round, so it stays counter-clockwise. */
@@ -468,7 +591,7 @@ export function draftJoggers(measure: BodyMeasure, legs: LegMeasure, params: Jog
     s('frontRise', 'frontP', 'rise', 'frontM', 'rise'), s('backRise', 'backM', 'rise', 'backP', 'rise'),
   ];
   const widths = f.widths.filter((_, i) => i % 10 === 0).map((q) => ({ y: q.y, front: q.w, back: b.widths.find((r) => Math.abs(r.y - q.y) < 0.006)?.w ?? 0 }));
-  return { pattern: { pieces, seams }, legs, waistY, crotchY: legs.crotchY - p.crotchDrop, hemY: legs.ankleY + p.hemUp, stack: stackFor(legs, p), widths, rise: { front: f.rise, back: b.rise }, line: waistLine };
+  return { pattern: { pieces, seams }, legs, waistY, crotchY: legs.crotchY - p.crotchDrop, hemY: legs.ankleY + p.hemUp, stack: stackFor(legs, p), widths, rise: { front: f.rise, back: b.rise }, line: waistLine, frontLift: f.lift };
 }
 
 /** The pattern meshed and sewn, and what `validate` says of it. */
@@ -563,23 +686,15 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
   // outline's chord straight across her front from flank to flank -- inside her belly -- and stood out of her in a shelf
   // over each hip (pictured at her 200%)
   const curved = draft.line?.covered && !isLevel(draft.line) ? draft.line : null, quarterF = curved ? lineQuarter(curved, false) : null;
-  const frontMiddle = quarterF ? quarterF.h[0] : -Infinity, hullKept = new Map<number, Float64Array>();
-  const hullOf = (y: number) => { const k = Math.round(y / 0.0005); let h = hullKept.get(k); if (!h) { h = hullAt(measure.form, k * 0.0005); hullKept.set(k, h); } return h; };
+  const frontMiddle = quarterF ? quarterF.h[0] : -Infinity;
   /** A front's point by the line: `f` its share of the way from its middle to her side, at height y, `off` out. */
-  // (its reach, as the skirt's ring's is read, `ringReach`: the line's own on the line, her skin's under it from
-  // `LINE_READ` down, eased between -- at the line her skin under it is cut there, and a slice of it holds only the edge)
-  const lineAt = (f: number, sgn: number, y: number, off: number): [number, number] => {
-    const a = sgn * quarterAngle(quarterF!, f), yr = Math.min(y, draft.waistY - LINE_UNDER), L0 = curved!, C = L0.cols;
-    const k = ((a / ((Math.PI * 2) / C)) % C + C) % C, i = Math.floor(k) % C, j = (i + 1) % C, t = k - Math.floor(k);
-    const rLine = L0.r[i] * (1 - t) + L0.r[j] * t, yLine = L0.y[i] * (1 - t) + L0.y[j] * t;
-    const skin = reachOf(hullOf(yr), 0, L0.cz, a), w = Math.min(1, Math.max(0, (yLine - y) / LINE_READ));
-    const R = skin > 0.03 ? rLine + (skin - rLine) * w : rLine;
-    return [Math.sin(a) * (R + off), L0.cz + Math.cos(a) * (R + off)];
-  };
+  const lineAt = curved ? frontReach(curved, measure.form, draft.waistY) : null;
   for (let v = 0; v < sewn.vertexParticle.length; v++) {
     const piece = pieces[sewn.vertexPiece[v]], who = JOGGER_PIECES[piece.id];
     if (!who) continue;
-    const u = sewn.uv[v * 2], yP = sewn.uv[v * 2 + 1], y = bodyY(draft.stack, yP), hx = who.front ? u : -u, p = sewn.vertexParticle[v];
+    // (a front's columns cut as long as her body under her belly, `FRONT_LIFT`: laid back at her height)
+    const u = sewn.uv[v * 2], yP = sewn.uv[v * 2 + 1], lift = who.front ? draft.frontLift : null;
+    const y = lift && yP > lift.y0 ? lift.down(Math.max(0, u * who.leg) / Math.max(1e-6, lift.end), yP) : bodyY(draft.stack, yP), hx = who.front ? u : -u, p = sewn.vertexParticle[v];
     // round her trunk
     const ease = smoothstep((draft.waistY - y) / L.easeIn) * (Math.max(0, params.ease.seat - params.ease.waist) / (2 * Math.PI)) + params.ease.waist / (2 * Math.PI);
     // (its width to its side seam spread over her arc to her side: walked as cut, the ease the piece has over her was
@@ -593,7 +708,7 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
     const spread = hx * who.leg > 0 && toSide > 1e-3 && arc > 0 ? Math.min(1, arc / toSide) : 1;
     let [tx, tz] = aroundHer(form, yf, who.front ? 1 : -1, hx * spread, L.off + ease);
     if (quarterF && who.front && y > frontMiddle - LINE_READ) {
-      const w = smoothstep((y - (frontMiddle - LINE_READ)) / LINE_READ), [ax, az] = lineAt(Math.min(1, Math.abs(hx) / Math.max(1e-6, toSide)), hx >= 0 ? 1 : -1, y, L.off + ease);
+      const w = smoothstep((y - (frontMiddle - LINE_READ)) / LINE_READ), [ax, az] = lineAt!(Math.min(1, Math.abs(hx) / Math.max(1e-6, toSide)), hx >= 0 ? 1 : -1, y, L.off + ease);
       tx += (ax - tx) * w; tz += (az - tz) * w;
     }
     // round its leg: half way round from her inner side to her outer, through her front or her back
@@ -630,7 +745,8 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
       const th = quarterAngle(who.front ? quarter.front : quarter.back, f), a = who.front ? sgn * th : Math.PI - sgn * th;
       let k = a / step; k = ((k % cols) + cols) % cols;
       const i = Math.floor(k) % cols, j = (i + 1) % cols, t = k - Math.floor(k), R = line.r[i] * (1 - t) + line.r[j] * t + L.off + params.ease.waist / (2 * Math.PI);
-      positions[p * 3] = Math.sin(a) * R; positions[p * 3 + 1] = sewn.uv[v * 2 + 1]; positions[p * 3 + 2] = line.cz + Math.cos(a) * R;
+      const yP = sewn.uv[v * 2 + 1], lift = who.front ? draft.frontLift : null;
+      positions[p * 3] = Math.sin(a) * R; positions[p * 3 + 1] = lift && yP > lift.y0 ? lift.down(f, yP) : yP; positions[p * 3 + 2] = line.cz + Math.cos(a) * R;
       done[p] = 1;
     }
   }

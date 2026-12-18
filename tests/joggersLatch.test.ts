@@ -16,7 +16,7 @@ import { hoopInside, limbSkin, lowFrame, lowSpec, type LowFrame } from '../src/s
 import { FACE_REST_OFFSET, FACE_REST_SCALE } from '../src/sarahlab/faceRig';
 import { bodyInputOf } from '../src/sarahlab/garment/bodyInput';
 import { measureBody } from '../src/sarahlab/garment/measure';
-import { JOGGERS, JOGGERS_LATCH, UNDER_BELLY, lineQuarter, lineSide, tailorJoggers, type TailoredJoggers } from '../src/sarahlab/garment/trousers';
+import { FRONT_LIFT, JOGGERS, JOGGERS_LATCH, UNDER_BELLY, frontReach, lineQuarter, lineSide, tailorJoggers, type TailoredJoggers } from '../src/sarahlab/garment/trousers';
 import type { BodyInput } from '../src/sarahlab/garment/types';
 import { SKIRT_UNDER_BAND } from '../src/sarahlab/sarahLabTool';
 import { SKIRT_CORD, WaistCord } from '../src/sarahlab/skirt/waistCord';
@@ -106,6 +106,30 @@ describe('the joggers latched on her', () => {
         // (a back's waist is the line and its own rise at her back's middle)
         expect(y - lineY, size).toBeGreaterThan(-0.01); expect(y - lineY, size).toBeLessThan(JOGGERS.backRaise + 0.01);
       }
+    }
+  }, 180_000);
+
+  it('cuts its front as long as her body under her belly (`FRONT_LIFT`), and lays it back at her height', () => {
+    // at her 0% nothing is lifted
+    expect(at('none').t.draft.frontLift).toBeNull();
+    for (const size of ['quarter', 'full', 'twice'] as const) {
+      const { t } = at(size), L = t.draft.line!, lift = t.draft.frontLift!, y0 = t.legs.crotchY;
+      expect(lift, size).not.toBeNull();
+      // her body at the middle of its front, from her crotch up to the line: as the cloth goes round her
+      const top = Math.max(t.draft.crotchY + 0.035, lineQuarter(L, false).h[0]), reach = frontReach(L, t.measure.form, t.draft.waistY);
+      let S = 0, prev = reach(0, 1, y0, 0);
+      const n = Math.ceil((top - y0) / FRONT_LIFT.step);
+      for (let i = 1; i <= n; i++) { const y = y0 + ((top - y0) * i) / n, c = reach(0, 1, y, 0); S += Math.hypot(c[0] - prev[0], (top - y0) / n, c[1] - prev[1]); prev = c; }
+      // its rise's top: as long over her crotch as her body, and its share more, the line's give of it
+      const rise = t.draft.pattern.pieces.find((p) => p.id === 'frontP')!.edges.find((e) => e.name === 'rise')!.points;
+      expect(rise[0][1] - y0, size).toBeCloseTo((top - y0) + L.give * ((S - (top - y0)) + FRONT_LIFT.ease * S), 4);
+      // (MEASURED: at her 100% her body there is 3.6 cm longer than its height)
+      if (size === 'full') expect(lift.most).toBeGreaterThan(0.04);
+      // laid back where it was: up and down are one another's turned round, and under her crotch nothing moves
+      for (const f of [0, 0.3, 0.6, 1]) for (const y of [y0 - 0.02, y0 + 0.01, (y0 + top) / 2, top]) expect(lift.down(f, lift.up(f, y)), `${size} f ${f}`).toBeCloseTo(y, 6);
+      expect(lift.up(0.2, y0 - 0.01)).toBe(y0 - 0.01);
+      // its side seam is as long as the back's (from her side on nothing is lifted)
+      expect(lift.up(1, top)).toBeCloseTo(top, 9);
     }
   }, 180_000);
 
