@@ -97,6 +97,18 @@ export const JOGGERS: JoggerParams = Object.freeze({
   spacing: 0.016,
 });
 
+/**
+ * ITS EXTRA SKIN'S PATTERN (FIT 0, `roomShell.ts`): the joggers' own, as close as it is laid -- its ease all round her what
+ * the shell's `off` adds to her girth (2 pi x 8 mm: its knit at its own size on her), its crotch points at her crotch (2 cm
+ * under it, the shell's legs went down her inner thighs from it and left the underside of her crotch and the top of the gap
+ * between her thighs bare -- her bikini seen there in a bow, pictured at 0 and 100%), and no stack (nothing to take up).
+ * GAME TUNING.
+ */
+export function shellParams(p: JoggerParams, off: number): JoggerParams {
+  const e = 2 * Math.PI * off;
+  return { ...p, ease: { waist: e, seat: e, thigh: e, knee: e, calf: e, cuff: e }, crotchDrop: 0, backDrop: 0, stack: 0 };
+}
+
 /** The level plane at y through her non-arm triangles: its segments' ends, (x, z) pairs. */
 function cutAt(body: BodyInput, keep: Uint8Array, y: number): Float64Array { return sliceTriangles(body.positions, body.triangles, keep, y); }
 
@@ -360,14 +372,15 @@ export function quarterAngle(quarter: { readonly s: Float64Array }, f: number): 
  * is cut there, and a slice of it holds only the edge), eased between. `placeJoggers` lays a front's top by it, and
  * `frontLift` walks it down her to know how long a front's cloth must be.
  */
-export function frontReach(line: JoggerLine, form: DressForm, waistY: number): (f: number, sgn: number, y: number, off: number) => [number, number] {
+export function frontReach(line: JoggerLine, form: DressForm, waistY: number, hug = false): (f: number, sgn: number, y: number, off: number) => [number, number] {
   const quarterF = lineQuarter(line, false), kept = new Map<number, Float64Array>(), C = line.cols;
   const hullOf = (y: number) => { const k = Math.round(y / 0.0005); let h = kept.get(k); if (!h) { h = hullAt(form, k * 0.0005); kept.set(k, h); } return h; };
   return (f, sgn, y, off) => {
+    // (`hug`, its extra skin's: on her skin to the line itself, read `HUG_READ` under it at the most)
     const a = sgn * quarterAngle(quarterF, f), yr = Math.min(y, waistY - LINE_UNDER);
     const k = ((a / ((Math.PI * 2) / C)) % C + C) % C, i = Math.floor(k) % C, j = (i + 1) % C, t = k - Math.floor(k);
     const rLine = line.r[i] * (1 - t) + line.r[j] * t, yLine = line.y[i] * (1 - t) + line.y[j] * t;
-    const skin = reachOf(hullOf(yr), 0, line.cz, a), w = Math.min(1, Math.max(0, (yLine - y) / LINE_READ));
+    const skin = reachOf(hullOf(hug ? Math.min(yr, yLine - HUG_READ) : yr), 0, line.cz, a), w = hug ? 1 : Math.min(1, Math.max(0, (yLine - y) / LINE_READ));
     const R = skin > 0.03 ? rLine + (skin - rLine) * w : rLine;
     return [Math.sin(a) * (R + off), line.cz + Math.cos(a) * (R + off)];
   };
@@ -391,6 +404,9 @@ export function frontReach(line: JoggerLine, form: DressForm, waistY: number): (
  * height her body is at the middle of a front: 2.7 cm at her 50%, 3.6 at her 100%, 5.0 at her 150%, 0.8 at her 200% (the
  * line there is 2.3 cm over her crotch); none from 0.7 of the way to her side. GAME TUNING but where MEASURED.
  */
+/** Its extra skin's waistband reads her skin this far (metres) under its line at the most: at the line her skin under it is cut there (`frontReach`). */
+const HUG_READ = 0.01;
+
 export const FRONT_LIFT = Object.freeze({ cols: 20, step: 0.004, ease: 0.12, easeTo: 0.6, sideFrom: 0.75 });
 export type FrontLiftParams = typeof FRONT_LIFT;
 
@@ -678,7 +694,9 @@ const smoothstep = (t: number) => { const u = Math.min(1, Math.max(0, t)); retur
  * - UNDER HER KNEE its stack (`JoggerParams.stack`) is laid gathered: at her height for its own (`bodyY`), in and out
  *   round her leg in folds `fold` apart, as deep as takes up its length (laid flat and pressed short, it stood out stiff).
  */
-export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: BodyMeasure, params: JoggerParams = JOGGERS, wholeForm: DressForm = measure.form): Placed {
+export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: BodyMeasure, params: JoggerParams = JOGGERS, wholeForm: DressForm = measure.form, shell?: number): Placed {
+  // (`shell`: laid as its extra skin, `JOGGERS_SHELL` -- `shell` metres off her outline, none of its ease, no stack's folds)
+  const onShell = shell !== undefined, off = onShell ? shell : JOGGERS_LAY.off;
   const n = sewn.count, sum = new Float64Array(n * 3), hits = new Uint16Array(n), L = JOGGERS_LAY;
   const legs = draft.legs, yL = legs.crotchY, pieces = draft.pattern.pieces;
   // ON A LINE THAT HAS GIVEN WAY, a front over its front's middle is laid round her BY THE LINE (`lineAt`): there what is
@@ -688,7 +706,7 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
   const curved = draft.line?.covered && !isLevel(draft.line) ? draft.line : null, quarterF = curved ? lineQuarter(curved, false) : null;
   const frontMiddle = quarterF ? quarterF.h[0] : -Infinity;
   /** A front's point by the line: `f` its share of the way from its middle to her side, at height y, `off` out. */
-  const lineAt = curved ? frontReach(curved, measure.form, draft.waistY) : null;
+  const lineAt = curved ? frontReach(curved, measure.form, draft.waistY, onShell) : null;
   for (let v = 0; v < sewn.vertexParticle.length; v++) {
     const piece = pieces[sewn.vertexPiece[v]], who = JOGGER_PIECES[piece.id];
     if (!who) continue;
@@ -696,7 +714,7 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
     const u = sewn.uv[v * 2], yP = sewn.uv[v * 2 + 1], lift = who.front ? draft.frontLift : null;
     const y = lift && yP > lift.y0 ? lift.down(Math.max(0, u * who.leg) / Math.max(1e-6, lift.end), yP) : bodyY(draft.stack, yP), hx = who.front ? u : -u, p = sewn.vertexParticle[v];
     // round her trunk
-    const ease = smoothstep((draft.waistY - y) / L.easeIn) * (Math.max(0, params.ease.seat - params.ease.waist) / (2 * Math.PI)) + params.ease.waist / (2 * Math.PI);
+    const ease = onShell ? 0 : smoothstep((draft.waistY - y) / L.easeIn) * (Math.max(0, params.ease.seat - params.ease.waist) / (2 * Math.PI)) + params.ease.waist / (2 * Math.PI);
     // (its width to its side seam spread over her arc to her side: walked as cut, the ease the piece has over her was
     // piled at her side and stood there as a fold down each hip -- pictured)
     const span = spanAt(piece, yP) ?? [u, u + 1e-6], width = Math.max(1e-6, span[1] - span[0]);
@@ -706,9 +724,9 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
     const onLine = !!draft.line?.covered, form = onLine && !who.front ? wholeForm : measure.form, yf = onLine && who.front ? Math.min(y, draft.waistY - LINE_READ) : y;
     const toSide = Math.abs(who.front ? span[who.leg > 0 ? 1 : 0] : span[who.leg > 0 ? 0 : 1]), arc = sideArc(form, yf, who.front ? 1 : -1, who.leg);
     const spread = hx * who.leg > 0 && toSide > 1e-3 && arc > 0 ? Math.min(1, arc / toSide) : 1;
-    let [tx, tz] = aroundHer(form, yf, who.front ? 1 : -1, hx * spread, L.off + ease);
+    let [tx, tz] = aroundHer(form, yf, who.front ? 1 : -1, hx * spread, off + ease);
     if (quarterF && who.front && y > frontMiddle - LINE_READ) {
-      const w = smoothstep((y - (frontMiddle - LINE_READ)) / LINE_READ), [ax, az] = lineAt!(Math.min(1, Math.abs(hx) / Math.max(1e-6, toSide)), hx >= 0 ? 1 : -1, y, L.off + ease);
+      const w = smoothstep((y - (frontMiddle - LINE_READ)) / LINE_READ), [ax, az] = lineAt!(Math.min(1, Math.abs(hx) / Math.max(1e-6, toSide)), hx >= 0 ? 1 : -1, y, off + ease);
       tx += (ax - tx) * w; tz += (az - tz) * w;
     }
     // round its leg: half way round from her inner side to her outer, through her front or her back
@@ -719,7 +737,7 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
     // (its stack's folds: a triangle wave in and out of `fold` length, as deep as makes its length the pattern's)
     const st = draft.stack, under = y < st.kneeY && st.k > 1 ? Math.min(1, (st.kneeY - y) / L.fold) : 0;
     const phase = ((st.kneeY - y) / L.fold) % 1, depth = (L.fold / 4) * Math.sqrt(Math.max(0, st.k * st.k - 1));
-    const r = leg.r + legEase(legs, Math.min(y, yL), params) / (2 * Math.PI) + L.off + under * depth * (2 * Math.abs(phase - 0.5) * 2 - 1);
+    const r = onShell ? leg.r + off : leg.r + legEase(legs, Math.min(y, yL), params) / (2 * Math.PI) + L.off + under * depth * (2 * Math.abs(phase - 0.5) * 2 - 1);
     const lx = leg.x + dx * r, lz = leg.z + dz * r;
     const k = smoothstep((y - (yL - L.blend.below)) / (L.blend.below + L.blend.above));
     sum[p * 3] += lx + (tx - lx) * k; sum[p * 3 + 1] += y; sum[p * 3 + 2] += lz + (tz - lz) * k; hits[p]++;
@@ -744,9 +762,12 @@ export function placeJoggers(sewn: SewnGarment, draft: JoggerDraft, measure: Bod
       const hx = who.front ? sewn.uv[v * 2] : -sewn.uv[v * 2], f = Math.min(1, Math.abs(hx) / Math.max(1e-6, sideOf.get(piece.id) ?? 0)), sgn = hx >= 0 ? 1 : -1;
       const th = quarterAngle(who.front ? quarter.front : quarter.back, f), a = who.front ? sgn * th : Math.PI - sgn * th;
       let k = a / step; k = ((k % cols) + cols) % cols;
-      const i = Math.floor(k) % cols, j = (i + 1) % cols, t = k - Math.floor(k), R = line.r[i] * (1 - t) + line.r[j] * t + L.off + params.ease.waist / (2 * Math.PI);
-      const yP = sewn.uv[v * 2 + 1], lift = who.front ? draft.frontLift : null;
-      positions[p * 3] = Math.sin(a) * R; positions[p * 3 + 1] = lift && yP > lift.y0 ? lift.down(f, yP) : yP; positions[p * 3 + 2] = line.cz + Math.cos(a) * R;
+      const i = Math.floor(k) % cols, j = (i + 1) % cols, t = k - Math.floor(k), R = line.r[i] * (1 - t) + line.r[j] * t + (onShell ? off : L.off + params.ease.waist / (2 * Math.PI));
+      const yP = sewn.uv[v * 2 + 1], lift = who.front ? draft.frontLift : null, yW = lift && yP > lift.y0 ? lift.down(f, yP) : yP;
+      positions[p * 3] = Math.sin(a) * R; positions[p * 3 + 1] = yW; positions[p * 3 + 2] = line.cz + Math.cos(a) * R;
+      // (its extra skin's front on her skin under her belly, not out at the line's reach: an open top over a gap, her
+      // skin seen inside it at her 100%, pictured)
+      if (onShell && who.front && lineAt) { const [hx2, hz2] = lineAt(f, sgn, yW, off); positions[p * 3] = hx2; positions[p * 3 + 2] = hz2; }
       done[p] = 1;
     }
   }
@@ -778,14 +799,14 @@ export function otherLegSkin(body: BodyInput, legs: LegMeasure): Int8Array {
   return out;
 }
 
-function bindJoggers(body: BodyInput, sewn: SewnGarment, draft: JoggerDraft, placed: Placed, options: { readonly scale: number; readonly offset: readonly [number, number, number] }): GarmentBinding {
+function bindJoggers(body: BodyInput, sewn: SewnGarment, draft: JoggerDraft, placed: Placed, options: { readonly scale: number; readonly offset: readonly [number, number, number] }, only: Uint8Array | null = null): GarmentBinding {
   const n = sewn.count, legs = draft.legs, P = body.positions, nV = P.length / 3;
   // each particle's leg under her crotch (0: over it, or both)
   const legOf = joggerLegs(sewn, draft);
   const out = { count: n, tri: new Uint32Array(n * 3), bary: new Float32Array(n * 3), offset: new Float32Array(n), distance: new Float32Array(n) };
   for (const g of [0, 1, -1] as const) {
     const ids: number[] = [];
-    for (let i = 0; i < n; i++) if (legOf[i] === g) ids.push(i);
+    for (let i = 0; i < n; i++) if (legOf[i] === g && (!only || only[i])) ids.push(i);
     if (!ids.length) continue;
     // the other leg's side under her crotch counts as not hers to take (as her arms are)
     let arm = body.arm;
@@ -798,6 +819,113 @@ function bindJoggers(body: BodyInput, sewn: SewnGarment, draft: JoggerDraft, pla
   return out;
 }
 
+/**
+ * ITS EXTRA SKIN ROUND HER CROTCH (FIT 0). Laid by the cloth's rule, the shell there went in and out of her: its four
+ * pieces meet under her crotch, the front's crotch is laid between her trunk's outline and her leg's, and in front of her
+ * vulva and along the creases of her groin it lay up to a centimetre inside her -- her skin through it in petals, and her
+ * bikini at the junction (pictured, and MEASURED in sections of her posed skin and the shell at 0 and 100%). So within
+ * `half` of her middle, from `below` under her crotch to `above` over it, the shell is SMOOTHED (Taubin, `passes` a
+ * round: no shrinking) and PUT `off` OUT OF HER SKIN (each particle's nearest spot of her, its own leg's under her crotch,
+ * and her skin's facing there), `rounds` times, at rest -- and in the room it is laid there as a span (`shellSpans`'s
+ * `also`): from the shell round it, never from its own spot of her, which is her vulva's and her groin's folds. GAME TUNING.
+ */
+export const SHELL_CROTCH = Object.freeze({ below: 0.05, above: 0.07, half: 0.07, rounds: 4, passes: 4 });
+
+/** Which of the shell's particles are round her crotch (`SHELL_CROTCH`): 1 a particle. */
+export function shellCrotchZone(positions: ArrayLike<number>, draft: JoggerDraft, Z: typeof SHELL_CROTCH = SHELL_CROTCH): Uint8Array {
+  const n = positions.length / 3, out = new Uint8Array(n), legs = draft.legs;
+  for (let p = 0; p < n; p++) {
+    const x = positions[p * 3] - legs.midX, y = positions[p * 3 + 1];
+    if (Math.abs(x) < Z.half && y > legs.crotchY - Z.below && y < legs.crotchY + Z.above) out[p] = 1;
+  }
+  return out;
+}
+
+/** Its waistband's own edge (1 a particle): the opening its pieces' `waist` edges make. */
+export function shellWaist(sewn: SewnGarment): Uint8Array {
+  const out = new Uint8Array(sewn.count);
+  for (const o of sewn.openings) if (o.edges.some((e) => e.endsWith(':waist'))) for (const p of o.particles) out[p] = 1;
+  return out;
+}
+
+/** The shell round her crotch smoothed and put `off` out of her skin, in place (`SHELL_CROTCH`). */
+function clearCrotch(body: BodyInput, sewn: SewnGarment, draft: JoggerDraft, placed: Placed, off: number, zone: Uint8Array, options: { readonly scale: number; readonly offset: readonly [number, number, number] }, area: ShellArea | null, Z: typeof SHELL_CROTCH = SHELL_CROTCH): void {
+  const n = sewn.count, X = placed.positions, E = sewn.edges;
+  const members: number[] = [];
+  for (let p = 0; p < n; p++) if (zone[p]) members.push(p);
+  if (!members.length) return;
+  const start = new Uint32Array(n + 1);
+  for (let e = 0; e + 1 < E.length; e += 2) { start[E[e] + 1]++; start[E[e + 1] + 1]++; }
+  for (let i = 0; i < n; i++) start[i + 1] += start[i];
+  const at = start.slice(0, n), list = new Uint32Array(start[n]);
+  for (let e = 0; e + 1 < E.length; e += 2) { list[at[E[e]]++] = E[e + 1]; list[at[E[e + 1]]++] = E[e]; }
+  const next = new Float64Array(members.length * 3);
+  for (let r = 0; r < Z.rounds; r++) {
+    for (let pass = 0; pass < Z.passes * 2; pass++) {
+      const k = pass % 2 === 0 ? 0.5 : -0.53;
+      members.forEach((p, i) => {
+        const a = start[p], b = start[p + 1];
+        for (let c = 0; c < 3; c++) { let m = 0; for (let j = a; j < b; j++) m += X[list[j] * 3 + c]; next[i * 3 + c] = b > a ? X[p * 3 + c] + k * (m / (b - a) - X[p * 3 + c]) : X[p * 3 + c]; }
+      });
+      members.forEach((p, i) => { for (let c = 0; c < 3; c++) X[p * 3 + c] = next[i * 3 + c]; });
+    }
+    pushOut(body, sewn, draft, placed, off, zone, options, area);
+  }
+}
+
+/**
+ * HER OPENING'S AREA UNDER ITS EXTRA SKIN (`verts`, 1 a vertex of hers in it; `extra` metres). The room draws her opening's
+ * area by a finer mesh of its own (`vulvaMesh.ts`), which stands off the triangles of hers under it -- MEASURED in the room
+ * at her 0%, its points from her own there p50 2 mm, p95 6.4, at most 13.8 -- and a shell `off` off those triangles had it
+ * through its crotch in a bow of her bikini, at 0 and 100% (pictured; gone with the area undrawn). Over it the shell stands
+ * `extra` further off her.
+ */
+export interface ShellArea { readonly verts: Uint8Array; readonly extra: number }
+/** GAME TUNING: how much further off her opening's area its extra skin stands (metres). */
+export const SHELL_AREA_EXTRA = 0.008;
+/**
+ * Each particle's extra stand-off over her opening's area by where it is bound (`ShellArea`), metres, 0 elsewhere -- eased
+ * off over `SHELL_AREA_EASE` rounds along the shell's own edges (`edges`, pairs), its most held where it was bound over the
+ * area: stepped there, the shell stood in a ledge on her inner thighs where the area ends (pictured at 0 and 100%).
+ */
+export const SHELL_AREA_EASE = 6;
+export function shellAreaExtra(binding: GarmentBinding, area: ShellArea | null, edges: ArrayLike<number> | null = null): Float32Array {
+  const n = binding.count, out = new Float32Array(n);
+  if (!area) return out;
+  const on = new Uint8Array(n);
+  for (let p = 0; p < n; p++) if (area.verts[binding.tri[p * 3]] || area.verts[binding.tri[p * 3 + 1]] || area.verts[binding.tri[p * 3 + 2]]) { out[p] = area.extra; on[p] = 1; }
+  if (!edges) return out;
+  const sum = new Float32Array(n), cnt = new Uint16Array(n);
+  for (let r = 0; r < SHELL_AREA_EASE; r++) {
+    sum.fill(0); cnt.fill(0);
+    for (let e = 0; e + 1 < edges.length; e += 2) { const a = edges[e], b = edges[e + 1]; sum[a] += out[b]; cnt[a]++; sum[b] += out[a]; cnt[b]++; }
+    for (let p = 0; p < n; p++) if (!on[p] && cnt[p]) out[p] = Math.max(out[p], sum[p] / cnt[p]);
+  }
+  return out;
+}
+
+/**
+ * Each particle `only` marks (all, null) that is nearer her skin than `off`, or in her, put `off` out of her along her skin's
+ * facing at the nearest spot of her -- and with `snap`, one further off her as well, brought in to `off`; the binding found.
+ */
+function pushOut(body: BodyInput, sewn: SewnGarment, draft: JoggerDraft, placed: Placed, off0: number, only: Uint8Array | null, options: { readonly scale: number; readonly offset: readonly [number, number, number] }, area: ShellArea | null = null, snap = false): GarmentBinding {
+  const X = placed.positions, P = body.positions, Nb = body.normals, n = sewn.count;
+  const b = bindJoggers(body, sewn, draft, placed, options, only), extra = shellAreaExtra(b, area, sewn.edges);
+  for (let p = 0; p < n; p++) {
+    const off = off0 + extra[p];
+    if ((only && !only[p]) || (!snap && b.distance[p] >= off)) continue;
+    const t0 = b.tri[p * 3], t1 = b.tri[p * 3 + 1], t2 = b.tri[p * 3 + 2], u = b.bary[p * 3], v = b.bary[p * 3 + 1], w = b.bary[p * 3 + 2];
+    let nx = 0, ny = 0, nz = 0;
+    if (Nb) { nx = u * Nb[t0 * 3] + v * Nb[t1 * 3] + w * Nb[t2 * 3]; ny = u * Nb[t0 * 3 + 1] + v * Nb[t1 * 3 + 1] + w * Nb[t2 * 3 + 1]; nz = u * Nb[t0 * 3 + 2] + v * Nb[t1 * 3 + 2] + w * Nb[t2 * 3 + 2]; }
+    const l = Math.hypot(nx, ny, nz);
+    if (!(l > 1e-9)) continue;
+    X[p * 3] = u * P[t0 * 3] + v * P[t1 * 3] + w * P[t2 * 3] + (nx / l) * off;
+    X[p * 3 + 1] = u * P[t0 * 3 + 1] + v * P[t1 * 3 + 1] + w * P[t2 * 3 + 1] + (ny / l) * off;
+    X[p * 3 + 2] = u * P[t0 * 3 + 2] + v * P[t1 * 3 + 2] + w * P[t2 * 3 + 2] + (nz / l) * off;
+  }
+  return b;
+}
+
 /** The joggers tailored to her, end to end: measured, drafted, meshed, sewn, laid round her and bound. */
 export interface TailoredJoggers {
   readonly measure: BodyMeasure;
@@ -808,6 +936,8 @@ export interface TailoredJoggers {
   readonly report: GarmentReport;
   readonly placed: Placed;
   readonly binding: GarmentBinding;
+  /** Its extra skin (`roomShell.ts`, asked for by `shell`): every particle laid on her outline that far off her, and bound there, and which are round her crotch (`SHELL_CROTCH`); null unasked. */
+  readonly shell: { readonly placed: Placed; readonly binding: GarmentBinding; readonly off: number; readonly crotch: Uint8Array; readonly waist: Uint8Array; readonly extra: Float32Array } | null;
   /** Her trunk's girth where its waistband sits, and the waistband's length as cut (metres). */
   readonly waist: { readonly girth: number; readonly cut: number };
   readonly ms: number;
@@ -819,7 +949,7 @@ export interface TailoredJoggers {
  * (her 0%'s: on a grown belly her waist and high hip are read on her bump), `legs` her own shape to read her legs off (her
  * 0%'s). What it goes round is then her skin under the line, and its elastic is drawn in to the line's length.
  */
-export function tailorJoggers(body: BodyInput, options: { readonly scale: number; readonly offset: readonly [number, number, number]; readonly params?: JoggerParams; readonly measure?: BodyMeasure; readonly latch?: { readonly inside: ArrayLike<number> | null; readonly belly: number; readonly ownY?: number; readonly legs?: BodyInput } }): TailoredJoggers {
+export function tailorJoggers(body: BodyInput, options: { readonly scale: number; readonly offset: readonly [number, number, number]; readonly params?: JoggerParams; readonly measure?: BodyMeasure; readonly latch?: { readonly inside: ArrayLike<number> | null; readonly belly: number; readonly ownY?: number; readonly legs?: BodyInput }; readonly shell?: number; readonly shellArea?: ShellArea | null }): TailoredJoggers {
   const t0 = globalThis.performance?.now() ?? Date.now();
   const params = options.params ?? JOGGERS, whole = options.measure ?? measureBody(body);
   let measure = whole, waistLine: JoggerLine | null = null;
@@ -839,8 +969,23 @@ export function tailorJoggers(body: BodyInput, options: { readonly scale: number
   const draft = draftJoggers(measure, legs, params, waistLine), { meshes, sewn, report } = sewJoggers(draft);
   const placed = placeJoggers(sewn, draft, measure, params, whole.form);
   const binding = bindJoggers(body, sewn, draft, placed, options);
+  // (its extra skin: the same particles laid `shell` off her outline, and bound where they lie)
+  let shell: TailoredJoggers['shell'] = null;
+  if (options.shell !== undefined) {
+    const on = placeJoggers(sewn, draft, measure, params, whole.form, options.shell), crotch = shellCrotchZone(on.positions, draft);
+    clearCrotch(body, sewn, draft, on, options.shell, crotch, options, options.shellArea ?? null);
+    // (and all of it clear of her at rest: under her belly its waistband was laid by her outline, which there is cut
+    // under the line, 1.5 cm inside her lower belly at her 100% -- MEASURED in sections, her skin through it in a V)
+    pushOut(body, sewn, draft, on, options.shell, null, options, options.shellArea ?? null);
+    // (its waistband on her skin all round, `off` off it: laid at the line's reach behind her, it spanned the small of her
+    // back 2 to 3 cm off her, and seated its top edge there stood off her in waves -- pictured at her 100 and 200%)
+    const waist = shellWaist(sewn);
+    pushOut(body, sewn, draft, on, options.shell, waist, options, options.shellArea ?? null, true);
+    const bound = bindJoggers(body, sewn, draft, on, options);
+    shell = { placed: on, binding: bound, off: options.shell, crotch, waist, extra: shellAreaExtra(bound, options.shellArea ?? null, sewn.edges) };
+  }
   let cut = 0;
   for (const piece of draft.pattern.pieces) { const e = piece.edges.find((q) => q.name === 'waist'); if (e) cut += polyLength(e.points); }
   const ms = (globalThis.performance?.now() ?? Date.now()) - t0;
-  return { measure, legs, draft, meshes, sewn, report, placed, binding, waist: { girth: waistLine ? waistLine.length : trunkGirth(measure, draft.waistY), cut }, ms };
+  return { measure, legs, draft, meshes, sewn, report, placed, binding, shell, waist: { girth: waistLine ? waistLine.length : trunkGirth(measure, draft.waistY), cut }, ms };
 }

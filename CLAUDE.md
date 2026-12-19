@@ -2349,7 +2349,40 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - at her 200% one moment of four of a walk, its front leg bunched at her knee (671 edges over 1.4; with the old seat in two
     runs of six, a crack across the back of one knee, 253): NOT LOOKED INTO further;
   - a speck of her skin a moment at the side of a hip under its waistband in some strides; a phone NOT MEASURED.
+- **FIT 0: AN EXTRA SKIN, NOT CLOTH** (Joshua, 2026-12-18: "Can you not make the pants cloth and like an extra skin, or maybe
+  between skin and cloth?"; of FIT as the skirt has it, 0 a shell on her and 1 the cloth, FIT 0 first: "Sounds good. Go
+  ahead"). ON `claude-work`, NOT ON `main`, a probe's: `joggers(on, colour, { fit: 0 })`, `joggersState().shell`,
+  `joggersMesh()`. `garment/roomShell.ts` `RoomShell`, `garment/shellSpans.ts`; `trousers.ts` `shellParams`, `clearCrotch`,
+  `pushOut`, `shellAreaExtra`; `roomTrousers.ts` (`fit` ≤ 0). NOTHING OF IT IS SIMULATED.
+  - ITS PATTERN AND ITS PLACE: the joggers' own pattern with no ease but its offset round (`shellParams`: 2π·8 mm everywhere,
+    no crotch drop, no back drop, no stack), sewn and laid as the cloth is, `SHELL.off` (8 mm) off her outline, its front's
+    waistband on HER SKIN under her belly (`frontReach`'s `hug`: the line's own reach stood 1.5 cm inside her lower belly at her
+    100% and her bikini showed in a V). At rest, her crotch's zone (`SHELL_CROTCH`: 7 cm either side of her middle, from 5 cm
+    under her crotch to 7 over) evened (Taubin) and put out of her, 4 rounds -- laid as cloth it lay inside her there, her
+    skin and her bikini in petals through it; then all of it put out of her to its offset, and its waistband's edge to
+    exactly its offset. Over her opening's area (her vulvaMesh patch, drawn finer and standing off her own triangles) 8 mm more
+    (`SHELL_AREA_EXTRA`), eased over 6 rings (`SHELL_AREA_EASE`: a step drew a ledge on her inner thighs).
+  - EACH FRAME (`RoomShell.frame`, 6 to 9 ms on the build machine): each particle where the spot of her skin it is bound to
+    puts it (`ClothSkin.pinTargets`, her skin and its offset along her facing); its waistband LEVEL about her pelvis (each band
+    particle at its rest height in her pelvis's frame, eased over 3 rings: `SHELL_WAIST_LEVEL` -- seated, her hips' skin rides
+    up her sides and took its back's top edge into waves and teeth; carried by her pelvis instead, it stood in spikes); its
+    waist cord's shift, as the cloth's (`cordFollow`); its SPANS -- what stands more than `SHELL.anchor` (1.5 cm) off her at
+    rest, and her crotch's zone -- each the mean of its neighbours and its rest offset from them, turned by her pelvis
+    (Gauss-Seidel, 24 rounds: `relaxSpans`), so it bridges her crotch and the hollows between her thighs as it was laid; its
+    waistband's edge and 4 rings under it evened (`SHELL_EDGE`); then put out of her skin (her skin walked under it again,
+    `outOfSkin`, 6 mm floor and the area's extra).
+  - MEASURED in the room 2026-12-18 (light skin, 1x, her athletic bikini bottom and the crop tee; 3,543 to 4,057 particles, 310
+    to 347 spans, depth 6): put out of her a frame, standing 394, 391 and 409 at 0, 100 and 200% (22.8, 17.6 and 15.0 mm at the
+    most); walking 337 to 430 (24 mm); seated 668, 545 and 374. HIM (4,250 particles, 324 spans): standing 30 (3 mm), walking
+    45 to 58 (6 mm), seated 142 (19 mm). PICTURED: her at 0, 100 and 200% standing from her front, three-quarter, side and
+    back, two moments of a walk and seated; him standing, walking and seated -- whole in each, no tear, no skin through it.
+  - NOT RIGHT YET, AND NAMED: seated at her 100 and 200% her bikini shows under her belly in front and at the fronts of her hips,
+    and at 200% its band over the pants at her sides standing; at 200% seated a few specks; walking, a lighter crescent under
+    her seat (her own fold under her cheek, drawn through it); on him its cuffs' edge scalloped; LET IT FALL does nothing at
+    FIT 0; the in-between (the sheet drawn FIT of the way from the shell to the cloth) NOT BUILT; tailored in 1.6 to 2.1 s in
+    the room (the cloth's 1.1: its binds again).
 - After anything changes them: `tests/joggersDraft.test.ts`, `tests/joggersPlace.test.ts`, `tests/joggersLatch.test.ts`, `tests/clothSimLeash.test.ts`,
+  `tests/joggersShell.test.ts`,
   the garment and cloth tests (`tests/garment*.test.ts`, `tests/cloth*.test.ts`); then the room: `joggers(true)` standing
   from her front, three-quarter and back, EIGHT MOMENTS of a walk a fifth of a second apart, and seated -- on her and on him;
   and on her at 0, 25, 50, 100, 150 and 200% standing, close under her belly at 150 and 200%, and seated at 100 and 200% from

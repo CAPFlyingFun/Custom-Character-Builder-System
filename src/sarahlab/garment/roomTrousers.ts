@@ -23,10 +23,13 @@ import { bodyCapsules, type CapsuleRequest } from './capsules';
 import { GarmentCloth } from './garmentCloth';
 import { fabricRestOf, REST_SCALE, tailoredShape } from './roomGarment';
 import { measureBody } from './measure';
-import { JOGGERS, joggerLegs, otherLegSkin, outlineReach, tailorJoggers, type JoggerParams, type LegMeasure, type TailoredJoggers } from './trousers';
+import { JOGGERS, SHELL_AREA_EXTRA, joggerLegs, otherLegSkin, outlineReach, shellParams, tailorJoggers, type JoggerParams, type LegMeasure, type TailoredJoggers } from './trousers';
 import type { BodyInput } from './types';
 import { SKIRT_CORD, WaistCord, tightOf } from '../skirt/waistCord';
 import { SKIRT_CUT, cordOutlineRound } from '../skirt/skirtDraft';
+import { cordFollow } from '../skirt/waistCord';
+import { RoomShell } from './roomShell';
+import { SHELL } from './shellSpans';
 
 /**
  * ITS WAIST CORD, EXACTLY A SKIRT'S (Joshua, 2026-12-18, of the joggers sitting low with her bikini showing over them: "how
@@ -41,6 +44,16 @@ import { SKIRT_CUT, cordOutlineRound } from '../skirt/skirtDraft';
  * (the edge particle nearest each column, last frame). Not drawn as a tube: a jogger's waistband is its own band.
  */
 export const JOGGERS_CORD = Object.freeze({ on: true });
+
+/**
+ * ITS EXTRA SKIN'S WAISTBAND IS LEVEL IN HER PELVIS (FIT 0; roomShell.ts `level`): each particle of its edge, and of the
+ * `rings` rows under it less and less so, where her skin carries it but at its own height as her pelvis stands -- moved
+ * along her pelvis's up to it -- all round her. On her skin alone, seated at her 100 and 200% the skin at her hips' sides
+ * rode up with her thighs and took its edge up in two peaks a hand tall (pictured with her body hidden); carried whole by her
+ * pelvis as the cloth's is (her skin at the small of her back), its top stood in teeth under her belly standing and in
+ * spikes seated, where the carried and the skin-borne met (pictured). GAME TUNING.
+ */
+export const SHELL_WAIST_LEVEL = Object.freeze({ on: true, rings: 3 });
 
 /**
  * Its waistband's own edge rests this far round her more than her girth where it sits (metres): the elastic. Cut with the
@@ -225,11 +238,29 @@ export interface RoomTrousersOptions {
   readonly tight?: number;
   /** World units of the room's floor (let fall, nothing goes under it). */
   readonly floor?: number;
+  /**
+   * ITS FIT (Joshua, 2026-12-18: "Can you not make the pants cloth and like an extra skin, or maybe between skin and cloth?"):
+   * 0 its extra skin (`roomShell.ts`: nothing simulated), 1 its cloth (absent: 1). Between: NOT DONE (its cloth, for now).
+   */
+  readonly fit?: number;
+  /** Its extra skin against `SHELL` (a probe's). */
+  readonly shellTune?: Partial<typeof SHELL>;
+  /** Her vertices in her opening's area (1 a vertex): its extra skin stands `areaExtra` (`SHELL_AREA_EXTRA` absent) further off them. */
+  readonly area?: Uint8Array | null;
+  readonly areaExtra?: number;
 }
 
 export class RoomTrousers {
   readonly tailored: TailoredJoggers;
   readonly cloth: GarmentCloth;
+  /** Its extra skin (FIT 0, `roomShell.ts`), drawn in its cloth's place; null: its cloth. */
+  readonly shell: RoomShell | null = null;
+  /** What is drawn of it: its extra skin, or its cloth. */
+  get mesh(): THREE.Mesh { return this.shell?.mesh ?? this.cloth.mesh; }
+  /** Its particles now (world, 3 each, particle order): the extra skin's, or the cloth's. */
+  get positions(): Float32Array { return this.shell ? this.shell.positions : this.cloth.positions; }
+  /** Her skin under each particle as last found (world). */
+  contactsNow(): { point: Float32Array; normal: Float32Array; standOff: Float32Array } { return this.shell ? this.shell.contactsNow() : this.cloth.contactsNow(); }
   capsules: CapsuleRequest = { arms: false, legs: false, stool: null };
   private readonly options: RoomTrousersOptions;
   private capsuleBuffer: Capsules | undefined;
@@ -270,13 +301,16 @@ export class RoomTrousers {
     const rig = options.rig ?? SARAH_V2_RIG;
     let input!: BodyInput;
     design(() => { input = bodyInputOf(options.body, rig === SARAH_V2_RIG ? { belly: 1 } : {}, { ...rig, scale: options.scale, offset: options.offset }); });
-    const params = options.params ?? JOGGERS, latch = options.latch;
+    const latch = options.latch;
+    // (at FIT 0 its extra skin is laid as well, `SHELL.off` off her outline, from its own close pattern: `shellParams`)
+    const shellOff = (options.fit ?? 1) <= 0 ? (options.shellTune?.off ?? SHELL.off) : undefined, shellAsk = shellOff !== undefined ? { shell: shellOff, shellArea: options.area ? { verts: options.area, extra: options.areaExtra ?? SHELL_AREA_EXTRA } : null } : {};
+    const params = shellOff !== undefined ? shellParams(options.params ?? JOGGERS, shellOff) : options.params ?? JOGGERS;
     if (latch) {
       // its own level waist on her at her 0% (on a grown belly her waist and high hip are read on her bump), and her legs
       const own = measureBody(input), ownY = own.highHip.y + (own.waist.y - own.highHip.y) * params.waist;
-      this.tailored = tailorJoggers(latch.input, { scale: options.scale, offset: options.offset, params, latch: { inside: latch.inside, belly: latch.belly, ownY, legs: input } });
+      this.tailored = tailorJoggers(latch.input, { scale: options.scale, offset: options.offset, params, latch: { inside: latch.inside, belly: latch.belly, ownY, legs: input }, ...shellAsk });
       input = latch.input;
-    } else this.tailored = tailorJoggers(input, { scale: options.scale, offset: options.offset, params });
+    } else this.tailored = tailorJoggers(input, { scale: options.scale, offset: options.offset, params, ...shellAsk });
     const t = this.tailored, J = rig.joints, backPin = options.backPin ?? JOGGERS_BACK.pin;
     // bound where it lies as it settles, as a tee is, but a leg's cloth never to her other leg (`rebindOk`: between her
     // thighs a leg's cloth lies as near her other thigh as its own; a probe counts it, `crossed`). Held where it was
@@ -310,7 +344,7 @@ export class RoomTrousers {
       const ease = SKIRT_CUT.ease;
       for (let c = 0; c < C; c++) { const R = line.r[c] + ease; ring[c * 3] = Math.sin(c * step) * R; ring[c * 3 + 1] = line.y[c]; ring[c * 3 + 2] = line.cz + Math.cos(c * step) * R; }
       (this as { cord: WaistCord | null }).cord = new WaistCord([0, line.cz], ring, C, tightOf({ tight: options.tight }), cordOutlineRound(latch.input, C, [0, line.cz], line.y));
-      const n = t.sewn.count, P = t.placed.positions, col = new Float32Array(n), angle = (p: number) => { let a = Math.atan2(P[p * 3], P[p * 3 + 2] - line.cz) / step; if (a < 0) a += C; return a; };
+      const n = t.sewn.count, P = t.shell ? t.shell.placed.positions : t.placed.positions, col = new Float32Array(n), angle = (p: number) => { let a = Math.atan2(P[p * 3], P[p * 3 + 2] - line.cz) / step; if (a < 0) a += C; return a; };
       for (let p = 0; p < n; p++) col[p] = angle(p);
       // (each column's skin is read off the waistband's top edge particle nearest it round her)
       const pick = new Int32Array(C).fill(-1), best = new Float32Array(C).fill(Infinity);
@@ -320,16 +354,51 @@ export class RoomTrousers {
       this.cBind.copy(options.body.bindMatrix); this.cBindInv.copy(options.body.bindMatrix).invert();
       this.cloth.carryShift = self.cordShift;
     }
+    // ITS EXTRA SKIN (FIT 0): its waistband on her skin as the rest of it is, level in her pelvis (`SHELL_WAIST_LEVEL`), its cord's move followed
+    // from its waistband down `SKIRT_CORD.follow`, as a skirt's places are
+    if (t.shell) {
+      const n = t.sewn.count, waist = waistOpening ? new Uint8Array(n) : null;
+      if (waist && waistOpening) for (const p of waistOpening.particles) waist[p] = 1;
+      // (its band level in her pelvis, `SHELL_WAIST_LEVEL`: its edge and the rows under it, each its share less and less)
+      let level: Float32Array | null = null;
+      if (SHELL_WAIST_LEVEL.on && latch && latch.carry !== false && waist) {
+        const R = SHELL_WAIST_LEVEL.rings, ring = new Int32Array(n).fill(-1), E = t.sewn.edges, nb: number[][] = Array.from({ length: n }, () => []);
+        for (let e = 0; e + 1 < E.length; e += 2) { nb[E[e]].push(E[e + 1]); nb[E[e + 1]].push(E[e]); }
+        let front: number[] = [];
+        for (let p = 0; p < n; p++) if (waist[p]) { ring[p] = 0; front.push(p); }
+        for (let r = 1; r <= R; r++) { const next: number[] = []; for (const p of front) for (const q of nb[p]) if (ring[q] < 0) { ring[q] = r; next.push(q); } front = next; }
+        level = new Float32Array(n);
+        for (let p = 0; p < n; p++) if (ring[p] >= 0) level[p] = 1 - ring[p] / (R + 1);
+      }
+      let follow: Float32Array | null = null;
+      const col = this.cordColumn;
+      if (this.cord && line && col) {
+        const C = line.cols, Ps = t.shell.placed.positions;
+        follow = new Float32Array(n);
+        for (let p = 0; p < n; p++) {
+          if (waist?.[p]) { follow[p] = 1; continue; }
+          const a = col[p], i = Math.floor(a) % C, j = (i + 1) % C, u = a - Math.floor(a), y = line.y[i] * (1 - u) + line.y[j] * u;
+          follow[p] = cordFollow(y - Ps[p * 3 + 1]);
+        }
+      }
+      (this as { shell: RoomShell | null }).shell = new RoomShell({
+        body: options.body, sewn: t.sewn, binding: t.shell.binding, places: t.shell.placed.positions, scale: options.scale, offset: options.offset, unitsPerMetre: options.unitsPerMetre,
+        material: options.material, armBones: rig.armBones, trunkOnly: t.shell.placed.trunkOnly, skinTriangles: latch?.skin ?? null, bone: J.pelvis,
+        level, follow, spanAlso: t.shell.crotch, anchored: Uint8Array.from(t.shell.waist), extra: t.shell.extra,
+        fabricRest: fabricRestOf(t.shell.placed.positions, options.fabricScale ?? options.scale, options.offset), ...(options.shellTune ? { tune: options.shellTune } : {}),
+      });
+    }
   }
 
   /** Laid afresh (a pose switch: GarmentCloth's `restart`), its cord back where it started, to fall again (as a skirt's). */
-  restart(carry = false): void { if (this.cord && !this.cord.falling) { this.cord.reset(); this.cordPrimed = false; } this.cloth.restart(carry); }
+  restart(carry = false): void { if (this.cord && !this.cord.falling) { this.cord.reset(); this.cordPrimed = false; } if (this.shell) this.shell.restart(); else this.cloth.restart(carry); }
   /** Its waist cord's TIGHTNESS (0..1), at once. */
   setTight(t: number): void { if (this.cord) this.cord.tight = t; }
   /** LET IT FALL off her to the floor (true), or put it back on her (false: the cord where it started, the cloth laid afresh). */
   setFalling(on: boolean): void {
     const cord = this.cord;
-    if (!cord || cord.falling === on) return;
+    // (its extra skin is not let fall: NOT DONE)
+    if (!cord || cord.falling === on || this.shell) return;
     cord.falling = on;
     this.cloth.loose = on;
     this.cloth.ground = on && this.options.floor !== undefined ? this.options.floor : null;
@@ -355,7 +424,7 @@ export class RoomTrousers {
     if (this.cordPrimed) {
       for (let c = 0; c < C; c++) {
         const i = c * 3;
-        if (!this.cloth.skinUnder(pick[c], P, N, i)) { N[i] = N[i + 1] = N[i + 2] = 0; continue; }
+        if (!(this.shell ?? this.cloth).skinUnder(pick[c], P, N, i)) { N[i] = N[i + 1] = N[i + 2] = 0; continue; }
         toRest(P[i], P[i + 1], P[i + 2], P, i);
         v.set(N[i], N[i + 1], N[i + 2]).transformDirection(inv).transformDirection(this.cBindInv);
         N[i] = v.x; N[i + 1] = v.y; N[i + 2] = v.z;
@@ -398,6 +467,8 @@ export class RoomTrousers {
   /** One frame of the cloth, her capsules read from her as she is now. */
   frame(dt: number): void {
     this.stepCord(dt);
+    // its extra skin: nothing simulated (its cloth is not stepped)
+    if (this.shell) { this.shell.shift = this.cord ? this.cordShift : null; this.shell.frame(); return; }
     const J = (this.options.rig ?? SARAH_V2_RIG).joints;
     const caps = bodyCapsules(this.options.body, { shoulder: J.shoulder, elbow: J.elbow, wrist: J.wrist, hip: J.hip, knee: J.knee }, this.tailored.measure, this.capsules, this.options.unitsPerMetre, this.capsuleBuffer);
     this.capsuleBuffer = caps;
@@ -423,5 +494,5 @@ export class RoomTrousers {
     this.cloth.frame(dt, all);
   }
 
-  dispose(): void { this.cloth.dispose(); }
+  dispose(): void { this.shell?.dispose(); this.cloth.dispose(); }
 }
