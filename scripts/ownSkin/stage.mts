@@ -34,30 +34,73 @@ export const { joints: oJ, weights: oW } = ownWeights(own, laid.pos, {
   spineY: her.bind[J.spine].y, chestY: her.bind[J.chest].y,
 }, JSON.parse(process.env.OWN_TUNE ?? '{}'));
 
+/**
+ * HER AT A SIZE OF HER BELLY, AS THE ROOM DRAWS HER: the room's 0% (`scripts/data/sarah-v2-shaped-0.bin`, the shape our trunk
+ * is laid on: her 0% smoothings, zeroRefine.ts) and her body file's belly from its 0% to the size asked. Her body file's own
+ * 0% (`shaped(her, 0)`) is not the room's -- the room's smoothings slide her skin a few millimetres along her -- and our trunk
+ * carried onto it took that slide: its rows zigzagged by 3 mm (p95) and 11 at the most (MEASURED 2026-12-20).
+ */
+const room0 = (() => { const raw = readFileSync('scripts/data/sarah-v2-shaped-0.bin'), m = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4), out = new Float32Array(m.length); for (let i = 0; i < m.length; i += 3) { out[i] = 0.89974678 * m[i]; out[i + 1] = 0.89974678 * m[i + 1] + 0.8002533; out[i + 2] = 0.89974678 * m[i + 2] - 0.0340415; } return out; })();
+const file0 = shaped(her, 0), herSized = new Map<number, Float32Array>();
+export function herAt(bump: number): Float32Array {
+  if (!herSized.has(bump)) { const f = shaped(her, bump), out = Float32Array.from(room0); for (let i = 0; i < out.length; i++) out[i] += f[i] - file0[i]; herSized.set(bump, out); }
+  return herSized.get(bump)!;
+}
+
 // her points our trunk covers at 0%, left out where ours is drawn: within 6 mm of it, or within 2 cm of it away from its
-// open ends (her nipples stand up to 1.5 cm out of the surface ours is laid on, and showed through ours)
+// open ends (her nipples stand up to 1.5 cm out of the surface ours is laid on, and showed through ours); at an open end
+// (where ours meets her own skin: the neck ring, the stubs' ends), only what lies inside the end ring: what is nearest a
+// point of ours inside it, not its open edge. Left out by distance alone, her triangles across the ring went with it
+// and a gap a triangle wide showed the stage through it, round her neck and each stub (pictured 2026-12-20).
 export const covered = new Uint8Array(her.n);
+/** each of her points: how far outside our nearest end ring it lies (metres; 1 away from the ends): her triangles across a
+ *  ring are drawn, cut along it pixel by pixel 1.5 mm inside it, under ours (`herMesh`'s `keep`; cut at it, hairlines of the
+ *  stage showed between) */
+export const herSide = new Float32Array(her.n).fill(1);
 {
-  const at0 = shaped(her, 0), g = new SurfaceGrid(carried(laid, at0, her.index), tris), L = template.loops;
-  const atEnd = new Uint8Array(template.count);
-  for (const loop of [L.neck, L.armEndL, L.armEndR, L.legEndL, L.legEndR]) for (const v of loop) atEnd[v] = 1;
+  const at0 = herAt(0), g = new SurfaceGrid(Float32Array.from(laid.pos), tris), L = template.loops;
+  const atEnd = new Uint8Array(template.count), endLoops = [L.neck, L.armEndL, L.armEndR, L.legEndL, L.legEndR];
+  for (const loop of endLoops) for (const v of loop) atEnd[v] = 1;
+  const P = laid.pos;
   for (let v = 0; v < her.n; v++) {
-    const h = g.closest(at0[v * 3], at0[v * 3 + 1], at0[v * 3 + 2], 0.02); if (!h) continue;
-    const end = atEnd[tris[h.tri * 3]] || atEnd[tris[h.tri * 3 + 1]] || atEnd[tris[h.tri * 3 + 2]];
-    if (h.d2 <= 0.006 ** 2 || !end) covered[v] = 1;
+    const x = at0[v * 3], y = at0[v * 3 + 1], z = at0[v * 3 + 2];
+    const h = g.closest(x, y, z, 0.02); if (!h) continue;
+    // how far from our open ends: to each end ring itself, a closed line through its points (to its points alone, a place
+    // at the ring between two of them read a centimetre from it, and the cut stood off the ring: gaps again)
+    let ring = Infinity;
+    for (const loop of endLoops) for (let k = 0; k < loop.length; k++) {
+      const a = loop[k] * 3, b = loop[(k + 1) % loop.length] * 3, ex = P[b] - P[a], ey = P[b + 1] - P[a + 1], ez = P[b + 2] - P[a + 2];
+      const f = Math.max(0, Math.min(1, ((x - P[a]) * ex + (y - P[a + 1]) * ey + (z - P[a + 2]) * ez) / (ex * ex + ey * ey + ez * ez || 1)));
+      ring = Math.min(ring, (P[a] + f * ex - x) ** 2 + (P[a + 1] + f * ey - y) ** 2 + (P[a + 2] + f * ez - z) ** 2);
+    }
+    ring = Math.sqrt(ring);
+    if (ring > 0.03) { covered[v] = 1; herSide[v] = -1; continue; }
+    // past the ring: her nearest of ours is on its open edge (the corner of ours not on the ring at nothing), or at a point
+    // of the ring itself, or ours is further than 6 mm from her (her neck over the slope of her shoulder)
+    const c3 = [tris[h.tri * 3], tris[h.tri * 3 + 1], tris[h.tri * 3 + 2]], w3 = [h.u, h.v, h.w];
+    let past = h.d2 > 0.006 ** 2;
+    for (let k = 0; k < 3; k++) if (!atEnd[c3[k]] && w3[k] < 1e-4 && atEnd[c3[(k + 1) % 3]] && atEnd[c3[(k + 2) % 3]]) past = true;
+    for (let k = 0; k < 3; k++) if (atEnd[c3[k]] && w3[k] > 1 - 1e-4) past = true;
+    herSide[v] = past ? Math.sqrt(h.d2) : -ring;
+    if (herSide[v] < -0.0015) covered[v] = 1;
   }
 }
 const herLess: number[] = [];
 for (let t = 0; t < her.index.length; t += 3) { const a = her.index[t], b = her.index[t + 1], c = her.index[t + 2]; if (covered[a] && covered[b] && covered[c]) continue; herLess.push(a, b, c); }
 export const herLessIndex = Uint32Array.from(herLess);
 
-/** Our trunk at a size of her belly: carried by where it lies on her, evened (`evenedAt`; `--carried` leaves it as carried). */
-const atSize = new Map<number, Float32Array>(), rest0 = carried(laid, shaped(her, 0), her.index);
+/** Our trunk at a size of her belly: where it was laid (her 0%), carried by her belly's move where it lies on her, evened
+ *  (`evenedAt`; `--carried` leaves it as carried). */
+const atSize = new Map<number, Float32Array>(), rest0 = Float32Array.from(laid.pos), carried0 = carried(laid, room0, her.index);
 const L = template.loops, holdEnds = [...L.neck, ...L.armEndL, ...L.armEndR, ...L.legEndL, ...L.legEndR];
 export function ownAtSize(bump: number): Float32Array {
   if (!atSize.has(bump)) {
-    const herAt = shaped(her, bump), c = carried(laid, herAt, her.index);
-    atSize.set(bump, process.argv.includes('--carried') || bump === 0 ? c : evenedAt(own, rest0, c, { pos: herAt, index: her.index }, holdEnds));
+    if (bump === 0) atSize.set(0, rest0);
+    else {
+      const h = herAt(bump), c = carried(laid, h, her.index);
+      for (let i = 0; i < c.length; i++) c[i] += rest0[i] - carried0[i];
+      atSize.set(bump, process.argv.includes('--carried') ? c : evenedAt(own, rest0, c, { pos: h, index: her.index }, holdEnds));
+    }
   }
   return atSize.get(bump)!;
 }
@@ -67,8 +110,8 @@ export function posedBoth(spec: PoseSpec, bump: number) {
   const p = posePose(her.measure, her.bind, spec, { bump: bump / 100, unitsPerMetre: 1 });
   const turns = her.limits.limit(p.turns, []);
   const { acc, pos } = poseChain(her.bind, turns);
-  const herAt = shaped(her, bump), ownAt = ownAtSize(bump);
-  const a = linearSkin(herAt, her.joints, her.weights, her.bind, acc, pos);
+  const ownAt = ownAtSize(bump);
+  const a = linearSkin(herAt(bump), her.joints, her.weights, her.bind, acc, pos);
   const b = linearSkin(ownAt, oJ, oW, her.bind, acc, pos);
   const j = her.measure.joints, mid: V = [(pos[j.hipL][0] + pos[j.hipR][0]) / 2, (pos[j.hipL][1] + pos[j.hipR][1]) / 2, (pos[j.hipL][2] + pos[j.hipR][2]) / 2];
   const turn = (arr: Float32Array) => { for (let i = 0; i < arr.length; i += 3) { const r = qRotate(p.root as never, [arr[i] - mid[0], arr[i + 1] - mid[1], arr[i + 2] - mid[2]]); arr[i] = r[0] + mid[0]; arr[i + 1] = r[1] + mid[1]; arr[i + 2] = r[2] + mid[2]; } };
@@ -86,7 +129,7 @@ export function posedBoth(spec: PoseSpec, bump: number) {
   return { her: a, own: b, support: p.support, seat: p.seat };
 }
 
-export const herMesh = (pts: Float32Array, index: Uint32Array) => skinMesh({ ...body, rest: pts, normal: vertexNormals(pts, her.index) }, { index });
+export const herMesh = (pts: Float32Array, index: Uint32Array) => ({ ...skinMesh({ ...body, rest: pts, normal: vertexNormals(pts, her.index) }, { index }), keep: (f: { at: (a: ArrayLike<number>, n: number) => number }) => f.at(herSide, 1) > -0.0015 });
 export const floor = { pos: Float32Array.from([-1.2, 0, -1.2, 1.2, 0, -1.2, 1.2, 0, 1.2, -1.2, 0, 1.2]), index: Uint32Array.from([0, 2, 1, 0, 3, 2]), shade: () => [0.42, 0.42, 0.45] };
 export const stool = (x: ReturnType<typeof posedBoth>) => {
   const s = 0.16, h = x.seat, cz = -0.03;

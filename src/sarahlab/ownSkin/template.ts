@@ -215,3 +215,84 @@ export function stubChains(t: OwnTemplate): number[][] {
   }
   return out;
 }
+
+/**
+ * THE TEMPLATE'S LINES: every ring and column as a curve of points, for evening them as curves (`fit.ts` `fairLines`)
+ * and for measuring how even they lie. The trunk's rings (closed, or open runs either side of the arm holes, joined round
+ * her back), its columns from ring 0 to the neck (cut by the arm holes; through her crotch a column of her front goes
+ * down to ring 0, along the gusset under her and up her back -- its front and back columns are one line), each stub's
+ * rings (closed) and its columns from its loop out.
+ */
+export function templateLines(t: OwnTemplate): { lines: number[][]; closed: boolean[] } {
+  const N = t.plan.columns, R = t.plan.rows, W = t.plan.bridgeWidth, M = t.plan.bridgeRows;
+  const T: number[][] = Array.from({ length: R }, () => new Array(N).fill(-1));
+  const G: number[][] = Array.from({ length: M + 1 }, () => new Array(W + 1).fill(-1));
+  for (let v = 0; v < t.count; v++) {
+    if (t.part[v] === OWN_PART.trunk) T[t.ring[v]][t.col[v]] = v;
+    else if (t.part[v] === OWN_PART.crotch) G[t.ring[v]][t.col[v]] = v;
+  }
+  for (let i = 0; i <= W; i++) { G[0][i] = t.loops.front[i]; G[M][i] = t.loops.back[i]; }
+  const lines: number[][] = [], closed: boolean[] = [];
+  const runs = (seq: number[], wrap: boolean) => {
+    const out: number[][] = []; let cur: number[] = [];
+    for (const v of seq) { if (v < 0) { if (cur.length) out.push(cur); cur = []; } else cur.push(v); }
+    if (cur.length) out.push(cur);
+    if (wrap && out.length > 1 && seq[0] >= 0 && seq[seq.length - 1] >= 0) { const last = out.pop()!; out[0] = [...last, ...out[0]]; }
+    return out;
+  };
+  // rings
+  for (let r = 0; r < R; r++) {
+    const seq = T[r];
+    if (seq.every((v) => v >= 0)) { lines.push([...seq]); closed.push(true); continue; }
+    for (const run of runs(seq, true)) if (run.length > 2) { lines.push(run); closed.push(false); }
+  }
+  // columns: through her crotch for the gusset's columns
+  const frontCols = new Map<number, number>(), backCols = new Map<number, number>();
+  for (let i = 0; i <= W; i++) { frontCols.set(((i - W / 2) % N + N) % N, i); backCols.set(((N / 2 + W / 2 - i) % N + N) % N, i); }
+  for (let c = 0; c < N; c++) {
+    if (backCols.has(c)) continue;
+    const up = T.map((row) => row[c]);
+    if (frontCols.has(c)) {
+      const i = frontCols.get(c)!, bc = [...backCols.entries()].find(([, k]) => k === i)![0];
+      const back = T.map((row) => row[bc]);
+      const seq = [...up.slice().reverse(), ...G.slice(1, M).map((row) => row[i]), ...back];
+      for (const run of runs(seq, false)) if (run.length > 2) { lines.push(run); closed.push(false); }
+      continue;
+    }
+    for (const run of runs(up, false)) if (run.length > 2) { lines.push(run); closed.push(false); }
+  }
+  // the gusset's rows across
+  for (let m = 1; m < M; m++) { lines.push(G[m].map((v, i) => (v >= 0 ? v : G[m][i]))); closed.push(false); }
+  // stubs: rings and columns
+  for (const [part, loop] of [[OWN_PART.armL, t.loops.armL], [OWN_PART.armR, t.loops.armR], [OWN_PART.legL, t.loops.legL], [OWN_PART.legR, t.loops.legR]] as const) {
+    const K = loop.length, byRing = new Map<number, number[]>();
+    for (let v = 0; v < t.count; v++) if (t.part[v] === part) { if (!byRing.has(t.ring[v])) byRing.set(t.ring[v], new Array(K).fill(-1)); byRing.get(t.ring[v])![t.col[v]] = v; }
+    for (const [, ring] of [...byRing].sort((a, b) => a[0] - b[0])) { lines.push(ring); closed.push(true); }
+  }
+  for (const chain of stubChains(t)) { lines.push(chain); closed.push(false); }
+  return { lines, closed };
+}
+
+/**
+ * How unevenly each point lies on its lines: its distance, square to the line and along her skin, from where the line's
+ * four nearest points put it (`(-p[i-2] + 4 p[i-1] + 4 p[i+1] - p[i+2]) / 6`: a smooth curve's own place, to its fourth
+ * order). A row that zigzags by a few millimetres reads that; one that bends evenly round her reads next to nothing.
+ */
+export function lineWiggle(lines: readonly (readonly number[])[], closed: readonly boolean[], pos: ArrayLike<number>, normal?: ArrayLike<number>): Float64Array[] {
+  return lines.map((line, li) => {
+    const n = line.length, out = new Float64Array(n), cl = closed[li];
+    const P = (i: number) => { const k = cl ? ((i % n) + n) % n : i; const v = line[k] * 3; return [pos[v], pos[v + 1], pos[v + 2]]; };
+    for (let i = 0; i < n; i++) {
+      if (!cl && (i < 2 || i > n - 3)) continue;
+      const a = P(i - 2), b = P(i - 1), c = P(i), d = P(i + 1), e = P(i + 2);
+      const want = [0, 1, 2].map((k) => (-a[k] + 4 * b[k] + 4 * d[k] - e[k]) / 6);
+      let dx = want[0] - c[0], dy = want[1] - c[1], dz = want[2] - c[2];
+      const tx = d[0] - b[0], ty = d[1] - b[1], tz = d[2] - b[2], tl = Math.hypot(tx, ty, tz) || 1;
+      const along = (dx * tx + dy * ty + dz * tz) / tl;
+      dx -= (along * tx) / tl; dy -= (along * ty) / tl; dz -= (along * tz) / tl;
+      if (normal) { const v = line[cl ? ((i % n) + n) % n : i] * 3, o = dx * normal[v] + dy * normal[v + 1] + dz * normal[v + 2]; dx -= o * normal[v]; dy -= o * normal[v + 1]; dz -= o * normal[v + 2]; }
+      out[i] = Math.hypot(dx, dy, dz);
+    }
+    return out;
+  });
+}

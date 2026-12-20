@@ -3449,7 +3449,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   run evened by its length along her (`evenRun`) -- each leg's line round her thigh (`OWN_LEG_LINE`, a curve through seven
   ways round it: the side of her hip a centimetre over her hip joint, her seat's fold 11% down her leg behind) and along the
   crease of her groin (`OWN_CROTCH_PATH`); the gusset's front and back; her waist (soft: it shapes the membrane and is let
-  go); the base of her neck (a plane tilted 20 degrees); each armscye (`ACCENT_ARMSCYE`'s loop); each stub's end.
+  go); the base of her neck (its heights first read in a plane tilted 20 degrees, then a level ray at each way round at the
+  height a smooth curve through them gives -- its mean and two waves round, `OWN_NECK.waves`, `fourier`: in the plane it rose
+  and fell with her collarbones, the notch between them 1.2 cm higher than its sides and 6.5 mm off a smooth curve, and a crew
+  neck along the next rings was drawn wavy -- Joshua, of the pictures: "a few issues with the neck collar and edgings"); each
+  armscye (`ACCENT_ARMSCYE`'s loop); each stub's end.
 - LAID (`ownSkin/fit.ts` `layOnHer`): a membrane between the anchors, laid on the nearest of her skin, each part turned the
   way her skin faces, relaxed along her skin facing its way (60 rounds), and A STUB'S COLUMNS EVENED BY THEIR LENGTH along her
   (`stubChains`): relaxed alone, under her arm the loop runs along her armpit's fold and the arm's first rings were drawn
@@ -3501,10 +3505,22 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   from three sides, T-pose, seated, squatting), `--close` close on edges (`--ours` without her skin), `--chart` the trunk's
   chart as the builder is to show it (her front's middle in the middle, each garment's cover, its arm holes and handles).
   PICTURED 2026-12-20 at 0 and 200%: every edge one smooth line, a ring's edge under her bust smooth at 200% once evened.
+- **THE SKETCHES' STAGE IS HER AS THE ROOM DRAWS HER** (`stage.mts` `herAt`; the same day, of his "edgings"): the room's 0%
+  (`sarah-v2-shaped-0.bin`, what our trunk is laid on) and her body file's belly from its 0% to the size asked. Carried onto her
+  body file's own 0% (`shaped(her, 0)`: without the room's 0% smoothings, which slide her skin a few millimetres along her), our
+  trunk took that slide: its rows zigzagged at her side, 3.1 mm p95 and 11 at the most off where a line's four nearest put a point
+  (`templateLines`, `lineWiggle`), and a hem along a ring stepped at her side in her T-pose (pictured). On the room's 0%: rings p95
+  0.60 mm, columns 0.46 (the arm holes' and the gusset's corners aside), in every pose.
+- **WHERE OURS MEETS HER SKIN IN A SKETCH, NO GAP** (`stage.mts` `covered`, `herSide`): near an open end (the neck ring, the
+  stubs' ends) her skin is left out only where its nearest of ours is inside the end ring and within 6 mm, by how far from the
+  ring LINE it lies, and her triangles across a ring are cut along it a pixel at a time, 1.5 mm under ours (`herMesh`'s `keep`).
+  Left out by distance, a grey line a triangle wide showed round her neck and each stub. The test piece's alone: once every part
+  of her is ours there is no seam to her skin.
 - NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
   3D wearing it, posed and at her belly's sizes (light: 3,279 points); then the garment as a mesh of its own (its quads lifted
-  off her) for a cloth sim and a GLB. FOUND, NOT FIXED: the grey hairlines where our neck ring and stubs' ends meet her own
-  skin (the test piece's); a step in a crop tee's hem at her side in her T-pose.
+  off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
+  parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
+  clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`; then `trunk.mts`, `posed.mts --measure`
   and the four poses' pictures, and `garments.mts` with `--close`.
 

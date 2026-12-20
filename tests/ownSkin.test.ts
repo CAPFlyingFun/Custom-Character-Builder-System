@@ -10,10 +10,10 @@ import { loadPosable, shaped } from '../scripts/preview/pose.mjs';
 import { poseChain } from '../src/actor/bodyAngles';
 import { posePose, type PoseSpec } from '../src/actor/poseLibrary';
 import { vertexNormals } from '../src/sarahlab/gameSkin/link';
-import { trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
+import { fourier, trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, carried, evenedAt, layOnHer, type Laid } from '../src/sarahlab/ownSkin/fit';
 import { linearSkin, skinStrain } from '../src/sarahlab/ownSkin/strain';
-import { OWN_PART, stubChains, templateNeighbours, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
+import { OWN_PART, lineWiggle, stubChains, templateLines, templateNeighbours, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 import { OWN_WEIGHTS, distanceFrom, ownWeights } from '../src/sarahlab/ownSkin/weights';
 
 const template = trunkTemplate();
@@ -86,6 +86,23 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     for (const t of laid.tri) expect(t).toBeGreaterThanOrEqual(0);
   });
 
+  it('rings the base of her neck on one smooth curve, a level ray at each way round', () => {
+    // MEASURED 2026-12-20: in the tilted plane it was 6.5 mm off a smooth curve at the notch between her collarbones, the notch
+    // 1.2 cm higher than its sides (a crew neck along the next rings drawn wavy); now on the curve to the bit
+    const samples = Array.from(template.loops.neck, (v) => [Math.atan2(laid.pos[v * 3], laid.pos[v * 3 + 2] + 0.115), laid.pos[v * 3 + 1]] as [number, number]);
+    const fit = fourier(samples, 2);
+    for (const [t, y] of samples) expect(Math.abs(y - fit(t))).toBeLessThan(0.0005);
+  });
+
+  it('lays its rings and columns as even curves (but at the arm holes\' and the gusset\'s corners)', () => {
+    // MEASURED 2026-12-20: a point off where its line's four nearest put it, its rings p95 0.60 mm, its columns 0.46
+    const own = { ...template, quads: laid.quads }, { lines, closed } = templateLines(own);
+    const nrm = vertexNormals(Float32Array.from(laid.pos), tris), w = lineWiggle(lines, closed, laid.pos, nrm), all: number[] = [];
+    lines.forEach((line, li) => line.forEach((v, i) => { if (template.part[v] === OWN_PART.trunk && template.ring[v] > 1 && template.ring[v] < template.plan.rows - 1 && (closed[li] || (i >= 2 && i <= line.length - 3))) all.push(w[li][i]); }));
+    all.sort((a, b) => a - b);
+    expect(all[Math.floor(all.length * 0.95)]).toBeLessThan(0.0012);
+  });
+
   it('has even edges, a stub\'s columns most of all', () => {
     const s = skinStrain(laid.pos, laid.pos, tris);
     expect(s.edges).toBeGreaterThan(6000);
@@ -122,7 +139,8 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
   const posedOurs = (spec: PoseSpec) => {
     const p = posePose(her.measure, her.bind, spec, { bump: 0, unitsPerMetre: 1 });
     const { acc, pos } = poseChain(her.bind, her.limits.limit(p.turns, []));
-    const rest = carried(laid, shaped(her, 0), her.index);
+    // her 0% as the room draws her is the shape ours was laid on (her body file's own 0% slides her skin a few millimetres)
+    const rest = Float32Array.from(laid.pos);
     return skinStrain(rest, linearSkin(rest, oJ, oW, her.bind, acc, pos), tris);
   };
   const spec = (id: string, support: 'feet' | 'seat', angles: PoseSpec['angles']): PoseSpec => ({ id, name: id, sheet: 'own', ref: '', tags: [], support, seat: 0.5, angles, contacts: [] }) as unknown as PoseSpec;

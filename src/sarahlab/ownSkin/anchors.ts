@@ -51,8 +51,9 @@ export const OWN_LEG_CORNERS = Object.freeze({ front: -20, back: 200 });
 export const OWN_CROTCH_PATH: readonly V3[] = Object.freeze([[0.032, 0.835, -0.105], [0.022, 0.826, -0.06], [0.022, 0.827, -0.025], [0.028, 0.84, 0.005]] as V3[]);
 /** Her waist's ring: its height (metres from the floor; her narrowest, MEASURED 1.14 m at 0%) and its row. */
 export const OWN_WAIST = Object.freeze({ y: 1.1, row: 12 });
-/** The base of her neck: the middle of her neck there (metres), and the plane's tilt (degrees, its front lower). */
-export const OWN_NECK = Object.freeze({ centre: Object.freeze([0, 1.43, -0.115] as const), tilt: 20 });
+/** The base of her neck: the middle of her neck there (metres), the plane's tilt (degrees, its front lower) its heights are
+ *  first read in, and how many waves round her neck the smooth curve through them keeps. */
+export const OWN_NECK = Object.freeze({ centre: Object.freeze([0, 1.43, -0.115] as const), tilt: 20, waves: 2 });
 /** The stubs' ends: along her arm (share of shoulder-to-wrist), along her thigh (share of hip-to-ankle). */
 export const OWN_STUB_END = Object.freeze({ arm: 0.42, leg: 0.3 });
 
@@ -133,6 +134,23 @@ export function armLoopWays(dc: number, dr: number): number[] {
   for (let k = 0; k < dr; k++) out.push(45 - (90 * k) / dr);
   return out;
 }
+/** The least-squares sum of a mean and `waves` waves round (cos k t, sin k t) through (radians, value) samples, read at radians. */
+export function fourier(samples: readonly (readonly [number, number])[], waves: number): (t: number) => number {
+  const K = 1 + 2 * waves, A = Array.from({ length: K }, () => new Float64Array(K)), b = new Float64Array(K);
+  const basis = (t: number) => { const f = [1]; for (let k = 1; k <= waves; k++) f.push(Math.cos(k * t), Math.sin(k * t)); return f; };
+  for (const [t, y] of samples) { const f = basis(t); for (let i = 0; i < K; i++) { b[i] += f[i] * y; for (let j = 0; j < K; j++) A[i][j] += f[i] * f[j]; } }
+  // Gauss-Jordan
+  const c = Array.from(b);
+  for (let i = 0; i < K; i++) {
+    let p = i; for (let r = i + 1; r < K; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    [A[i], A[p]] = [A[p], A[i]]; [c[i], c[p]] = [c[p], c[i]];
+    const d = A[i][i] || 1e-12;
+    for (let r = 0; r < K; r++) { if (r === i) continue; const f = A[r][i] / d; for (let j = i; j < K; j++) A[r][j] -= f * A[i][j]; c[r] -= f * c[i]; }
+  }
+  const w = c.map((x, i) => x / (A[i][i] || 1e-12));
+  return (t: number) => basis(t).reduce((s, f, i) => s + f * w[i], 0);
+}
+
 /** A smooth periodic curve through (degrees, value) points (Catmull-Rom), read at radians. */
 function periodic(points: readonly (readonly [number, number])[]): (t: number) => number {
   const P = [...points].sort((a, b) => a[0] - b[0]), n = P.length;
@@ -251,7 +269,16 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints)
   const C = OWN_NECK.centre as unknown as V3, a = OWN_NECK.tilt * deg, up: V3 = [0, Math.cos(a), Math.sin(a)];
   const neckTris = trianglesWhere(skin, (_x, y, _z, l) => l < 0.5 && y > 1.3 && y < 1.55);
   const neckWay = (t: number): V3 => { const d0: V3 = [Math.sin(t), 0, Math.cos(t)]; return unit(sub(d0, add([0, 0, 0], up, dot(d0, up)))); };
-  const neck = evenRun((t) => firstHit(skin, neckTris, off(C), neckWay(t)), 0, 2 * Math.PI, N);
+  // first in the tilted plane, then each way round at the height a smooth curve through those heights gives it (its mean, and
+  // a turn of one and two waves round her neck: `OWN_NECK.waves`), a level ray out from her neck's middle: a plane through
+  // her collarbones and the notch between them rose and fell with them (the notch's hollow 1.2 cm higher than its sides, seen
+  // from her front: a crew neck drawn along the next rings wavy, pictured 2026-12-20)
+  const plane = (t: number) => firstHit(skin, neckTris, off(C), neckWay(t));
+  const M = 72, hs: [number, number][] = [];
+  for (let i = 0; i < M; i++) { const t = (2 * Math.PI * i) / M, p = plane(t); if (p) hs.push([t, p[1]]); }
+  const height = fourier(hs, OWN_NECK.waves);
+  const level = (t: number) => firstHit(skin, neckTris, off([C[0], height(t), C[2]]), [Math.sin(t), 0, Math.cos(t)]);
+  const neck = evenRun(level, 0, 2 * Math.PI, N);
   for (let c = 0; c < N; c++) put(L.neck[c], neck.p[c]);
   // ---- each armscye (its four sides, each even along her skin), and each arm stub's end at the same ways round
   const dc = plan.armColumns, dr = plan.armRows[1] - plan.armRows[0];
