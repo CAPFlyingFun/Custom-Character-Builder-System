@@ -67,6 +67,9 @@ export interface PatchConfig {
   readonly box: PatchBox; readonly bridge: number; readonly reach: number;
   readonly radii?: readonly number[]; readonly shares?: readonly number[];
   readonly plan?: readonly RingSpec[]; readonly trueTo?: number; readonly crease?: PatchCrease;
+  /** degrees of the chart over which the loop's distance is evened for the rings inside it, all of it for the innermost of the
+   *  rings laid out to the loop, none for the loop: so a corner of the loop is not carried in through them */
+  readonly soften?: number;
   readonly outline?: PatchOutline;
 }
 /**
@@ -75,7 +78,7 @@ export interface PatchConfig {
  * mixed by how much the rings follow her crease (evened over `follow` degrees), and evened over `smooth` degrees; never nearer
  * her front's middle than `middle` (metres across her).
  */
-export type PatchOutline = { readonly gap: number; readonly round: number; readonly smooth: number; readonly follow: number; readonly middle: number };
+export type PatchOutline = { readonly gap: number; readonly round: number; readonly smooth: number; readonly follow: number; readonly middle: number; readonly corner: number; readonly rise: number };
 const R = (r: number, m: number, mc?: number): RingSpec => Object.freeze({ kind: 'mm', v: r * MM, m, mc });
 const ON = (o: number, mc: number): RingSpec => Object.freeze({ kind: 'crease', v: o * MM, m: 4, mc });
 const OUT = (t: number, m: number, mc?: number): RingSpec => Object.freeze({ kind: 'out', v: t, m, mc });
@@ -115,8 +118,13 @@ export const PATCHES: Readonly<Record<'navel' | 'nipple', PatchConfig>> = Object
     // 6 to 8 at its ends; 3 to 5 past 260, where her side has no fold)
     crease: Object.freeze({ from: 90, to: 290, step: 2.5, near: 0.045, far: 0.16, bendHalf: 0.003, lambda: 0.6, weak: 6, strong: 10, gapIn: 0.0045, section: Object.freeze([190, 365] as const) }),
     // ITS LOOP ON HER BREAST'S OWN OUTLINE (`patchOutline`): 25 mm past her crease, 22 mm across her off her middle (kept off it by
-    // nothing, 30 mm past her crease, the two breasts' lines met there under her cleavage, pictured); GAME TUNING
-    outline: Object.freeze({ gap: 0.025, round: 18, smooth: 10, follow: 10, middle: 0.022 }),
+    // nothing, 30 mm past her crease, the two breasts' lines met there under her cleavage, pictured), its bottom flat on one
+    // floor under both, its corners rounded over 2 degrees (at 6 they stood 5 mm over the floor, the strip between her breasts
+    // ending 5 mm higher than the line under them; at none, a fold more squatting: MEASURED); GAME TUNING
+    outline: Object.freeze({ gap: 0.025, round: 18, smooth: 10, follow: 10, middle: 0.022, corner: 2, rise: 0.015 }),
+    // the loop's corners eased off for the rings inside it over 20 degrees of the chart: its next ring in turned 42 degrees in
+    // 3 mm at its bottom's outer corner, 21 eased (MEASURED); GAME TUNING
+    soften: 20,
   }),
 });
 
@@ -628,7 +636,7 @@ export function layPatch(patch: OwnPatch, loop: LoopLaid, skin: SkinOf, middle: 
   const vLast = lastMM >= 0 ? plan[lastMM].v : trueTo, rest = plan.length - 1 - lastMM;
   let oMin = Infinity, oMax = -Infinity; for (const S of plan) if (S.kind === 'crease') { oMin = Math.min(oMin, S.v); oMax = Math.max(oMax, S.v); }
   let followNow = 0;
-  const ringsAt = (D: number, W: number): Float64Array => {
+  const ringsAt = (D: number, W: number, Ds = D): Float64Array => {
     const out = new Float64Array(plan.length); followNow = 0;
     if (!cfg.plan) { plan.forEach((S, k) => (out[k] = S.kind === 'share' ? S.v * D : Math.min(S.v, (hold * D * S.v) / rOut))); return out; }
     const base = lastMM >= 0 ? ringDistance(vLast, D, meanD, trueTo) : trueTo;
@@ -642,12 +650,15 @@ export function layPatch(patch: OwnPatch, loop: LoopLaid, skin: SkinOf, middle: 
     followNow = w;
     const inner = Number.isFinite(oMin) ? c + oMin - (cr?.gapIn ?? 0) : c, top = Number.isFinite(oMax) ? c + oMax : c;
     plan.forEach((S, k) => {
-      const even = k <= lastMM ? ringDistance(S.v, D, meanD, trueTo) : base + ((k - lastMM) / (rest + 1)) * (D - base);
+      // the loop's distance as a ring past the last `mm` one takes it: the loop's own toward the loop, its corners eased off
+      // inward (`soften`)
+      const at = (f: number) => f * D + (1 - f) * Ds, fe = (k - lastMM) / (rest + 1);
+      const even = k <= lastMM ? ringDistance(S.v, D, meanD, trueTo) : base + fe * (at(fe) - base);
       if (S.kind === 'share') { out[k] = S.v * D; return; }
       let follow = even;
       if (S.kind === 'mm') follow = S.v <= trueTo ? S.v : trueTo + ((S.v - trueTo) * (inner - trueTo)) / Math.max(1e-6, vLast - trueTo);
       else if (S.kind === 'crease') follow = c + S.v;
-      else if (S.kind === 'out') follow = top + S.v * (D - top);
+      else if (S.kind === 'out') follow = top + S.v * (at(S.v) - top);
       out[k] = w * follow + (1 - w) * even;
     });
     return out;
@@ -658,7 +669,11 @@ export function layPatch(patch: OwnPatch, loop: LoopLaid, skin: SkinOf, middle: 
     const dc = patch.dir[i * 2], dr = patch.dir[i * 2 + 1], sp = patch.spec[i], sp2 = patch.spec2[i];
     let X = 0, Y = 0;
     if (dc !== 0 || dr !== 0) {
-      const [D, W] = along(Math.atan2(dr, dc)), rs = ringsAt(D, W);
+      const th = Math.atan2(dr, dc), [D, W] = along(th);
+      // (`soften`: the loop's distance evened over that many degrees of the chart either way, for the rings inside it)
+      let Ds = D;
+      if (cfg.soften) { const h = (cfg.soften * Math.PI) / 180; let sum = 0, ws = 0; for (let q = -4; q <= 4; q++) { const wt = 5 - Math.abs(q); sum += wt * along(th + (q * h) / 4)[0]; ws += wt; } Ds = sum / ws; }
+      const rs = ringsAt(D, W, Ds);
       const of = (q: number) => (q === -1 ? D : q === -3 ? ringDistanceCore(patch.radius[i], D) : rs[q]);
       const dist = sp2 === -2 ? of(sp) : (of(sp) + of(sp2)) / 2;
       X = dist * Math.cos(W); Y = dist * Math.sin(W); rho[i] = dist / (D || 1); follow[i] = followNow;
@@ -715,13 +730,18 @@ export function middleOf(patch: OwnPatch, middles: { navel: V3; nippleL: V3; nip
  * (`layOnHer`): the rows under her breast then bend with her crease as a bra's band does, less and less toward her waist.
  */
 export function outlineAnchors(t: PatchedTemplate, anchors: Float64Array, laid: LoopLaid, skin: SkinOf, middles: { navel: V3; nippleL: V3; nippleR: V3 }, welded = weldedEdges(skin.pos, skin.index)): Float64Array {
-  const out = Float64Array.from(anchors);
-  for (const patch of t.patches) {
-    if (!PATCHES[patch.kind].outline) continue;
+  const out = Float64Array.from(anchors), outlined = t.patches.filter((p) => PATCHES[p.kind].outline);
+  const loopOf = (patch: OwnPatch): LoopLaid => {
     const L = patch.loop.length, lp = new Float64Array(L * 3), lt = new Int32Array(L), lb = new Float64Array(L * 3);
     for (let j = 0; j < L; j++) { const v = patch.loop[j]; for (let k = 0; k < 3; k++) { lp[j * 3 + k] = laid.pos[v * 3 + k]; lb[j * 3 + k] = laid.bary[v * 3 + k]; } lt[j] = laid.tri[v]; }
-    const o = patchOutline(patch, { pos: lp, tri: lt, bary: lb }, skin, middleOf(patch, middles), welded)!;
-    for (let j = 0; j < L; j++) for (let k = 0; k < 3; k++) out[patch.loop[j] * 3 + k] = o.pos[j * 3 + k];
+    return { pos: lp, tri: lt, bary: lb };
+  };
+  // one floor for both: the mean of their lowest, so the line under them is one level line
+  const lows = outlined.map((p) => patchOutline(p, loopOf(p), skin, middleOf(p, middles), welded)!.lowest);
+  const floor = lows.length ? lows.reduce((a, x) => a + x, 0) / lows.length : undefined;
+  for (const patch of outlined) {
+    const o = patchOutline(patch, loopOf(patch), skin, middleOf(patch, middles), welded, floor)!;
+    for (let j = 0; j < patch.loop.length; j++) for (let k = 0; k < 3; k++) out[patch.loop[j] * 3 + k] = o.pos[j * 3 + k];
   }
   return out;
 }
@@ -736,7 +756,7 @@ export function outlineAnchors(t: PatchedTemplate, anchors: Float64Array, laid: 
  * each side even along it between them. The trunk is laid again with these held (`layOnHer`), and the patch laid inside.
  * Each loop point's place on her, and its distance and way (the patch's chart); null for a patch with no outline.
  */
-export function patchOutline(patch: OwnPatch, loop: LoopLaid, skin: SkinOf, middle: V3, welded = weldedEdges(skin.pos, skin.index)): { pos: Float64Array; tri: Int32Array; bary: Float64Array; D: Float64Array; way: Float64Array } | null {
+export function patchOutline(patch: OwnPatch, loop: LoopLaid, skin: SkinOf, middle: V3, welded = weldedEdges(skin.pos, skin.index), floor?: number): { pos: Float64Array; tri: Int32Array; bary: Float64Array; D: Float64Array; way: Float64Array; lowest: number; floor: number } | null {
   const o = PATCHES[patch.kind].outline;
   if (!o) return null;
   const { L, loopD, loopW, crease, lift, c: c0 } = patchFrame(patch, loop, skin, middle, welded);
@@ -768,28 +788,79 @@ export function patchOutline(patch: OwnPatch, loop: LoopLaid, skin: SkinOf, midd
   const wide = blur(weight, o.follow);
   for (let k = 0; k < K; k++) mixed[k] = Math.min(mid[k], wide[k] * (at[k] + o.gap) + (1 - wide[k]) * rounded[k]);
   // (evened after it is kept off her middle, and not kept off it again: the corner where the two meet is rounded)
-  const T = blur(mixed, o.smooth);
+  const T0 = blur(mixed, o.smooth);
+  // A FLAT BOTTOM, LEVEL UNDER BOTH BREASTS (Joshua, 2026-12-20, his line drawn straight under both breasts and the two inner
+  // outlines down to it: "can we also have the mesh follow the same general shape and keep everything straight or curved?").
+  // Following her crease's U all the way, the loop's bottom rose toward her middle and the trunk's rows under her cleavage
+  // stood in a peak between her breasts, a W under them (pictured). Now, under her nipple, wherever going on out along a way
+  // takes the line down, it goes on to `floor` (a height: the lowest of the line, both breasts' mean), or to her middle's
+  // margin, or out to the line's own furthest at her side, whichever first -- its inner side straight down her cleavage, its
+  // bottom level, its outer side straight down -- and its corners are rounded over `corner` degrees.
+  // MEASURED 2026-12-20 on her at 0%: its bottom level within 2.6 mm, both breasts' at 1190 mm off the floor; its inner side
+  // 20.5 to 21.9 mm off her middle; the trunk's rings 18 to 14 under both breasts level within 2.9, 1.4, 1.3, 1.0 and 1.6 mm
+  // (22.3, 14.4, 9.6, 6.4 and 3.6 before).
+  const reach = PATCHES[patch.kind].reach;
+  const liftAt = (k: number, r: number) => { const Wk = loopW[0] + k * step; return lift(r * Math.cos(Wk), r * Math.sin(Wk)); };
+  const hT = new Float64Array(K).fill(NaN), xT = new Float64Array(K).fill(NaN);
+  for (let k = 0; k < K; k++) { const h = liftAt(k, T0[k]); if (h) { hT[k] = h.p[1]; xT[k] = side * h.p[0]; } }
+  let lowest = Infinity;
+  for (let k = 0; k < K; k++) if (hT[k] < lowest) lowest = hT[k];
+  // its outer side comes straight down where the line round her breast is `rise` over the floor (further out, the way on round
+  // her side reaches the floor only behind her: MEASURED, the line laid 30 mm off her skin there)
+  const yFloor = floor ?? lowest, ext = Float64Array.from(T0), kind = new Int8Array(K);
+  let xOut = -Infinity;
+  for (let k = 0; k < K; k++) if (hT[k] <= yFloor + o.rise && xT[k] > xOut) xOut = xT[k];
+  for (let k = 0; k < K; k += every) {
+    if (!(hT[k] < c0[1])) continue;
+    if (hT[k] <= yFloor) { kind[k] = 1; continue; }
+    const h1 = liftAt(k, T0[k] + 0.003); if (!h1 || h1.p[1] >= hT[k]) continue;
+    let r = T0[k];
+    for (; r <= reach; r += 0.0015) {
+      const h = liftAt(k, r); if (!h) break;
+      if (h.p[1] <= yFloor) { kind[k] = 1; break; }
+      if (side * h.p[0] <= o.middle) { kind[k] = 2; break; }
+      if (side * h.p[0] >= xOut) { kind[k] = 3; break; }
+    }
+    if (r > reach || !kind[k]) { kind[k] = 0; continue; }
+    ext[k] = r;
+  }
+  for (let k = 0; k < K; k++) if (k % every) { const a = k - (k % every), b = (a + every) % K, t = (k % every) / every; ext[k] = ext[a] + t * (ext[b] - ext[a]); kind[k] = t < 0.5 ? kind[a] : kind[b]; }
+  const T = blur(ext, o.corner);
+  // the run of it laid on the floor, about its lowest: its ends are the block's two bottom corners
+  let kLow = 0; for (let k = 0; k < K; k++) if (hT[k] < hT[kLow]) kLow = k;
+  let e0 = kLow, e1 = kLow;
+  for (let n = 0; n < K / 2 && kind[(e0 - 1 + K) % K] === 1; n++) e0 = (e0 - 1 + K) % K;
+  for (let n = 0; n < K / 2 && kind[(e1 + 1) % K] === 1; n++) e1 = (e1 + 1) % K;
   // its length along it, on her (the chart's own r dθ is not: toward her side, where she curves away from the middle, it read
   // the line's last stretch to her armpit short, and a side's points were 15 mm apart there and 26 at its end), and the points
   // of each side even along it between the corners
   const S = new Float64Array(K + 1), onHer = new Float64Array(K * 3);
   for (let k = 0; k < K; k++) { const W = loopW[0] + k * step, h = lift(T[k] * Math.cos(W), T[k] * Math.sin(W)); if (h) onHer.set(h.p, k * 3); }
   for (let k = 0; k < K; k++) { const a = k * 3, b = ((k + 1) % K) * 3; S[k + 1] = S[k] + Math.hypot(onHer[b] - onHer[a], onHer[b + 1] - onHer[a + 1], onHer[b + 2] - onHer[a + 2]); }
-  const atS = (x: number) => { let k = 0; while (k < K - 1 && S[k + 1] < x) k++; const t = (x - S[k]) / Math.max(1e-12, S[k + 1] - S[k]); return k + Math.max(0, Math.min(1, t)); };
-  const SofF = (f: number) => { const k = Math.min(K - 1, Math.floor(f * K)), t = f * K - k; return S[k] + t * (S[k + 1] - S[k]); };
+  // (round the loop, a turn on: the arc length past a turn is a whole length more)
+  const atS = (x: number) => { const n = Math.floor(x / S[K]), y = x - n * S[K]; let k = 0; while (k < K - 1 && S[k + 1] < y) k++; const t = (y - S[k]) / Math.max(1e-12, S[k + 1] - S[k]); return n * K + k + Math.max(0, Math.min(1, t)); };
+  const SofF = (f: number) => { const n = Math.floor(f), g = f - n, k = Math.min(K - 1, Math.floor(g * K)), t = g * K - k; return n * S[K] + S[k] + t * (S[k + 1] - S[k]); };
   const b = patch.block, corners = [0, b.width, b.width + b.height, 2 * b.width + b.height, L];
+  // the bottom corners at the floor's two ends (the one nearer her middle to the bottom corner nearer it), the top two as laid
+  const f = [0, 1, 2, 3].map((c) => s[corners[c]]);
+  if (kind[kLow] === 1 && e0 !== e1) {
+    const inner0 = side * loop.pos[0] < side * loop.pos[b.width * 3], innerEnd = xT[e0] < xT[e1] ? e0 : e1, outerEnd = innerEnd === e0 ? e1 : e0;
+    f[0] = (inner0 ? innerEnd : outerEnd) / K; f[1] = (inner0 ? outerEnd : innerEnd) / K;
+    for (let c = 1; c < 4; c++) while (f[c] <= f[c - 1]) f[c] += 1;
+  }
+  f.push(f[0] + 1);
   const pos = new Float64Array(L * 3), tri = new Int32Array(L), bary = new Float64Array(L * 3), D = new Float64Array(L), W = new Float64Array(L);
   for (let c = 0; c < 4; c++) {
-    const j0 = corners[c], j1 = corners[c + 1], S0 = SofF(s[j0]), S1 = c === 3 ? S[K] : SofF(s[j1]);
+    const j0 = corners[c], j1 = corners[c + 1], S0 = SofF(f[c]), S1 = SofF(f[c + 1]);
     for (let j = j0; j < j1; j++) {
       const at = atS(S0 + ((j - j0) / (j1 - j0)) * (S1 - S0)), k = Math.floor(at) % K, t = at - Math.floor(at);
-      D[j] = T[k] + t * (T[(k + 1) % K] - T[k]); W[j] = loopW[0] + at * step;
+      D[j] = T[k] + t * (T[(k + 1) % K] - T[k]); W[j] = loopW[0] + (Math.floor(at) % K + t) * step;
       const hit = lift(D[j] * Math.cos(W[j]), D[j] * Math.sin(W[j]));
       if (hit) { pos.set(hit.p, j * 3); tri[j] = hit.tri; bary.set(hit.bary, j * 3); }
       else { for (let k3 = 0; k3 < 3; k3++) pos[j * 3 + k3] = loop.pos[j * 3 + k3]; tri[j] = loop.tri[j]; for (let k3 = 0; k3 < 3; k3++) bary[j * 3 + k3] = loop.bary[j * 3 + k3]; }
     }
   }
-  return { pos, tri, bary, D, way: W };
+  return { pos, tri, bary, D, way: W, lowest, floor: yFloor };
 }
 
 /**

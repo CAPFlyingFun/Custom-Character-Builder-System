@@ -213,10 +213,10 @@ export function gridPlaces(t: OwnTemplate, tris: ArrayLike<number>): { part: Uin
 
 /**
  * GAME TUNING (2026-12-20, set by eye on her at 0%: her navel at ring 7 in front, her waist at 12, under her bust 19 to 20,
- * the base of her neck 37). The first garments said this way, for the builder to start from. Since each breast ends on its own
- * outline (`patches.ts` `patchOutline`), rings 18 to 15 under it follow her crease as a bra's band does, less each ring down
- * (MEASURED, how much higher at her breast's sides than under it: 21.6, 13.8, 8.3 and 4.8 mm): a hem meant level goes at 15
- * or lower (the crop tee's, at 18 before, ran in a scallop under each breast; at 16 a little wave: pictured).
+ * the base of her neck 37). The first garments said this way, for the builder to start from. Each breast ends on its own
+ * outline (`patches.ts` `patchOutline`), flat under it on one floor under both, and the trunk's rings 18 to 14 under them
+ * are level (MEASURED within 2.9 mm). For an hour before that flat bottom they followed her crease, a W under her breasts,
+ * and the crop tee's hem was put at 15 (at 18 it ran in a scallop under each breast): it is left there.
  */
 export const OWN_GARMENTS: readonly OwnGarment[] = Object.freeze([
   {

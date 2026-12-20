@@ -3565,6 +3565,27 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     to 16 before); posed, as before (standing 1.22, 2 folds; T-pose 3.62, none; seated 3.25, 5; squatting 3.66, 7); her
     breasts at most 2.00 in her T-pose (2.07 before), 1.19 squatting (1.11); the facing along the rings under her crease p90 2.8 to 4.2 degrees
     (3.0 to 4.5 before). Her points as many as before (13,860).
+  - AND ITS BOTTOM IS FLAT, ONE LEVEL LINE UNDER BOTH BREASTS, THE STRIP BETWEEN THEM STRAIGHT DOWN TO IT (Joshua, 2026-12-20,
+    his marks on the rows' picture: a curve down each breast's inner outline and one straight line under both: "can we also have
+    the mesh follow the same general shape and keep everything straight or curved?"; on `claude-work`, NOT ON `main`). Following
+    her crease's U all the way, the loop's bottom rose toward her middle: the strip between her breasts split into a peak under
+    her cleavage, and the trunk's rows under them ran in a W. Now (`patchOutline`): under her nipple, wherever going on out
+    along a way takes the line down, it goes on until it reaches `floor` (one height for both breasts: the mean of their lowest,
+    `outlineAnchors` laying them twice), her middle's margin (`middle`), or the line's own furthest out at her side within
+    `rise` (15 mm) over the floor -- its inner side straight down her cleavage, its bottom level, its outer side straight down
+    -- its corners rounded over `corner` (2 degrees: at 6 they stood 5 mm over the floor, the strip's foot 5 mm over the line
+    under her breasts; at none, a fold more squatting); its two bottom corners at the ends of the run laid on the floor, the
+    bottom side's points evenly along it. The rings past her crease take the loop's corners less the further in (`soften`, 20
+    degrees of the chart: its next ring in turned 42 degrees in 3 mm at the bottom's outer corner, 21 eased). And the trunk's
+    chart over the block, read from the trunk as laid inside the new loops (`blockGrid`), runs level across each breast's lower
+    part. GAME TUNING but where MEASURED. MEASURED 2026-12-20 on her at 0%: the loop's bottom level within 2.6 mm, both breasts'
+    at 1190 mm off the floor; its inner side 20.5 to 21.9 mm off her middle from her nipples' height down; its bottom corners
+    turn 59 to 75 degrees, every other point at most 24.2; the trunk's rings 18 to 14 across both breasts (columns 47 round to
+    9) within 2.9, 1.4, 1.3, 1.0 and 1.6 mm of level (22.3, 14.4, 9.6, 6.4 and 3.6 before); posed, as before (standing 1.22, 2
+    folds; T-pose 3.62, none; seated 3.25, 5; squatting 3.66, 7), her breasts at most 1.89 in her T-pose (2.00), 1.17
+    squatting (1.19); the facing along the rings under her crease p90 2.9 to 4.3 degrees. PICTURED, wires and the trunk's rows
+    on her skin from her front and three-quarter, close on the bottom's outer corner, and the sports bra (its bottom now one
+    level edge), the bandeau and the crop tee. The crop tee's hem is left at ring 15 (ring 18 is level now).
   - A PATCH'S PLACE IN THE TRUNK'S CHART IS WHERE IT LIES IN THE TRUNK'S OWN GRID OVER ITS BLOCK (`layPatch`'s `grid`,
     `blockGrid`; `LaidPatch.chart`): the trunk as laid (before the patch was set in) has its own quads over the block, those are
     carried into the patch's chart on her, and each of the patch's points reads its column and ring off the corners of the one
