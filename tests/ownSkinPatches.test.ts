@@ -12,7 +12,7 @@ import { trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../src/sarahlab/ownSkin/fit';
 import { OWN_GARMENTS, detailShares, garmentKeep } from '../src/sarahlab/ownSkin/garment';
 import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
-import { OWN_PATCH, PATCHES, findMiddles, insertPatches, layPatch, navelMove, underCloth, weldedEdges, type PatchAt, type PatchedTemplate } from '../src/sarahlab/ownSkin/patches';
+import { OWN_PATCH, PATCHES, findMiddles, insertPatches, joinBand, layPatch, navelMove, patchPlan, ringDistance, underCloth, weldedEdges, type PatchAt, type PatchedTemplate } from '../src/sarahlab/ownSkin/patches';
 import { navelHeight } from '../src/sarahlab/navelPiece';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../src/sarahlab/zeroRefine';
 import { OWN_PART, stubChains, trunkTemplate } from '../src/sarahlab/ownSkin/template';
@@ -23,16 +23,29 @@ const AT: PatchAt[] = [{ part: OWN_PATCH.navel, ring: 7, col: 0 }, { part: OWN_P
 
 describe('our own skin: her navel and nipples set into the trunk', () => {
   const t = insertPatches(plain, AT);
-  const ringsOf = (kind: 'navel' | 'nipple') => PATCHES[kind].radii.length + PATCHES[kind].shares.length;
+  const kindOf = (a: PatchAt) => (a.part === OWN_PATCH.navel ? 'navel' : 'nipple');
+  // a patch's points and quads by its plan: a ring its multiple of the loop's points and a band of quads to the ring outside
+  // it; where the two differ, a join of half again the coarser's points and three quads to each of its edges
+  const planned = (kind: 'navel' | 'nipple', L: number) => {
+    const plan = patchPlan(kind); let pts = 0, quads = 0, outerM = 1;
+    for (let k = plan.length - 1; k >= 0; k--) {
+      const m = plan[k].m; pts += m * L;
+      if (m !== outerM) { const n = Math.min(m, outerM) * L; pts += 1.5 * n; quads += 3 * n; } else quads += m * L;
+      outerM = m;
+    }
+    return { pts, quads };
+  };
+  const loopOf = (a: PatchAt) => { const b = PATCHES[kindOf(a)].box; return 2 * (b.inward + b.outward + b.down + b.up); };
 
-  it('adds a ring of the loop\'s points for each of its rings, and keeps every point and every open edge it had', () => {
+  it('adds its rings and joins, and keeps every point and every open edge it had', () => {
     // a block's loop: 2 (width + height) of the trunk's points (the navel's 4 x 4, a nipple's 6 x 8)
-    const loopOf = (a: PatchAt) => { const b = PATCHES[a.part === OWN_PATCH.navel ? 'navel' : 'nipple'].box; return 2 * (b.inward + b.outward + b.down + b.up); };
-    const added = AT.reduce((s, a) => s + ringsOf(a.part === OWN_PATCH.navel ? 'navel' : 'nipple') * loopOf(a), 0);
+    const added = AT.reduce((s, a) => s + planned(kindOf(a), loopOf(a)).pts, 0);
     expect(t.count).toBe(plain.count + added);
-    // each patch: its block's quads out, a band of the loop's a ring and the block's drawn to the last ring in
-    const quadsNow = plain.quads.length / 4 + AT.reduce((s, a) => s + ringsOf(a.part === OWN_PATCH.navel ? 'navel' : 'nipple') * loopOf(a), 0);
+    // each patch: its block's quads out and drawn again to the last ring in, and its bands and joins
+    const quadsNow = plain.quads.length / 4 + AT.reduce((s, a) => s + planned(kindOf(a), loopOf(a)).quads, 0);
     expect(t.quads.length / 4).toBe(quadsNow);
+    // his spacing (option C, 2026-12-20): 1,351 points a breast (399 before), her navel's 153 as they were
+    for (const p of t.patches) expect(p.points.length).toBe(p.kind === 'navel' ? 153 : 1351);
     const uses = new Map<string, number>();
     for (let q = 0; q < t.quads.length; q += 4) {
       const four = Array.from(t.quads.subarray(q, q + 4));
@@ -49,8 +62,42 @@ describe('our own skin: her navel and nipples set into the trunk', () => {
     for (const p of t.patches) {
       for (const v of p.loop) expect(t.part[v]).toBe(OWN_PART.trunk);
       for (const v of p.points) expect(t.part[v]).toBe(p.part);
-      expect(p.rings.length).toBe(ringsOf(p.kind));
+      expect(p.rings.length).toBe(patchPlan(p.kind).length);
+      p.rings.forEach((r, k) => expect(r.length).toBe(patchPlan(p.kind)[patchPlan(p.kind).length - 1 - k].m * p.loop.length));
     }
+  });
+});
+
+describe('our own skin: a band of quads that doubles its points (joinBand)', () => {
+  // two rings in a plane, the coarser n points, the finer 2n, the join's 3n/2 between them half way out
+  const ringAt = (count: number, radius: number, from = 0, step = 1) => Array.from({ length: count }, (_, i) => { const a = ((from + i * step) * 2 * Math.PI) / (2 * 12); return [radius * Math.cos(a), radius * Math.sin(a)]; });
+  const signed = (q: number[][]) => { let a = 0; for (let k = 0; k < 4; k++) { const [x0, y0] = q[k], [x1, y1] = q[(k + 1) % 4]; a += x0 * y1 - x1 * y0; } return a / 2; };
+  for (const outerFine of [false, true]) it(`covers the band between them with quads all one way round, the finer ring ${outerFine ? 'outside' : 'inside'}`, () => {
+    const n = 12, rc = outerFine ? 1 : 2, rf = outerFine ? 2 : 1;
+    const pts = [...ringAt(n, rc, 0, 2), ...ringAt(2 * n, rf), ...Array.from({ length: n / 2 }, (_, p) => [1, 2, 3].map((o) => ringAt(1, 1.5, 4 * p + o)[0])).flat()];
+    const coarse = Array.from({ length: n }, (_, i) => i), fine = Array.from({ length: 2 * n }, (_, i) => n + i), mid = Array.from({ length: (3 * n) / 2 }, (_, i) => 3 * n + i);
+    const quads = joinBand(coarse, fine, mid, outerFine);
+    expect(quads.length).toBe(3 * n);
+    const areas = quads.map((q) => signed(q.map((v) => pts[v])));
+    // the band's quads go round as a band's do ([outer j, outer j + 1, inner j + 1, inner j]): all the same way, none folded
+    const sign = Math.sign(areas[0]);
+    for (const a of areas) expect(Math.sign(a)).toBe(sign);
+    // and fill the ring between the two polygons exactly
+    const poly = (r: number, m: number) => 0.5 * m * r * r * Math.sin((2 * Math.PI) / m);
+    expect(Math.abs(areas.reduce((s, a) => s + a, 0))).toBeCloseTo(Math.abs(poly(2, outerFine ? 2 * n : n) - poly(1, outerFine ? n : 2 * n)), 9);
+    // each edge used once or twice; once only on the two rings
+    const uses = new Map<string, number>();
+    for (const q of quads) for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], key = a < b ? `${a},${b}` : `${b},${a}`; uses.set(key, (uses.get(key) ?? 0) + 1); }
+    const onRing = (a: number, b: number) => (a < n && b < n && (Math.abs(a - b) === 1 || Math.abs(a - b) === n - 1)) || (a >= n && b >= n && a < 3 * n && b < 3 * n && (Math.abs(a - b) === 1 || Math.abs(a - b) === 2 * n - 1));
+    for (const [key, u] of uses) { const [a, b] = key.split(',').map(Number); expect(u).toBe(onRing(a, b) ? 1 : 2); }
+    expect([...uses.keys()].filter((k) => { const [a, b] = k.split(',').map(Number); return onRing(a, b); }).length).toBe(3 * n);
+  });
+
+  it('lays a planned ring at its own distance near the middle and stretched toward the loop past it', () => {
+    expect(ringDistance(0.012, 0.08, 0.1, 0.025)).toBe(0.012);
+    expect(ringDistance(0.1, 0.08, 0.1, 0.025)).toBeCloseTo(0.08, 12);
+    expect(ringDistance(0.1, 0.12, 0.1, 0.025)).toBeCloseTo(0.12, 12);
+    expect(ringDistance(-0.5, 0.08, 0.1, 0.025)).toBeCloseTo(0.04, 12);
   });
 });
 
@@ -98,6 +145,27 @@ describe('our own skin on her: her navel and nipples laid', () => {
       const mean = (ring: ArrayLike<number>) => Array.from(ring).reduce((s, v) => s + Math.hypot(pos[v * 3] - m[0], pos[v * 3 + 1] - m[1], pos[v * 3 + 2] - m[2]), 0) / ring.length;
       const out = [...p.rings].reverse().map(mean);
       for (let k = 1; k < out.length; k++) expect(out[k]).toBeGreaterThan(out[k - 1]);
+    }
+  });
+
+  it('spaces a breast\'s rings as he set them: 1 mm at the nipple, a few to 12 mm, 5 mm out over her breast', () => {
+    // (Joshua, 2026-12-20, option C.) MEASURED 2026-12-20, straight from the tip: rings 0.9 to 1.0 mm apart to 4 mm out,
+    // 1.8 to 2.9 to 11 mm, 4.5 to 4.9 to 72 mm; the way round between two points at most 5.7 mm out to 72 mm (before: rings
+    // 25.7 and 51.1 mm out with none between, and 10 to 16 mm round over her outer breast)
+    for (const p of t.patches) {
+      if (p.kind !== 'nipple') continue;
+      const m = middles[p.part === OWN_PATCH.nippleL ? 'nippleL' : 'nippleR'];
+      const out = (v: number) => Math.hypot(pos[v * 3] - m[0], pos[v * 3 + 1] - m[1], pos[v * 3 + 2] - m[2]);
+      const rings = [...p.rings].reverse().map((r) => {
+        let d = 0, round = 0; for (let j = 0; j < r.length; j++) { const v = r[j], w = r[(j + 1) % r.length]; d += out(v) / r.length; round += Math.hypot(pos[v * 3] - pos[w * 3], pos[v * 3 + 1] - pos[w * 3 + 1], pos[v * 3 + 2] - pos[w * 3 + 2]) / r.length; }
+        return { d, round };
+      });
+      for (let k = 1; k < rings.length; k++) {
+        const gap = rings[k].d - rings[k - 1].d;
+        if (rings[k].d < 0.0045) expect(gap).toBeLessThan(0.0013);
+        else if (rings[k].d < 0.013) expect(gap).toBeLessThan(0.0033);
+        else if (rings[k].d < 0.075) { expect(gap).toBeLessThan(0.0055); expect(rings[k].round).toBeLessThan(0.0065); }
+      }
     }
   });
 

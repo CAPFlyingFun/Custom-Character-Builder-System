@@ -3499,9 +3499,22 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     points inside it (a few millimetres apart in her nipple and her navel's pit), the block's own inner points as its middle;
     every face a quad. Her navel's block 4 x 4; A NIPPLE'S BLOCK IS ITS BREAST (`PATCHES.nipple.box`: 4 rings down and up, 2
     columns toward her middle and 4 out; his, of the first, 4 x 4: "Can it be a little smoother and not look so
-    pixelated/gridded around the nipple… also the breast profile shape?"): rings 2 mm apart at her nipple, 5 to 6 over her
-    areola, 8 to 12 over the rest of her breast, where the trunk's 2 to 3 cm drew her outline a polygon. A ring further down and
-    a column further out each way put its outer rings over the crease under her breast and drew spokes of shade (pictured).
+    pixelated/gridded around the nipple… also the breast profile shape?"). A ring further down and a column further out each
+    way put its outer rings over the crease under her breast and drew spokes of shade (pictured).
+  - A BREAST'S RINGS BY HIS SPACING (Joshua, 2026-12-20: "1mm for the nipple, 2mm within a 6mm radius, go to 4mm spacing from
+    6.1-12mm, etc…"; of three ways past that, "Build C": 5 mm out to 7.5 cm, then widening to the body's grid at the block's
+    edge; on `claude-work`, NOT ON `main`). `PATCHES.nipple.plan`: rings 1 mm apart to 4 mm out, 2 to 6, 3 to 12, 5 to 77 mm,
+    laid at their own distance to 2.5 cm and past it stretched or squeezed toward the loop's own distance that way
+    (`ringDistance`: the loop is 79 to 117 mm from the tip); the points round a ring doubled from the loop's 28 to 56 past 3 cm
+    and 112 past 6.5 cm, halved back over the last 2 cm, by a band of quads that doubles a ring's points (`joinBand`: three
+    points between each two of the coarser's edges, six quads; every face a quad). 1,351 points a breast (399 before); our skin
+    6,200 in all. MEASURED on her at 0%: rings 0.9 to 1.0 mm apart to 4 mm, 1.8 to 2.9 to 11, 4.5 to 4.9 to 72 mm, the way round
+    at most 5.7 mm out to 72 mm (before: none between 25.7 and 51.1 mm out, and 10 to 16 mm round over her outer breast); its
+    edges p50 4.0 mm (hers 3.3), the turn of its facing from one point to the next p50 3.6 and p90 8.7 degrees (hers 3.8 and
+    8.3; before 7.0 and 13.7). Its breasts stretch no more than before in any pose (1.04 at the most, her T-pose).
+    FOUND, SHOWN, NOT FIXED: the crease under her breast drawn in steps (the dense rings cross it on a slant: the crease is a U
+    and the block's bottom edge, the trunk's ring 19, lies level in it under her nipple). Offered: a ring laid along the crease
+    and the block one ring lower, so the body's grid takes over on her flat chest under it.
   - LAID IN POLAR CO-ORDINATES ON HER SKIN (`layPatch`) about her navel's floor and each nipple's tip (`findMiddles`: her
     skin's height over the bowl it makes 1.5 to 4 cm out; MEASURED, her navel (-0.0008, 1.0091, 0.0622), her nipples (±0.1045,
     1.2820, 0.0714)): how far along her skin, which way round.
@@ -3519,8 +3532,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     last the split itself, open, its two sides at one place. Its shape is her body file's at her cleft, eased in toward the split
     -- MEASURED 0.4 mm at the most from her crotch bridged: her body file's cleft is shallow there. The room draws her opening's
     area as a mesh of its own (`vulvaMesh.ts`): NOT CARRIED ONTO OURS YET.
-  - MEASURED 2026-12-20: 3,279 points plain; the navel 153 more, each breast 399 more, the opening 160 in place of 15: 4,296
-    in all, of the 7,000 to 10,000 he set for her whole body.
+  - MEASURED 2026-12-20: 3,279 points plain; the navel 153 more, each breast 399 more (1,351 since his spacing,
+    above), the opening 160 in place of 15: 4,296 in all (6,200 now), of the 7,000 to 10,000 he set for her whole body.
 - **AT ANOTHER SIZE OF HER BELLY IT IS EVENED** (`fit.ts` `evenedAt`; the sketches' `stage.mts` `ownAtSize`). Carried by
   where each point lies on her, it took her shapes' slide along her skin with it, each of her triangles its own (her slip):
   at her 200% its rows under her bust ran in waves, and a garment's edge along a ring there was drawn ragged (pictured). Its

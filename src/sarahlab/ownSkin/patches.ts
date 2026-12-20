@@ -38,17 +38,51 @@ export const OWN_PATCH_NAMES: Readonly<Record<number, string>> = Object.freeze({
  * navel's pit, and each was drawn a cone.
  */
 const MM = 0.001;
-export const PATCHES = Object.freeze({
+/** A patch's rings. Either `radii` (metres, innermost first) and `shares` (of the loop's distance) -- every ring as many points
+ *  as the loop -- or a `plan`: each ring inside out, [its distance out (metres, laid as it is within `trueTo` and past it
+ *  stretched or squeezed toward the loop's own distance that way: `ringDistance`), its points as a multiple of the loop's
+ *  (1, 2 or 4)]; two rings whose counts differ by two are joined by a band of quads that doubles its points (`joinBand`). */
+export interface PatchConfig {
+  readonly box: PatchBox; readonly bridge: number; readonly reach: number;
+  readonly radii?: readonly number[]; readonly shares?: readonly number[];
+  readonly plan?: readonly (readonly [number, number])[]; readonly trueTo?: number;
+}
+export const PATCHES: Readonly<Record<'navel' | 'nipple', PatchConfig>> = Object.freeze({
   navel: Object.freeze({ box: Object.freeze({ inward: 2, outward: 2, down: 2, up: 2 }), radii: Object.freeze([1.5, 3, 4.5, 6, 8, 11, 15].map((x) => x * MM)), shares: Object.freeze([0.62, 0.82]), bridge: 0.022, reach: 0.07 }),
   // A NIPPLE'S BLOCK IS ITS BREAST (Joshua, 2026-12-20, of its first one, two quads each way: "Can it be a little smoother and
   // not look so pixelated/gridded around the nipple… also the breast profile shape?"): her breast is the trunk's rings 19 to 27
   // and its columns 1 to 6 (MEASURED on her at 0%: her crease under it 1.20 m, its top 1.35, her cleavage's middle at column
-  // 0), so the block reaches 4 rings down and up, 2 columns toward her middle and 4 out; its rings, 2 mm apart at her nipple,
-  // 5 to 6 over her areola and 8 to 12 over the rest of her breast, draw its outline smooth where the trunk's 2 to 3 cm made it
-  // a polygon. (A ring further down and a column further out each way put its outer rings over the crease under her breast,
-  // and the rays drew spokes of shade across it: pictured.)
-  nipple: Object.freeze({ box: Object.freeze({ inward: 2, outward: 4, down: 4, up: 4 }), radii: Object.freeze([1.5, 3, 4.5, 6, 8, 11, 15, 20, 26].map((x) => x * MM)), shares: Object.freeze([0.5, 0.63, 0.76, 0.88]), bridge: 0.026, reach: 0.12 }),
+  // 0), so the block reaches 4 rings down and up, 2 columns toward her middle and 4 out. (A ring further down and a column
+  // further out each way put its outer rings over the crease under her breast, and the rays drew spokes of shade across it:
+  // pictured.)
+  // ITS RINGS BY HIS SPACING (Joshua, 2026-12-20: "1mm for the nipple, 2mm within a 6mm radius, go to 4mm spacing from
+  // 6.1-12mm, etc…"; of the three ways offered past that, "Build C": 5 mm out to 7.5 cm, then widening to the body's grid at
+  // the block's edge): 1 mm apart to 4 mm out, 2 mm to 6, 3 mm to 12, then 5 mm to 77 mm, its points round each ring doubled
+  // from the loop's 28 to 56 past 3 cm and to 112 past 6.5 cm (so the way round between two stays 2.5 to 7 mm), and halved
+  // back to 56 and the loop's 28 over the last 2 cm (the chest round her breast). Before, its rings went 25 mm to 51 mm out
+  // with none between, then 12 mm apart, its 28 points round each 10 to 16 mm apart over her outer breast (MEASURED
+  // 2026-12-20): her outline drawn as a polygon. 1,351 points a breast (399 before). GAME TUNING.
+  nipple: Object.freeze({
+    box: Object.freeze({ inward: 2, outward: 4, down: 4, up: 4 }),
+    plan: Object.freeze(([[1, 1], [2, 1], [3, 1], [4, 1], [6, 1], [9, 1], [12, 1], [17, 1], [22, 1], [27, 1], [32, 2], [37, 2], [42, 2], [47, 2], [52, 2], [57, 2], [62, 2], [67, 4], [72, 4], [77, 4], [86, 2]] as const).map(([r, m]) => Object.freeze([r * MM, m] as const))),
+    trueTo: 0.025, bridge: 0.026, reach: 0.14,
+  }),
 });
+
+/** A patch's rings inside out: each its distance (metres; minus a share of the loop's distance) and its points as a multiple of the loop's. */
+export function patchPlan(kind: 'navel' | 'nipple'): { r: number; m: number }[] {
+  const c = PATCHES[kind];
+  if (c.plan) return c.plan.map(([r, m]) => ({ r, m }));
+  return [...(c.radii ?? []).map((r) => ({ r, m: 1 })), ...(c.shares ?? []).map((s) => ({ r: -s, m: 1 }))];
+}
+
+/** How far out a ring of a `plan` is laid in a way its loop is `D` out (along her skin), the loop being `mean` out on the mean:
+ *  as it is within `trueTo`, and past it its share of the way from there to the loop. A share (negative) is of `D`. */
+export function ringDistance(r: number, D: number, mean: number, trueTo: number): number {
+  if (r <= 0) return -r * D;
+  if (r <= trueTo) return r;
+  return trueTo + ((r - trueTo) * (D - trueTo)) / Math.max(1e-6, mean - trueTo);
+}
 
 /** A block's columns and rings either side of its middle: `inward` toward her front's middle (column 0), `outward` away. */
 export type PatchBox = { readonly inward: number; readonly outward: number; readonly down: number; readonly up: number };
@@ -78,8 +112,10 @@ export interface OwnPatch {
   readonly block: { readonly c0: number; readonly r0: number; readonly width: number; readonly height: number };
   /** the block's edge, the trunk's own points, counter-clockwise in the trunk's chart from its lower-left corner */
   readonly loop: Uint32Array;
-  /** the new rings, outermost first, each as many points as the loop, in its order */
+  /** the new rings, outermost first, each the loop's points or a multiple of them (`patchPlan`), in its order */
   readonly rings: readonly Uint32Array[];
+  /** the points between two rings whose counts differ (`joinBand`), each such band's */
+  readonly joins: readonly Uint32Array[];
   /** the block's own inner points, kept as the patch's middle */
   readonly core: Uint32Array;
   /** each of the patch's points (rings and core), in order: how far out from the middle it is meant to be (metres, along her
@@ -87,7 +123,28 @@ export interface OwnPatch {
    *  block's edge) */
   readonly points: Uint32Array;
   readonly radius: Float32Array;
+  /** a join's point: the ring inside its band's distance (it is laid half way between the two); NaN for every other point */
+  readonly radius2: Float32Array;
   readonly dir: Float32Array;
+}
+
+/**
+ * A BAND OF QUADS THAT DOUBLES ITS POINTS: between a ring of `n` points and one of `2n` (n even), for each two of the coarser's
+ * edges (its points 2p, 2p + 1, 2p + 2 over the finer's 4p .. 4p + 4) three points between them (at the finer's 4p + 1, 4p + 2,
+ * 4p + 3) and six quads -- the finer's four edges each a quad down to those three, and two quads from them to the coarser's
+ * two edges. Every face a quad. `outerFine`: the finer is the outer ring (its quads turned the other way round). Each quad's
+ * corners go round as a band's ([outer j, outer j + 1, inner j + 1, inner j]). `mid(k)` the k-th of the 3n/2 new points.
+ */
+export function joinBand(coarse: ArrayLike<number>, fine: ArrayLike<number>, mid: ArrayLike<number>, outerFine: boolean): number[][] {
+  const n = coarse.length, F = fine.length, out: number[][] = [];
+  if (F !== 2 * n || n % 2 !== 0 || mid.length !== (3 * n) / 2) throw new Error(`joinBand: ${n} to ${F} points with ${mid.length} between`);
+  for (let p = 0; p < n / 2; p++) {
+    const C0 = coarse[2 * p], C1 = coarse[2 * p + 1], C2 = coarse[(2 * p + 2) % n];
+    const f = (k: number) => fine[(4 * p + k) % F], A = mid[3 * p], B = mid[3 * p + 1], D = mid[3 * p + 2];
+    if (outerFine) out.push([f(0), f(1), A, C0], [f(1), f(2), B, A], [f(2), f(3), D, B], [f(3), f(4), C2, D], [A, B, C1, C0], [B, D, C2, C1]);
+    else out.push([C0, A, f(1), f(0)], [A, B, f(2), f(1)], [B, D, f(3), f(2)], [D, C2, f(4), f(3)], [C0, C1, B, A], [C1, C2, D, B]);
+  }
+  return out;
 }
 
 export interface PatchedTemplate extends OwnTemplate {
@@ -113,7 +170,8 @@ export function insertPatches(t: OwnTemplate, at: readonly PatchAt[]): PatchedTe
   const at2 = (r: number, c: number) => { const v = T.get(`${r}:${mod(c, N)}`); if (v === undefined) throw new Error(`insertPatches: no trunk point at ring ${r}, column ${c}`); return v; };
   const patches: OwnPatch[] = [];
   for (const p of at) {
-    const kind = p.part === OWN_PATCH.navel ? 'navel' : 'nipple', bx = PATCHES[kind].box, K = PATCHES[kind].radii.length + PATCHES[kind].shares.length;
+    const kind = p.part === OWN_PATCH.navel ? 'navel' : 'nipple', bx = PATCHES[kind].box, plan = patchPlan(kind), K = plan.length;
+    if (plan[0].m !== 1) throw new Error('insertPatches: a patch\'s innermost ring is as many points as its loop (the block\'s own quads are drawn to it)');
     const B = boxOf(bx, p.ring, p.col, N), r0 = B.r0, c0 = B.c0;
     const loopRC: [number, number][] = boxLoop(B).map(([c, r]) => [r, c]);
     const loop = loopRC.map(([r, c]) => at2(r, c)), L = loop.length;
@@ -132,17 +190,38 @@ export function insertPatches(t: OwnTemplate, at: readonly PatchAt[]): PatchedTe
     // the trunk laid the other way round (`fit.ts` turns a part over): its quads go (r, c), (r + 1, c), ...
     const b0 = block[0], flipped = ring[b0[1]] !== ring[b0[0]];
     quads = kept; quadPart = keptPart;
-    // the new rings, outermost first
-    // (a ring's distance: an inner ring's in metres, an outer ring's a share of the loop's distance, written as minus the share)
-    const R = [...PATCHES[kind].radii, ...PATCHES[kind].shares.map((x) => -x)], rings: number[][] = [], pts: number[] = [], radius: number[] = [], dir: number[] = [];
+    // the new rings, outermost first, and between two whose points differ the join's points
+    // (a ring's distance: in metres, or a share of the loop's distance written as minus the share; the loop all of the way)
+    const rings: number[][] = [], joins: number[][] = [], pts: number[] = [], radius: number[] = [], radius2: number[] = [], dir: number[] = [];
+    // a place round the block, `u` of the loop's points round from its first: its way out in the chart
+    const dirAt = (u: number): [number, number] => {
+      const j = Math.floor(u) % L, f = u - Math.floor(u), a = loopRC[j], b = loopRC[(j + 1) % L];
+      return [a[1] + f * (b[1] - a[1]) - p.col, a[0] + f * (b[0] - a[0]) - p.ring];
+    };
+    const newPoint = (k: number, j: number, r1: number, r2: number, d: [number, number]) => {
+      const v = part.length; part.push(p.part); ring.push(k); col.push(j); chartArr.push(NaN, NaN);
+      pts.push(v); radius.push(r1); radius2.push(r2); dir.push(d[0], d[1]); return v;
+    };
+    const turn = (q: number[]) => (flipped ? [q[0], q[3], q[2], q[1]] : q);
+    let outer: number[] = loop, outerM = 1, outerR = -1;
     for (let k = 1; k <= K; k++) {
-      const now: number[] = [];
-      for (let j = 0; j < L; j++) {
-        const v = part.length; part.push(p.part); ring.push(k); col.push(j); chartArr.push(NaN, NaN);
-        const [r, c] = loopRC[j];
-        now.push(v); pts.push(v); radius.push(R[K - k]); dir.push(c - p.col, r - p.ring);
+      const S = plan[K - k], M = S.m * L;
+      const mids: number[] = [];
+      if (S.m !== outerM) {
+        if (S.m * 2 !== outerM && outerM * 2 !== S.m) throw new Error(`insertPatches: rings of ${outerM} and ${S.m} times the loop's points are not joined`);
+        const n = Math.min(S.m, outerM) * L;
+        for (let q = 0; q < n / 2; q++) for (const o of [1, 2, 3]) mids.push(newPoint(k, 4 * q + o, outerR, S.r, dirAt(((4 * q + o) * L) / (2 * n))));
       }
-      rings.push(now);
+      const now: number[] = [];
+      for (let i = 0; i < M; i++) now.push(newPoint(k, i, S.r, NaN, dirAt((i * L) / M)));
+      if (mids.length) {
+        const fineOut = outerM > S.m;
+        for (const q of joinBand(fineOut ? now : outer, fineOut ? outer : now, mids, fineOut)) { quads.push(...turn(q)); quadPart.push(p.part); }
+        joins.push(mids);
+      } else {
+        for (let j = 0; j < M; j++) { quads.push(...turn([outer[j], outer[(j + 1) % M], now[(j + 1) % M], now[j]])); quadPart.push(p.part); }
+      }
+      rings.push(now); outer = now; outerM = S.m; outerR = S.r;
     }
     // the core: the block's inner points inside the innermost ring, as far out as they are toward the block's edge (its middle
     // at the middle)
@@ -150,22 +229,14 @@ export function insertPatches(t: OwnTemplate, at: readonly PatchAt[]): PatchedTe
       part[v] = p.part; ring[v] = K + 1; chartArr[v * 2] = NaN; chartArr[v * 2 + 1] = NaN;
       const dc = ((t.col[v] - p.col + N / 2) % N + N) % N - N / 2, dr = t.ring[v] - p.ring;
       const sq = Math.max(Math.abs(dc) / (dc < 0 ? B.left : B.right), Math.abs(dr) / (dr < 0 ? bx.down : bx.up));
-      pts.push(v); radius.push(sq ? R[0] * sq : 0); dir.push(sq ? dc / sq : 0, sq ? dr / sq : 0);
+      pts.push(v); radius.push(sq ? plan[0].r * sq : 0); radius2.push(NaN); dir.push(sq ? dc / sq : 0, sq ? dr / sq : 0);
     }
-    // the quads: the loop to the first ring, ring to ring, and the block's own drawn to the last ring
-    const band = (out: number[], inner: number[]) => {
-      for (let j = 0; j < L; j++) {
-        const q = [out[j], out[(j + 1) % L], inner[(j + 1) % L], inner[j]];
-        quads.push(...(flipped ? [q[0], q[3], q[2], q[1]] : q)); quadPart.push(p.part);
-      }
-    };
-    band(loop, rings[0]);
-    for (let k = 1; k < K; k++) band(rings[k - 1], rings[k]);
+    // the quads: the loop to the first ring and ring to ring (above), and the block's own drawn to the last ring
     const last = rings[K - 1];
     for (const four of block) { quads.push(...four.map((v) => (loopIndex.has(v) ? last[loopIndex.get(v)!] : v))); quadPart.push(p.part); }
     patches.push({
-      part: p.part, kind, ring: p.ring, col: p.col, box: bx, block: { c0, r0, width: B.width, height: B.height }, loop: Uint32Array.from(loop), rings: rings.map((r) => Uint32Array.from(r)), core: Uint32Array.from(core),
-      points: Uint32Array.from(pts), radius: Float32Array.from(radius), dir: Float32Array.from(dir),
+      part: p.part, kind, ring: p.ring, col: p.col, box: bx, block: { c0, r0, width: B.width, height: B.height }, loop: Uint32Array.from(loop), rings: rings.map((r) => Uint32Array.from(r)), joins: joins.map((r) => Uint32Array.from(r)), core: Uint32Array.from(core),
+      points: Uint32Array.from(pts), radius: Float32Array.from(radius), radius2: Float32Array.from(radius2), dir: Float32Array.from(dir),
     });
   }
   return {
@@ -285,15 +356,19 @@ export function layPatch(patch: OwnPatch, loop: { pos: ArrayLike<number>; tri: A
     return [loopD[j] + f * (loopD[j + 1] - loopD[j]), loopW[j] + f * (loopW[j + 1] - loopW[j])];
   };
   const count = patch.points.length, pos = new Float64Array(count * 3), tri = new Int32Array(count), bary = new Float64Array(count * 3);
-  // each point: at its way out in the chart, the loop's distance and way round on her; out its own distance (held, in
-  // proportion, under the first outer ring), or an outer ring's share of the loop's
-  const cfg2 = PATCHES[patch.kind], rOut = cfg2.radii[cfg2.radii.length - 1], hold = cfg2.shares[0] - 0.08, rho = new Float32Array(count), uv = new Float32Array(count * 2);
+  // each point: at its way out in the chart, the loop's distance and way round on her; out its own distance (a `plan`'s:
+  // `ringDistance`, about the loop's mean distance; else held, in proportion, under the first outer ring), or an outer ring's
+  // share of the loop's; a join's point half way between its two rings'
+  const cfg2 = PATCHES[patch.kind], rho = new Float32Array(count), uv = new Float32Array(count * 2);
+  const rOut = cfg2.radii ? cfg2.radii[cfg2.radii.length - 1] : 0, hold = cfg2.shares ? cfg2.shares[0] - 0.08 : 0;
+  let meanD = 0; for (let j = 0; j < L; j++) meanD += loopD[j] / L;
+  const distOf = (r: number, D: number) => (r < 0 ? -r * D : cfg2.plan ? ringDistance(r, D, meanD, cfg2.trueTo ?? 0) : Math.min(r, (hold * D * r) / rOut));
   for (let i = 0; i < count; i++) {
-    const dc = patch.dir[i * 2], dr = patch.dir[i * 2 + 1], r = patch.radius[i];
+    const dc = patch.dir[i * 2], dr = patch.dir[i * 2 + 1], r = patch.radius[i], r2 = patch.radius2[i];
     let X = 0, Y = 0;
     if (r !== 0) {
       const [D, W] = along(Math.atan2(dr, dc));
-      const dist = r < 0 ? -r * D : Math.min(r, (hold * D * r) / rOut);
+      const dist = Number.isNaN(r2) ? distOf(r, D) : (distOf(r, D) + distOf(r2, D)) / 2;
       X = dist * Math.cos(W); Y = dist * Math.sin(W); rho[i] = dist / (D || 1);
     }
     // (the chart's second way, e2, is toward her right: the room's u is toward her left)
