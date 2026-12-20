@@ -1,0 +1,95 @@
+/**
+ * OUR OWN SKIN'S TRUNK, LAID ON HER (`src/sarahlab/ownSkin/`): the template made, anchored on her skin as the room draws
+ * her at 0% (`scripts/data/sarah-v2-shaped-0.bin`), laid and relaxed on it, written to a file and pictured beside her.
+ *
+ *   npx tsx scripts/ownSkin/trunk.mts [--out <dir>] [--size 420]
+ *
+ * Writes `<out>/own-trunk.json` (its points on her at 0%, its quads, each point's part, ring, column and place on her)
+ * and `<out>/own-trunk-rest.png` (her as she is, beside our trunk over her: front, side, back).
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { loadBody, skinMesh } from '../preview/body.mjs';
+import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
+import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
+import { trunkTemplate, templateTriangles, OWN_PART } from '../../src/sarahlab/ownSkin/template';
+import { trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
+import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
+
+const option = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
+const OUT = option('out', '/home/claude/scratch/ret'), SIZE = Number(option('size', '420'));
+mkdirSync(OUT, { recursive: true });
+
+const t0 = Date.now();
+const body = await loadBody({ picture: true });
+// her 0% as the room draws her, in her rest metres (`body.mjs`: rest = 0.89974678 position + (0, 0.8002533, -0.0340415))
+const raw = readFileSync('scripts/data/sarah-v2-shaped-0.bin'), mesh0 = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
+const her0 = new Float32Array(mesh0.length);
+for (let i = 0; i < mesh0.length; i += 3) { her0[i] = 0.89974678 * mesh0[i]; her0[i + 1] = 0.89974678 * mesh0[i + 1] + 0.8002533; her0[i + 2] = 0.89974678 * mesh0[i + 2] - 0.0340415; }
+// her crotch's clefts bridged for our skin to lie over (fit.ts `bridgedNear`); she is pictured as she is
+const herLaid = bridgedNear(her0, body.index, [0, 0.8, -0.06], 0.12);
+const herN = vertexNormals(her0, body.index), laidN = vertexNormals(herLaid, body.index);
+const J = Object.fromEntries((['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR'] as const).map((k) => [k, body.joint(({ hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019' })[k])])) as unknown as HerJoints;
+
+const template = trunkTemplate();
+const skin = { pos: herLaid, index: body.index, normal: laidN, limb: body.limb };
+const { anchors, soft, missed } = trunkAnchors(template, skin, J);
+console.log(`template ${template.count} points, ${template.quads.length / 4} quads; anchors missed ${missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+const laid = layOnHer(template, anchors, skin, {}, soft);
+const tris = templateTriangles({ ...template, quads: laid.quads }, laid.pos);
+let far = 0, most = 0; for (let v = 0; v < template.count; v++) { most = Math.max(most, laid.off[v]); if (laid.off[v] > 0.002) far++; }
+console.log(`laid: off her more than 2 mm ${far}, at most ${(most * 1000).toFixed(1)} mm (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+
+// edge lengths
+const lens: number[] = [];
+for (let q = 0; q < laid.quads.length; q += 4) for (let k = 0; k < 4; k++) { const a = laid.quads[q + k], b = laid.quads[q + ((k + 1) % 4)]; lens.push(Math.hypot(laid.pos[a * 3] - laid.pos[b * 3], laid.pos[a * 3 + 1] - laid.pos[b * 3 + 1], laid.pos[a * 3 + 2] - laid.pos[b * 3 + 2])); }
+lens.sort((a, b) => a - b);
+const q = (p: number) => (lens[Math.floor(p * (lens.length - 1))] * 100).toFixed(2);
+console.log(`edges cm: p1 ${q(0.01)} p50 ${q(0.5)} p99 ${q(0.99)} max ${q(1)}`);
+
+writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({
+  plan: template.plan, count: template.count, pos: Array.from(laid.pos, (x) => +x.toFixed(5)), quads: Array.from(laid.quads),
+  part: Array.from(template.part), ring: Array.from(template.ring), col: Array.from(template.col), tri: Array.from(laid.tri), bary: Array.from(laid.bary, (x) => +x.toFixed(5)),
+  loops: Object.fromEntries(Object.entries(template.loops).map(([k, v]) => [k, Array.from(v as Uint32Array)])),
+}));
+
+// ---- pictures: her beside our trunk over her
+const ownPos = Float32Array.from(laid.pos), ownN = vertexNormals(ownPos, tris);
+const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.55, 0.72, 0.9], [OWN_PART.armL]: [0.6, 0.85, 0.6], [OWN_PART.armR]: [0.6, 0.85, 0.6], [OWN_PART.legL]: [0.9, 0.75, 0.5], [OWN_PART.legR]: [0.9, 0.75, 0.5], [OWN_PART.crotch]: [0.85, 0.55, 0.75] };
+// each triangle: which of its edges is a quad's diagonal (the edge opposite this corner)
+const diag = new Int8Array(tris.length / 3);
+for (let t = 0; t < tris.length / 3; t += 2) {
+  // the two triangles of a quad share its diagonal: the corner of each not on the other is opposite it
+  const A = [tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]], B = [tris[t * 3 + 3], tris[t * 3 + 4], tris[t * 3 + 5]];
+  diag[t] = A.findIndex((v) => !B.includes(v)); diag[t + 1] = B.findIndex((v) => !A.includes(v));
+}
+const ownMesh = {
+  pos: ownPos, index: tris, nrm: ownN,
+  shade: (f: { tri: number; b0: number; b1: number; b2: number; light: number; i0: number; i1: number; i2: number }) => {
+    const b = [f.b0, f.b1, f.b2], d = diag[f.tri];
+    const line = b.some((x, k) => k !== d && x < 0.045);
+    const p = template.part[[f.i0, f.i1, f.i2][b.indexOf(Math.max(...b))]], c = COLOUR[p] ?? [0.8, 0.8, 0.8];
+    const s = line ? 0.45 : 1;
+    return [c[0] * f.light * s, c[1] * f.light * s, c[2] * f.light * s];
+  },
+};
+// her, less what our trunk covers: her points within 1 cm of our skin are left out
+const herMesh = skinMesh({ ...body, rest: her0, normal: herN });
+const covered = new Uint8Array(body.rest.length / 3);
+{
+  const { SurfaceGrid } = await import('../../src/sarahlab/gameSkin/surfaceGrid');
+  const g = new SurfaceGrid(ownPos, tris);
+  for (let v = 0; v < covered.length; v++) { const h = g.closest(her0[v * 3], her0[v * 3 + 1], her0[v * 3 + 2], 0.012); if (h) covered[v] = 1; }
+}
+const herLess: number[] = [];
+for (let t = 0; t < body.index.length; t += 3) { const a = body.index[t], b = body.index[t + 1], c = body.index[t + 2]; if (covered[a] && covered[b] && covered[c]) continue; herLess.push(a, b, c); }
+const herRest = { ...herMesh, index: Uint32Array.from(herLess) };
+const view = (yaw: number, meshes: object[]) => draw({ width: SIZE, height: Math.round(SIZE * 1.25), yaw, pitch: 5, centre: [0, 1.08, 0], span: 0.78, meshes: meshes as never });
+const rows = [[0, 90, 180].map((y) => view(y, [herMesh])), [0, 90, 180].map((y) => view(y, [herRest, ownMesh]))].map((r) => beside(r));
+await savePng(`${OUT}/own-trunk-rest.png`, stacked(rows));
+const close = (yaw: number, pitch: number, centre: [number, number, number], span: number) => draw({ width: SIZE, height: SIZE, yaw, pitch, centre, span, meshes: [herRest, ownMesh] as never });
+await savePng(`${OUT}/own-trunk-close.png`, stacked([
+  beside([close(0, 5, [0, 0.86, 0], 0.4), close(0, -70, [0, 0.8, -0.04], 0.32), close(180, 0, [0, 0.92, -0.1], 0.42)]),
+  beside([close(40, 5, [0.13, 1.3, -0.06], 0.3), close(90, 5, [0.15, 1.3, -0.08], 0.3), close(150, 5, [0.13, 1.3, -0.08], 0.3)]),
+  beside([close(15, 20, [0, 1.4, -0.08], 0.3), close(90, 0, [0.12, 0.85, -0.05], 0.4), close(0, 30, [0, 1.25, 0], 0.4)]),
+]));
+console.log(`-> ${OUT}/own-trunk-rest.png, own-trunk-close.png (${((Date.now() - t0) / 1000).toFixed(1)} s)`);

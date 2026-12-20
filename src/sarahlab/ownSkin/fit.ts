@@ -1,0 +1,186 @@
+/**
+ * OUR OWN SKIN, LAID ON HER (`template.ts` is what is laid). Her approved surface is what it is laid ON -- her shape is
+ * hers -- and nothing else of her file is taken: not its points, not its triangles, not its weights.
+ *  1. ANCHORS: some of the template's points are put on her first, each by a ray from inside her out to her skin (the
+ *     rings that say where a part begins and ends: her hips' line, her waist, the base of her neck, each armscye, each
+ *     stub's end -- `anchors.ts` for her).
+ *  2. HARMONIC: every other point the mean of its neighbours until it rests (a membrane between the anchors).
+ *  3. ON HER: each free point taken to the nearest of her skin (a first time with no gate; then which way each part of the
+ *     template faces is read against her skin's facing and a part laid inside out is turned over).
+ *  4. RELAXED ON HER: rounds of each free point moved toward its neighbours' mean ALONG her skin (its move out of her
+ *     skin taken off), then laid back on the nearest of her skin FACING ITS WAY -- so a row spreads over the underside of
+ *     her breast or her bump, never jumps it, and never crosses a gap onto skin behind it (between her arm and her side).
+ * Pure: arrays in, arrays out.
+ */
+import { SurfaceGrid } from '../gameSkin/surfaceGrid';
+import { templateNeighbours, templateTriangles, type OwnTemplate } from './template';
+
+/** GAME TUNING: rounds and steps of the fit. */
+export const OWN_FIT = Object.freeze({
+  /** the membrane between the anchors: rounds of Gauss-Seidel, and when it is at rest (metres moved in a round) */
+  harmonicRounds: 4000, harmonicRest: 1e-7,
+  /** rounds of moving along her skin and back onto it, and the share of the way to the neighbours' mean a round */
+  relaxRounds: 60, relaxStep: 0.5,
+  /** how far a point is looked for her skin (metres), and the least cosine between its facing and her skin's */
+  reach: 0.06, gate: 0.2,
+});
+
+export interface Laid {
+  readonly pos: Float64Array;
+  /** each point: the triangle of hers it lies on and where in it (u, v, w on its corners) */
+  readonly tri: Int32Array;
+  readonly bary: Float64Array;
+  /** the template's quads, turned over where a part was inside out */
+  readonly quads: Uint32Array;
+  /** each point: how far it is from her skin after the last laying (metres) */
+  readonly off: Float64Array;
+}
+
+/** Each point's facing from the template's triangles (area-weighted, unit). */
+export function pointNormals(pos: ArrayLike<number>, tris: ArrayLike<number>, n: number): Float64Array {
+  const out = new Float64Array(n * 3);
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = tris[t] * 3, b = tris[t + 1] * 3, c = tris[t + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+    const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const v of [a, b, c]) { out[v] += nx; out[v + 1] += ny; out[v + 2] += nz; }
+  }
+  for (let v = 0; v < n; v++) { const l = Math.hypot(out[v * 3], out[v * 3 + 1], out[v * 3 + 2]) || 1; out[v * 3] /= l; out[v * 3 + 1] /= l; out[v * 3 + 2] /= l; }
+  return out;
+}
+
+/**
+ * Lays the template on her. `anchors`: three numbers a point, NaN where it is free; `soft`, 1 where an anchor shapes the
+ * membrane alone and is let go for the relaxing. `skin`: her points, triangles and points' facing (metres).
+ */
+export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, tune: Partial<typeof OWN_FIT> = {}, soft?: Uint8Array): Laid {
+  const T = { ...OWN_FIT, ...tune }, n = template.count, nb = templateNeighbours(template);
+  const fixed = new Uint8Array(n), pos = new Float64Array(n * 3);
+  let cx = 0, cy = 0, cz = 0, k = 0;
+  for (let v = 0; v < n; v++) if (Number.isFinite(anchors[v * 3])) { fixed[v] = 1; for (let c = 0; c < 3; c++) pos[v * 3 + c] = anchors[v * 3 + c]; cx += anchors[v * 3]; cy += anchors[v * 3 + 1]; cz += anchors[v * 3 + 2]; k++; }
+  if (!k) throw new Error('layOnHer: no anchors');
+  for (let v = 0; v < n; v++) if (!fixed[v]) { pos[v * 3] = cx / k; pos[v * 3 + 1] = cy / k; pos[v * 3 + 2] = cz / k; }
+
+  // 2. the membrane between the anchors
+  for (let round = 0; round < T.harmonicRounds; round++) {
+    let most = 0;
+    for (let v = 0; v < n; v++) {
+      if (fixed[v]) continue;
+      let x = 0, y = 0, z = 0; const s = nb.start[v], e = nb.start[v + 1];
+      for (let j = s; j < e; j++) { const u = nb.list[j] * 3; x += pos[u]; y += pos[u + 1]; z += pos[u + 2]; }
+      const m = e - s; x /= m; y /= m; z /= m;
+      most = Math.max(most, Math.abs(x - pos[v * 3]) + Math.abs(y - pos[v * 3 + 1]) + Math.abs(z - pos[v * 3 + 2]));
+      pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
+    }
+    if (most < T.harmonicRest) break;
+  }
+
+  const grid = new SurfaceGrid(skin.pos, skin.index);
+  const herFacing = (tri: number, u: number, v: number, w: number): [number, number, number] => {
+    const a = skin.index[tri * 3] * 3, b = skin.index[tri * 3 + 1] * 3, c = skin.index[tri * 3 + 2] * 3, N = skin.normal;
+    const x = N[a] * u + N[b] * v + N[c] * w, y = N[a + 1] * u + N[b + 1] * v + N[c + 1] * w, z = N[a + 2] * u + N[b + 2] * v + N[c + 2] * w, l = Math.hypot(x, y, z) || 1;
+    return [x / l, y / l, z / l];
+  };
+  const tri = new Int32Array(n).fill(-1), bary = new Float64Array(n * 3), off = new Float64Array(n);
+  const onHer = (v: number, way: [number, number, number] | null, gate: number, reach = T.reach): boolean => {
+    const h = grid.closest(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], reach, way, gate);
+    if (!h) return false;
+    off[v] = Math.sqrt(h.d2);
+    if (!fixed[v]) { pos[v * 3] = h.x; pos[v * 3 + 1] = h.y; pos[v * 3 + 2] = h.z; }
+    tri[v] = h.tri; bary[v * 3] = h.u; bary[v * 3 + 1] = h.v; bary[v * 3 + 2] = h.w;
+    return true;
+  };
+
+  // 3. on her, then each part turned the way her skin faces
+  for (let v = 0; v < n; v++) onHer(v, null, 0, 0.3);
+  const quads = Uint32Array.from(template.quads);
+  {
+    const tris = templateTriangles({ ...template, quads }, pos), nrm = pointNormals(pos, tris, n);
+    const agree = new Map<number, [number, number]>();
+    for (let q = 0; q < quads.length; q += 4) {
+      const p = template.quadPart[q / 4];
+      let s = 0;
+      for (let j = 0; j < 4; j++) {
+        const v = quads[q + j]; if (tri[v] < 0) continue;
+        const f = herFacing(tri[v], bary[v * 3], bary[v * 3 + 1], bary[v * 3 + 2]);
+        s += f[0] * nrm[v * 3] + f[1] * nrm[v * 3 + 1] + f[2] * nrm[v * 3 + 2];
+      }
+      const a = agree.get(p) ?? [0, 0]; if (s >= 0) a[0]++; else a[1]++; agree.set(p, a);
+    }
+    for (const [p, [yes, no]] of agree) if (no > yes) for (let q = 0; q < quads.length; q += 4) if (template.quadPart[q / 4] === p) { const b = quads[q + 1]; quads[q + 1] = quads[q + 3]; quads[q + 3] = b; }
+  }
+
+  // 4. relaxed along her, laid back on her facing its way (a soft anchor let go)
+  if (soft) for (let v = 0; v < n; v++) if (soft[v]) fixed[v] = 0;
+  const fitted = { ...template, quads };
+  for (let round = 0; round < T.relaxRounds; round++) {
+    const nrm = pointNormals(pos, templateTriangles(fitted, pos), n), next = Float64Array.from(pos);
+    for (let v = 0; v < n; v++) {
+      if (fixed[v]) continue;
+      let x = 0, y = 0, z = 0; const s = nb.start[v], e = nb.start[v + 1];
+      for (let j = s; j < e; j++) { const u = nb.list[j] * 3; x += pos[u]; y += pos[u + 1]; z += pos[u + 2]; }
+      const m = e - s; let dx = x / m - pos[v * 3], dy = y / m - pos[v * 3 + 1], dz = z / m - pos[v * 3 + 2];
+      const o = dx * nrm[v * 3] + dy * nrm[v * 3 + 1] + dz * nrm[v * 3 + 2];
+      dx -= o * nrm[v * 3]; dy -= o * nrm[v * 3 + 1]; dz -= o * nrm[v * 3 + 2];
+      next[v * 3] += T.relaxStep * dx; next[v * 3 + 1] += T.relaxStep * dy; next[v * 3 + 2] += T.relaxStep * dz;
+    }
+    pos.set(next);
+    for (let v = 0; v < n; v++) if (!fixed[v]) onHer(v, [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], T.gate);
+  }
+  // anchors' own places on her (their triangle) for the link
+  const nrm = pointNormals(pos, templateTriangles(fitted, pos), n);
+  for (let v = 0; v < n; v++) if (fixed[v]) onHer(v, [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], T.gate) || onHer(v, null, 0);
+  return { pos, tri, bary, quads, off };
+}
+
+/** Her points carried to the template's points by where each lies on her (`Laid.tri`, `bary`): her shape at another size. */
+export function carried(laid: Laid, herPos: ArrayLike<number>, herIndex: ArrayLike<number>): Float32Array {
+  const n = laid.tri.length, out = new Float32Array(n * 3);
+  for (let v = 0; v < n; v++) {
+    const t = laid.tri[v]; if (t < 0) { out.set([laid.pos[v * 3], laid.pos[v * 3 + 1], laid.pos[v * 3 + 2]], v * 3); continue; }
+    const a = herIndex[t * 3] * 3, b = herIndex[t * 3 + 1] * 3, c = herIndex[t * 3 + 2] * 3, u = laid.bary[v * 3], w1 = laid.bary[v * 3 + 1], w2 = laid.bary[v * 3 + 2];
+    for (let k = 0; k < 3; k++) out[v * 3 + k] = herPos[a + k] * u + herPos[b + k] * w1 + herPos[c + k] * w2;
+  }
+  return out;
+}
+
+/**
+ * HER SKIN WITH ITS NARROW CREVICES BRIDGED, ROUND A PLACE: her points within `radius` of `centre` evened (Taubin: a step
+ * toward the neighbours' mean, then one away, so nothing shrinks), all of each step within `radius * 0.55`, none at
+ * `radius`. Our skin is laid over her crotch as cloth lies over it -- across the cleft of her vulva and the foot of the
+ * cleft between her cheeks, not down into them (laid on her skin as it is, the gusset's points fell into her vulva's
+ * cleft and stood in folds: pictured 2026-12-20). Her opening is to be a part of its own.
+ */
+export function bridgedNear(pos: ArrayLike<number>, index: ArrayLike<number>, centre: readonly [number, number, number], radius: number, rounds = 40): Float32Array {
+  const n = pos.length / 3, out = Float32Array.from(pos), share = new Float32Array(n);
+  const inner = radius * 0.55;
+  for (let v = 0; v < n; v++) {
+    const d = Math.hypot(pos[v * 3] - centre[0], pos[v * 3 + 1] - centre[1], pos[v * 3 + 2] - centre[2]);
+    share[v] = d >= radius ? 0 : d <= inner ? 1 : (radius - d) / (radius - inner);
+  }
+  const sets = new Map<number, Set<number>>();
+  for (let t = 0; t < index.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = index[t + k], b = index[t + ((k + 1) % 3)];
+    if (!share[a] && !share[b]) continue;
+    if (!sets.has(a)) sets.set(a, new Set()); if (!sets.has(b)) sets.set(b, new Set());
+    sets.get(a)!.add(b); sets.get(b)!.add(a);
+  }
+  // her points at one place (her texture's seams) moved as one
+  const key = (v: number) => `${pos[v * 3].toFixed(6)},${pos[v * 3 + 1].toFixed(6)},${pos[v * 3 + 2].toFixed(6)}`;
+  const same = new Map<string, number[]>();
+  for (const v of sets.keys()) { const k = key(v); same.set(k, [...(same.get(k) ?? []), v]); }
+  const nb = new Map<number, number[]>();
+  for (const [v, s] of sets) { const all = new Set<number>(); for (const w of same.get(key(v))!) for (const u of sets.get(w)!) all.add(u); nb.set(v, [...all]); }
+  const step = (f: number) => {
+    const was = Float32Array.from(out);
+    for (const [v, list] of nb) {
+      if (!share[v]) continue;
+      let x = 0, y = 0, z = 0; for (const u of list) { x += was[u * 3]; y += was[u * 3 + 1]; z += was[u * 3 + 2]; }
+      const m = list.length, k = f * share[v];
+      out[v * 3] += k * (x / m - was[v * 3]); out[v * 3 + 1] += k * (y / m - was[v * 3 + 1]); out[v * 3 + 2] += k * (z / m - was[v * 3 + 2]);
+    }
+  };
+  for (let r = 0; r < rounds; r++) { step(0.5); step(-0.53); }
+  return out;
+}

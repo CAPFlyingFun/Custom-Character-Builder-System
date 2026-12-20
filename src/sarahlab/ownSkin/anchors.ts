@@ -1,0 +1,267 @@
+/**
+ * WHERE OUR SKIN'S RINGS GO ON HER: the anchors `fit.ts` lays the trunk's template from. Each anchor is a ray from a line
+ * inside her (her trunk's middle, her neck's, an arm's or a thigh's bone) out to the first of her skin it meets.
+ *  - RING 0, HER HIPS' LINE: round the top of each thigh, a curve through four heights along her thigh (`OWN_LEG_LINE`:
+ *    shares of hip-to-ankle past her hip joint, at her hip's side, her front, her inner thigh and under her seat, as a
+ *    brief's leg opening is drawn: `bottomCut.legOpenOf`'s form); the gusset's two ends straight across her front's middle
+ *    and her back's middle between the two loops, laid on her from inside.
+ *  - HER WAIST, a ring level round her trunk's middle (`OWN_WAIST`), a column each way round.
+ *  - THE BASE OF HER NECK, a ring round her neck's middle in a plane tilted down at her front (`OWN_NECK`).
+ *  - EACH ARMSCYE: the loop round her shoulder the accents tell her arm from her trunk by (`ACCENT_ARMSCYE.fallback`,
+ *    fitted on her body file 2026-12-15), its four sides on the hole's four sides: under her arm, the back of her armpit,
+ *    over her shoulder, the front of her armpit.
+ *  - EACH STUB'S END: a ring round her upper arm above her elbow, round her thigh at mid-thigh.
+ * Pure: her points, triangles, limb flags and joints (metres) in, places out.
+ */
+import { ACCENT_ARMSCYE } from '../accentShapes';
+import { SurfaceGrid } from '../gameSkin/surfaceGrid';
+import { OWN_PART, type OwnTemplate } from './template';
+
+type V3 = [number, number, number];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const deg = Math.PI / 180;
+
+/**
+ * HER HIPS' LINE, by her thigh: how far along her thigh (share of hip-to-ankle past her hip joint) the line runs at each
+ * way round it (degrees: 0 her front, 90 the side of her hip, 180 behind, 270 her inner thigh), a smooth periodic curve
+ * through them. GAME TUNING (2026-12-20) on her MEASURED crotch (her body file at 0%: down her middle the lowest of her
+ * crotch is 0.82 m from the floor; under it her inner thighs touch for 3 cm and then part; her hip joints 0.887): over
+ * the side of her hip a centimetre above her hip joint; in front the crease of her groin; at her inner thigh the crease
+ * beside her crotch, never lower (a line lower ran between her touching thighs, and the gusset between the two lines was
+ * a sliver folded into that crease: pictured); behind, the fold under her seat, rising to the foot of the cleft between
+ * her cheeks.
+ */
+export const OWN_LEG_LINE: readonly (readonly [number, number])[] = Object.freeze([
+  [0, 0.0], [90, -0.012], [135, 0.07], [180, 0.115], [225, 0.085], [270, 0.072], [315, 0.04],
+].map((p) => Object.freeze(p as [number, number])));
+/** Where on a leg's loop its groin corner and its corner under her seat are (degrees round the thigh: 0 front, 90 out). */
+export const OWN_LEG_CORNERS = Object.freeze({ front: -20, back: 200 });
+/**
+ * THE LOOP BY HER CROTCH (between the two corners, under her): not a ray from her thigh's bone -- there her crotch joins
+ * her two thighs into one, and a ray from one thigh's bone in toward her middle runs through her and out of the far side of
+ * her other hip (MEASURED, pictured) -- but a path laid along the crease beside her crotch and put on the nearest of her
+ * skin: from the corner under her seat, by these places (her left; x mirrored for her right), to the corner in her groin.
+ * GAME TUNING on her MEASURED crotch (down her middle: the lowest of her crotch 0.82 m at z -0.03 to -0.05; the cleft
+ * between her cheeks rising behind it, her vulva in front).
+ */
+export const OWN_CROTCH_PATH: readonly V3[] = Object.freeze([[0.032, 0.835, -0.105], [0.022, 0.826, -0.06], [0.022, 0.827, -0.025], [0.028, 0.84, 0.005]] as V3[]);
+/** Her waist's ring: its height (metres from the floor; her narrowest, MEASURED 1.14 m at 0%) and its row. */
+export const OWN_WAIST = Object.freeze({ y: 1.1, row: 12 });
+/** The base of her neck: the middle of her neck there (metres), and the plane's tilt (degrees, its front lower). */
+export const OWN_NECK = Object.freeze({ centre: Object.freeze([0, 1.43, -0.115] as const), tilt: 20 });
+/** The stubs' ends: along her arm (share of shoulder-to-wrist), along her thigh (share of hip-to-ankle). */
+export const OWN_STUB_END = Object.freeze({ arm: 0.42, leg: 0.3 });
+
+export interface HerSkin {
+  /** her points (metres: her feet at y 0, facing +z, +x her left), her triangles, her points' facing */
+  readonly pos: ArrayLike<number>; readonly index: ArrayLike<number>; readonly normal?: ArrayLike<number>;
+  /** each point: 1 her arm's skin, -1 her leg's, 0 the rest of her */
+  readonly limb: ArrayLike<number>;
+}
+export interface HerJoints {
+  readonly hipL: V3; readonly hipR: V3; readonly kneeL: V3; readonly kneeR: V3; readonly ankleL: V3; readonly ankleR: V3;
+  readonly shoulderL: V3; readonly shoulderR: V3; readonly elbowL: V3; readonly elbowR: V3; readonly wristL: V3; readonly wristR: V3;
+}
+
+/** The first of her skin a ray meets past `from` (Moller-Trumbore over the triangles listed). */
+export function firstHit(skin: HerSkin, tris: ArrayLike<number>, o: V3, d: V3, from = 1e-4): V3 | null {
+  const P = skin.pos, I = skin.index;
+  let best = Infinity;
+  for (let k = 0; k < tris.length; k++) {
+    const t = tris[k], a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    const e1: V3 = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], e2: V3 = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
+    const p = cross(d, e2), det = dot(e1, p);
+    if (Math.abs(det) < 1e-12) continue;
+    const inv = 1 / det, s: V3 = [o[0] - P[a], o[1] - P[a + 1], o[2] - P[a + 2]], u = dot(s, p) * inv;
+    if (u < 0 || u > 1) continue;
+    const q = cross(s, e1), v = dot(d, q) * inv;
+    if (v < 0 || u + v > 1) continue;
+    const t2 = dot(e2, q) * inv;
+    if (t2 > from && t2 < best) best = t2;
+  }
+  return Number.isFinite(best) ? add(o, d, best) : null;
+}
+
+/** Her triangles whose middle is inside a box and whose points' limb flags pass. */
+export function trianglesWhere(skin: HerSkin, keep: (x: number, y: number, z: number, limb: number) => boolean): Uint32Array {
+  const P = skin.pos, I = skin.index, out: number[] = [];
+  for (let t = 0; t < I.length / 3; t++) {
+    const a = I[t * 3], b = I[t * 3 + 1], c = I[t * 3 + 2];
+    const x = (P[a * 3] + P[b * 3] + P[c * 3]) / 3, y = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3, z = (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3;
+    const l = Math.abs(skin.limb[a]) >= Math.abs(skin.limb[b]) ? (Math.abs(skin.limb[a]) >= Math.abs(skin.limb[c]) ? skin.limb[a] : skin.limb[c]) : Math.abs(skin.limb[b]) >= Math.abs(skin.limb[c]) ? skin.limb[b] : skin.limb[c];
+    if (keep(x, y, z, l)) out.push(t);
+  }
+  return Uint32Array.from(out);
+}
+
+/** A limb's frame: its line, and the way round it (0 her front, +90 its outer side) as a direction. */
+function limbFrame(top: V3, mid: V3, end: V3, outward: number) {
+  const line = sub(end, top), len = Math.hypot(...line), dir = unit(sub(mid, top));
+  const f = unit(sub([0, 0, 1], add([0, 0, 0], dir, dir[2])));
+  const oRaw: V3 = [outward, 0, 0], o = unit(sub(sub(oRaw, add([0, 0, 0], dir, dot(oRaw, dir))), add([0, 0, 0], f, dot(oRaw, f))));
+  const lineDir = unit(line);
+  const midAt = dot(sub(mid, top), line) / dot(line, line);
+  return {
+    len,
+    /** the point on the line at `along` (past the top along the line itself; between top and mid, mid and end, the bones) */
+    at(along: number): V3 {
+      if (along <= 0) return add(top, lineDir, along * len);
+      if (along <= midAt) return add(top, sub(mid, top), along / midAt);
+      return add(mid, sub(end, mid), Math.min(1, (along - midAt) / (1 - midAt)));
+    },
+    way(t: number): V3 { return unit(add(add([0, 0, 0], f, Math.cos(t)), o, Math.sin(t))); },
+  };
+}
+
+/** The loop's way round (degrees) at each of its points: a leg's, from her groin corner round her hip to under her seat, then back by her crotch. */
+export function legLoopWays(outer: number, inner: number): number[] {
+  const { front, back } = OWN_LEG_CORNERS, out: number[] = [];
+  for (let k = 0; k < outer; k++) out.push(front + ((back - front) * k) / outer);
+  for (let k = 0; k < inner; k++) out.push(back + ((front + 360 - back) * k) / inner);
+  return out;
+}
+/** An armscye's way round (degrees) at each of its points: under her arm from the front corner, up the back, over her shoulder, down the front. */
+export function armLoopWays(dc: number, dr: number): number[] {
+  const out: number[] = [];
+  for (let k = 0; k < dc; k++) out.push(315 - (90 * k) / dc);
+  for (let k = 0; k < dr; k++) out.push(225 - (90 * k) / dr);
+  for (let k = 0; k < dc; k++) out.push(135 - (90 * k) / dc);
+  for (let k = 0; k < dr; k++) out.push(45 - (90 * k) / dr);
+  return out;
+}
+/** A smooth periodic curve through (degrees, value) points (Catmull-Rom), read at radians. */
+function periodic(points: readonly (readonly [number, number])[]): (t: number) => number {
+  const P = [...points].sort((a, b) => a[0] - b[0]), n = P.length;
+  return (t: number) => {
+    const d = (((t / deg) % 360) + 360) % 360;
+    let i = n - 1; for (let k = 0; k < n; k++) if (P[k][0] <= d) i = k;
+    const a = P[(i - 1 + n) % n], b = P[i], c = P[(i + 1) % n], e = P[(i + 2) % n];
+    const span = (((c[0] - b[0]) % 360) + 360) % 360 || 360, f = ((((d - b[0]) % 360) + 360) % 360) / span;
+    const m1 = (c[1] - a[1]) / 2, m2 = (e[1] - b[1]) / 2, f2 = f * f, f3 = f2 * f;
+    return (2 * f3 - 3 * f2 + 1) * b[1] + (f3 - 2 * f2 + f) * m1 + (-2 * f3 + 3 * f2) * c[1] + (f3 - f2) * m2;
+  };
+}
+const legAlong = periodic(OWN_LEG_LINE);
+const armAlong = (t: number) => { const c = ACCENT_ARMSCYE.fallback; return c[0] + c[1] * Math.cos(t) + c[2] * Math.sin(t) + c[3] * Math.cos(2 * t) + c[4] * Math.sin(2 * t) + c[5] * Math.cos(3 * t) + c[6] * Math.sin(3 * t); };
+
+export interface Anchored {
+  /** three numbers a template point, NaN where free */
+  readonly anchors: Float64Array;
+  /** each point: 1 where its anchor only shapes the membrane and is let go once the template lies on her (her waist) */
+  readonly soft: Uint8Array;
+  /** how many rays found no skin (each left free) */
+  readonly missed: number;
+}
+
+/**
+ * Points EVEN ALONG HER SKIN on a run of rays: `at(s)` a ray's hit for its parameter (an angle) or null; `edges + 1`
+ * parameters from `s0` to `s1` at equal lengths along the run of hits (`dense` rays an edge found first), each hit again.
+ */
+export function evenRun(at: (s: number) => V3 | null, s0: number, s1: number, edges: number, dense = 16): { s: number[]; p: (V3 | null)[] } {
+  const m = edges * dense, ss: number[] = [], len: number[] = [];
+  let last: V3 | null = null, sum = 0;
+  for (let i = 0; i <= m; i++) {
+    const s = s0 + ((s1 - s0) * i) / m, p = at(s);
+    if (!p) continue;
+    if (last) sum += Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]);
+    ss.push(s); len.push(sum); last = p;
+  }
+  const outS: number[] = [];
+  for (let k = 0; k <= edges; k++) {
+    if (ss.length < 2) { outS.push(s0 + ((s1 - s0) * k) / edges); continue; }
+    const want = (sum * k) / edges;
+    let j = 1; while (j < len.length - 1 && len[j] < want) j++;
+    const f = len[j] > len[j - 1] ? (want - len[j - 1]) / (len[j] - len[j - 1]) : 0;
+    outS.push(ss[j - 1] + (ss[j] - ss[j - 1]) * Math.min(1, Math.max(0, f)));
+  }
+  outS[0] = s0; outS[edges] = s1;
+  return { s: outS, p: outS.map(at) };
+}
+
+/** The trunk template's anchors on her. */
+export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints): Anchored {
+  const n = template.count, anchors = new Float64Array(n * 3).fill(NaN), soft = new Uint8Array(n), plan = template.plan, L = template.loops;
+  let missed = 0;
+  const put = (v: number, p: V3 | null) => { if (!p) { missed++; if (typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log('missed', template.part[v], template.ring[v], template.col[v]); return; } anchors[v * 3] = p[0]; anchors[v * 3 + 1] = p[1]; anchors[v * 3 + 2] = p[2]; };
+  const notArm = trianglesWhere(skin, (_x, y, _z, l) => l < 0.5 && y > 0.6 && y < 1.6);
+  const legTris = trianglesWhere(skin, (_x, y, _z, l) => l < 0.5 && y > 0.45 && y < 1.05);
+  const armTris = trianglesWhere(skin, (x, y) => y > 0.95 && y < 1.6 && Math.abs(x) > 0.04);
+  // (a ray down her middle is moved off it by a hair: her mesh's seam runs there)
+  const off = (p: V3): V3 => [Math.abs(p[0]) < 1e-4 ? 3e-4 : p[0], p[1], p[2]];
+
+  // ---- each leg's loop (its arc round her hip by rays from her thigh's bone, its arc by her crotch along the crease
+  // there, each even along her skin), and each thigh stub's end at the same ways round
+  const grid = new SurfaceGrid(skin.pos, skin.index);
+  const outerEdges = plan.columns / 2 - plan.bridgeWidth;
+  for (const [loop, end, hip, knee, ankle, outward] of [[L.legL, L.legEndL, J.hipL, J.kneeL, J.ankleL, 1], [L.legR, L.legEndR, J.hipR, J.kneeR, J.ankleR, -1]] as const) {
+    const f = limbFrame(hip, knee, ankle, outward), C = OWN_LEG_CORNERS;
+    const at = (w: number) => { const t = w * deg; return firstHit(skin, legTris, off(f.at(legAlong(t))), f.way(t)); };
+    const outer = evenRun(at, C.front, C.back, outerEdges);
+    const back0 = outer.p[outer.p.length - 1], front0 = outer.p[0];
+    const innerEdges = loop.length - outerEdges;
+    let innerHits: (V3 | null)[] = new Array(innerEdges).fill(null);
+    if (back0 && front0) {
+      const path = [back0, ...OWN_CROTCH_PATH.map((p) => [p[0] * outward, p[1], p[2]] as V3), front0];
+      const along = (s: number): V3 | null => {
+        // a Catmull-Rom path through the places, put on the nearest of her
+        const m = path.length - 1, x = Math.min(m - 1e-9, Math.max(0, s * m)), i = Math.floor(x), u = x - i;
+        const a = path[Math.max(0, i - 1)], b = path[i], c = path[i + 1], d = path[Math.min(m, i + 2)];
+        const q = [0, 1, 2].map((k) => 0.5 * (2 * b[k] + (-a[k] + c[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * u * u * u)) as V3;
+        const h = grid.closest(q[0], q[1], q[2], 0.04);
+        return h ? [h.x, h.y, h.z] : null;
+      };
+      innerHits = evenRun(along, 0, 1, innerEdges).p.slice(0, -1);
+    }
+    const hits = [...outer.p.slice(0, -1), ...innerHits];
+    hits.forEach((p, k) => put(loop[k], p));
+    // the stub's end at each loop point's own way round her thigh
+    hits.forEach((p, k) => {
+      let t = (outer.s[Math.min(k, outer.s.length - 1)] ?? 0) * deg;
+      if (k >= outerEdges && p) { const ax = f.at(0.1), d = sub(p, ax), fw = f.way(0), ow = f.way(Math.PI / 2); t = Math.atan2(dot(d, ow), dot(d, fw)); }
+      put(end[k], firstHit(skin, legTris, f.at(OWN_STUB_END.leg), f.way(t)));
+    });
+  }
+  // ---- the gusset's two ends: straight between the loops' corners, laid on the nearest of her facing her front (or her back)
+  for (const [band, way] of [[L.front, 1], [L.back, -1]] as const) {
+    const a = band[0], b = band[band.length - 1];
+    const pa: V3 = [anchors[a * 3], anchors[a * 3 + 1], anchors[a * 3 + 2]], pb: V3 = [anchors[b * 3], anchors[b * 3 + 1], anchors[b * 3 + 2]];
+    for (let i = 1; i < band.length - 1; i++) {
+      const s = i / (band.length - 1), p = off(add(pa, sub(pb, pa), s)), h = grid.closest(p[0], p[1], p[2], 0.12, [0, 0, way], 0);
+      put(band[i], h ? [h.x, h.y, h.z] : null);
+    }
+  }
+  // ---- her waist (a soft anchor: it shapes the membrane, then is let go), even along her skin from her front's middle
+  const N = plan.columns, wr = OWN_WAIST.row;
+  let zf = -Infinity, zb = Infinity;
+  for (let v = 0; v < skin.pos.length / 3; v++) {
+    if (skin.limb[v] > 0.5 || Math.abs(skin.pos[v * 3 + 1] - OWN_WAIST.y) > 0.005 || Math.abs(skin.pos[v * 3]) > 0.02) continue;
+    zf = Math.max(zf, skin.pos[v * 3 + 2]); zb = Math.min(zb, skin.pos[v * 3 + 2]);
+  }
+  const waistMid: V3 = [3e-4, OWN_WAIST.y, (zf + zb) / 2];
+  const waist = evenRun((t) => firstHit(skin, notArm, waistMid, [Math.sin(t), 0, Math.cos(t)]), 0, 2 * Math.PI, N);
+  for (let c = 0; c < N; c++) {
+    const v = template.part.findIndex((p, i) => p === OWN_PART.trunk && template.ring[i] === wr && template.col[i] === c);
+    put(v, waist.p[c]); soft[v] = 1;
+  }
+  // ---- the base of her neck, even along her skin from her front's middle
+  const C = OWN_NECK.centre as unknown as V3, a = OWN_NECK.tilt * deg, up: V3 = [0, Math.cos(a), Math.sin(a)];
+  const neckTris = trianglesWhere(skin, (_x, y, _z, l) => l < 0.5 && y > 1.3 && y < 1.55);
+  const neckWay = (t: number): V3 => { const d0: V3 = [Math.sin(t), 0, Math.cos(t)]; return unit(sub(d0, add([0, 0, 0], up, dot(d0, up)))); };
+  const neck = evenRun((t) => firstHit(skin, neckTris, off(C), neckWay(t)), 0, 2 * Math.PI, N);
+  for (let c = 0; c < N; c++) put(L.neck[c], neck.p[c]);
+  // ---- each armscye (its four sides, each even along her skin), and each arm stub's end at the same ways round
+  const dc = plan.armColumns, dr = plan.armRows[1] - plan.armRows[0];
+  for (const [loop, end, sh, el, wr2, outward] of [[L.armL, L.armEndL, J.shoulderL, J.elbowL, J.wristL, 1], [L.armR, L.armEndR, J.shoulderR, J.elbowR, J.wristR, -1]] as const) {
+    const f = limbFrame(sh, el, wr2, outward);
+    const at = (w: number) => { const t = w * deg; return firstHit(skin, armTris, f.at(armAlong(t)), f.way(t)); };
+    const sides = [[315, 225, dc], [225, 135, dr], [135, 45, dc], [45, -45, dr]].map(([s0, s1, e]) => evenRun(at, s0, s1, e));
+    const ways = sides.flatMap((r) => r.s.slice(0, -1)), hits = sides.flatMap((r) => r.p.slice(0, -1));
+    hits.forEach((p, k) => put(loop[k], p));
+    ways.forEach((w, k) => { const t = w * deg; put(end[k], firstHit(skin, armTris, f.at(OWN_STUB_END.arm), f.way(t))); });
+  }
+  return { anchors, soft, missed };
+}
