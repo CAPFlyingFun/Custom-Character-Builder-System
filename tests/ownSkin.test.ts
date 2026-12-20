@@ -11,7 +11,7 @@ import { poseChain } from '../src/actor/bodyAngles';
 import { posePose, type PoseSpec } from '../src/actor/poseLibrary';
 import { vertexNormals } from '../src/sarahlab/gameSkin/link';
 import { trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
-import { bridgedNear, carried, layOnHer, type Laid } from '../src/sarahlab/ownSkin/fit';
+import { bridgedNear, carried, evenedAt, layOnHer, type Laid } from '../src/sarahlab/ownSkin/fit';
 import { linearSkin, skinStrain } from '../src/sarahlab/ownSkin/strain';
 import { OWN_PART, stubChains, templateNeighbours, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 import { OWN_WEIGHTS, distanceFrom, ownWeights } from '../src/sarahlab/ownSkin/weights';
@@ -139,5 +139,18 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     const s = posedOurs(spec('own-seated', 'seat', { armL: { raise: 15, toward: -12, elbow: 20 }, armR: { raise: 15, toward: -12, elbow: 20 }, legL: { flex: 88, abduct: 6, knee: 88 }, legR: { flex: 88, abduct: 6, knee: 88 } }));
     expect(s.max).toBeLessThan(6);
     expect(s.folds).toBeLessThanOrEqual(8);
+  });
+
+  it('at her 200% belly, its rows evened: no wave a centimetre high under her bust as carried', () => {
+    // MEASURED 2026-12-20, rows 14 to 22, how far a point stands off the middle of its two neighbours round her: at her 0%
+    // 23.6 mm at the most (her own roundness); at her 200% carried 54.3, evened 24.1
+    const L = template.loops, hold = [...L.neck, ...L.armEndL, ...L.armEndR, ...L.legEndL, ...L.legEndR], N = template.plan.columns;
+    const at = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === OWN_PART.trunk) at.set(`${template.ring[v]},${template.col[v]}`, v);
+    const most = (P: ArrayLike<number>) => { let m = 0; for (let r = 14; r <= 22; r++) for (let c = 0; c < N; c++) { const a = at.get(`${r},${(c + N - 1) % N}`), b = at.get(`${r},${c}`), e = at.get(`${r},${(c + 1) % N}`); if (a === undefined || b === undefined || e === undefined) continue; m = Math.max(m, Math.hypot(P[a * 3] - 2 * P[b * 3] + P[e * 3], P[a * 3 + 1] - 2 * P[b * 3 + 1] + P[e * 3 + 1], P[a * 3 + 2] - 2 * P[b * 3 + 2] + P[e * 3 + 2])); } return m; };
+    const own = { ...template, quads: laid.quads }, rest = carried(laid, shaped(her, 0), her.index), h = shaped(her, 200), c = carried(laid, h, her.index);
+    const e = evenedAt(own, rest, c, { pos: h, index: her.index }, hold);
+    expect(most(e)).toBeLessThan(0.03);
+    expect(most(e)).toBeLessThan(most(c) * 0.6);
+    for (const v of hold) for (let k = 0; k < 3; k++) expect(e[v * 3 + k]).toBeCloseTo(c[v * 3 + k], 6);
   });
 });

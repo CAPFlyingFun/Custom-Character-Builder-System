@@ -204,3 +204,41 @@ export function bridgedNear(pos: ArrayLike<number>, index: ArrayLike<number>, ce
   for (let r = 0; r < rounds; r++) { step(0.5); step(-0.53); }
   return out;
 }
+
+/**
+ * OUR SKIN AT ANOTHER SIZE OF HERS, EVENED. Carried by where each point lies on her (`carried`), our points take her shapes'
+ * slide along her skin with them -- each of her triangles its own (her slip, `skinSlip.ts`) -- and at her 200% belly our
+ * rows under her bust ran in waves a centimetre high (pictured: a garment's edge along a ring there drawn ragged). So the
+ * move from her 0% (`carried` at her 0%: `rest`) to the size asked is evened over our grid -- Taubin, `rounds` of 0.5 and
+ * -0.53, its large moves kept, the waves of a point or two taken out -- and laid back on her skin at that size, facing its
+ * way. The points of `hold` (where ours meets her own skin: the neck ring, the stubs' ends) are not moved off where she
+ * carries them.
+ */
+export function evenedAt(template: OwnTemplate, rest: ArrayLike<number>, at: ArrayLike<number>, skin: { pos: ArrayLike<number>; index: ArrayLike<number> }, hold: ArrayLike<number>, rounds = 12): Float32Array {
+  const n = template.count, nb = templateNeighbours(template), held = new Uint8Array(n);
+  for (let k = 0; k < hold.length; k++) held[hold[k]] = 1;
+  let d = new Float64Array(n * 3);
+  for (let i = 0; i < n * 3; i++) d[i] = at[i] - rest[i];
+  const step = (f: number) => {
+    const next = Float64Array.from(d);
+    for (let v = 0; v < n; v++) {
+      if (held[v]) continue;
+      const s = nb.start[v], e = nb.start[v + 1]; let x = 0, y = 0, z = 0;
+      for (let j = s; j < e; j++) { const u = nb.list[j] * 3; x += d[u]; y += d[u + 1]; z += d[u + 2]; }
+      const m = e - s;
+      next[v * 3] += f * (x / m - d[v * 3]); next[v * 3 + 1] += f * (y / m - d[v * 3 + 1]); next[v * 3 + 2] += f * (z / m - d[v * 3 + 2]);
+    }
+    d = next;
+  };
+  for (let r = 0; r < rounds; r++) { step(0.5); step(-0.53); }
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) out[i] = rest[i] + d[i];
+  // back on her skin at that size, facing its way
+  const grid = new SurfaceGrid(skin.pos, skin.index), tris = templateTriangles(template, out), nrm = pointNormals(out, tris, n);
+  for (let v = 0; v < n; v++) {
+    if (held[v]) { out.set([at[v * 3], at[v * 3 + 1], at[v * 3 + 2]], v * 3); continue; }
+    const h = grid.closest(out[v * 3], out[v * 3 + 1], out[v * 3 + 2], 0.03, [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], 0.2);
+    if (h) out.set([h.x, h.y, h.z], v * 3);
+  }
+  return out;
+}

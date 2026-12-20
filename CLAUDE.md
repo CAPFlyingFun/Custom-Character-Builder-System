@@ -3473,7 +3473,40 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   her seat's cleft is shallow (a column round her every 1.9 cm, narrower than her cleft); seated and squatting, a fold or two
   at the side of each hip on her leg's loop; the back of her armpit in her T-pose still stretched 5 times (one edge); the
   stubs' ends and the neck ring meet her own skin within 3 mm when posed (it is a test piece: her own limbs and head).
-- After anything changes it: `tests/ownSkin.test.ts`; then `trunk.mts` and `posed.mts --measure` and the four poses' pictures.
+- HER NAVEL AND NIPPLES ARE NOT IN IT (Joshua, 2026-12-20, of the test piece: "looking good so far and more simple but still
+  smooth, but missing the approved bellybutton and nipples, but can be added later with the opening"): her navel is bridged
+  and her nipples are coarser than its grid. They are to be parts of their own, finer, with her opening's area.
+- **AT ANOTHER SIZE OF HER BELLY IT IS EVENED** (`fit.ts` `evenedAt`; the sketches' `stage.mts` `ownAtSize`). Carried by
+  where each point lies on her, it took her shapes' slide along her skin with it, each of her triangles its own (her slip):
+  at her 200% its rows under her bust ran in waves, and a garment's edge along a ring there was drawn ragged (pictured). Its
+  move from her 0% is evened over its grid (Taubin, 12 rounds) and laid back on her skin at that size facing its way, the
+  neck ring and the stubs' ends held where she carries them. MEASURED, rows 14 to 22, a point off the middle of its two
+  neighbours round her: at her 0% 23.6 mm at the most (her own roundness); at her 200% 54.3 carried, 24.1 evened. Posed at
+  her 200% as at her 0% (standing 1.31, T-pose 5.65, seated 4.30, squatting 5.57 at the most; 1, 1, 8 and 10 folds).
+- **A GARMENT ON IT, BY ITS EDGES ON ITS GRID: THE CLOTHING BUILDER'S FIRST PART** (Joshua, 2026-12-20: "how can we make a
+  clothing builder that I can do manually… saying like wear a bra or something it will know the chest area to cover and
+  then different styles will be within that area"; of the next step offered, the builder on the trunk: "Yeah").
+  `ownSkin/garment.ts`: a garment is its TOP EDGE and its BOTTOM EDGE, each a curve of a ring round her through handles (a
+  way round her in degrees, 0 her front's middle, 90 her left side, 180 her back's middle; drawn on her left and mirrored),
+  monotone between them (it never overshoots a handle: a strap held at the base of her neck stays there), sharp at a
+  `corner` (a V); its ARMHOLES (an opening round each arm hole past it: under, front, back, over); its SLEEVES and LEGS (rings
+  down each stub; 0 cut at her armscye, at her legs' line -- which is a brief's line already); its CROTCH (covered where its
+  bottom edge comes to her legs' line at her front's and back's middle). Rings run level round her from her navel to her
+  bust (MEASURED at her 0%: within a centimetre from ring 5 to 22), along her legs' line under that, over her bust to the
+  base of her neck above. Each pixel is told by where it lies on the grid, read inside its own triangle (`gridPlaces`: a
+  triangle's chart is the part all three corners share, a stub's or the gusset's before the trunk's; a seam's corners read on
+  one side of it): an edge is the curve itself, the same on every belly and in every pose, nothing sliding. EIGHT TO START
+  FROM (`OWN_GARMENTS`, GAME TUNING by eye): a crop tee, a tank, a sports bra, a bandeau, briefs, a high-cut bottom, bike
+  shorts, a swimsuit. `npx tsx scripts/ownSkin/garments.mts [--only <names>] [--bump 0,200]` pictures each posed (standing
+  from three sides, T-pose, seated, squatting), `--close` close on edges (`--ours` without her skin), `--chart` the trunk's
+  chart as the builder is to show it (her front's middle in the middle, each garment's cover, its arm holes and handles).
+  PICTURED 2026-12-20 at 0 and 200%: every edge one smooth line, a ring's edge under her bust smooth at 200% once evened.
+- NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
+  3D wearing it, posed and at her belly's sizes (light: 3,279 points); then the garment as a mesh of its own (its quads lifted
+  off her) for a cloth sim and a GLB. FOUND, NOT FIXED: the grey hairlines where our neck ring and stubs' ends meet her own
+  skin (the test piece's); a step in a crop tee's hem at her side in her T-pose.
+- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`; then `trunk.mts`, `posed.mts --measure`
+  and the four poses' pictures, and `garments.mts` with `--close`.
 
 ## Settings
 
