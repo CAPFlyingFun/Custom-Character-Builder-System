@@ -1,0 +1,143 @@
+/**
+ * OUR OWN SKIN, THE TRUNK (`src/sarahlab/ownSkin/`): the template's make, its laying on her at 0% (her body file and the
+ * room's 0% shape, `scripts/data/sarah-v2-shaped-0.bin`), its weights from her skeleton by rule, and what her T-pose and
+ * a seat do to it. `scripts/ownSkin/trunk.mts` and `posed.mts` picture the same.
+ */
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { loadBody } from '../scripts/preview/body.mjs';
+import { loadPosable, shaped } from '../scripts/preview/pose.mjs';
+import { poseChain } from '../src/actor/bodyAngles';
+import { posePose, type PoseSpec } from '../src/actor/poseLibrary';
+import { vertexNormals } from '../src/sarahlab/gameSkin/link';
+import { trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
+import { bridgedNear, carried, layOnHer, type Laid } from '../src/sarahlab/ownSkin/fit';
+import { linearSkin, skinStrain } from '../src/sarahlab/ownSkin/strain';
+import { OWN_PART, stubChains, templateNeighbours, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
+import { OWN_WEIGHTS, distanceFrom, ownWeights } from '../src/sarahlab/ownSkin/weights';
+
+const template = trunkTemplate();
+
+describe('our own skin: the trunk\'s template', () => {
+  it('is 3,279 points in 3,200 quads, each edge in two quads but at its five open ends', () => {
+    expect(template.count).toBe(3279);
+    expect(template.quads.length / 4).toBe(3200);
+    const uses = new Map<string, number>();
+    for (let q = 0; q < template.quads.length; q += 4) {
+      const four = Array.from(template.quads.subarray(q, q + 4));
+      expect(new Set(four).size).toBe(4);
+      for (let k = 0; k < 4; k++) { const a = four[k], b = four[(k + 1) % 4], key = a < b ? `${a},${b}` : `${b},${a}`; uses.set(key, (uses.get(key) ?? 0) + 1); }
+    }
+    const open = new Set<number>();
+    for (const [key, n] of uses) { expect(n).toBeLessThanOrEqual(2); if (n === 1) for (const v of key.split(',')) open.add(Number(v)); }
+    const L = template.loops, ends = new Set([...L.neck, ...L.armEndL, ...L.armEndR, ...L.legEndL, ...L.legEndR]);
+    expect([...open].sort((a, b) => a - b)).toEqual([...ends].sort((a, b) => a - b));
+  });
+
+  it('runs each stub\'s columns from its loop to its end, a neighbour at each step', () => {
+    const nb = templateNeighbours(template), chains = stubChains(template), L = template.loops;
+    expect(chains.length).toBe(L.armL.length + L.armR.length + L.legL.length + L.legR.length);
+    for (const chain of chains) {
+      const part = template.part[chain[1]];
+      expect(chain.length).toBe(1 + (part === OWN_PART.armL || part === OWN_PART.armR ? template.plan.armRings : template.plan.legRings));
+      for (let i = 1; i < chain.length; i++) expect(Array.from(nb.list.subarray(nb.start[chain[i]], nb.start[chain[i] + 1]))).toContain(chain[i - 1]);
+    }
+  });
+
+  it('tells how far along it a point is from a loop', () => {
+    // laid flat: a point's place its column and its row, a centimetre apart
+    const flat = new Float64Array(template.count * 3);
+    for (let v = 0; v < template.count; v++) { flat[v * 3] = template.col[v] * 0.01; flat[v * 3 + 1] = template.ring[v] * 0.01 + template.part[v]; }
+    const d = distanceFrom(template, flat, template.loops.neck);
+    for (const v of template.loops.neck) expect(d[v]).toBe(0);
+    const under = Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.trunk && template.ring[v] === template.plan.rows - 2 && template.col[v] === 0);
+    expect(d[under[0]]).toBeCloseTo(0.01, 6);
+  });
+});
+
+describe('our own skin on her: the trunk laid at her 0%', () => {
+  let laid: Laid, missed = 0, her: Awaited<ReturnType<typeof loadPosable>>, oJ: Uint16Array, oW: Float32Array, tris: Uint32Array;
+  beforeAll(async () => {
+    const body = await loadBody({ picture: false });
+    const raw = readFileSync('scripts/data/sarah-v2-shaped-0.bin'), mesh0 = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
+    const her0 = new Float32Array(mesh0.length);
+    for (let i = 0; i < mesh0.length; i += 3) { her0[i] = 0.89974678 * mesh0[i]; her0[i + 1] = 0.89974678 * mesh0[i + 1] + 0.8002533; her0[i + 2] = 0.89974678 * mesh0[i + 2] - 0.0340415; }
+    const herLaid = bridgedNear(her0, body.index, [0, 0.8, -0.06], 0.12);
+    const names = { hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019' } as const;
+    const J = Object.fromEntries(Object.entries(names).map(([k, name]) => [k, body.joint(name)])) as unknown as HerJoints;
+    const skin = { pos: herLaid, index: body.index, normal: vertexNormals(herLaid, body.index), limb: body.limb };
+    const a = trunkAnchors(template, skin, J);
+    missed = a.missed;
+    laid = layOnHer(template, a.anchors, skin, {}, a.soft, stubChains(template));
+    tris = templateTriangles({ ...template, quads: laid.quads }, laid.pos);
+    her = await loadPosable('female');
+    const j = her.measure.joints;
+    ({ joints: oJ, weights: oW } = ownWeights({ ...template, quads: laid.quads }, laid.pos, {
+      pelvis: j.pelvis, spine: j.spine, chest: j.chest, neck: j.neck, shoulderL: j.shoulderL, shoulderR: j.shoulderR, hipL: j.hipL, hipR: j.hipR,
+      spineY: her.bind[j.spine].y, chestY: her.bind[j.chest].y,
+    }));
+  }, 180_000);
+
+  it('finds every anchor and lies on her skin', () => {
+    expect(missed).toBe(0);
+    const off = Array.from(laid.off).sort((a, b) => a - b);
+    expect(off[Math.floor(off.length * 0.99)]).toBeLessThan(0.002);
+    expect(off[off.length - 1]).toBeLessThan(0.005);
+    for (const t of laid.tri) expect(t).toBeGreaterThanOrEqual(0);
+  });
+
+  it('has even edges, a stub\'s columns most of all', () => {
+    const s = skinStrain(laid.pos, laid.pos, tris);
+    expect(s.edges).toBeGreaterThan(6000);
+    let least = Infinity, most = 0;
+    for (let t = 0; t < tris.length; t += 3) for (let k = 0; k < 3; k++) {
+      const a = tris[t + k], b = tris[t + (k + 1) % 3], L = Math.hypot(laid.pos[a * 3] - laid.pos[b * 3], laid.pos[a * 3 + 1] - laid.pos[b * 3 + 1], laid.pos[a * 3 + 2] - laid.pos[b * 3 + 2]);
+      least = Math.min(least, L); most = Math.max(most, L);
+    }
+    // the gusset is narrowest under her crotch, where her thighs meet: 1.7 cm across in six columns (MEASURED: 1.5 to 3.3 mm)
+    expect(least).toBeGreaterThan(0.001);
+    expect(most).toBeLessThan(0.06);
+    for (const chain of stubChains(template)) {
+      const gaps = chain.slice(1).map((v, i) => Math.hypot(laid.pos[v * 3] - laid.pos[chain[i] * 3], laid.pos[v * 3 + 1] - laid.pos[chain[i] * 3 + 1], laid.pos[v * 3 + 2] - laid.pos[chain[i] * 3 + 2]));
+      // (MEASURED: 0.93 and more but at the front of each armpit, where the column crosses its fold: 0.66 at the least)
+      expect(Math.min(...gaps) / Math.max(...gaps)).toBeGreaterThan(0.6);
+    }
+  });
+
+  it('weighs each point by four bones of hers at most, summing to one, its limb\'s on a loop as far up the step as it lies', () => {
+    const j = her.measure.joints;
+    for (let v = 0; v < template.count; v++) {
+      let sum = 0; for (let k = 0; k < 4; k++) { expect(oW[v * 4 + k]).toBeGreaterThanOrEqual(0); sum += oW[v * 4 + k]; }
+      expect(sum).toBeCloseTo(1, 5);
+    }
+    const share = (v: number, bone: number) => { let w = 0; for (let k = 0; k < 4; k++) if (oJ[v * 4 + k] === bone) w += oW[v * 4 + k]; return w; };
+    for (const v of template.loops.armL) expect(share(v, j.shoulderL)).toBeCloseTo(0.5, 2);
+    for (const v of template.loops.armR) expect(share(v, j.shoulderR)).toBeCloseTo(0.5, 2);
+    const W = OWN_WEIGHTS.leg, t = W.in / (W.in + W.out), onLoop = t * t * (3 - 2 * t);
+    for (const v of template.loops.legL) expect(share(v, j.hipL)).toBeCloseTo(onLoop, 2);
+    for (const v of template.loops.armEndL) expect(share(v, j.shoulderL)).toBe(1);
+    for (const v of template.loops.legEndR) expect(share(v, j.hipR)).toBe(1);
+  });
+
+  const posedOurs = (spec: PoseSpec) => {
+    const p = posePose(her.measure, her.bind, spec, { bump: 0, unitsPerMetre: 1 });
+    const { acc, pos } = poseChain(her.bind, her.limits.limit(p.turns, []));
+    const rest = carried(laid, shaped(her, 0), her.index);
+    return skinStrain(rest, linearSkin(rest, oJ, oW, her.bind, acc, pos), tris);
+  };
+  const spec = (id: string, support: 'feet' | 'seat', angles: PoseSpec['angles']): PoseSpec => ({ id, name: id, sheet: 'own', ref: '', tags: [], support, seat: 0.5, angles, contacts: [] }) as unknown as PoseSpec;
+
+  it('in her T-pose: her armpit drawn out no more than 8 times, and no more than two folds', () => {
+    // MEASURED 2026-12-20: at most 5.65 times (the back of her armpit), one fold; her own skin there 14.9 times, 12 folds
+    const s = posedOurs(spec('own-tpose', 'feet', { armL: { raise: 90, toward: 0 }, armR: { raise: 90, toward: 0 } }));
+    expect(s.max).toBeLessThan(8);
+    expect(s.folds).toBeLessThanOrEqual(2);
+  });
+
+  it('seated: no edge drawn out 6 times, and no more than eight folds', () => {
+    // MEASURED 2026-12-20: at most 4.49 times, 4 folds (the sides of her hips at her leg's loop, the gusset); her own skin 153
+    const s = posedOurs(spec('own-seated', 'seat', { armL: { raise: 15, toward: -12, elbow: 20 }, armR: { raise: 15, toward: -12, elbow: 20 }, legL: { flex: 88, abduct: 6, knee: 88 }, legR: { flex: 88, abduct: 6, knee: 88 } }));
+    expect(s.max).toBeLessThan(6);
+    expect(s.folds).toBeLessThanOrEqual(8);
+  });
+});

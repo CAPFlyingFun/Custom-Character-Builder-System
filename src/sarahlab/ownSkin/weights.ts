@@ -1,0 +1,98 @@
+/**
+ * OUR OWN SKIN'S WEIGHTS, FROM HER SKELETON BY RULE -- none of her file's (Joshua, 2026-12-20: Meshy's weights "isn't
+ * exactly the best as far as weights and predictable"). Each point's bones are told by WHAT IT IS on the template and
+ * WHERE it is, never by the nearest of her old skin:
+ *  - HER TRUNK by height: her pelvis's below her lower back, her spine's from her waist, her chest's from under her bust,
+ *    each giving way to the next smoothly over a band about that joint's height (`OWN_WEIGHTS.spine`, `.chest`); the two
+ *    rings round the base of her neck partly her neck's.
+ *  - A LIMB by HOW FAR ALONG HER SKIN a point is from the loop where the limb leaves her trunk (its armscye, its hip's
+ *    line): all of it `out` out along the limb, none `in` in on her trunk, a smooth step between (on the loop half of it
+ *    where the two are equal, as an arm's are; a leg's loop 0.35). Told by distance, not by rings: in the fold of her armpit the loop and the arm's first ring lie a
+ *    millimetre apart (MEASURED, her 0%), and by rings (half and 0.8 of her shoulder) the T-pose drew that millimetre out to
+ *    4.7 cm; by distance they move together and the stretch is spread over the skin as it is long.
+ * Pure.
+ */
+import { OWN_PART, templateNeighbours, type OwnTemplate } from './template';
+
+/** GAME TUNING (2026-12-20, the test piece). Heights in metres about the joint, from / to; distances along her skin, metres. */
+export const OWN_WEIGHTS = Object.freeze({
+  spine: Object.freeze({ from: -0.09, to: 0.07 }),
+  chest: Object.freeze({ from: -0.09, to: 0.05 }),
+  /** of the neck's ring and the one under it, the neck's share */
+  neck: Object.freeze([0.45, 0.12] as const),
+  /** a limb's share: none `in` inside the loop on her trunk, half on the loop, all of it `out` along the limb. MEASURED
+   * 2026-12-20 offline, her T-pose, seated and squatting, ours against the same poses (`scripts/ownSkin/posed.mts --measure`):
+   * the arm at 4.5 / 5 cm drew one edge of her armpit 15.8 times its length in her T-pose, at 7 / 7 cm 10.9 and no fold; the
+   * leg at 4 / 6 cm the fewest folds seated and squatting (11 and 10). Growing the reach under her arm and behind her hip
+   * (tried) folded her side and her seat more. */
+  arm: Object.freeze({ in: 0.07, out: 0.07 }),
+  leg: Object.freeze({ in: 0.04, out: 0.06 }),
+});
+
+export interface OwnBones {
+  readonly pelvis: number; readonly spine: number; readonly chest: number; readonly neck: number;
+  readonly shoulderL: number; readonly shoulderR: number; readonly hipL: number; readonly hipR: number;
+  /** the heights (metres) of her spine's and her chest's joints */
+  readonly spineY: number; readonly chestY: number;
+}
+
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** How far along the template's edges (metres, at `rest`) each point is from a loop. */
+export function distanceFrom(t: OwnTemplate, rest: ArrayLike<number>, loop: ArrayLike<number>, nb = templateNeighbours(t)): Float64Array {
+  const d = new Float64Array(t.count).fill(Infinity), done = new Uint8Array(t.count);
+  // a binary heap of [distance, point]
+  const heap: number[] = [];
+  const push = (dist: number, v: number) => { heap.push(dist, v); let i = heap.length / 2 - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p * 2] <= heap[i * 2]) break; [heap[p * 2], heap[i * 2]] = [heap[i * 2], heap[p * 2]]; [heap[p * 2 + 1], heap[i * 2 + 1]] = [heap[i * 2 + 1], heap[p * 2 + 1]]; i = p; } };
+  const pop = (): [number, number] => {
+    const top: [number, number] = [heap[0], heap[1]], lastV = heap.pop()!, lastD = heap.pop()!;
+    if (heap.length) { heap[0] = lastD; heap[1] = lastV; let i = 0; const n = heap.length / 2; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < n && heap[l * 2] < heap[m * 2]) m = l; if (r < n && heap[r * 2] < heap[m * 2]) m = r; if (m === i) break; [heap[m * 2], heap[i * 2]] = [heap[i * 2], heap[m * 2]]; [heap[m * 2 + 1], heap[i * 2 + 1]] = [heap[i * 2 + 1], heap[m * 2 + 1]]; i = m; } }
+    return top;
+  };
+  for (let k = 0; k < loop.length; k++) { d[loop[k]] = 0; push(0, loop[k]); }
+  while (heap.length) {
+    const [dist, v] = pop(); if (done[v]) continue; done[v] = 1;
+    for (let j = nb.start[v]; j < nb.start[v + 1]; j++) {
+      const u = nb.list[j], e = Math.hypot(rest[u * 3] - rest[v * 3], rest[u * 3 + 1] - rest[v * 3 + 1], rest[u * 3 + 2] - rest[v * 3 + 2]);
+      if (dist + e < d[u]) { d[u] = dist + e; push(d[u], u); }
+    }
+  }
+  return d;
+}
+
+const LIMBS = new Set<number>([OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR]);
+
+/** Four bones and weights a point. `rest`: the template's points on her at rest (metres). */
+export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones, tune: Partial<{ [K in keyof typeof OWN_WEIGHTS]: Partial<(typeof OWN_WEIGHTS)[K]> }> = {}): { joints: Uint16Array; weights: Float32Array } {
+  const n = t.count, nb = templateNeighbours(t), L = t.loops;
+  const W = { ...OWN_WEIGHTS, arm: { ...OWN_WEIGHTS.arm, ...tune.arm }, leg: { ...OWN_WEIGHTS.leg, ...tune.leg }, spine: { ...OWN_WEIGHTS.spine, ...tune.spine }, chest: { ...OWN_WEIGHTS.chest, ...tune.chest } };
+  const limbs = [
+    { loop: L.armL, part: OWN_PART.armL, bone: B.shoulderL, reach: W.arm }, { loop: L.armR, part: OWN_PART.armR, bone: B.shoulderR, reach: W.arm },
+    { loop: L.legL, part: OWN_PART.legL, bone: B.hipL, reach: W.leg }, { loop: L.legR, part: OWN_PART.legR, bone: B.hipR, reach: W.leg },
+  ].map((l) => ({ ...l, d: distanceFrom(t, rest, l.loop, nb) }));
+  const joints = new Uint16Array(n * 4), weights = new Float32Array(n * 4), R = t.plan.rows;
+  for (let v = 0; v < n; v++) {
+    const share = new Map<number, number>();
+    const give = (bone: number, w: number) => { if (w > 1e-6) share.set(bone, (share.get(bone) ?? 0) + w); };
+    const asked = limbs.map((l) => {
+      if (t.part[v] === l.part) return smooth(-l.reach.in, l.reach.out, l.d[v]);
+      if (LIMBS.has(t.part[v])) return 0; // another limb's skin
+      return smooth(-l.reach.in, l.reach.out, -l.d[v]);
+    });
+    const total = asked.reduce((s, a) => s + a, 0), scale = total > 1 ? 1 / total : 1;
+    limbs.forEach((l, k) => give(l.bone, asked[k] * scale));
+    let trunk = Math.max(0, 1 - total * scale);
+    if (t.part[v] === OWN_PART.trunk) {
+      const top = R - 1 - t.ring[v];
+      if (top < W.neck.length) { give(B.neck, trunk * W.neck[top]); trunk *= 1 - W.neck[top]; }
+    }
+    const y = rest[v * 3 + 1];
+    const toSpine = smooth(B.spineY + W.spine.from, B.spineY + W.spine.to, y), toChest = smooth(B.chestY + W.chest.from, B.chestY + W.chest.to, y);
+    give(B.pelvis, trunk * (1 - toSpine));
+    give(B.spine, trunk * toSpine * (1 - toChest));
+    give(B.chest, trunk * toSpine * toChest);
+    const top4 = [...share.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top4.reduce((s, e) => s + e[1], 0) || 1;
+    top4.forEach(([bone, w], k) => { joints[v * 4 + k] = bone; weights[v * 4 + k] = w / sum; });
+  }
+  return { joints, weights };
+}

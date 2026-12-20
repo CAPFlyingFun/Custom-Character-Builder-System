@@ -10,6 +10,9 @@
  *  4. RELAXED ON HER: rounds of each free point moved toward its neighbours' mean ALONG her skin (its move out of her
  *     skin taken off), then laid back on the nearest of her skin FACING ITS WAY -- so a row spreads over the underside of
  *     her breast or her bump, never jumps it, and never crosses a gap onto skin behind it (between her arm and her side).
+ *  5. CHAINS EVENED: a stub's columns, from its loop to its end, each point set at an even share of the column's length
+ *     along her skin. Relaxed alone, a column's first rings were drawn into the fold of her armpit (the loop runs along its
+ *     floor): 0.9 mm from the loop to the arm's first ring under her left arm, 14 mm at its last (MEASURED, her 0%).
  * Pure: arrays in, arrays out.
  */
 import { SurfaceGrid } from '../gameSkin/surfaceGrid';
@@ -54,7 +57,7 @@ export function pointNormals(pos: ArrayLike<number>, tris: ArrayLike<number>, n:
  * Lays the template on her. `anchors`: three numbers a point, NaN where it is free; `soft`, 1 where an anchor shapes the
  * membrane alone and is let go for the relaxing. `skin`: her points, triangles and points' facing (metres).
  */
-export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, tune: Partial<typeof OWN_FIT> = {}, soft?: Uint8Array): Laid {
+export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, tune: Partial<typeof OWN_FIT> = {}, soft?: Uint8Array, chains: readonly (readonly number[])[] = []): Laid {
   const T = { ...OWN_FIT, ...tune }, n = template.count, nb = templateNeighbours(template);
   const fixed = new Uint8Array(n), pos = new Float64Array(n * 3);
   let cx = 0, cy = 0, cz = 0, k = 0;
@@ -83,7 +86,7 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
     return [x / l, y / l, z / l];
   };
   const tri = new Int32Array(n).fill(-1), bary = new Float64Array(n * 3), off = new Float64Array(n);
-  const onHer = (v: number, way: [number, number, number] | null, gate: number, reach = T.reach): boolean => {
+  const onHer = (v: number, way: [number, number, number] | null, gate: number, reach: number = T.reach): boolean => {
     const h = grid.closest(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], reach, way, gate);
     if (!h) return false;
     off[v] = Math.sqrt(h.d2);
@@ -128,6 +131,23 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
     pos.set(next);
     for (let v = 0; v < n; v++) if (!fixed[v]) onHer(v, [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], T.gate);
   }
+  // 5. each chain's points at even shares of its length along her
+  for (let round = 0; round < (chains.length ? 3 : 0); round++) {
+    const nrm = pointNormals(pos, templateTriangles(fitted, pos), n);
+    for (const chain of chains) {
+      const at = chain.map((v) => [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]]), len = [0];
+      for (let i = 1; i < at.length; i++) len.push(len[i - 1] + Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1], at[i][2] - at[i - 1][2]));
+      const total = len[len.length - 1];
+      for (let i = 1, j = 0; i < chain.length - 1; i++) {
+        const v = chain[i]; if (fixed[v]) continue;
+        const want = (total * i) / (chain.length - 1);
+        while (j < len.length - 2 && len[j + 1] < want) j++;
+        const f = (want - len[j]) / Math.max(1e-12, len[j + 1] - len[j]);
+        for (let c = 0; c < 3; c++) pos[v * 3 + c] = at[j][c] + f * (at[j + 1][c] - at[j][c]);
+      }
+    }
+    for (const chain of chains) for (const v of chain) if (!fixed[v]) onHer(v, [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], T.gate);
+  }
   // anchors' own places on her (their triangle) for the link
   const nrm = pointNormals(pos, templateTriangles(fitted, pos), n);
   for (let v = 0; v < n; v++) if (fixed[v]) onHer(v, [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], T.gate) || onHer(v, null, 0);
@@ -171,7 +191,7 @@ export function bridgedNear(pos: ArrayLike<number>, index: ArrayLike<number>, ce
   const same = new Map<string, number[]>();
   for (const v of sets.keys()) { const k = key(v); same.set(k, [...(same.get(k) ?? []), v]); }
   const nb = new Map<number, number[]>();
-  for (const [v, s] of sets) { const all = new Set<number>(); for (const w of same.get(key(v))!) for (const u of sets.get(w)!) all.add(u); nb.set(v, [...all]); }
+  for (const v of sets.keys()) { const all = new Set<number>(); for (const w of same.get(key(v))!) for (const u of sets.get(w)!) all.add(u); nb.set(v, [...all]); }
   const step = (f: number) => {
     const was = Float32Array.from(out);
     for (const [v, list] of nb) {

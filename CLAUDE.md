@@ -3429,6 +3429,52 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - WORK ON THE LIGHT SKIN FIRST (`?probe=cloth&body=light`, 1x): what he approves there is applied to the full one.
 - After the list is made again: the room on it -- her bust at 0%, SQUAT and RECLINE at 200%, a hand.
 
+## Our own skin: the trunk's test piece (a new skin of ours over her approved shape)
+
+- **HER SHAPE IS KEPT, HER FILE'S SKIN IS NOT** (Joshua, 2026-12-20: "what if we make our own body skin… procedural skin and
+  can start with the head, neck, shoulders, arms, hands, chest, belly, etc, and if each area we do ourselves, then saying
+  like wear a bra or something it will know the chest area to cover… target for 7-10k total vertices"; of cloning Meshy's
+  skin over the approved body, "Yeah, sounds good. 👍 You could use multiple agents to maybe build each part or do it yourself
+  at first before assigning agents"). A RETOPOLOGY: a skin of our own in clean rings and grids, each point named by its part,
+  ring and column, laid on her approved surface (her 0% as the room draws her), weighted on her skeleton BY RULE, none of her
+  file's points, triangles or weights taken. Her file stays as the surface it is traced on. PILOT: THE TRUNK (chest, belly,
+  back, shoulders, hips), with short stubs of her arms and thighs and a gusset; then a clothing builder on it; then the other
+  parts (arms, legs, hands, head, her opening's area), maybe by agents. ON `claude-work`, OFFLINE ONLY: nothing in the room
+  wears it yet (a SETTINGS switch beside her body is planned).
+- THE TEMPLATE (`ownSkin/template.ts` `trunkTemplate`, `TRUNK_PLAN`): her trunk a grid, 56 columns round her (0 her front's
+  middle, a quarter her left side) by 38 rows from her hips' line to the base of her neck; an armhole under each shoulder
+  (rows 25 to 31, 6 columns); a gusset 6 columns across under her crotch (8 rows); 9 rings of each arm and 12 of each thigh.
+  3,279 points, 3,200 quads; its five open ends the neck ring and the four stubs' ends. `OWN_PART` names each point's part.
+- ITS ANCHORS (`ownSkin/anchors.ts` `trunkAnchors`, each number's reason by it): rays from inside her out to her skin, each
+  run evened by its length along her (`evenRun`) -- each leg's line round her thigh (`OWN_LEG_LINE`, a curve through seven
+  ways round it: the side of her hip a centimetre over her hip joint, her seat's fold 11% down her leg behind) and along the
+  crease of her groin (`OWN_CROTCH_PATH`); the gusset's front and back; her waist (soft: it shapes the membrane and is let
+  go); the base of her neck (a plane tilted 20 degrees); each armscye (`ACCENT_ARMSCYE`'s loop); each stub's end.
+- LAID (`ownSkin/fit.ts` `layOnHer`): a membrane between the anchors, laid on the nearest of her skin, each part turned the
+  way her skin faces, relaxed along her skin facing its way (60 rounds), and A STUB'S COLUMNS EVENED BY THEIR LENGTH along her
+  (`stubChains`): relaxed alone, under her arm the loop runs along her armpit's fold and the arm's first rings were drawn
+  into it -- 0.9 mm from the loop to the first ring, 14 mm at the last (MEASURED). Over her crotch she is BRIDGED first
+  (`bridgedNear`: her points within 12 cm evened), so the gusset lies over her clefts as cloth does.
+- ITS WEIGHTS (`ownSkin/weights.ts` `ownWeights`, `OWN_WEIGHTS`): her trunk by height (pelvis, spine at her waist, chest
+  under her bust; the neck ring and the one under it partly her neck's); a limb by HOW FAR ALONG HER SKIN a point is from its
+  loop (`distanceFrom`), a smooth step from `in` inside her trunk to `out` along the limb (an arm 7 and 7 cm, a leg 4 and 6).
+  By rings instead, the millimetre between her armpit's loop and its first ring was drawn out to 4.7 cm in her T-pose.
+- OFFLINE: `npx tsx scripts/ownSkin/trunk.mts` lays it (12 s) and writes `own-trunk.json` and pictures;
+  `npx tsx scripts/ownSkin/posed.mts [--pose stand|tpose|seated|squat] [--bump 0,100,200]` poses ours beside her (her own
+  skinning: `ownSkin/strain.ts` `linearSkin`), `--close` close views, `--measure` (`skinStrain`: each edge's length posed over
+  at rest, folds) and `--worst` the worst edges and the folds' places.
+- MEASURED 2026-12-20 offline (her 0%, ours over her and over the same region of hers; at 200% the same within two folds):
+  laid, 3 of its points more than 2 mm off her skin, 3.1 mm at the most; its edges 7.6 mm (p1), 15.8 (p50), 32.3 (p99), 4.8 cm
+  at the most -- the gusset under her crotch 1.7 cm across in its six columns (1.5 to 3.3 mm). Posed, an edge's length over
+  its own, ours / hers: standing at most 1.31 / 2.26, no fold / 11; T-pose 5.65 / 14.9, 1 fold / 12; seated 4.49 / 10.1, 4
+  folds / 153; squatting 5.83 / 12.3, 11 folds / 369. PICTURED standing, T-pose, seated and squatting at 0, 100 and 200%, and
+  close on her armpit, her groin, her seat and her crotch from below.
+- NOT RIGHT YET, AND NAMED: squatting, a small pinch at the gusset's front and a small fold at its back under her cleft, and
+  her seat's cleft is shallow (a column round her every 1.9 cm, narrower than her cleft); seated and squatting, a fold or two
+  at the side of each hip on her leg's loop; the back of her armpit in her T-pose still stretched 5 times (one edge); the
+  stubs' ends and the neck ring meet her own skin within 3 mm when posed (it is a test piece: her own limbs and head).
+- After anything changes it: `tests/ownSkin.test.ts`; then `trunk.mts` and `posed.mts --measure` and the four poses' pictures.
+
 ## Settings
 
 - **A ⚙ at the stage's top right, where LIGHT / DARK was, opens SETTINGS** (Joshua, 2026-11-16: "add a toggle max

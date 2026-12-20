@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadBody, skinMesh } from '../preview/body.mjs';
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
-import { trunkTemplate, templateTriangles, OWN_PART } from '../../src/sarahlab/ownSkin/template';
+import { trunkTemplate, templateTriangles, stubChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
 import { trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
 
@@ -34,7 +34,7 @@ const template = trunkTemplate();
 const skin = { pos: herLaid, index: body.index, normal: laidN, limb: body.limb };
 const { anchors, soft, missed } = trunkAnchors(template, skin, J);
 console.log(`template ${template.count} points, ${template.quads.length / 4} quads; anchors missed ${missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
-const laid = layOnHer(template, anchors, skin, {}, soft);
+const laid = layOnHer(template, anchors, skin, {}, soft, stubChains(template));
 const tris = templateTriangles({ ...template, quads: laid.quads }, laid.pos);
 let far = 0, most = 0; for (let v = 0; v < template.count; v++) { most = Math.max(most, laid.off[v]); if (laid.off[v] > 0.002) far++; }
 console.log(`laid: off her more than 2 mm ${far}, at most ${(most * 1000).toFixed(1)} mm (${((Date.now() - t0) / 1000).toFixed(1)} s)`);

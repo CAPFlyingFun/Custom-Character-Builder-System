@@ -201,3 +201,17 @@ export function templateTriangles(t: OwnTemplate, pos?: ArrayLike<number>): Uint
   }
   return out;
 }
+
+/** Each stub's columns from its loop out to its end: the loop's point, then the stub's ring 1, 2.. in that column. */
+export function stubChains(t: OwnTemplate): number[][] {
+  const out: number[][] = [];
+  for (const [part, loop] of [[OWN_PART.armL, t.loops.armL], [OWN_PART.armR, t.loops.armR], [OWN_PART.legL, t.loops.legL], [OWN_PART.legR, t.loops.legR]] as const) {
+    const cols: number[][] = Array.from({ length: loop.length }, (_, k) => [loop[k]]);
+    const pts: number[] = [];
+    for (let v = 0; v < t.count; v++) if (t.part[v] === part) pts.push(v);
+    pts.sort((a, b) => t.ring[a] - t.ring[b]);
+    for (const v of pts) cols[t.col[v]].push(v);
+    out.push(...cols);
+  }
+  return out;
+}
