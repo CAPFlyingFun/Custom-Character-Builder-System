@@ -14,9 +14,16 @@
  *  - ITS SLEEVES and ITS LEGS: rings down each arm's and each thigh's stub (0: cut at the armscye, at the leg's line);
  *  - ITS CROTCH: covered where its bottom edge comes down to her legs' line at her front's and back's middle.
  * Each pixel is told by where it lies on the grid -- its column and ring read inside its own triangle -- so an edge is
- * the curve itself, never a row of triangles. Pure.
+ * the curve itself, never a row of triangles.
+ *  - WHAT OF HER SHOWS THROUGH IT (Joshua, 2026-12-20: "still keep it link it to the clothing visible slider for manual
+ *    adjustments but leave auto the default"): its `fabric`, a row of the room's own table (`detailMaterials.ts`: AUTO, the
+ *    default), or its `detail` set by hand (0 to 1, each of her nipples, her navel, her vulva) -- the room's BREAST, NAVEL and
+ *    VULVA DETAIL. Over her navel and nipples (`patches.ts`) the garment draws her shape `flat + keep (hers - flat)`.
+ * Pure.
  */
 import { OWN_PART, type OwnTemplate } from './template';
+import { autoKeep, autoVulva, detailMaterial } from '../detailMaterials';
+import { OWN_PATCH } from './patches';
 
 export interface EdgeHandle {
   /** the way round her: 0 her front's middle, 90 her left side, 180 her back's middle (her right is mirrored) */
@@ -43,6 +50,37 @@ export interface OwnGarment {
   readonly leg?: number;
   /** its colour, linear 0..1 */
   readonly colour: readonly [number, number, number];
+  /** what it is made of: a row of `DETAIL_MATERIALS` (absent: the athletic knit's) -- how much of her shows through, AUTO */
+  readonly fabric?: string;
+  /** how much of her shows through it, set by hand (0 none of her shape, 1 all of it): over AUTO where given */
+  readonly detail?: { readonly nipple?: number; readonly navel?: number; readonly vulva?: number };
+}
+
+/** The fabric a garment is AUTO when it names none (the room's stretch knit). */
+export const OWN_DEFAULT_FABRIC = 'athleticKnit';
+
+/** How much of her shape shows through a garment: AUTO by its fabric's row, or as set by hand. */
+export function garmentKeep(g: OwnGarment): { nipple: number; navel: number; vulva: number } {
+  const m = detailMaterial(g.fabric ?? OWN_DEFAULT_FABRIC) ?? detailMaterial(OWN_DEFAULT_FABRIC)!, k = autoKeep(m);
+  return { nipple: g.detail?.nipple ?? k.nipple, navel: g.detail?.navel ?? k.navel, vulva: g.detail?.vulva ?? autoVulva(m) };
+}
+
+/**
+ * Each point's share of its shape under cloth while a garment is worn: under the garment, over her navel or a nipple, one
+ * less what shows through (`garmentKeep`); elsewhere nothing. Read at each point's place in the trunk's chart.
+ */
+export function detailShares(g: OwnGarment, t: OwnTemplate & { readonly patches?: readonly { readonly part: number; readonly points: ArrayLike<number> }[]; readonly chart?: Float32Array }): Float32Array {
+  const out = new Float32Array(t.count);
+  if (!t.patches?.length || !t.chart) return out;
+  const cover = garmentCover(g, t), keep = garmentKeep(g), colDeg = 360 / t.plan.columns;
+  for (const p of t.patches) {
+    const k = p.part === OWN_PATCH.navel ? keep.navel : keep.nipple;
+    for (let i = 0; i < p.points.length; i++) {
+      const v = p.points[i];
+      if (cover({ part: OWN_PART.trunk, around: ((t.chart[v * 2] * colDeg) % 360 + 360) % 360, along: t.chart[v * 2 + 1] })) out[v] = 1 - k;
+    }
+  }
+  return out;
 }
 
 type Knot = { x: number; y: number; corner: boolean };
@@ -137,8 +175,10 @@ export function gridPlaces(t: OwnTemplate, tris: ArrayLike<number>): { part: Uin
   const charts: Map<number, [number, number]>[] = [];
   for (let v = 0; v < t.count; v++) {
     const m = new Map<number, [number, number]>();
-    const p = t.part[v];
+    const p = t.part[v], chart = (t as { chart?: Float32Array }).chart;
     if (p === OWN_PART.trunk) m.set(OWN_PART.trunk, [t.col[v] * colDeg, t.ring[v]]);
+    // a patch set into the trunk (her navel, a nipple: `patches.ts`) is read in the trunk's chart, where its point lies in it
+    else if (chart && Number.isFinite(chart[v * 2])) m.set(OWN_PART.trunk, [chart[v * 2] * colDeg, chart[v * 2 + 1]]);
     else m.set(p, [t.col[v], t.ring[v]]);
     charts.push(m);
   }
@@ -171,44 +211,44 @@ export function gridPlaces(t: OwnTemplate, tris: ArrayLike<number>): { part: Uin
  */
 export const OWN_GARMENTS: readonly OwnGarment[] = Object.freeze([
   {
-    name: 'crop tee', colour: [0.55, 0.06, 0.08],
+    name: 'crop tee', fabric: 'fineJersey', colour: [0.55, 0.06, 0.08],
     top: [{ deg: 0, ring: 34.6 }, { deg: 35, ring: 36.4 }, { deg: 70, ring: 37 }, { deg: 180, ring: 36.4 }],
     bottom: [{ deg: 0, ring: 18 }, { deg: 180, ring: 18 }], sleeve: 3,
   },
   {
-    name: 'tank top', colour: [0.05, 0.18, 0.45],
+    name: 'tank top', fabric: 'fineJersey', colour: [0.05, 0.18, 0.45],
     top: [{ deg: 0, ring: 29.5 }, { deg: 30, ring: 33 }, { deg: 48, ring: 37 }, { deg: 120, ring: 37 }, { deg: 150, ring: 34 }, { deg: 180, ring: 32 }],
     bottom: [{ deg: 0, ring: 3 }, { deg: 90, ring: 4 }, { deg: 180, ring: 4 }],
     armhole: { under: 3.5, front: 1.5, back: 1.5, over: 0 },
   },
   {
-    name: 'sports bra', colour: [0.08, 0.08, 0.09],
+    name: 'sports bra', fabric: 'sportsBra', colour: [0.08, 0.08, 0.09],
     top: [{ deg: 0, ring: 29.5 }, { deg: 22, ring: 30.5 }, { deg: 42, ring: 34 }, { deg: 54, ring: 37 }, { deg: 76, ring: 37 }, { deg: 112, ring: 33 }, { deg: 180, ring: 27 }],
     bottom: [{ deg: 0, ring: 19.2 }, { deg: 180, ring: 19.6 }],
     armhole: { under: 1.5, front: 2, back: 2.5, over: 0 },
   },
   {
-    name: 'bandeau', colour: [0.75, 0.42, 0.55],
+    name: 'bandeau', fabric: 'athleticKnit', colour: [0.75, 0.42, 0.55],
     top: [{ deg: 0, ring: 26.2 }, { deg: 40, ring: 26 }, { deg: 70, ring: 23.4 }, { deg: 180, ring: 23.4 }],
     bottom: [{ deg: 0, ring: 20.2 }, { deg: 180, ring: 20.2 }],
   },
   {
-    name: 'briefs', colour: [0.85, 0.85, 0.88],
+    name: 'briefs', fabric: 'athleticKnit', colour: [0.85, 0.85, 0.88],
     top: [{ deg: 0, ring: 5 }, { deg: 90, ring: 6 }, { deg: 180, ring: 7 }],
     bottom: [{ deg: 0, ring: 0 }, { deg: 180, ring: 0 }],
   },
   {
-    name: 'high-cut bottom', colour: [0.6, 0.05, 0.05],
+    name: 'high-cut bottom', fabric: 'swimsuit', colour: [0.6, 0.05, 0.05],
     top: [{ deg: 0, ring: 4.5 }, { deg: 90, ring: 6 }, { deg: 180, ring: 6.5 }],
     bottom: [{ deg: 0, ring: 0 }, { deg: 22, ring: 0 }, { deg: 90, ring: 4 }, { deg: 150, ring: 0 }, { deg: 180, ring: 0 }],
   },
   {
-    name: 'bike shorts', colour: [0.12, 0.12, 0.14],
+    name: 'bike shorts', fabric: 'athleticKnit', colour: [0.12, 0.12, 0.14],
     top: [{ deg: 0, ring: 9 }, { deg: 90, ring: 10 }, { deg: 180, ring: 11 }],
     bottom: [{ deg: 0, ring: 0 }, { deg: 180, ring: 0 }], leg: 9,
   },
   {
-    name: 'swimsuit', colour: [0.0, 0.32, 0.35],
+    name: 'swimsuit', fabric: 'swimsuit', colour: [0.0, 0.32, 0.35],
     top: [{ deg: 0, ring: 28.5, corner: true }, { deg: 28, ring: 32 }, { deg: 46, ring: 37 }, { deg: 72, ring: 37 }, { deg: 110, ring: 31 }, { deg: 180, ring: 22 }],
     bottom: [{ deg: 0, ring: 0 }, { deg: 22, ring: 0 }, { deg: 90, ring: 4 }, { deg: 150, ring: 0 }, { deg: 180, ring: 0 }],
     armhole: { under: 2.5, front: 2, back: 2, over: 0 },

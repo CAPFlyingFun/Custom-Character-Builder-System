@@ -8,7 +8,7 @@
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { loadBody } from '../preview/body.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
-import { OWN_GARMENTS, edgeCurve, garmentCover, gridPlaces, type OwnGarment } from '../../src/sarahlab/ownSkin/garment';
+import { OWN_GARMENTS, detailShares, edgeCurve, garmentCover, garmentKeep, gridPlaces, type OwnGarment } from '../../src/sarahlab/ownSkin/garment';
 import { OWN_PART } from '../../src/sarahlab/ownSkin/template';
 import { BUMPS, OUT, SIZE, SPECS, floor, herLessIndex, herMesh, laid, option, own, posedBoth, stool, template, tris, type V } from './stage.mjs';
 
@@ -43,9 +43,10 @@ const VIEWS: { pose: string; yaw: number; pitch: number }[] = [
 ];
 const only = option('only', '').split(',').filter(Boolean);
 const posed = new Map<string, ReturnType<typeof posedBoth>>(), posedRows: ReturnType<typeof beside>[] = [];
-const at = (pose: string, bump: number) => {
-  const key = `${pose}@${bump}`;
-  if (!posed.has(key)) posed.set(key, posedBoth(SPECS.find((s) => s.id === pose)!.spec, bump));
+// (her navel and nipples under a garment as much of them as shows through it: `detailShares`)
+const at = (pose: string, bump: number, g?: OwnGarment) => {
+  const key = `${pose}@${bump}@${g?.name ?? ''}`;
+  if (!posed.has(key)) posed.set(key, posedBoth(SPECS.find((s) => s.id === pose)!.spec, bump, g ? detailShares(g, template) : undefined));
   return posed.get(key)!;
 };
 if (process.argv.includes('--chart')) {
@@ -94,7 +95,7 @@ if (process.argv.includes('--close')) {
   for (const bump of BUMPS) {
     const pics = [];
     for (const s of shots) {
-      const x = at(s.pose, bump), g = OWN_GARMENTS.find((q) => q.name === s.g)!;
+      const g = OWN_GARMENTS.find((q) => q.name === s.g)!, x = at(s.pose, bump, g);
       const herToo = !process.argv.includes('--ours'), meshes = herToo ? [herMesh(x.her, herLessIndex), dressed(x.own, g), floor] : [dressed(x.own, g), floor];
       pics.push(draw({ width: SIZE, height: SIZE, yaw: s.yaw, pitch: s.pitch, centre: s.centre, span: s.span, meshes: meshes as never }));
     }
@@ -110,7 +111,7 @@ for (const g of OWN_GARMENTS) {
   for (const bump of BUMPS) {
     const pics = [];
     for (const view of VIEWS) {
-      const x = at(view.pose, bump);
+      const x = at(view.pose, bump, g);
       let top = 0; for (let i = 1; i < x.her.length; i += 3) top = Math.max(top, x.her[i]);
       const span = Math.max(1.0, top + 0.12), centre: V = [0, span / 2 - 0.04, 0];
       const extra = x.support === 'seat' ? [stool(x)] : [];
@@ -118,6 +119,8 @@ for (const g of OWN_GARMENTS) {
     }
     rows.push(beside(pics));
   }
+  const keep = garmentKeep(g);
+  console.log(`${g.name} (${g.fabric ?? 'athleticKnit'}): her nipples ${Math.round(keep.nipple * 100)}%, navel ${Math.round(keep.navel * 100)}% through it`);
   const file = `${OUT}/own-garment-${g.name.replace(/\s+/g, '-')}.png`;
   await savePng(file, stacked(rows));
   console.log(`-> ${file}`);

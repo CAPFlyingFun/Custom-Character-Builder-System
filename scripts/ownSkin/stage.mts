@@ -14,6 +14,7 @@ import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { carried, evenedAt, type Laid } from '../../src/sarahlab/ownSkin/fit';
 import { trunkTemplate, templateTriangles, type TrunkPlan } from '../../src/sarahlab/ownSkin/template';
+import { insertPatches, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { ownWeights } from '../../src/sarahlab/ownSkin/weights';
 import { linearSkin } from '../../src/sarahlab/ownSkin/strain';
 
@@ -23,8 +24,12 @@ export const BUMPS = option('bump', '0,100,200').split(',').map(Number);
 export type V = [number, number, number];
 
 export const her = await loadPosable('female'), body = await loadBody({ picture: true });
-export const saved = JSON.parse(readFileSync(`${IN}/own-trunk.json`, 'utf8')) as { plan: TrunkPlan; pos: number[]; quads: number[]; tri: number[]; bary: number[] };
-export const template = trunkTemplate(saved.plan);
+export const saved = JSON.parse(readFileSync(`${IN}/own-trunk.json`, 'utf8')) as { plan: TrunkPlan; patches?: PatchAt[]; chart?: (number | null)[]; flat?: number[]; pos: number[]; quads: number[]; tri: number[]; bary: number[] };
+/** the trunk's template, her navel and nipples set into it as `trunk.mts` laid them (`patches.ts`) */
+export const template = insertPatches(trunkTemplate(saved.plan), saved.patches ?? []);
+if (saved.chart) saved.chart.forEach((x, i) => { if (x !== null) template.chart[i] = x; });
+/** each point's shape under cloth at her 0%: a patch's point on her skin bridged, every other where it lies */
+export const flat0 = Float32Array.from(saved.flat ?? saved.pos);
 export const laid: Laid = { pos: Float64Array.from(saved.pos), quads: Uint32Array.from(saved.quads), tri: Int32Array.from(saved.tri), bary: Float64Array.from(saved.bary), off: new Float64Array(template.count) };
 export const own = { ...template, quads: laid.quads };
 export const tris = templateTriangles(own, laid.pos);
@@ -105,12 +110,14 @@ export function ownAtSize(bump: number): Float32Array {
   return atSize.get(bump)!;
 }
 
-/** Her and our trunk in a pose at a belly, set as she is set. */
-export function posedBoth(spec: PoseSpec, bump: number) {
+/** Her and our trunk in a pose at a belly, set as she is set. `flatShare`: each point's share of its shape under cloth
+ *  (`flat0`: her navel and nipples bridged, 1 - its DETAIL where a garment covers it). */
+export function posedBoth(spec: PoseSpec, bump: number, flatShare?: ArrayLike<number>) {
   const p = posePose(her.measure, her.bind, spec, { bump: bump / 100, unitsPerMetre: 1 });
   const turns = her.limits.limit(p.turns, []);
   const { acc, pos } = poseChain(her.bind, turns);
-  const ownAt = ownAtSize(bump);
+  let ownAt = ownAtSize(bump);
+  if (flatShare) { ownAt = Float32Array.from(ownAt); for (let v = 0; v < template.count; v++) { const f = flatShare[v]; if (f) for (let k = 0; k < 3; k++) ownAt[v * 3 + k] += f * (flat0[v * 3 + k] - laid.pos[v * 3 + k]); } }
   const a = linearSkin(herAt(bump), her.joints, her.weights, her.bind, acc, pos);
   const b = linearSkin(ownAt, oJ, oW, her.bind, acc, pos);
   const j = her.measure.joints, mid: V = [(pos[j.hipL][0] + pos[j.hipR][0]) / 2, (pos[j.hipL][1] + pos[j.hipR][1]) / 2, (pos[j.hipL][2] + pos[j.hipR][2]) / 2];

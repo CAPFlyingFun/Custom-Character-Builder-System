@@ -11,7 +11,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadBody, skinMesh } from '../preview/body.mjs';
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
-import { trunkTemplate, templateTriangles, stubChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
+import { trunkTemplate as plainTrunk, templateTriangles, stubChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
+import { OWN_PATCH, PATCHES, findMiddles, insertPatches, layPatch, patchChart, underCloth, weldedEdges, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
 
@@ -30,13 +31,39 @@ const herLaid = bridgedNear(her0, body.index, [0, 0.8, -0.06], 0.12);
 const herN = vertexNormals(her0, body.index), laidN = vertexNormals(herLaid, body.index);
 const J = Object.fromEntries((['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR'] as const).map((k) => [k, body.joint(({ hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019' })[k])])) as unknown as HerJoints;
 
-const template = trunkTemplate();
+const plain = plainTrunk();
 const skin = { pos: herLaid, index: body.index, normal: laidN, limb: body.limb };
-const { anchors, soft, missed } = trunkAnchors(template, skin, J);
-console.log(`template ${template.count} points, ${template.quads.length / 4} quads; anchors missed ${missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
-const laid = layOnHer(template, anchors, skin, {}, soft, stubChains(template));
+const { anchors, soft, missed } = trunkAnchors(plain, skin, J);
+console.log(`template ${plain.count} points, ${plain.quads.length / 4} quads; anchors missed ${missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+const laid0 = layOnHer(plain, anchors, skin, {}, soft, stubChains(plain));
+
+// ---- her navel and nipples, patches of their own set into the trunk (`patches.ts`)
+const middles = findMiddles(herLaid, laidN);
+const nearest = (p: readonly number[]) => { let b = -1, d = Infinity; for (let v = 0; v < plain.count; v++) { if (plain.part[v] !== OWN_PART.trunk) continue; const e = (laid0.pos[v * 3] - p[0]) ** 2 + (laid0.pos[v * 3 + 1] - p[1]) ** 2 + (laid0.pos[v * 3 + 2] - p[2]) ** 2; if (e < d) { d = e; b = v; } } return { ring: plain.ring[b], col: plain.col[b] }; };
+const patchAt: PatchAt[] = [
+  { part: OWN_PATCH.navel, ...nearest(middles.navel) }, { part: OWN_PATCH.nippleL, ...nearest(middles.nippleL) }, { part: OWN_PATCH.nippleR, ...nearest(middles.nippleR) },
+];
+const template = insertPatches({ ...plain, quads: laid0.quads }, patchAt);
+const n = template.count, pos = new Float64Array(n * 3), tri = new Int32Array(n).fill(-1), bary = new Float64Array(n * 3), flat = new Float64Array(n * 3);
+pos.set(laid0.pos); tri.set(laid0.tri); bary.set(laid0.bary); flat.set(laid0.pos);
+const welded = weldedEdges(herLaid, body.index);
+for (const patch of template.patches) {
+  const L = patch.loop.length, lp = new Float64Array(L * 3), lt = new Int32Array(L), lb = new Float64Array(L * 3);
+  for (let j = 0; j < L; j++) { const v = patch.loop[j]; lp.set(laid0.pos.subarray(v * 3, v * 3 + 3), j * 3); lt[j] = laid0.tri[v]; lb.set(laid0.bary.subarray(v * 3, v * 3 + 3), j * 3); }
+  const middle = middles[patch.kind === 'navel' ? 'navel' : patch.part === OWN_PATCH.nippleL ? 'nippleL' : 'nippleR'];
+  const p = layPatch(patch, { pos: lp, tri: lt, bary: lb }, skin, middle as never, welded);
+  // its shape under cloth: each point taken to the bowl her skin makes about it (`underCloth`)
+  const under = underCloth(p.pos, middle as never, { pos: herLaid, normal: laidN }, PATCHES[patch.kind].bridge);
+  patch.points.forEach((v, i) => {
+    pos.set(p.pos.subarray(i * 3, i * 3 + 3), v * 3); tri[v] = p.tri[i]; bary.set(p.bary.subarray(i * 3, i * 3 + 3), v * 3);
+    flat.set(under.subarray(i * 3, i * 3 + 3), v * 3);
+  });
+  const ch = patchChart(patch, p.rho); patch.points.forEach((v, i) => { template.chart[v * 2] = ch[i * 2]; template.chart[v * 2 + 1] = ch[i * 2 + 1]; });
+  console.log(`${patch.kind} ${patch.part}: at ring ${patch.ring}, column ${patch.col}; ${patch.points.length} points (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+}
+const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) };
 const tris = templateTriangles({ ...template, quads: laid.quads }, laid.pos);
-let far = 0, most = 0; for (let v = 0; v < template.count; v++) { most = Math.max(most, laid.off[v]); if (laid.off[v] > 0.002) far++; }
+let far = 0, most = 0; for (let v = 0; v < plain.count; v++) { most = Math.max(most, laid0.off[v]); if (laid0.off[v] > 0.002) far++; }
 console.log(`laid: off her more than 2 mm ${far}, at most ${(most * 1000).toFixed(1)} mm (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 
 // edge lengths
@@ -47,14 +74,14 @@ const q = (p: number) => (lens[Math.floor(p * (lens.length - 1))] * 100).toFixed
 console.log(`edges cm: p1 ${q(0.01)} p50 ${q(0.5)} p99 ${q(0.99)} max ${q(1)}`);
 
 writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({
-  plan: template.plan, count: template.count, pos: Array.from(laid.pos, (x) => +x.toFixed(5)), quads: Array.from(laid.quads),
+  plan: template.plan, patches: patchAt, chart: Array.from(template.chart, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), flat: Array.from(flat, (x) => +x.toFixed(5)), count: template.count, pos: Array.from(laid.pos, (x) => +x.toFixed(5)), quads: Array.from(laid.quads),
   part: Array.from(template.part), ring: Array.from(template.ring), col: Array.from(template.col), tri: Array.from(laid.tri), bary: Array.from(laid.bary, (x) => +x.toFixed(5)),
   loops: Object.fromEntries(Object.entries(template.loops).map(([k, v]) => [k, Array.from(v as Uint32Array)])),
 }));
 
 // ---- pictures: her beside our trunk over her
 const ownPos = Float32Array.from(laid.pos), ownN = vertexNormals(ownPos, tris);
-const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.55, 0.72, 0.9], [OWN_PART.armL]: [0.6, 0.85, 0.6], [OWN_PART.armR]: [0.6, 0.85, 0.6], [OWN_PART.legL]: [0.9, 0.75, 0.5], [OWN_PART.legR]: [0.9, 0.75, 0.5], [OWN_PART.crotch]: [0.85, 0.55, 0.75] };
+const COLOUR: Record<number, [number, number, number]> = { [OWN_PATCH.navel]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleL]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleR]: [0.95, 0.5, 0.35], [OWN_PART.trunk]: [0.55, 0.72, 0.9], [OWN_PART.armL]: [0.6, 0.85, 0.6], [OWN_PART.armR]: [0.6, 0.85, 0.6], [OWN_PART.legL]: [0.9, 0.75, 0.5], [OWN_PART.legR]: [0.9, 0.75, 0.5], [OWN_PART.crotch]: [0.85, 0.55, 0.75] };
 // each triangle: which of its edges is a quad's diagonal (the edge opposite this corner)
 const diag = new Int8Array(tris.length / 3);
 for (let t = 0; t < tris.length / 3; t += 2) {
