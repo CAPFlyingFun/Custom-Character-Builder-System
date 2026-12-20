@@ -12,7 +12,7 @@ import { loadBody, skinMesh } from '../preview/body.mjs';
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { trunkTemplate as plainTrunk, templateTriangles, stubChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
-import { OWN_PATCH, OWN_PATCH_NAMES, PATCHES, cleftRows, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, patchChart, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
+import { OWN_PATCH, OWN_PATCH_NAMES, PATCHES, cleftRows, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, blockGrid, outlineAnchors, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
@@ -37,34 +37,37 @@ const plain = plainTrunk();
 const skin = { pos: herLaid, index: body.index, normal: laidN, limb: body.limb };
 const { anchors, soft, missed } = trunkAnchors(plain, skin, J);
 console.log(`template ${plain.count} points, ${plain.quads.length / 4} quads; anchors missed ${missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
-const laid0 = layOnHer(plain, anchors, skin, {}, soft, stubChains(plain));
+const laidPlain = layOnHer(plain, anchors, skin, {}, soft, stubChains(plain));
 
 // ---- her navel and nipples, patches of their own set into the trunk (`patches.ts`)
 const middles = findMiddles(herLaid, laidN);
-const nearest = (p: readonly number[]) => { let b = -1, d = Infinity; for (let v = 0; v < plain.count; v++) { if (plain.part[v] !== OWN_PART.trunk) continue; const e = (laid0.pos[v * 3] - p[0]) ** 2 + (laid0.pos[v * 3 + 1] - p[1]) ** 2 + (laid0.pos[v * 3 + 2] - p[2]) ** 2; if (e < d) { d = e; b = v; } } return { ring: plain.ring[b], col: plain.col[b] }; };
+const nearest = (p: readonly number[]) => { let b = -1, d = Infinity; for (let v = 0; v < plain.count; v++) { if (plain.part[v] !== OWN_PART.trunk) continue; const e = (laidPlain.pos[v * 3] - p[0]) ** 2 + (laidPlain.pos[v * 3 + 1] - p[1]) ** 2 + (laidPlain.pos[v * 3 + 2] - p[2]) ** 2; if (e < d) { d = e; b = v; } } return { ring: plain.ring[b], col: plain.col[b] }; };
 const patchAt: PatchAt[] = [
   { part: OWN_PATCH.navel, ...nearest(middles.navel) }, { part: OWN_PATCH.nippleL, ...nearest(middles.nippleL) }, { part: OWN_PATCH.nippleR, ...nearest(middles.nippleR) },
 ];
-const patched = insertPatches({ ...plain, quads: laid0.quads }, patchAt);
+const patched = insertPatches({ ...plain, quads: laidPlain.quads }, patchAt);
+const welded = weldedEdges(herLaid, body.index);
+// each breast's loop held on her breast's own outline, and the trunk laid again about them (`patches.ts` `outlineAnchors`)
+const laid0 = layOnHer(plain, outlineAnchors(patched, anchors, laidPlain, skin, middles, welded), skin, {}, soft, stubChains(plain));
+console.log(`laid again about her breasts' outlines (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 const n0 = patched.count, pos0 = new Float64Array(n0 * 3), tri0 = new Int32Array(n0).fill(-1), bary0 = new Float64Array(n0 * 3), flat0 = new Float64Array(n0 * 3);
 // her navel's in and out: the room's navel piece's two shapes read at each of the patch's points (`patches.ts` `navelMove`)
 const navelData = parseZeroRefine(new Uint8Array(readFileSync(`public/${ZERO_REFINE_PATH}`)).buffer).navel, UNITS = 1.11142;
 const navelOut0 = new Float64Array(n0), navelBowl0 = new Float64Array(n0), navelNormal: number[] = [0, 0, 1];
 pos0.set(laid0.pos); tri0.set(laid0.tri); bary0.set(laid0.bary); flat0.set(laid0.pos);
-const welded = weldedEdges(herLaid, body.index);
 const creases: Record<string, unknown> = {};
 for (const patch of patched.patches) {
   const L = patch.loop.length, lp = new Float64Array(L * 3), lt = new Int32Array(L), lb = new Float64Array(L * 3);
   for (let j = 0; j < L; j++) { const v = patch.loop[j]; lp.set(laid0.pos.subarray(v * 3, v * 3 + 3), j * 3); lt[j] = laid0.tri[v]; lb.set(laid0.bary.subarray(v * 3, v * 3 + 3), j * 3); }
   const middle = middles[patch.kind === 'navel' ? 'navel' : patch.part === OWN_PATCH.nippleL ? 'nippleL' : 'nippleR'];
-  const p = layPatch(patch, { pos: lp, tri: lt, bary: lb }, skin, middle as never, welded);
+  const p = layPatch(patch, { pos: lp, tri: lt, bary: lb }, skin, middle as never, welded, blockGrid(plain, patch, laid0));
   // its shape under cloth: each point taken to the bowl her skin makes about it (`underCloth`)
   const under = underCloth(p.pos, middle as never, { pos: herLaid, normal: laidN }, PATCHES[patch.kind].bridge);
   patch.points.forEach((v, i) => {
     pos0.set(p.pos.subarray(i * 3, i * 3 + 3), v * 3); tri0[v] = p.tri[i]; bary0.set(p.bary.subarray(i * 3, i * 3 + 3), v * 3);
     flat0.set(under.subarray(i * 3, i * 3 + 3), v * 3);
   });
-  const ch = patchChart(patch, p.rho); patch.points.forEach((v, i) => { patched.chart[v * 2] = ch[i * 2]; patched.chart[v * 2 + 1] = ch[i * 2 + 1]; });
+  const ch = p.chart; patch.points.forEach((v, i) => { patched.chart[v * 2] = ch[i * 2]; patched.chart[v * 2 + 1] = ch[i * 2 + 1]; });
   if (patch.kind === 'navel') {
     // (her body file's geometry units: her rest metres times 1.11142, as the piece's grid is)
     patch.points.forEach((v, i) => {

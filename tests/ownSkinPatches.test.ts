@@ -12,7 +12,7 @@ import { trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../src/sarahlab/ownSkin/fit';
 import { OWN_GARMENTS, detailShares, garmentKeep } from '../src/sarahlab/ownSkin/garment';
 import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
-import { OWN_PATCH, PATCHES, findMiddles, insertPatches, joinBand, layPatch, navelMove, patchPlan, ringDistance, underCloth, weldedEdges, type PatchAt, type PatchedTemplate } from '../src/sarahlab/ownSkin/patches';
+import { OWN_PATCH, PATCHES, blockGrid, patchChart, findMiddles, insertPatches, joinBand, layPatch, middleOf, navelMove, outlineAnchors, patchPlan, ringDistance, underCloth, weldedEdges, type PatchAt, type PatchedTemplate } from '../src/sarahlab/ownSkin/patches';
 import { navelHeight } from '../src/sarahlab/navelPiece';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../src/sarahlab/zeroRefine';
 import { OWN_PART, stubChains, trunkTemplate } from '../src/sarahlab/ownSkin/template';
@@ -114,7 +114,7 @@ describe('our own skin: a band of quads that doubles its points (joinBand)', () 
 
 describe('our own skin on her: her navel and nipples laid', () => {
   let t: PatchedTemplate, pos: Float64Array, flat: Float64Array, her0: Float32Array, herN: Float32Array, idx: Uint32Array, middles: ReturnType<typeof findMiddles>;
-  let navelUV: Float32Array = new Float32Array(0), navelNormal: number[] = [];
+  let navelUV: Float32Array = new Float32Array(0), navelNormal: number[] = [], trunkPos = new Float64Array(0), plainPos = new Float64Array(0);
   const lays = new Map<number, ReturnType<typeof layPatch>>();
   beforeAll(async () => {
     const body = await loadBody({ picture: false });
@@ -126,16 +126,19 @@ describe('our own skin on her: her navel and nipples laid', () => {
     const names = { hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019' } as const;
     const J = Object.fromEntries(Object.entries(names).map(([k, name]) => [k, body.joint(name)])) as unknown as HerJoints;
     const skin = { pos: herLaid, index: body.index, normal: herN, limb: body.limb };
-    const a = trunkAnchors(plain, skin, J), laid0 = layOnHer(plain, a.anchors, skin, {}, a.soft, stubChains(plain));
+    const a = trunkAnchors(plain, skin, J), laidPlain = layOnHer(plain, a.anchors, skin, {}, a.soft, stubChains(plain));
     middles = findMiddles(herLaid, herN);
-    t = insertPatches({ ...plain, quads: laid0.quads }, AT);
-    pos = new Float64Array(t.count * 3); pos.set(laid0.pos); flat = Float64Array.from(pos);
+    t = insertPatches({ ...plain, quads: laidPlain.quads }, AT);
     const welded = weldedEdges(herLaid, body.index);
+    // each breast's loop on her breast's outline, and the trunk laid again about it (as `scripts/ownSkin/trunk.mts` lays it)
+    const laid0 = layOnHer(plain, outlineAnchors(t, a.anchors, laidPlain, skin, middles, welded), skin, {}, a.soft, stubChains(plain));
+    trunkPos = laid0.pos; plainPos = laidPlain.pos;
+    pos = new Float64Array(t.count * 3); pos.set(laid0.pos); flat = Float64Array.from(pos);
     for (const p of t.patches) {
       const L = p.loop.length, lp = new Float64Array(L * 3), lt = new Int32Array(L), lb = new Float64Array(L * 3);
       for (let j = 0; j < L; j++) { const v = p.loop[j]; lp.set(laid0.pos.subarray(v * 3, v * 3 + 3), j * 3); lt[j] = laid0.tri[v]; lb.set(laid0.bary.subarray(v * 3, v * 3 + 3), j * 3); }
       const m = middles[p.part === OWN_PATCH.navel ? 'navel' : p.part === OWN_PATCH.nippleL ? 'nippleL' : 'nippleR'];
-      const lay = layPatch(p, { pos: lp, tri: lt, bary: lb }, skin, m, welded), under = underCloth(lay.pos, m, { pos: herLaid, normal: herN }, PATCHES[p.kind].bridge);
+      const lay = layPatch(p, { pos: lp, tri: lt, bary: lb }, skin, m, welded, blockGrid(plain, p, laid0)), under = underCloth(lay.pos, m, { pos: herLaid, normal: herN }, PATCHES[p.kind].bridge);
       p.points.forEach((v, i) => { pos.set(lay.pos.subarray(i * 3, i * 3 + 3), v * 3); flat.set(under.subarray(i * 3, i * 3 + 3), v * 3); });
       if (p.kind === 'navel') { navelUV = lay.uv; navelNormal = [...lay.normal]; }
       lays.set(p.part, lay);
@@ -230,6 +233,72 @@ describe('our own skin on her: her navel and nipples laid', () => {
       expect(along).toBeLessThan(0.0022);
       // (a millimetre: across it 4, inside it 6)
       expect(across / count / 4).toBeGreaterThan(1.4 * (before / count / 6));
+    }
+  });
+
+  it('ends a breast on her breast\'s own outline: past her crease by its gap where she has one, a smooth line, off her middle', () => {
+    // (Joshua, 2026-12-20, of the block's rectangle under her breast: "the vertices are not evenly spaced much and rounded around
+    // the breasts"; of the breast ending on its own outline, the trunk's rows under it following her crease: "go ahead and fix
+    // it".) MEASURED 2026-12-20 on her at 0%: the loop turns at most 26.2 and 26.8 degrees from one point to the next (the
+    // block's corners as laid before, 67 to 95); its outermost ring at most 8.4 mm from it under her crease; 20.8 mm from her
+    // middle at the nearest
+    const O = PATCHES.nipple.outline!;
+    for (const p of t.patches) {
+      if (p.kind !== 'nipple') continue;
+      const lay = lays.get(p.part)!, cr = lay.crease!, m = middleOf(p, middles), L = p.loop.length;
+      const at = (v: number) => [trunkPos[v * 3], trunkPos[v * 3 + 1], trunkPos[v * 3 + 2]];
+      let most = 0;
+      for (let j = 0; j < L; j++) {
+        const a = at(p.loop[(j + L - 1) % L]), b = at(p.loop[j]), c = at(p.loop[(j + 1) % L]);
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+        most = Math.max(most, (Math.acos(Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / (Math.hypot(u[0], u[1], u[2]) * Math.hypot(w[0], w[1], w[2])))) * 180) / Math.PI);
+        // never nearer her front's middle than its `middle`, give or take what evening the line rounds off
+        expect(Math.sign(m[0]) * b[0]).toBeGreaterThan(O.middle - 0.004);
+      }
+      expect(most).toBeLessThan(40);
+      // straight down from her nipple her crease is followed, and the patch's outermost ring lies near the loop all along it
+      const down = cr.ways.findIndex((w) => Math.abs(w - 180) < 1.3);
+      expect(cr.weight[down]).toBeGreaterThan(0.95);
+      const ring0 = p.rings[0], loopNear = (v: number) => { let d = Infinity; for (const l of p.loop) d = Math.min(d, Math.hypot(trunkPos[l * 3] - pos[v * 3], trunkPos[l * 3 + 1] - pos[v * 3 + 1], trunkPos[l * 3 + 2] - pos[v * 3 + 2])); return d; };
+      // the outermost ring lies within the gap's last quarter of the loop all round under her crease: no corner left
+      let far = 0;
+      for (const v of ring0) { const i = p.points.indexOf(v); if (lay.follow[i] < 0.99) continue; far = Math.max(far, loopNear(v)); }
+      let near = Infinity; for (const v of p.loop) near = Math.min(near, Math.sign(m[0]) * trunkPos[v * 3]);
+      console.log(`${p.part}: the loop turns at most ${most.toFixed(1)} deg; its outermost ring under her crease at most ${(far * 1000).toFixed(1)} mm from it; ${(near * 1000).toFixed(1)} mm from her middle at the nearest`);
+      expect(far).toBeLessThan(O.gap * 0.6);
+    }
+  });
+
+  it('lays the trunk\'s rows under a breast along her crease, a little less each row toward her waist', () => {
+    // ring 18 (the block's bottom) and the rings under it, across the breast's columns: how much higher at the breast's sides than
+    // under its middle. MEASURED 2026-12-20, her left breast: ring 18 its U (the plain lay's level), each ring under it less
+    const ringAt = (P: Float64Array, r: number, c: number) => { for (let v = 0; v < plain.count; v++) if (plain.part[v] === OWN_PART.trunk && plain.ring[v] === r && plain.col[v] === c) return P[v * 3 + 1]; return NaN; };
+    const dip = (P: Float64Array, r: number) => Math.max(ringAt(P, r, 1), ringAt(P, r, 9)) - Math.min(...[3, 4, 5, 6].map((c) => ringAt(P, r, c)));
+    const dips = [18, 17, 16, 15, 14].map((r) => dip(trunkPos, r));
+    console.log('rows under her left breast, how much higher at its sides (mm):', dips.map((x) => (x * 1000).toFixed(1)).join(', '), '; before:', [18, 17, 16].map((r) => (dip(plainPos, r) * 1000).toFixed(1)).join(', '));
+    expect(dips[0]).toBeGreaterThan(dip(plainPos, 18) + 0.01);
+    for (let k = 1; k < dips.length; k++) expect(dips[k]).toBeLessThan(dips[k - 1]);
+  });
+
+  it('reads the trunk\'s rows straight through her navel and smooth over her breast (its place in the trunk\'s chart)', () => {
+    // a point of a patch is read where it lies in the trunk's own grid over its block. MEASURED 2026-12-20: through her navel, its
+    // points off the height their rows give them at most 1.33 mm (by their share of the way out, 4.40: a row kinked into her navel)
+    for (const p of t.patches) {
+      const ch = lays.get(p.part)!.chart;
+      for (let i = 0; i < p.points.length; i++) { expect(Number.isFinite(ch[i * 2])).toBe(true); expect(Number.isFinite(ch[i * 2 + 1])).toBe(true); }
+      if (p.kind !== 'navel') continue;
+      // her navel's points against a plane of height fitted to their rows: none further from it than a millimetre and a half
+      let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+      p.points.forEach((v, i) => { const x = ch[i * 2 + 1], y = pos[v * 3 + 1]; n++; sx += x; sy += y; sxx += x * x; sxy += x * y; });
+      const b = (n * sxy - sx * sy) / (n * sxx - sx * sx), a0 = (sy - b * sx) / n;
+      let worst = 0; p.points.forEach((v, i) => { worst = Math.max(worst, Math.abs(pos[v * 3 + 1] - (a0 + b * ch[i * 2 + 1]))); });
+      // the same by its share of the way out (`patchChart`), for the record
+      const old = patchChart(p, lays.get(p.part)!.rho);
+      let n2 = 0, tx = 0, ty = 0, txx = 0, txy = 0; p.points.forEach((v, i) => { const x = old[i * 2 + 1], y = pos[v * 3 + 1]; n2++; tx += x; ty += y; txx += x * x; txy += x * y; });
+      const b2 = (n2 * txy - tx * ty) / (n2 * txx - tx * tx), c2 = (ty - b2 * tx) / n2;
+      let worst2 = 0; p.points.forEach((v, i) => { worst2 = Math.max(worst2, Math.abs(pos[v * 3 + 1] - (c2 + b2 * old[i * 2 + 1]))); });
+      console.log(`navel: a ring of the trunk ${(b * 1000).toFixed(1)} mm of her height; her points off their rows' height at most ${(worst * 1000).toFixed(2)} mm (by their share of the way out ${(worst2 * 1000).toFixed(2)})`);
+      expect(worst).toBeLessThan(0.0015);
     }
   });
 

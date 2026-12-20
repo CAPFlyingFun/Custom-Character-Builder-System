@@ -67,7 +67,15 @@ export interface PatchConfig {
   readonly box: PatchBox; readonly bridge: number; readonly reach: number;
   readonly radii?: readonly number[]; readonly shares?: readonly number[];
   readonly plan?: readonly RingSpec[]; readonly trueTo?: number; readonly crease?: PatchCrease;
+  readonly outline?: PatchOutline;
 }
+/**
+ * A BREAST'S LOOP ON HER BREAST'S OWN OUTLINE (`patchOutline`): `gap` past her crease where the rings follow it (metres along her
+ * skin), and elsewhere the trunk's block as laid, its corners rounded over `round` degrees round (a Gaussian's sigma); the two
+ * mixed by how much the rings follow her crease (evened over `follow` degrees), and evened over `smooth` degrees; never nearer
+ * her front's middle than `middle` (metres across her).
+ */
+export type PatchOutline = { readonly gap: number; readonly round: number; readonly smooth: number; readonly follow: number; readonly middle: number };
 const R = (r: number, m: number, mc?: number): RingSpec => Object.freeze({ kind: 'mm', v: r * MM, m, mc });
 const ON = (o: number, mc: number): RingSpec => Object.freeze({ kind: 'crease', v: o * MM, m: 4, mc });
 const OUT = (t: number, m: number, mc?: number): RingSpec => Object.freeze({ kind: 'out', v: t, m, mc });
@@ -106,6 +114,9 @@ export const PATCHES: Readonly<Record<'navel' | 'nipple', PatchConfig>> = Object
     // MEASURED 2026-12-20 on her at 0% (the line found: her bend there 10 to 31 degrees over 6 mm from 125 to 245 degrees round,
     // 6 to 8 at its ends; 3 to 5 past 260, where her side has no fold)
     crease: Object.freeze({ from: 90, to: 290, step: 2.5, near: 0.045, far: 0.16, bendHalf: 0.003, lambda: 0.6, weak: 6, strong: 10, gapIn: 0.0045, section: Object.freeze([190, 365] as const) }),
+    // ITS LOOP ON HER BREAST'S OWN OUTLINE (`patchOutline`): 25 mm past her crease, 22 mm across her off her middle (kept off it by
+    // nothing, 30 mm past her crease, the two breasts' lines met there under her cleavage, pictured); GAME TUNING
+    outline: Object.freeze({ gap: 0.025, round: 18, smooth: 10, follow: 10, middle: 0.022 }),
   }),
 });
 
@@ -422,6 +433,9 @@ export interface LaidPatch {
   /** each point: how much its ring follows her crease along its way (0 to 1; less than the crease's weight where the loop or
    *  the middle is too near for the rings about it) */
   readonly follow: Float32Array;
+  /** each point's place in the trunk's chart (column, ring), where it lies in the trunk's own grid over the block (`PatchGrid`)
+   *  -- or, with no grid given, by its share of the way out (`patchChart`) */
+  readonly chart: Float32Array;
 }
 
 /** A patch's points' places in the trunk's chart (columns, rings), from their shares of the way out. */
@@ -431,11 +445,34 @@ export function patchChart(patch: OwnPatch, rho: ArrayLike<number>): Float32Arra
   return out;
 }
 
+type LoopLaid = { pos: ArrayLike<number>; tri: ArrayLike<number>; bary: ArrayLike<number> };
+/** The trunk's own grid over a patch's block as it was laid before the patch was set in: its points on her (her triangle and
+ *  its weights) and in the trunk's chart (column, unwrapped about the patch's; ring), and its quads (indices into these). */
+export interface PatchGrid { readonly tri: ArrayLike<number>; readonly bary: ArrayLike<number>; readonly col: ArrayLike<number>; readonly ring: ArrayLike<number>; readonly quads: ArrayLike<number> }
+
+/** The trunk's grid over a patch's block (`PatchGrid`), from the plain trunk (`trunkTemplate`) and where it was laid. */
+export function blockGrid(plain: OwnTemplate, patch: OwnPatch, laid: { tri: ArrayLike<number>; bary: ArrayLike<number> }): PatchGrid {
+  const N = plain.plan.columns, b = patch.block, at = new Map<number, number>(), tri: number[] = [], bary: number[] = [], col: number[] = [], ring: number[] = [], quads: number[] = [];
+  const rel = (c: number) => (((c - b.c0) % N) + N) % N;
+  const inside = (v: number) => plain.part[v] === OWN_PART.trunk && rel(plain.col[v]) <= b.width && plain.ring[v] >= b.r0 && plain.ring[v] <= b.r0 + b.height;
+  for (let q = 0; q < plain.quads.length; q += 4) {
+    const four = [0, 1, 2, 3].map((k) => plain.quads[q + k]);
+    if (!four.every(inside)) continue;
+    for (const v of four) {
+      if (!at.has(v)) { at.set(v, col.length); tri.push(laid.tri[v]); for (let k = 0; k < 3; k++) bary.push(laid.bary[v * 3 + k]); col.push(b.c0 + rel(plain.col[v])); ring.push(plain.ring[v]); }
+      quads.push(at.get(v)!);
+    }
+  }
+  return { tri: Int32Array.from(tri), bary: Float64Array.from(bary), col: Float32Array.from(col), ring: Float32Array.from(ring), quads: Uint32Array.from(quads) };
+}
+type SkinOf = { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> };
+
 /**
- * Lays a patch on her skin (her points, triangles and facing, metres), about `middle` (a point of her skin: her navel's
- * floor, a nipple's tip), given where the trunk laid its loop's points.
+ * A patch's frame on her: her skin's distance from the middle along her and its way round (a polar chart of her skin, and
+ * the place of her skin at any place of it: `lift`), the loop's distance and way at each of its points and between them
+ * (`along`, by the way out in the trunk's chart), and her crease as found (a breast's).
  */
-export function layPatch(patch: OwnPatch, loop: { pos: ArrayLike<number>; tri: ArrayLike<number>; bary: ArrayLike<number> }, skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, middle: V3, welded = weldedEdges(skin.pos, skin.index)): LaidPatch {
+function patchFrame(patch: OwnPatch, loop: LoopLaid, skin: SkinOf, middle: V3, welded: ReturnType<typeof weldedEdges>) {
   const P = skin.pos, I = skin.index, n = P.length / 3, cfg = PATCHES[patch.kind];
   // her point nearest the middle, and the plane her skin about it faces
   let m0 = 0, md = Infinity;
@@ -513,8 +550,6 @@ export function layPatch(patch: OwnPatch, loop: { pos: ArrayLike<number>; tri: A
     const f = (a - A[j]) / (A[j + 1] - A[j] || 1);
     return [loopD[j] + f * (loopD[j + 1] - loopD[j]), loopW[j] + f * (loopW[j + 1] - loopW[j])];
   };
-  const count = patch.points.length, pos = new Float64Array(count * 3), tri = new Int32Array(count), bary = new Float64Array(count * 3);
-  const rho = new Float32Array(count), uv = new Float32Array(count * 2), follow = new Float32Array(count), plan = patchPlan(patch.kind), trueTo = cfg.trueTo ?? 0;
   let meanD = 0; for (let j = 0; j < L; j++) meanD += loopD[j] / L;
   // HER CREASE (a breast's), found on her skin along each way round: her bend toward her facing over `bendHalf` either side of
   // each millimetre out, evened over a millimetre either side, and the one smooth line of most bend through the ways
@@ -572,6 +607,18 @@ export function layPatch(patch: OwnPatch, loop: { pos: ArrayLike<number>; tri: A
       return { c: at[i0] + t * (at[i0 + 1] - at[i0]), w: weight[i0] + t * (weight[i0 + 1] - weight[i0]) };
     };
   }
+  return { P, I, n, cfg, d, nrm, lift, L, loopD, loopW, A, along, meanD, cr, mirror, crease, creaseOut, way, c };
+}
+
+/**
+ * Lays a patch on her skin (her points, triangles and facing, metres), about `middle` (a point of her skin: her navel's
+ * floor, a nipple's tip), given where the trunk laid its loop's points.
+ */
+export function layPatch(patch: OwnPatch, loop: LoopLaid, skin: SkinOf, middle: V3, welded = weldedEdges(skin.pos, skin.index), grid?: PatchGrid): LaidPatch {
+  const { P, I, cfg, d, nrm, lift, along, meanD, cr, crease, creaseOut, way } = patchFrame(patch, loop, skin, middle, welded);
+  const XY = new Float64Array(patch.points.length * 2);
+  const count = patch.points.length, pos = new Float64Array(count * 3), tri = new Int32Array(count), bary = new Float64Array(count * 3);
+  const rho = new Float32Array(count), uv = new Float32Array(count * 2), follow = new Float32Array(count), plan = patchPlan(patch.kind), trueTo = cfg.trueTo ?? 0;
   // each ring's distance out along a way the loop is `D` out. Where she has no crease: as the plan has it to its last `mm` ring
   // (`ringDistance`), then the rest evenly on to the loop. Where the rings follow her crease: about it by their offsets, the
   // `mm` rings squeezed or stretched past `trueTo` to `gapIn` inside the first of them, the `out` rings their shares of the way
@@ -617,12 +664,132 @@ export function layPatch(patch: OwnPatch, loop: { pos: ArrayLike<number>; tri: A
       X = dist * Math.cos(W); Y = dist * Math.sin(W); rho[i] = dist / (D || 1); follow[i] = followNow;
     }
     // (the chart's second way, e2, is toward her right: the room's u is toward her left)
-    uv[i * 2] = -Y; uv[i * 2 + 1] = X;
+    uv[i * 2] = -Y; uv[i * 2 + 1] = X; XY[i * 2] = X; XY[i * 2 + 1] = Y;
     const hit = lift(X, Y)!;
     pos.set(hit.p, i * 3); tri[i] = hit.tri; bary.set(hit.bary, i * 3);
   }
   function ringDistanceCore(r: number, D: number): number { return cfg.plan ? Math.min(r, ringDistance(r, D, meanD, trueTo)) : Math.min(r, (hold * D * r) / rOut); }
-  return { pos, tri, bary, rho, uv, normal: nrm, crease: creaseOut, follow };
+  // ITS PLACE IN THE TRUNK'S CHART, WHERE IT LIES IN THE TRUNK'S OWN GRID OVER THE BLOCK: the grid's points carried into the
+  // patch's chart on her (how far out along her skin, which way round), each of the patch's points found in the grid's
+  // triangles there and its column and ring read off their corners. By its share of the way out instead (`patchChart`), a
+  // ring of the trunk was drawn bunched over her breast toward its loop and kinked through her navel's middle (pictured).
+  let chart: Float32Array;
+  if (!grid) chart = patchChart(patch, rho);
+  else {
+    const G = grid.col.length, gx = new Float64Array(G), gy = new Float64Array(G);
+    for (let g = 0; g < G; g++) {
+      const t = grid.tri[g], u = grid.bary[g * 3], v = grid.bary[g * 3 + 1], w = grid.bary[g * 3 + 2], a = I[t * 3], b = I[t * 3 + 1], e = I[t * 3 + 2];
+      const x = u * P[a * 3] + v * P[b * 3] + w * P[e * 3], y = u * P[a * 3 + 1] + v * P[b * 3 + 1] + w * P[e * 3 + 1], z = u * P[a * 3 + 2] + v * P[b * 3 + 2] + w * P[e * 3 + 2];
+      const D = u * d[a] + v * d[b] + w * d[e], W = way(x, y, z);
+      gx[g] = D * Math.cos(W); gy[g] = D * Math.sin(W);
+    }
+    const tris: number[] = [];
+    for (let q = 0; q < grid.quads.length; q += 4) tris.push(grid.quads[q], grid.quads[q + 1], grid.quads[q + 2], grid.quads[q], grid.quads[q + 2], grid.quads[q + 3]);
+    chart = new Float32Array(count * 2);
+    for (let i = 0; i < count; i++) {
+      const X = XY[i * 2], Y = XY[i * 2 + 1];
+      let best = 0, worst = -Infinity, bb = [1, 0, 0];
+      for (let f = 0; f < tris.length; f += 3) {
+        const A = tris[f], B = tris[f + 1], C = tris[f + 2];
+        const den = (gy[B] - gy[C]) * (gx[A] - gx[C]) + (gx[C] - gx[B]) * (gy[A] - gy[C]); if (Math.abs(den) < 1e-14) continue;
+        const l0 = ((gy[B] - gy[C]) * (X - gx[C]) + (gx[C] - gx[B]) * (Y - gy[C])) / den, l1 = ((gy[C] - gy[A]) * (X - gx[C]) + (gx[A] - gx[C]) * (Y - gy[C])) / den, l2 = 1 - l0 - l1;
+        const m = Math.min(l0, l1, l2); if (m > worst) { worst = m; best = f; bb = [l0, l1, l2]; }
+        if (m >= 0) break;
+      }
+      if (worst < 0) { const c0 = Math.max(0, bb[0]), c1 = Math.max(0, bb[1]), c2 = Math.max(0, bb[2]), s = c0 + c1 + c2 || 1; bb = [c0 / s, c1 / s, c2 / s]; }
+      const A = tris[best], B = tris[best + 1], C = tris[best + 2];
+      chart[i * 2] = bb[0] * grid.col[A] + bb[1] * grid.col[B] + bb[2] * grid.col[C];
+      chart[i * 2 + 1] = bb[0] * grid.ring[A] + bb[1] * grid.ring[B] + bb[2] * grid.ring[C];
+    }
+  }
+  return { pos, tri, bary, rho, uv, normal: nrm, crease: creaseOut, follow, chart };
+}
+
+/** The middle a patch is laid about (`findMiddles`). */
+export function middleOf(patch: OwnPatch, middles: { navel: V3; nippleL: V3; nippleR: V3 }): V3 {
+  return middles[patch.kind === 'navel' ? 'navel' : patch.part === OWN_PATCH.nippleL ? 'nippleL' : 'nippleR'];
+}
+
+/**
+ * The trunk's anchors with each breast's loop held on her breast's outline (`patchOutline`), to lay the trunk again with
+ * (`layOnHer`): the rows under her breast then bend with her crease as a bra's band does, less and less toward her waist.
+ */
+export function outlineAnchors(t: PatchedTemplate, anchors: Float64Array, laid: LoopLaid, skin: SkinOf, middles: { navel: V3; nippleL: V3; nippleR: V3 }, welded = weldedEdges(skin.pos, skin.index)): Float64Array {
+  const out = Float64Array.from(anchors);
+  for (const patch of t.patches) {
+    if (!PATCHES[patch.kind].outline) continue;
+    const L = patch.loop.length, lp = new Float64Array(L * 3), lt = new Int32Array(L), lb = new Float64Array(L * 3);
+    for (let j = 0; j < L; j++) { const v = patch.loop[j]; for (let k = 0; k < 3; k++) { lp[j * 3 + k] = laid.pos[v * 3 + k]; lb[j * 3 + k] = laid.bary[v * 3 + k]; } lt[j] = laid.tri[v]; }
+    const o = patchOutline(patch, { pos: lp, tri: lt, bary: lb }, skin, middleOf(patch, middles), welded)!;
+    for (let j = 0; j < L; j++) for (let k = 0; k < 3; k++) out[patch.loop[j] * 3 + k] = o.pos[j * 3 + k];
+  }
+  return out;
+}
+
+/**
+ * A BREAST'S LOOP LAID ON HER BREAST'S OWN OUTLINE (Joshua, 2026-12-20, of the trunk's rectangle under her breast, the rings
+ * turning from her crease's U back to it: "trying to map out like a bra area or something else would be challenging because
+ * the vertices are not evenly spaced much and rounded around the breasts"; of the fix put to him -- the patch ending on her
+ * breast's outline, the trunk's rows under it following her crease as a bra's band does: "Yeah, go ahead and fix it"). Along
+ * each way round, `PatchOutline.gap` past her crease where the rings follow it, elsewhere the block as the trunk laid it with
+ * its corners rounded; the loop's points set on that line, its four corners at the ways they were laid at and the points of
+ * each side even along it between them. The trunk is laid again with these held (`layOnHer`), and the patch laid inside.
+ * Each loop point's place on her, and its distance and way (the patch's chart); null for a patch with no outline.
+ */
+export function patchOutline(patch: OwnPatch, loop: LoopLaid, skin: SkinOf, middle: V3, welded = weldedEdges(skin.pos, skin.index)): { pos: Float64Array; tri: Int32Array; bary: Float64Array; D: Float64Array; way: Float64Array } | null {
+  const o = PATCHES[patch.kind].outline;
+  if (!o) return null;
+  const { L, loopD, loopW, crease, lift, c: c0 } = patchFrame(patch, loop, skin, middle, welded);
+  const turn = loopW[L] - loopW[0], K = 720, step = turn / K;
+  // the block's distance at each way, its points' ways held in order
+  const s = loopW.map((w) => (w - loopW[0]) / turn);
+  for (let j = 1; j <= L; j++) s[j] = Math.max(s[j], s[j - 1]);
+  const base = new Float64Array(K);
+  for (let k = 0, j = 0; k < K; k++) {
+    const f = k / K; while (j < L - 1 && s[j + 1] <= f) j++;
+    const t = (f - s[j]) / Math.max(1e-9, s[j + 1] - s[j]);
+    base[k] = loopD[j] + Math.max(0, Math.min(1, t)) * (loopD[j + 1] - loopD[j]);
+  }
+  const blur = (a: Float64Array, deg: number) => {
+    const sg = Math.abs((deg * Math.PI) / 180 / step), R = Math.ceil(3 * sg), out = new Float64Array(K);
+    if (sg < 1e-6) return Float64Array.from(a);
+    for (let k = 0; k < K; k++) { let t = 0, ws = 0; for (let q = -R; q <= R; q++) { const g = Math.exp(-(q * q) / (2 * sg * sg)); t += g * a[(((k + q) % K) + K) % K]; ws += g; } out[k] = t / ws; }
+    return out;
+  };
+  // how far out along each way her front's middle comes within `middle` of it (every 2 degrees, and between)
+  const side = Math.sign(c0[0]) || 1, mid = new Float64Array(K).fill(Infinity), every = Math.max(1, Math.round(K / 180));
+  for (let k = 0; k < K; k += every) {
+    const W = loopW[0] + k * step;
+    for (let r = 0.03; r <= PATCHES[patch.kind].reach; r += 0.002) { const h = lift(r * Math.cos(W), r * Math.sin(W), true); if (h && side * h.p[0] < o.middle) { mid[k] = r; break; } }
+  }
+  for (let k = 0; k < K; k++) if (k % every) { const a = k - (k % every), b = (a + every) % K, t = (k % every) / every; mid[k] = Number.isFinite(mid[a]) && Number.isFinite(mid[b]) ? mid[a] + t * (mid[b] - mid[a]) : Math.min(mid[a], mid[b]); }
+  const rounded = blur(base, o.round), weight = new Float64Array(K), at = new Float64Array(K), mixed = new Float64Array(K);
+  for (let k = 0; k < K; k++) { const { c, w } = crease(loopW[0] + k * step); weight[k] = w; at[k] = c; }
+  const wide = blur(weight, o.follow);
+  for (let k = 0; k < K; k++) mixed[k] = Math.min(mid[k], wide[k] * (at[k] + o.gap) + (1 - wide[k]) * rounded[k]);
+  // (evened after it is kept off her middle, and not kept off it again: the corner where the two meet is rounded)
+  const T = blur(mixed, o.smooth);
+  // its length along it, on her (the chart's own r dθ is not: toward her side, where she curves away from the middle, it read
+  // the line's last stretch to her armpit short, and a side's points were 15 mm apart there and 26 at its end), and the points
+  // of each side even along it between the corners
+  const S = new Float64Array(K + 1), onHer = new Float64Array(K * 3);
+  for (let k = 0; k < K; k++) { const W = loopW[0] + k * step, h = lift(T[k] * Math.cos(W), T[k] * Math.sin(W)); if (h) onHer.set(h.p, k * 3); }
+  for (let k = 0; k < K; k++) { const a = k * 3, b = ((k + 1) % K) * 3; S[k + 1] = S[k] + Math.hypot(onHer[b] - onHer[a], onHer[b + 1] - onHer[a + 1], onHer[b + 2] - onHer[a + 2]); }
+  const atS = (x: number) => { let k = 0; while (k < K - 1 && S[k + 1] < x) k++; const t = (x - S[k]) / Math.max(1e-12, S[k + 1] - S[k]); return k + Math.max(0, Math.min(1, t)); };
+  const SofF = (f: number) => { const k = Math.min(K - 1, Math.floor(f * K)), t = f * K - k; return S[k] + t * (S[k + 1] - S[k]); };
+  const b = patch.block, corners = [0, b.width, b.width + b.height, 2 * b.width + b.height, L];
+  const pos = new Float64Array(L * 3), tri = new Int32Array(L), bary = new Float64Array(L * 3), D = new Float64Array(L), W = new Float64Array(L);
+  for (let c = 0; c < 4; c++) {
+    const j0 = corners[c], j1 = corners[c + 1], S0 = SofF(s[j0]), S1 = c === 3 ? S[K] : SofF(s[j1]);
+    for (let j = j0; j < j1; j++) {
+      const at = atS(S0 + ((j - j0) / (j1 - j0)) * (S1 - S0)), k = Math.floor(at) % K, t = at - Math.floor(at);
+      D[j] = T[k] + t * (T[(k + 1) % K] - T[k]); W[j] = loopW[0] + at * step;
+      const hit = lift(D[j] * Math.cos(W[j]), D[j] * Math.sin(W[j]));
+      if (hit) { pos.set(hit.p, j * 3); tri[j] = hit.tri; bary.set(hit.bary, j * 3); }
+      else { for (let k3 = 0; k3 < 3; k3++) pos[j * 3 + k3] = loop.pos[j * 3 + k3]; tri[j] = loop.tri[j]; for (let k3 = 0; k3 < 3; k3++) bary[j * 3 + k3] = loop.bary[j * 3 + k3]; }
+    }
+  }
+  return { pos, tri, bary, D, way: W };
 }
 
 /**

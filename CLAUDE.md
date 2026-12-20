@@ -3544,6 +3544,36 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     our skin as before, at most 3.63). 5,202 points a breast (1,351 with option C alone): MORE THAN THE 2,000 OR SO TOLD HIM.
     Trims worked out, not built: three rings at 1 mm (4,474), and the section only where she has a crease (4,054); 2 mm along it
     (3,350). NOT LOOKED AT: the crease at her 100 and 200% bellies (carried as our skin is: `evenedAt`).
+  - EACH BREAST ENDS ON ITS OWN OUTLINE, AND THE TRUNK'S ROWS UNDER IT FOLLOW HER CREASE AS A BRA'S BAND DOES (Joshua,
+    2026-12-20, of the block's rectangle under her breast, his marks round the rings turning from her crease's U back to it:
+    "trying to map out like a bra area or something else would be challenging because the vertices are not evenly spaced much
+    and rounded around the breasts. We haven't done the bellybutton yet, but the same…"; of the fix put to him: "Yeah, go ahead
+    and fix it… the hardest areas are the breast, navel, crouch, and any creases like under the arms… the rest is easier";
+    `patches.ts` `patchOutline`, `outlineAnchors`, `PatchOutline`; on `claude-work`, NOT ON `main`). Along each way round her
+    nipple the loop is `gap` (25 mm) past her crease where her rings follow it, elsewhere the block as the trunk first laid it
+    with its corners rounded (`round` 18 degrees), the two mixed by how much her rings follow her crease evened over 10 degrees,
+    the line evened over 10 more; never nearer her front's middle than 22 mm across her (`middle`: kept off it by nothing, 30 mm past her
+    crease, the two breasts' lines met at her middle under her cleavage, pictured). The loop's four corners stay at the ways they were laid
+    at and each side's points go evenly along the line BY THEIR LENGTH ON HER (by the chart's own r dθ the last points toward her
+    armpit were 26 mm apart where the rest were 15, and a quad there turned over squatting: MEASURED, a fold more). The whole
+    trunk is then laid again with the loops held there (`layOnHer`), and the patch inside them: between her crease and the loop
+    its rings run parallel to her crease, evenly spaced, where they turned from her crease's U back to the rectangle before.
+    GAME TUNING but where MEASURED. MEASURED 2026-12-20 on her at 0%: the loop turns at most 26.2 and 26.8 degrees from one
+    point to the next (the block's corners before: 67 to 95), its points 13 to 16 mm apart on her (12 to 23 before), 20.8 mm
+    from her middle at the nearest; the patch's outermost ring at most 8.4 mm from it under her crease; how much higher the
+    trunk's rings 18 to 14 are at her breast's sides than under it, 21.6, 13.8, 8.3, 4.8 and 2.5 mm (5.4, 3.7 and 1.9 for 18
+    to 16 before); posed, as before (standing 1.22, 2 folds; T-pose 3.62, none; seated 3.25, 5; squatting 3.66, 7); her
+    breasts at most 2.00 in her T-pose (2.07 before), 1.19 squatting (1.11); the facing along the rings under her crease p90 2.8 to 4.2 degrees
+    (3.0 to 4.5 before). Her points as many as before (13,860).
+  - A PATCH'S PLACE IN THE TRUNK'S CHART IS WHERE IT LIES IN THE TRUNK'S OWN GRID OVER ITS BLOCK (`layPatch`'s `grid`,
+    `blockGrid`; `LaidPatch.chart`): the trunk as laid (before the patch was set in) has its own quads over the block, those are
+    carried into the patch's chart on her, and each of the patch's points reads its column and ring off the corners of the one
+    it lies in. By its share of the way out (`patchChart`, kept for the tests) a ring ran bunched over a breast toward its loop
+    and kinked through her navel's middle (pictured): now the rows run straight through her navel (MEASURED: her navel's points
+    off the height their rows give them at most 1.33 mm; 4.40 by their share of the way out) and smooth over each breast, round
+    under it along her crease. So a hem meant level goes at ring 15 or lower (`OWN_GARMENTS`: the crop tee's, at 18 before, ran
+    in a scallop under each breast, pictured; it is at 15). The sports bra's band and the bandeau keep their rings: pictured,
+    one smooth edge each (the bandeau's seam down her middle, the sports bra's step under each breast, gone).
   - LAID IN POLAR CO-ORDINATES ON HER SKIN (`layPatch`) about her navel's floor and each nipple's tip (`findMiddles`: her
     skin's height over the bowl it makes 1.5 to 4 cm out; MEASURED, her navel (-0.0008, 1.0091, 0.0622), her nipples (±0.1045,
     1.2820, 0.0714)): how far along her skin, which way round.
