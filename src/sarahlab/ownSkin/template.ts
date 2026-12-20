@@ -296,3 +296,4 @@ export function lineWiggle(lines: readonly (readonly number[])[], closed: readon
     return out;
   });
 }
+

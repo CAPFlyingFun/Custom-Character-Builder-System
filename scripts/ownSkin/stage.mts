@@ -14,7 +14,7 @@ import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { carried, evenedAt, type Laid } from '../../src/sarahlab/ownSkin/fit';
 import { trunkTemplate, templateTriangles, type TrunkPlan } from '../../src/sarahlab/ownSkin/template';
-import { insertPatches, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
+import { insertOpening, insertPatches, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { ownWeights } from '../../src/sarahlab/ownSkin/weights';
 import { linearSkin } from '../../src/sarahlab/ownSkin/strain';
 
@@ -24,10 +24,12 @@ export const BUMPS = option('bump', '0,100,200').split(',').map(Number);
 export type V = [number, number, number];
 
 export const her = await loadPosable('female'), body = await loadBody({ picture: true });
-export const saved = JSON.parse(readFileSync(`${IN}/own-trunk.json`, 'utf8')) as { plan: TrunkPlan; patches?: PatchAt[]; chart?: (number | null)[]; flat?: number[]; pos: number[]; quads: number[]; tri: number[]; bary: number[] };
+export const saved = JSON.parse(readFileSync(`${IN}/own-trunk.json`, 'utf8')) as { plan: TrunkPlan; patches?: PatchAt[]; chart?: (number | null)[]; gusset?: (number | null)[]; opening?: { rows: [number, number] }; flat?: number[]; pos: number[]; quads: number[]; tri: number[]; bary: number[] };
 /** the trunk's template, her navel and nipples set into it as `trunk.mts` laid them (`patches.ts`) */
-export const template = insertPatches(trunkTemplate(saved.plan), saved.patches ?? []);
-if (saved.chart) saved.chart.forEach((x, i) => { if (x !== null) template.chart[i] = x; });
+const patched = insertPatches(trunkTemplate(saved.plan), saved.patches ?? []);
+export const template = saved.opening ? insertOpening(patched, saved.opening.rows) : { ...patched, gusset: new Float32Array(patched.count * 2).fill(NaN) };
+if (saved.chart) saved.chart.forEach((x, i) => { template.chart[i] = x ?? NaN; });
+if (saved.gusset) saved.gusset.forEach((x, i) => { template.gusset[i] = x ?? NaN; });
 /** each point's shape under cloth at her 0%: a patch's point on her skin bridged, every other where it lies */
 export const flat0 = Float32Array.from(saved.flat ?? saved.pos);
 export const laid: Laid = { pos: Float64Array.from(saved.pos), quads: Uint32Array.from(saved.quads), tri: Int32Array.from(saved.tri), bary: Float64Array.from(saved.bary), off: new Float64Array(template.count) };

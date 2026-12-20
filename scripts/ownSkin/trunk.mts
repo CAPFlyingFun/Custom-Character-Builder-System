@@ -12,7 +12,7 @@ import { loadBody, skinMesh } from '../preview/body.mjs';
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { trunkTemplate as plainTrunk, templateTriangles, stubChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
-import { OWN_PATCH, PATCHES, findMiddles, insertPatches, layPatch, patchChart, underCloth, weldedEdges, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
+import { OWN_PATCH, PATCHES, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, patchChart, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
 
@@ -43,11 +43,11 @@ const nearest = (p: readonly number[]) => { let b = -1, d = Infinity; for (let v
 const patchAt: PatchAt[] = [
   { part: OWN_PATCH.navel, ...nearest(middles.navel) }, { part: OWN_PATCH.nippleL, ...nearest(middles.nippleL) }, { part: OWN_PATCH.nippleR, ...nearest(middles.nippleR) },
 ];
-const template = insertPatches({ ...plain, quads: laid0.quads }, patchAt);
-const n = template.count, pos = new Float64Array(n * 3), tri = new Int32Array(n).fill(-1), bary = new Float64Array(n * 3), flat = new Float64Array(n * 3);
-pos.set(laid0.pos); tri.set(laid0.tri); bary.set(laid0.bary); flat.set(laid0.pos);
+const patched = insertPatches({ ...plain, quads: laid0.quads }, patchAt);
+const n0 = patched.count, pos0 = new Float64Array(n0 * 3), tri0 = new Int32Array(n0).fill(-1), bary0 = new Float64Array(n0 * 3), flat0 = new Float64Array(n0 * 3);
+pos0.set(laid0.pos); tri0.set(laid0.tri); bary0.set(laid0.bary); flat0.set(laid0.pos);
 const welded = weldedEdges(herLaid, body.index);
-for (const patch of template.patches) {
+for (const patch of patched.patches) {
   const L = patch.loop.length, lp = new Float64Array(L * 3), lt = new Int32Array(L), lb = new Float64Array(L * 3);
   for (let j = 0; j < L; j++) { const v = patch.loop[j]; lp.set(laid0.pos.subarray(v * 3, v * 3 + 3), j * 3); lt[j] = laid0.tri[v]; lb.set(laid0.bary.subarray(v * 3, v * 3 + 3), j * 3); }
   const middle = middles[patch.kind === 'navel' ? 'navel' : patch.part === OWN_PATCH.nippleL ? 'nippleL' : 'nippleR'];
@@ -55,11 +55,47 @@ for (const patch of template.patches) {
   // its shape under cloth: each point taken to the bowl her skin makes about it (`underCloth`)
   const under = underCloth(p.pos, middle as never, { pos: herLaid, normal: laidN }, PATCHES[patch.kind].bridge);
   patch.points.forEach((v, i) => {
-    pos.set(p.pos.subarray(i * 3, i * 3 + 3), v * 3); tri[v] = p.tri[i]; bary.set(p.bary.subarray(i * 3, i * 3 + 3), v * 3);
-    flat.set(under.subarray(i * 3, i * 3 + 3), v * 3);
+    pos0.set(p.pos.subarray(i * 3, i * 3 + 3), v * 3); tri0[v] = p.tri[i]; bary0.set(p.bary.subarray(i * 3, i * 3 + 3), v * 3);
+    flat0.set(under.subarray(i * 3, i * 3 + 3), v * 3);
   });
-  const ch = patchChart(patch, p.rho); patch.points.forEach((v, i) => { template.chart[v * 2] = ch[i * 2]; template.chart[v * 2 + 1] = ch[i * 2 + 1]; });
+  const ch = patchChart(patch, p.rho); patch.points.forEach((v, i) => { patched.chart[v * 2] = ch[i * 2]; patched.chart[v * 2 + 1] = ch[i * 2 + 1]; });
   console.log(`${patch.kind} ${patch.part}: at ring ${patch.ring}, column ${patch.col}; ${patch.points.length} points (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+}
+
+// ---- her opening, a part of its own in the gusset: rings closing on a split along her cleft (`patches.ts` `insertOpening`)
+const cleft = herCleft(herLaid, body.index);
+const W = plain.plan.bridgeWidth, M = plain.plan.bridgeRows;
+// the split's ends in the gusset's chart: where each lies along the gusset's middle column as the trunk laid it (its row)
+const midCol: number[] = [plain.loops.front[W / 2]];
+for (let m = 1; m < M; m++) midCol.push(plain.part.findIndex((p, v) => p === OWN_PART.crotch && plain.ring[v] === m && plain.col[v] === W / 2));
+midCol.push(plain.loops.back[W / 2]);
+const rowOf = (q: readonly number[]) => {
+  let best = 0, bd = Infinity;
+  for (let m = 0; m < M; m++) {
+    const a = midCol[m] * 3, b = midCol[m + 1] * 3, e = [0, 1, 2].map((k) => laid0.pos[b + k] - laid0.pos[a + k]);
+    const f = Math.max(0, Math.min(1, ((q[0] - laid0.pos[a]) * e[0] + (q[1] - laid0.pos[a + 1]) * e[1] + (q[2] - laid0.pos[a + 2]) * e[2]) / (e[0] ** 2 + e[1] ** 2 + e[2] ** 2)));
+    const d = Math.hypot(laid0.pos[a] + f * e[0] - q[0], laid0.pos[a + 1] + f * e[1] - q[1], laid0.pos[a + 2] + f * e[2] - q[2]);
+    if (d < bd) { bd = d; best = m + f; }
+  }
+  return best;
+};
+const ends: [number, number] = [rowOf(cleft[0]), rowOf(cleft[cleft.length - 1])];
+const template = insertOpening(patched);
+const n = template.count, pos = new Float64Array(n * 3), tri = new Int32Array(n).fill(-1), bary = new Float64Array(n * 3), flat = new Float64Array(n * 3);
+for (let v = 0; v < n; v++) {
+  const o = template.from[v]; if (o < 0) continue;
+  pos.set(pos0.subarray(o * 3, o * 3 + 3), v * 3); tri[v] = tri0[o]; bary.set(bary0.subarray(o * 3, o * 3 + 3), v * 3); flat.set(flat0.subarray(o * 3, o * 3 + 3), v * 3);
+  template.chart[v * 2] = patched.chart[o * 2]; template.chart[v * 2 + 1] = patched.chart[o * 2 + 1];
+}
+{
+  const op = template.opening, L = op.loop.length, lt = new Int32Array(L), lb = new Float64Array(L * 3);
+  for (let j = 0; j < L; j++) { const v = op.loop[j]; lt[j] = tri[v]; lb.set(bary.subarray(v * 3, v * 3 + 3), j * 3); }
+  const o = layOpening(op, { tri: lt, bary: lb }, skin, her0, cleft, ends, W, welded);
+  op.points.forEach((v, i) => {
+    pos.set(o.pos.subarray(i * 3, i * 3 + 3), v * 3); flat.set(o.flat.subarray(i * 3, i * 3 + 3), v * 3); tri[v] = o.tri[i]; bary.set(o.bary.subarray(i * 3, i * 3 + 3), v * 3);
+    template.gusset[v * 2] = o.gusset[i * 2]; template.gusset[v * 2 + 1] = o.gusset[i * 2 + 1];
+  });
+  console.log(`opening: gusset rows ${OPENING.rows.join('..')}, her cleft from row ${ends[0].toFixed(2)} to ${ends[1].toFixed(2)}, ${cleft.length} samples; ${op.points.length} points (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 }
 const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) };
 const tris = templateTriangles({ ...template, quads: laid.quads }, laid.pos);
@@ -74,14 +110,14 @@ const q = (p: number) => (lens[Math.floor(p * (lens.length - 1))] * 100).toFixed
 console.log(`edges cm: p1 ${q(0.01)} p50 ${q(0.5)} p99 ${q(0.99)} max ${q(1)}`);
 
 writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({
-  plan: template.plan, patches: patchAt, chart: Array.from(template.chart, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), flat: Array.from(flat, (x) => +x.toFixed(5)), count: template.count, pos: Array.from(laid.pos, (x) => +x.toFixed(5)), quads: Array.from(laid.quads),
+  plan: template.plan, patches: patchAt, opening: { rows: OPENING.rows }, gusset: Array.from(template.gusset, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), chart: Array.from(template.chart, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), flat: Array.from(flat, (x) => +x.toFixed(5)), count: template.count, pos: Array.from(laid.pos, (x) => +x.toFixed(5)), quads: Array.from(laid.quads),
   part: Array.from(template.part), ring: Array.from(template.ring), col: Array.from(template.col), tri: Array.from(laid.tri), bary: Array.from(laid.bary, (x) => +x.toFixed(5)),
   loops: Object.fromEntries(Object.entries(template.loops).map(([k, v]) => [k, Array.from(v as Uint32Array)])),
 }));
 
 // ---- pictures: her beside our trunk over her
 const ownPos = Float32Array.from(laid.pos), ownN = vertexNormals(ownPos, tris);
-const COLOUR: Record<number, [number, number, number]> = { [OWN_PATCH.navel]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleL]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleR]: [0.95, 0.5, 0.35], [OWN_PART.trunk]: [0.55, 0.72, 0.9], [OWN_PART.armL]: [0.6, 0.85, 0.6], [OWN_PART.armR]: [0.6, 0.85, 0.6], [OWN_PART.legL]: [0.9, 0.75, 0.5], [OWN_PART.legR]: [0.9, 0.75, 0.5], [OWN_PART.crotch]: [0.85, 0.55, 0.75] };
+const COLOUR: Record<number, [number, number, number]> = { 10: [0.95, 0.5, 0.35], [OWN_PATCH.navel]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleL]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleR]: [0.95, 0.5, 0.35], [OWN_PART.trunk]: [0.55, 0.72, 0.9], [OWN_PART.armL]: [0.6, 0.85, 0.6], [OWN_PART.armR]: [0.6, 0.85, 0.6], [OWN_PART.legL]: [0.9, 0.75, 0.5], [OWN_PART.legR]: [0.9, 0.75, 0.5], [OWN_PART.crotch]: [0.85, 0.55, 0.75] };
 // each triangle: which of its edges is a quad's diagonal (the edge opposite this corner)
 const diag = new Int8Array(tris.length / 3);
 for (let t = 0; t < tris.length / 3; t += 2) {

@@ -27,6 +27,21 @@ export const OWN_WEIGHTS = Object.freeze({
    * (tried) folded her side and her seat more. */
   arm: Object.freeze({ in: 0.07, out: 0.07 }),
   leg: Object.freeze({ in: 0.04, out: 0.06 }),
+  /** a limb's share evened over the template's edges where it is between none and all (rounds of half way to its
+   *  neighbours' mean). TRIED 2026-12-20 for the pinch in a sleeve's edge under her arm in her T-pose, and not it: the rings
+   *  themselves bent there (`fit.ts` `fairRings`), and evened weights stretched her side standing (an edge 3.98 times its
+   *  length for 1.30). Off. */
+  even: 0,
+  /** a limb's share SOLVED SMOOTH (harmonic, over the template's edges, Gauss-Seidel `rounds`) between all of it from its
+   *  limb's ring `armFrom` / `legFrom` out (about 10 cm down her arm, 12 down her leg) and none on her trunk `in` past its loop
+   *  (GAME TUNING). Told by distance from the loop alone (`in`/`out`, along the grid's edges), the share's lines ran in
+   *  diamonds from the armscye's corners across the arm's first rings, and in her T-pose those rings bent in a V under her
+   *  arm: a sleeve's hem with a notch in it (Joshua, 2026-12-20: "a slight pinch offset in the fabric but is it the skin?").
+   *  MEASURED with the stubs' columns evened by height (fit.ts), a stub ring's point off the curve its four nearest make, at
+   *  the most: her T-pose's arms by distance 10.5 mm, solved 1.6; seated her legs' by distance 6.7, solved 2.7, squatting 8.2
+   *  and 1.8. Held from a nearer ring her armpit and the fold of her seat drew out more posed (from the third, 7.5 and 7.7
+   *  times); held from a DISTANCE instead of a ring (along the grid's edges, ragged) the rings bent again. 0: by distance. */
+  solve: Object.freeze({ armFrom: 6, legFrom: 8, rounds: 1500 }),
 });
 
 export interface OwnBones {
@@ -63,7 +78,7 @@ export function distanceFrom(t: OwnTemplate, rest: ArrayLike<number>, loop: Arra
 const LIMBS = new Set<number>([OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR]);
 
 /** Four bones and weights a point. `rest`: the template's points on her at rest (metres). */
-export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones, tune: Partial<{ [K in keyof typeof OWN_WEIGHTS]: Partial<(typeof OWN_WEIGHTS)[K]> }> = {}): { joints: Uint16Array; weights: Float32Array } {
+export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones, tune: Partial<{ [K in keyof typeof OWN_WEIGHTS]: (typeof OWN_WEIGHTS)[K] extends number ? number : Partial<(typeof OWN_WEIGHTS)[K]> }> = {}): { joints: Uint16Array; weights: Float32Array } {
   const n = t.count, nb = templateNeighbours(t), L = t.loops;
   const W = { ...OWN_WEIGHTS, arm: { ...OWN_WEIGHTS.arm, ...tune.arm }, leg: { ...OWN_WEIGHTS.leg, ...tune.leg }, spine: { ...OWN_WEIGHTS.spine, ...tune.spine }, chest: { ...OWN_WEIGHTS.chest, ...tune.chest } };
   const limbs = [
@@ -71,14 +86,37 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     { loop: L.legL, part: OWN_PART.legL, bone: B.hipL, reach: W.leg }, { loop: L.legR, part: OWN_PART.legR, bone: B.hipR, reach: W.leg },
   ].map((l) => ({ ...l, d: distanceFrom(t, rest, l.loop, nb) }));
   const joints = new Uint16Array(n * 4), weights = new Float32Array(n * 4), R = t.plan.rows;
+  // each limb's share by distance from its loop, then evened where it is between none and all
+  const SV = { ...OWN_WEIGHTS.solve, ...(tune.solve as object | undefined) } as { armFrom: number; legFrom: number; rounds: number };
+  const shares = limbs.map((l) => {
+    const a = new Float64Array(n);
+    for (let v = 0; v < n; v++) a[v] = t.part[v] === l.part ? smooth(-l.reach.in, l.reach.out, l.d[v]) : LIMBS.has(t.part[v]) ? 0 : smooth(-l.reach.in, l.reach.out, -l.d[v]);
+    const from = l.part === OWN_PART.armL || l.part === OWN_PART.armR ? SV.armFrom : SV.legFrom;
+    if (from > 0) {
+      // held: all of it from the limb's ring `from` out, none on another limb or past `in` on her trunk; solved between
+      const held = new Uint8Array(n);
+      for (let v = 0; v < n; v++) {
+        if (t.part[v] === l.part) { if (t.ring[v] >= from) { held[v] = 1; a[v] = 1; } }
+        else if (LIMBS.has(t.part[v]) || l.d[v] >= l.reach.in) { held[v] = 1; a[v] = 0; }
+      }
+      for (let v = 0; v < n; v++) if (!held[v]) a[v] = t.part[v] === l.part ? 0.75 : 0.25;
+      for (let r = 0; r < SV.rounds; r++) for (let v = 0; v < n; v++) {
+        if (held[v]) continue;
+        let sum = 0; const e = nb.start[v + 1]; for (let j = nb.start[v]; j < e; j++) sum += a[nb.list[j]];
+        a[v] = sum / (e - nb.start[v]);
+      }
+    }
+    const free = Array.from({ length: n }, (_, v) => v).filter((v) => a[v] > 1e-6 && a[v] < 1 - 1e-6);
+    for (let r = 0; r < (tune.even as number | undefined ?? OWN_WEIGHTS.even); r++) {
+      const was = Float64Array.from(a);
+      for (const v of free) { let s = 0; const e = nb.start[v + 1]; for (let j = nb.start[v]; j < e; j++) s += was[nb.list[j]]; a[v] += 0.5 * (s / (e - nb.start[v]) - was[v]); }
+    }
+    return a;
+  });
   for (let v = 0; v < n; v++) {
     const share = new Map<number, number>();
     const give = (bone: number, w: number) => { if (w > 1e-6) share.set(bone, (share.get(bone) ?? 0) + w); };
-    const asked = limbs.map((l) => {
-      if (t.part[v] === l.part) return smooth(-l.reach.in, l.reach.out, l.d[v]);
-      if (LIMBS.has(t.part[v])) return 0; // another limb's skin
-      return smooth(-l.reach.in, l.reach.out, -l.d[v]);
-    });
+    const asked = shares.map((a) => a[v]);
     const total = asked.reduce((s, a) => s + a, 0), scale = total > 1 ? 1 / total : 1;
     limbs.forEach((l, k) => give(l.bone, asked[k] * scale));
     let trunk = Math.max(0, 1 - total * scale);

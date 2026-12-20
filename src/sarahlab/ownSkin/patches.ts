@@ -21,6 +21,7 @@
  * Pure.
  */
 import { OWN_PART, type OwnTemplate } from './template';
+import { BIRTH_AREA } from '../birthArea';
 
 export const OWN_PATCH = Object.freeze({ navel: 7, nippleL: 8, nippleR: 9 } as const);
 export type OwnPatchPart = (typeof OWN_PATCH)[keyof typeof OWN_PATCH];
@@ -324,4 +325,245 @@ export function underCloth(points: ArrayLike<number>, middle: V3, skin: { pos: A
     for (let c = 0; c < 3; c++) out[i * 3 + c] += m * nm[c];
   }
   return out;
+}
+
+/**
+ * HER OPENING, A PART OF ITS OWN IN THE GUSSET (Joshua, 2026-12-20: "it will affect the clothing especially around the
+ * opening"). A block of the gusset's quads over her vulva -- its rows `rows[0]..rows[1]`, all of its columns (the leg loops
+ * its sides) -- is taken out, and its inner points with it; inside its loop, rings of as many points, closer toward the
+ * middle, the last of them HER SPLIT: a loop laid along her cleft whose two halves are the edges of her two lips -- apart in
+ * the mesh, at one place at rest, touching -- as the room's rebuilt area has it (`vulvaPatch.ts`), so it can open. The rings
+ * are confocal ellipses about the split's two ends (each loop point's way round, `nu`, kept; its distance out, `mu`, a share
+ * `fraction` of its own), in the gusset's chart and on her skin alike (`layOpening`).
+ */
+export const OWN_OPENING_PART = 10;
+export const OPENING = Object.freeze({
+  /** the gusset's rows the block runs between (its front band is row 0, its back band row `bridgeRows`); GAME TUNING on her at 0%:
+   *  her cleft runs from under row 2 to under row 4.3 (MEASURED 2026-12-20, the gusset's middle column) */
+  rows: Object.freeze([1, 5] as const),
+  /** each ring's share of the way from the split (0) to the loop (1), outermost first; the last is the split */
+  fractions: Object.freeze([0.84, 0.68, 0.54, 0.41, 0.29, 0.18, 0.08, 0]),
+  /** her shape (not the bridged skin the gusset is laid on) from this share of the way out inward, eased in from `easeFrom` */
+  easeFrom: 0.9, easeTo: 0.55,
+});
+
+export interface OwnOpening {
+  readonly part: number;
+  readonly kind: 'opening';
+  /** the block's loop, the gusset's own points, in the gusset's winding (along its first row, up its side, ...) */
+  readonly loop: Uint32Array;
+  /** each loop point's place in the gusset's chart (column, row) */
+  readonly loopChart: Float32Array;
+  /** the rings, outermost first; the last is her split */
+  readonly rings: readonly Uint32Array[];
+  /** the ring points, ring by ring: each one's loop point (`slot`) and share of the way out (`fraction`) */
+  readonly points: Uint32Array;
+  readonly slot: Uint16Array;
+  readonly fraction: Float32Array;
+}
+
+/** The template with her opening set into its gusset; its points renumbered, the block's inner points left out (`from`). */
+export function insertOpening(t: PatchedTemplate, rows: readonly [number, number] = OPENING.rows): PatchedTemplate & { readonly opening: OwnOpening; readonly from: Int32Array; readonly gusset: Float32Array } {
+  const W = t.plan.bridgeWidth, M = t.plan.bridgeRows, [m0, m1] = rows;
+  if (m0 < 1 || m1 > M - 1 || m1 - m0 < 2) throw new Error('insertOpening: rows inside the gusset, two apart at least');
+  const G: number[][] = Array.from({ length: M + 1 }, () => new Array(W + 1).fill(-1));
+  for (let v = 0; v < t.count; v++) if (t.part[v] === OWN_PART.crotch) G[t.ring[v]][t.col[v]] = v;
+  for (let i = 0; i <= W; i++) { G[0][i] = t.loops.front[i]; G[M][i] = t.loops.back[i]; }
+  // the loop, in the gusset quads' winding: along row m0 from column W to 0, up column 0 to row m1, along row m1 back to W,
+  // down column W to row m0
+  const loopIM: [number, number][] = [];
+  for (let i = W; i > 0; i--) loopIM.push([i, m0]);
+  for (let m = m0; m < m1; m++) loopIM.push([0, m]);
+  for (let i = 0; i < W; i++) loopIM.push([i, m1]);
+  for (let m = m1; m > m0; m--) loopIM.push([W, m]);
+  const loop = loopIM.map(([i, m]) => G[m][i]), L = loop.length;
+  if (loop.some((v) => v < 0)) throw new Error('insertOpening: the gusset is not whole');
+  const inner = new Set<number>();
+  for (let m = m0 + 1; m < m1; m++) for (let i = 1; i < W; i++) inner.add(G[m][i]);
+  const inBlock = new Set<number>([...loop, ...inner]);
+  let quads: number[] = [], quadPart: number[] = [];
+  let flipped = false, found = false;
+  for (let q = 0; q < t.quads.length / 4; q++) {
+    const four = Array.from(t.quads.subarray(q * 4, q * 4 + 4));
+    if (four.every((v) => inBlock.has(v))) { if (!found) { flipped = t.ring[four[1]] !== t.ring[four[0]]; found = true; } continue; }
+    quads.push(...four); quadPart.push(t.quadPart[q]);
+  }
+  const part = Array.from(t.part), ring = Array.from(t.ring), col = Array.from(t.col), chart = Array.from(t.chart);
+  const F = OPENING.fractions, rings: number[][] = [], pts: number[] = [], slot: number[] = [], fraction: number[] = [];
+  for (let k = 0; k < F.length; k++) {
+    const now: number[] = [];
+    for (let j = 0; j < L; j++) { const v = part.length; part.push(OWN_OPENING_PART); ring.push(k + 1); col.push(j); chart.push(NaN, NaN); now.push(v); pts.push(v); slot.push(j); fraction.push(F[k]); }
+    rings.push(now);
+  }
+  const band = (out: number[], inn: number[]) => {
+    for (let j = 0; j < L; j++) {
+      const q = [out[j], out[(j + 1) % L], inn[(j + 1) % L], inn[j]];
+      quads.push(...(flipped ? [q[0], q[3], q[2], q[1]] : q)); quadPart.push(OWN_OPENING_PART);
+    }
+  };
+  band(loop, rings[0]);
+  for (let k = 1; k < F.length; k++) band(rings[k - 1], rings[k]);
+  // renumbered without the block's inner points
+  const n = part.length, to = new Int32Array(n).fill(-1), from: number[] = [];
+  for (let v = 0; v < n; v++) if (!inner.has(v)) { to[v] = from.length; from.push(v < t.count ? (t as { from?: Int32Array }).from?.[v] ?? v : -1); }
+  const re = (a: ArrayLike<number>) => Uint32Array.from(Array.from(a, (v) => to[v]));
+  const keep = <T>(a: T[]) => a.filter((_, v) => to[v] >= 0);
+  const chartKept: number[] = []; for (let v = 0; v < n; v++) if (to[v] >= 0) chartKept.push(chart[v * 2], chart[v * 2 + 1]);
+  quads = quads.map((v) => to[v]);
+  const L0 = t.loops;
+  return {
+    ...t, count: from.length, part: Uint8Array.from(keep(part)), ring: Int16Array.from(keep(ring)), col: Int16Array.from(keep(col)),
+    quads: Uint32Array.from(quads), quadPart: Uint8Array.from(quadPart), chart: Float32Array.from(chartKept),
+    loops: {
+      neck: re(L0.neck), armL: re(L0.armL), armR: re(L0.armR), legL: re(L0.legL), legR: re(L0.legR),
+      armEndL: re(L0.armEndL), armEndR: re(L0.armEndR), legEndL: re(L0.legEndL), legEndR: re(L0.legEndR), front: re(L0.front), back: re(L0.back),
+    },
+    patches: t.patches.map((p) => ({ ...p, loop: re(p.loop), rings: p.rings.map(re), core: re(p.core), points: re(p.points) })),
+    opening: {
+      part: OWN_OPENING_PART, kind: 'opening', loop: re(loop), loopChart: Float32Array.from(loopIM.flat()), rings: rings.map(re), points: re(pts),
+      slot: Uint16Array.from(slot), fraction: Float32Array.from(fraction),
+    },
+    from: Int32Array.from(from),
+    /** each point's place in the gusset's chart (column, row) where it is the opening's: `layOpening` fills it */
+    gusset: new Float32Array(from.length * 2).fill(NaN),
+  };
+}
+
+/** Elliptic co-ordinates about the segment from (0, y0) to (0, y1): mu (0 on it) and nu (0 at its first end, pi at its other;
+ *  its sign the side of x), and back. */
+export function elliptic(x: number, y: number, y0: number, y1: number): { mu: number; nu: number } {
+  const a = (y1 - y0) / 2, ym = (y0 + y1) / 2, r1 = Math.hypot(x, y - y0), r2 = Math.hypot(x, y - y1);
+  const ch = Math.max(1, (r1 + r2) / (2 * a)), c = Math.max(-1, Math.min(1, (r2 - r1) / (2 * a)));
+  void ym;
+  const nu = Math.acos(c) * (x < 0 ? -1 : 1);
+  return { mu: Math.acosh(ch), nu };
+}
+export function fromElliptic(mu: number, nu: number, y0: number, y1: number): [number, number] {
+  const a = (y1 - y0) / 2, ym = (y0 + y1) / 2;
+  // nu 0 at (0, y0): y = ym - a cosh(mu) cos(nu)
+  return [a * Math.sinh(mu) * Math.sin(Math.abs(nu)) * Math.sign(nu || 1), ym - a * Math.cosh(mu) * Math.cos(nu)];
+}
+
+/**
+ * HER CLEFT, AS A LINE ON HER SKIN: of the room's own numbers (`birthArea.ts` `BIRTH_AREA`: the middle the cleft runs round,
+ * `centreUp` over and `centreForward` ahead of her crotch's lowest point; the cleft from `front` to `back` degrees round it, 0
+ * straight down), rays in her middle plane out to her skin, `samples` of them evenly along it, from her front back (as the
+ * gusset's rows run).
+ */
+export function herCleft(pos: ArrayLike<number>, index: ArrayLike<number>, samples = 33): V3[] {
+  const n = pos.length / 3;
+  let low = -1;
+  for (let v = 0; v < n; v++) { const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2]; if (Math.abs(x) > 0.005 || z > 0 || z < -0.1 || y < 0.7 || y > 0.95) continue; if (low < 0 || y < pos[low * 3 + 1]) low = v; }
+  const c: V3 = [0, pos[low * 3 + 1] + BIRTH_AREA.centreUp, pos[low * 3 + 2] + BIRTH_AREA.centreForward];
+  // her triangles within 9 cm of it
+  const near: number[] = [];
+  for (let t = 0; t < index.length / 3; t++) { const a = index[t * 3] * 3; if (Math.hypot(pos[a] - c[0], pos[a + 1] - c[1], pos[a + 2] - c[2]) < 0.09) near.push(t); }
+  const hit = (d: V3): V3 | null => {
+    let best = Infinity;
+    for (const t of near) {
+      const A = index[t * 3] * 3, B = index[t * 3 + 1] * 3, C = index[t * 3 + 2] * 3;
+      const e1: V3 = [pos[B] - pos[A], pos[B + 1] - pos[A + 1], pos[B + 2] - pos[A + 2]], e2: V3 = [pos[C] - pos[A], pos[C + 1] - pos[A + 1], pos[C + 2] - pos[A + 2]];
+      const p: V3 = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]], det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+      if (Math.abs(det) < 1e-14) continue;
+      const sv: V3 = [c[0] - pos[A], c[1] - pos[A + 1], c[2] - pos[A + 2]], u = (sv[0] * p[0] + sv[1] * p[1] + sv[2] * p[2]) / det; if (u < 0 || u > 1) continue;
+      const q: V3 = [sv[1] * e1[2] - sv[2] * e1[1], sv[2] * e1[0] - sv[0] * e1[2], sv[0] * e1[1] - sv[1] * e1[0]], w = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det; if (w < 0 || u + w > 1) continue;
+      const tt = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det; if (tt > 1e-4 && tt < best) best = tt;
+    }
+    return Number.isFinite(best) ? [c[0] + d[0] * best + 3e-4, c[1] + d[1] * best, c[2] + d[2] * best] : null;
+  };
+  const out: V3[] = [];
+  for (let k = 0; k < samples; k++) {
+    const a = ((BIRTH_AREA.front + ((BIRTH_AREA.back - BIRTH_AREA.front) * k) / (samples - 1)) * Math.PI) / 180;
+    const h = hit([0, -Math.cos(a), Math.sin(a)]); if (h) out.push(h);
+  }
+  return out;
+}
+
+/**
+ * Lays her opening on her skin (`skin`: the gusset's, her crotch bridged; `her`: her own shape, the same triangles), its
+ * split along her cleft (`cleft`, from her front back, as the gusset's rows run). A chart of her skin about the split: how far along her skin from
+ * it, which side (+ her left), and how far along it (past its ends, round them). The loop's points are where the gusset laid
+ * them; a ring's point keeps its loop point's way round the split (`nu`) at its share of its distance out (`mu`). Its shape on
+ * the gusset's bridged skin is its shape under cloth (`flat`); her own shape is eased in from `OPENING.easeFrom` inward
+ * (`pos`); `gusset` its place in the gusset's chart, the split's ends at rows `ends` (its front, its back), `width` its columns.
+ */
+export function layOpening(op: OwnOpening, loop: { tri: ArrayLike<number>; bary: ArrayLike<number> }, skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, her: ArrayLike<number>, cleft: readonly V3[], ends: readonly [number, number], width: number, welded = weldedEdges(skin.pos, skin.index)): { pos: Float64Array; flat: Float64Array; tri: Int32Array; bary: Float64Array; gusset: Float32Array } {
+  const P = skin.pos, I = skin.index, n = P.length / 3, S = cleft.length;
+  let reach = 0.08;
+  // the cleft's samples: her nearest points, and how far along it each is
+  const src: number[] = [], along: number[] = [0];
+  for (let s = 0; s < S; s++) {
+    let b = 0, bd = Infinity; for (let v = 0; v < n; v++) { const d = (P[v * 3] - cleft[s][0]) ** 2 + (P[v * 3 + 1] - cleft[s][1]) ** 2 + (P[v * 3 + 2] - cleft[s][2]) ** 2; if (d < bd) { bd = d; b = v; } }
+    src.push(welded.root[b]); if (s) along.push(along[s - 1] + Math.hypot(cleft[s][0] - cleft[s - 1][0], cleft[s][1] - cleft[s - 1][1], cleft[s][2] - cleft[s - 1][2]));
+  }
+  const Ls = along[S - 1];
+  // multi-source distances along her skin, each point labelled by its nearest sample
+  const d = new Float64Array(n).fill(Infinity), lab = new Int32Array(n).fill(-1), heap: [number, number][] = [];
+  const push = (e: [number, number]) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  src.forEach((v, s) => { if (d[v] > 0) { d[v] = 0; lab[v] = s; push([0, v]); } });
+  while (heap.length) {
+    const [dist, v] = pop(); if (dist > d[v] || dist > reach) continue;
+    for (const u of welded.nb.get(v) ?? []) { const e = Math.hypot(P[u * 3] - P[v * 3], P[u * 3 + 1] - P[v * 3 + 1], P[u * 3 + 2] - P[v * 3 + 2]); if (dist + e < d[u]) { d[u] = dist + e; lab[u] = lab[v]; push([d[u], u]); } }
+  }
+  // each sample's frame: along the cleft, and across it toward her left in the plane her skin faces
+  const frame = cleft.map((p, s) => {
+    const a = cleft[Math.max(0, s - 1)], b = cleft[Math.min(S - 1, s + 1)], v = src[s];
+    const nrm: V3 = [skin.normal[v * 3], skin.normal[v * 3 + 1], skin.normal[v * 3 + 2]];
+    let t: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const o = t[0] * nrm[0] + t[1] * nrm[1] + t[2] * nrm[2]; t = [t[0] - o * nrm[0], t[1] - o * nrm[1], t[2] - o * nrm[2]];
+    const tl = Math.hypot(...t) || 1; t = [t[0] / tl, t[1] / tl, t[2] / tl];
+    let w: V3 = [nrm[1] * t[2] - nrm[2] * t[1], nrm[2] * t[0] - nrm[0] * t[2], nrm[0] * t[1] - nrm[1] * t[0]]; if (w[0] < 0) w = [-w[0], -w[1], -w[2]];
+    return { p, t, w };
+  });
+  const cx = new Float64Array(n).fill(NaN), cy = new Float64Array(n).fill(NaN);
+  for (let v = 0; v < n; v++) {
+    const r = welded.root[v]; if (!Number.isFinite(d[r]) || d[r] > reach) continue;
+    const s = lab[r], f = frame[s], q: V3 = [P[v * 3] - f.p[0], P[v * 3 + 1] - f.p[1], P[v * 3 + 2] - f.p[2]];
+    const a = q[0] * f.t[0] + q[1] * f.t[1] + q[2] * f.t[2], b = q[0] * f.w[0] + q[1] * f.w[1] + q[2] * f.w[2];
+    if (s === 0 && a < 0) { const phi = Math.atan2(b, -a); cx[v] = d[r] * Math.sin(phi); cy[v] = -d[r] * Math.cos(phi); }
+    else if (s === S - 1 && a > 0) { const phi = Math.atan2(b, a); cx[v] = d[r] * Math.sin(phi); cy[v] = Ls + d[r] * Math.cos(phi); }
+    else { cx[v] = (b < 0 ? -1 : 1) * d[r]; cy[v] = along[s]; }
+  }
+  const tris: number[] = [];
+  for (let t = 0; t < I.length / 3; t++) if (Number.isFinite(cx[I[t * 3]]) && Number.isFinite(cx[I[t * 3 + 1]]) && Number.isFinite(cx[I[t * 3 + 2]])) tris.push(t);
+  // a point of the chart lifted onto her: of her triangles holding it, the one nearest `near` (the ring outside it: where her
+  // thighs meet, a place of the chart lies in the skin of both, and the first found was often the far one -- spikes behind her
+  // split, pictured 2026-12-20)
+  const centre = (t: number): V3 => [0, 1, 2].map((k) => (P[I[t * 3] * 3 + k] + P[I[t * 3 + 1] * 3 + k] + P[I[t * 3 + 2] * 3 + k]) / 3) as V3;
+  const lift = (X: number, Y: number, near: V3) => {
+    let best = -1, bb: V3 = [1, 0, 0], bestD = Infinity, worst = -Infinity, wb = -1, wbb: V3 = [1, 0, 0];
+    for (const t of tris) {
+      const a = I[t * 3], b = I[t * 3 + 1], e = I[t * 3 + 2], den = (cy[b] - cy[e]) * (cx[a] - cx[e]) + (cx[e] - cx[b]) * (cy[a] - cy[e]);
+      if (Math.abs(den) < 1e-14) continue;
+      const u = ((cy[b] - cy[e]) * (X - cx[e]) + (cx[e] - cx[b]) * (Y - cy[e])) / den, w = ((cy[e] - cy[a]) * (X - cx[e]) + (cx[a] - cx[e]) * (Y - cy[e])) / den, z = 1 - u - w;
+      const least = Math.min(u, w, z);
+      if (least >= -1e-9) { const c = centre(t), dd = (c[0] - near[0]) ** 2 + (c[1] - near[1]) ** 2 + (c[2] - near[2]) ** 2; if (dd < bestD) { bestD = dd; best = t; bb = [u, w, z]; } }
+      else if (least > worst) { const c = centre(t); if ((c[0] - near[0]) ** 2 + (c[1] - near[1]) ** 2 + (c[2] - near[2]) ** 2 < 0.02 ** 2) { worst = least; wb = t; wbb = [u, w, z]; } }
+    }
+    if (best < 0) { best = wb; bb = wbb; const s2 = Math.max(0, bb[0]) + Math.max(0, bb[1]) + Math.max(0, bb[2]) || 1; bb = [Math.max(0, bb[0]) / s2, Math.max(0, bb[1]) / s2, Math.max(0, bb[2]) / s2]; }
+    return { tri: best, bary: bb };
+  };
+  const at = (arr: ArrayLike<number>, t: number, b: ArrayLike<number>, k: number) => b[0] * arr[I[t * 3] * 3 + k] + b[1] * arr[I[t * 3 + 1] * 3 + k] + b[2] * arr[I[t * 3 + 2] * 3 + k];
+  // the loop's points in the chart, and their elliptic places about the split
+  const L = op.loop.length, loopMN: { mu: number; nu: number }[] = [], loopC: { mu: number; nu: number }[] = [];
+  for (let j = 0; j < L; j++) {
+    const t = loop.tri[j], b = [loop.bary[j * 3], loop.bary[j * 3 + 1], loop.bary[j * 3 + 2]];
+    let X = 0, Y = 0, ok = true; for (let k = 0; k < 3; k++) { const v = I[t * 3 + k]; if (!Number.isFinite(cx[v])) ok = false; X += b[k] * cx[v]; Y += b[k] * cy[v]; }
+    if (!ok) throw new Error('layOpening: a loop point off the chart');
+    loopMN.push(elliptic(X, Y, 0, Ls));
+    loopC.push(elliptic(op.loopChart[j * 2] - width / 2, op.loopChart[j * 2 + 1], ends[0], ends[1]));
+  }
+  const count = op.points.length, pos = new Float64Array(count * 3), flat = new Float64Array(count * 3), tri = new Int32Array(count), bary = new Float64Array(count * 3), gusset = new Float32Array(count * 2);
+  const ease = (f: number) => { const x = Math.min(1, Math.max(0, (OPENING.easeFrom - f) / (OPENING.easeFrom - OPENING.easeTo))); return x * x * (3 - 2 * x); };
+  const outside: V3[] = [];
+  for (let j = 0; j < L; j++) { const t = loop.tri[j]; outside.push([0, 1, 2].map((k) => at(P, t, [loop.bary[j * 3], loop.bary[j * 3 + 1], loop.bary[j * 3 + 2]], k)) as V3); }
+  for (let i = 0; i < count; i++) {
+    const j = op.slot[i], f = op.fraction[i], e = loopMN[j], [X, Y] = fromElliptic(e.mu * f, e.nu, 0, Ls), h = lift(X, Y, outside[j]), w = ease(f);
+    outside[j] = [0, 1, 2].map((k) => at(P, h.tri, h.bary, k)) as V3;
+    tri[i] = h.tri; bary.set(h.bary, i * 3);
+    for (let k = 0; k < 3; k++) { const fl = at(P, h.tri, h.bary, k), own = at(her, h.tri, h.bary, k); flat[i * 3 + k] = fl; pos[i * 3 + k] = fl + w * (own - fl); }
+    const g = loopC[j], [gx, gy] = fromElliptic(g.mu * f, g.nu, ends[0], ends[1]);
+    gusset[i * 2] = gx + width / 2; gusset[i * 2 + 1] = gy;
+  }
+  return { pos, flat, tri, bary, gusset };
 }

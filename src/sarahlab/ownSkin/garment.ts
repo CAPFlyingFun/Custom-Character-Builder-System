@@ -69,10 +69,14 @@ export function garmentKeep(g: OwnGarment): { nipple: number; navel: number; vul
  * Each point's share of its shape under cloth while a garment is worn: under the garment, over her navel or a nipple, one
  * less what shows through (`garmentKeep`); elsewhere nothing. Read at each point's place in the trunk's chart.
  */
-export function detailShares(g: OwnGarment, t: OwnTemplate & { readonly patches?: readonly { readonly part: number; readonly points: ArrayLike<number> }[]; readonly chart?: Float32Array }): Float32Array {
+export function detailShares(g: OwnGarment, t: OwnTemplate & { readonly patches?: readonly { readonly part: number; readonly points: ArrayLike<number> }[]; readonly chart?: Float32Array; readonly opening?: { readonly points: ArrayLike<number> }; readonly gusset?: Float32Array }): Float32Array {
   const out = new Float32Array(t.count);
   if (!t.patches?.length || !t.chart) return out;
   const cover = garmentCover(g, t), keep = garmentKeep(g), colDeg = 360 / t.plan.columns;
+  if (t.opening && t.gusset) for (let i = 0; i < t.opening.points.length; i++) {
+    const v = t.opening.points[i];
+    if (cover({ part: OWN_PART.crotch, around: t.gusset[v * 2], along: t.gusset[v * 2 + 1] })) out[v] = 1 - keep.vulva;
+  }
   for (const p of t.patches) {
     const k = p.part === OWN_PATCH.navel ? keep.navel : keep.nipple;
     for (let i = 0; i < p.points.length; i++) {
@@ -175,10 +179,12 @@ export function gridPlaces(t: OwnTemplate, tris: ArrayLike<number>): { part: Uin
   const charts: Map<number, [number, number]>[] = [];
   for (let v = 0; v < t.count; v++) {
     const m = new Map<number, [number, number]>();
-    const p = t.part[v], chart = (t as { chart?: Float32Array }).chart;
+    const p = t.part[v], chart = (t as { chart?: Float32Array }).chart, gusset = (t as { gusset?: Float32Array }).gusset;
     if (p === OWN_PART.trunk) m.set(OWN_PART.trunk, [t.col[v] * colDeg, t.ring[v]]);
     // a patch set into the trunk (her navel, a nipple: `patches.ts`) is read in the trunk's chart, where its point lies in it
     else if (chart && Number.isFinite(chart[v * 2])) m.set(OWN_PART.trunk, [chart[v * 2] * colDeg, chart[v * 2 + 1]]);
+    // her opening, set into the gusset (`patches.ts` `insertOpening`): read in the gusset's chart
+    else if (gusset && Number.isFinite(gusset[v * 2])) m.set(OWN_PART.crotch, [gusset[v * 2], gusset[v * 2 + 1]]);
     else m.set(p, [t.col[v], t.ring[v]]);
     charts.push(m);
   }

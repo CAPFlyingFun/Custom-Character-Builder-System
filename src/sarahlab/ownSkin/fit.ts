@@ -26,6 +26,8 @@ export const OWN_FIT = Object.freeze({
   relaxRounds: 60, relaxStep: 0.5,
   /** how far a point is looked for her skin (metres), and the least cosine between its facing and her skin's */
   reach: 0.06, gate: 0.2,
+  /** a stub's columns evened by their 'length' along her, or by their 'height' along the stub */
+  evenBy: 'height' as 'length' | 'height',
 });
 
 export interface Laid {
@@ -131,12 +133,31 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
     pos.set(next);
     for (let v = 0; v < n; v++) if (!fixed[v]) onHer(v, [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], T.gate);
   }
-  // 5. each chain's points at even shares of its length along her
+  // 5. each chain's points at even shares of its length along her -- or, `evenBy` 'height', of its HEIGHT along its stub (from
+  // its loop's middle to its end ring's middle): a column under her arm runs down into the fold of her armpit and out again,
+  // longer than its neighbours, and put at even shares of its length each ring dipped toward her armpit in a V, which her
+  // T-pose turned up under her arm: a sleeve's hem with a pinch in it (Joshua, 2026-12-20: "a slight pinch offset in the
+  // fabric but is it the skin?"). MEASURED, a ring's point off the curve its four nearest make, at most: by length 13.1 mm on
+  // her arm's first ring, 1.9 on its eighth; by height 3.7 and 0.5. (Fairing the rings as curves afterwards, moving each point
+  // along its column, bunched the first two rings by the loop, 4 mm apart where the rest are 11, and folded them posed.)
+  const stubOf = new Int32Array(n).fill(-1), axes: { o: number[]; d: number[] }[] = [];
+  if (T.evenBy === 'height') {
+    const byPart = new Map<number, (readonly number[])[]>();
+    for (const chain of chains) { const p = template.part[chain[1]]; if (!byPart.has(p)) byPart.set(p, []); byPart.get(p)!.push(chain); }
+    for (const [, cs] of byPart) {
+      const mean = (end: boolean) => { const m = [0, 0, 0]; for (const c of cs) { const v = end ? c[c.length - 1] : c[0]; for (let k = 0; k < 3; k++) m[k] += pos[v * 3 + k] / cs.length; } return m; };
+      const o = mean(false), e = mean(true), d = [e[0] - o[0], e[1] - o[1], e[2] - o[2]], l = Math.hypot(d[0], d[1], d[2]) || 1;
+      axes.push({ o, d: d.map((x) => x / l) });
+      for (const c of cs) for (const v of c) stubOf[v] = axes.length - 1;
+    }
+  }
   for (let round = 0; round < (chains.length ? 3 : 0); round++) {
     const nrm = pointNormals(pos, templateTriangles(fitted, pos), n);
     for (const chain of chains) {
       const at = chain.map((v) => [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]]), len = [0];
-      for (let i = 1; i < at.length; i++) len.push(len[i - 1] + Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1], at[i][2] - at[i - 1][2]));
+      const ax = stubOf[chain[1]] >= 0 ? axes[stubOf[chain[1]]] : null;
+      if (ax) for (let i = 1; i < at.length; i++) len.push(Math.max(len[i - 1], (at[i][0] - ax.o[0]) * ax.d[0] + (at[i][1] - ax.o[1]) * ax.d[1] + (at[i][2] - ax.o[2]) * ax.d[2] - ((at[0][0] - ax.o[0]) * ax.d[0] + (at[0][1] - ax.o[1]) * ax.d[1] + (at[0][2] - ax.o[2]) * ax.d[2])));
+      else for (let i = 1; i < at.length; i++) len.push(len[i - 1] + Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1], at[i][2] - at[i - 1][2]));
       const total = len[len.length - 1];
       for (let i = 1, j = 0; i < chain.length - 1; i++) {
         const v = chain[i]; if (fixed[v]) continue;

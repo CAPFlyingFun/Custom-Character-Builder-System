@@ -15,6 +15,7 @@ import { bridgedNear, carried, evenedAt, layOnHer, type Laid } from '../src/sara
 import { linearSkin, skinStrain } from '../src/sarahlab/ownSkin/strain';
 import { OWN_PART, lineWiggle, stubChains, templateLines, templateNeighbours, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 import { OWN_WEIGHTS, distanceFrom, ownWeights } from '../src/sarahlab/ownSkin/weights';
+import { OPENING } from '../src/sarahlab/ownSkin/patches';
 
 const template = trunkTemplate();
 
@@ -116,24 +117,31 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     expect(most).toBeLessThan(0.06);
     for (const chain of stubChains(template)) {
       const gaps = chain.slice(1).map((v, i) => Math.hypot(laid.pos[v * 3] - laid.pos[chain[i] * 3], laid.pos[v * 3 + 1] - laid.pos[chain[i] * 3 + 1], laid.pos[v * 3 + 2] - laid.pos[chain[i] * 3 + 2]));
-      // (MEASURED: 0.93 and more but at the front of each armpit, where the column crosses its fold: 0.66 at the least)
+      // (MEASURED, evened by height down the stub: 0.75 and more but where a column under her arm crosses the fold of her
+      // armpit, 0.66 at the least)
       expect(Math.min(...gaps) / Math.max(...gaps)).toBeGreaterThan(0.6);
     }
   });
 
-  it('weighs each point by four bones of hers at most, summing to one, its limb\'s on a loop as far up the step as it lies', () => {
+  it('weighs each point by four bones of hers at most, summing to one, a limb\'s share solved smooth to all of it from its sixth ring', () => {
     const j = her.measure.joints;
     for (let v = 0; v < template.count; v++) {
       let sum = 0; for (let k = 0; k < 4; k++) { expect(oW[v * 4 + k]).toBeGreaterThanOrEqual(0); sum += oW[v * 4 + k]; }
       expect(sum).toBeCloseTo(1, 5);
     }
     const share = (v: number, bone: number) => { let w = 0; for (let k = 0; k < 4; k++) if (oJ[v * 4 + k] === bone) w += oW[v * 4 + k]; return w; };
-    for (const v of template.loops.armL) expect(share(v, j.shoulderL)).toBeCloseTo(0.5, 2);
-    for (const v of template.loops.armR) expect(share(v, j.shoulderR)).toBeCloseTo(0.5, 2);
-    const W = OWN_WEIGHTS.leg, t = W.in / (W.in + W.out), onLoop = t * t * (3 - 2 * t);
-    for (const v of template.loops.legL) expect(share(v, j.hipL)).toBeCloseTo(onLoop, 2);
-    for (const v of template.loops.armEndL) expect(share(v, j.shoulderL)).toBe(1);
-    for (const v of template.loops.legEndR) expect(share(v, j.hipR)).toBe(1);
+    const limbs: [number, number][] = [[OWN_PART.armL, j.shoulderL], [OWN_PART.armR, j.shoulderR], [OWN_PART.legL, j.hipL], [OWN_PART.legR, j.hipR]];
+    for (const [part, bone] of limbs) {
+      const from = part === OWN_PART.armL || part === OWN_PART.armR ? OWN_WEIGHTS.solve.armFrom : OWN_WEIGHTS.solve.legFrom;
+      for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] >= from) expect(share(v, bone)).toBeCloseTo(1, 5);
+      // round its loop between a tenth and a half (MEASURED: her arms' 0.28 to 0.35, her legs' 0.16 to 0.26), and smooth along
+      // it: no step of 0.06 from one point to the next (MEASURED 0.035 and 0.044)
+      const loop = { [OWN_PART.armL]: template.loops.armL, [OWN_PART.armR]: template.loops.armR, [OWN_PART.legL]: template.loops.legL, [OWN_PART.legR]: template.loops.legR }[part]!;
+      loop.forEach((v, i) => {
+        expect(share(v, bone)).toBeGreaterThan(0.1); expect(share(v, bone)).toBeLessThan(0.5);
+        expect(Math.abs(share(v, bone) - share(loop[(i + 1) % loop.length], bone))).toBeLessThan(0.06);
+      });
+    }
   });
 
   const posedOurs = (spec: PoseSpec) => {
@@ -146,17 +154,33 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
   const spec = (id: string, support: 'feet' | 'seat', angles: PoseSpec['angles']): PoseSpec => ({ id, name: id, sheet: 'own', ref: '', tags: [], support, seat: 0.5, angles, contacts: [] }) as unknown as PoseSpec;
 
   it('in her T-pose: her armpit drawn out no more than 8 times, and no more than two folds', () => {
-    // MEASURED 2026-12-20: at most 5.65 times (the back of her armpit), one fold; her own skin there 14.9 times, 12 folds
+    // MEASURED 2026-12-20: at most 3.62 times (the back of her armpit), no fold; her own skin there 14.9 times, 12 folds
     const s = posedOurs(spec('own-tpose', 'feet', { armL: { raise: 90, toward: 0 }, armR: { raise: 90, toward: 0 } }));
     expect(s.max).toBeLessThan(8);
     expect(s.folds).toBeLessThanOrEqual(2);
   });
 
-  it('seated: no edge drawn out 6 times, and no more than eight folds', () => {
-    // MEASURED 2026-12-20: at most 4.49 times, 4 folds (the sides of her hips at her leg's loop, the gusset); her own skin 153
+  it('in her T-pose its arms\' rings are smooth curves: a sleeve\'s hem has no notch under her arm', () => {
+    // MEASURED 2026-12-20, a ring's point off the curve its four neighbours make: its columns evened by length and its share by
+    // distance from the loop, p95 5.5 mm, 23.6 at the most (a V under her arm); evened by height and solved, 1.1 and 1.6
+    const p = posePose(her.measure, her.bind, spec('own-tpose', 'feet', { armL: { raise: 90, toward: 0 }, armR: { raise: 90, toward: 0 } }), { bump: 0, unitsPerMetre: 1 });
+    const { acc, pos } = poseChain(her.bind, her.limits.limit(p.turns, []));
+    const now = linearSkin(Float32Array.from(laid.pos), oJ, oW, her.bind, acc, pos);
+    const { lines, closed } = templateLines(template), w = lineWiggle(lines, closed, now), arm: number[] = [];
+    lines.forEach((line, li) => { const q = template.part[line[0]]; if (closed[li] && (q === OWN_PART.armL || q === OWN_PART.armR) && template.ring[line[0]] > 1) arm.push(...w[li]); });
+    arm.sort((a, b) => a - b);
+    expect(arm[Math.floor(0.95 * (arm.length - 1))]).toBeLessThan(0.0015);
+    expect(arm[arm.length - 1]).toBeLessThan(0.01);
+  });
+
+  it('seated: no edge drawn out 6 times, and no more than six folds past the gusset her opening takes the place of', () => {
+    // MEASURED 2026-12-20: at most 3.58 times, 4 folds past the gusset's (under her arm at its loop, her legs' first rings by
+    // her crotch); her own skin 153
     const s = posedOurs(spec('own-seated', 'seat', { armL: { raise: 15, toward: -12, elbow: 20 }, armR: { raise: 15, toward: -12, elbow: 20 }, legL: { flex: 88, abduct: 6, knee: 88 }, legR: { flex: 88, abduct: 6, knee: 88 } }));
     expect(s.max).toBeLessThan(6);
-    expect(s.folds).toBeLessThanOrEqual(8);
+    // not the gusset's rows her opening takes the place of (patches.ts): its outer columns fold against her thighs, six of them
+    const [r0, r1] = OPENING.rows, kept = s.foldAt.filter((v) => !(template.part[v] === OWN_PART.crotch && template.ring[v] >= r0 && template.ring[v] <= r1));
+    expect(kept.length).toBeLessThanOrEqual(6);
   });
 
   it('at her 200% belly, its rows evened: no wave a centimetre high under her bust as carried', () => {
