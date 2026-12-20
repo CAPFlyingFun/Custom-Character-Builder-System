@@ -24,28 +24,39 @@ const AT: PatchAt[] = [{ part: OWN_PATCH.navel, ring: 7, col: 0 }, { part: OWN_P
 describe('our own skin: her navel and nipples set into the trunk', () => {
   const t = insertPatches(plain, AT);
   const kindOf = (a: PatchAt) => (a.part === OWN_PATCH.navel ? 'navel' : 'nipple');
-  // a patch's points and quads by its plan: a ring its multiple of the loop's points and a band of quads to the ring outside
-  // it; where the two differ, a join of half again the coarser's points and three quads to each of its edges
-  const planned = (kind: 'navel' | 'nipple', L: number) => {
-    const plan = patchPlan(kind); let pts = 0, quads = 0, outerM = 1;
+  // a patch's points and quads by its plan: a ring its multiple of the loop's points along each of the loop's edges (`mc` along
+  // the crease's section), and a band of quads to the ring outside it; where the two differ along an edge, a join of half again
+  // the coarser's points and three quads to each of its edges
+  const planned = (kind: 'navel' | 'nipple', section: ArrayLike<number>) => {
+    const plan = patchPlan(kind), L = section.length; let pts = 0, quads = 0, outer = new Array(L).fill(1);
     for (let k = plan.length - 1; k >= 0; k--) {
-      const m = plan[k].m; pts += m * L;
-      if (m !== outerM) { const n = Math.min(m, outerM) * L; pts += 1.5 * n; quads += 3 * n; } else quads += m * L;
-      outerM = m;
+      const sub = Array.from(section, (x) => (x && plan[k].mc ? plan[k].mc! : plan[k].m));
+      for (let j = 0; j < L; j++) {
+        pts += sub[j];
+        if (sub[j] !== outer[j]) { const n = Math.min(sub[j], outer[j]); pts += 1.5 * n; quads += 3 * n; } else quads += sub[j];
+      }
+      outer = sub;
     }
     return { pts, quads };
   };
   const loopOf = (a: PatchAt) => { const b = PATCHES[kindOf(a)].box; return 2 * (b.inward + b.outward + b.down + b.up); };
 
   it('adds its rings and joins, and keeps every point and every open edge it had', () => {
-    // a block's loop: 2 (width + height) of the trunk's points (the navel's 4 x 4, a nipple's 6 x 8)
-    const added = AT.reduce((s, a) => s + planned(kindOf(a), loopOf(a)).pts, 0);
+    // a block's loop: 2 (width + height) of the trunk's points (the navel's 4 x 4, a nipple's 8 x 9)
+    const sectionOf = (a: PatchAt) => t.patches.find((p) => p.part === a.part)!.section;
+    for (const a of AT) expect(sectionOf(a).length).toBe(loopOf(a));
+    const added = AT.reduce((s, a) => s + planned(kindOf(a), sectionOf(a)).pts, 0);
     expect(t.count).toBe(plain.count + added);
     // each patch: its block's quads out and drawn again to the last ring in, and its bands and joins
-    const quadsNow = plain.quads.length / 4 + AT.reduce((s, a) => s + planned(kindOf(a), loopOf(a)).quads, 0);
+    const quadsNow = plain.quads.length / 4 + AT.reduce((s, a) => s + planned(kindOf(a), sectionOf(a)).quads, 0);
     expect(t.quads.length / 4).toBe(quadsNow);
-    // his spacing (option C, 2026-12-20): 1,351 points a breast (399 before), her navel's 153 as they were
-    for (const p of t.patches) expect(p.points.length).toBe(p.kind === 'navel' ? 153 : 1351);
+    // his spacing (option C, 2026-12-20) and 1 mm about her crease: 5,202 points a breast (1,351 with option C alone, 399
+    // before), its loop's edges from straight in from her middle and a little under, down round under her breast, to straight
+    // out at her side the crease's section (19 of its 34); her navel's 153 as they were
+    for (const p of t.patches) {
+      expect(p.points.length).toBe(p.kind === 'navel' ? 153 : 5202);
+      expect(Array.from(p.section).reduce((s, x) => s + x, 0)).toBe(p.kind === 'navel' ? 0 : 19);
+    }
     const uses = new Map<string, number>();
     for (let q = 0; q < t.quads.length; q += 4) {
       const four = Array.from(t.quads.subarray(q, q + 4));
@@ -63,7 +74,7 @@ describe('our own skin: her navel and nipples set into the trunk', () => {
       for (const v of p.loop) expect(t.part[v]).toBe(OWN_PART.trunk);
       for (const v of p.points) expect(t.part[v]).toBe(p.part);
       expect(p.rings.length).toBe(patchPlan(p.kind).length);
-      p.rings.forEach((r, k) => expect(r.length).toBe(patchPlan(p.kind)[patchPlan(p.kind).length - 1 - k].m * p.loop.length));
+      p.rings.forEach((r, k) => { const S = patchPlan(p.kind)[patchPlan(p.kind).length - 1 - k]; expect(r.length).toBe(Array.from(p.section).reduce((s, x) => s + (x && S.mc ? S.mc : S.m), 0)); expect(Array.from(p.subs[k]).reduce((s, x) => s + x, 0)).toBe(r.length); });
     }
   });
 });
@@ -104,6 +115,7 @@ describe('our own skin: a band of quads that doubles its points (joinBand)', () 
 describe('our own skin on her: her navel and nipples laid', () => {
   let t: PatchedTemplate, pos: Float64Array, flat: Float64Array, her0: Float32Array, herN: Float32Array, idx: Uint32Array, middles: ReturnType<typeof findMiddles>;
   let navelUV: Float32Array = new Float32Array(0), navelNormal: number[] = [];
+  const lays = new Map<number, ReturnType<typeof layPatch>>();
   beforeAll(async () => {
     const body = await loadBody({ picture: false });
     const raw = readFileSync('scripts/data/sarah-v2-shaped-0.bin'), mesh0 = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
@@ -126,6 +138,7 @@ describe('our own skin on her: her navel and nipples laid', () => {
       const lay = layPatch(p, { pos: lp, tri: lt, bary: lb }, skin, m, welded), under = underCloth(lay.pos, m, { pos: herLaid, normal: herN }, PATCHES[p.kind].bridge);
       p.points.forEach((v, i) => { pos.set(lay.pos.subarray(i * 3, i * 3 + 3), v * 3); flat.set(under.subarray(i * 3, i * 3 + 3), v * 3); });
       if (p.kind === 'navel') { navelUV = lay.uv; navelNormal = [...lay.normal]; }
+      lays.set(p.part, lay);
     }
   }, 180_000);
 
@@ -166,6 +179,57 @@ describe('our own skin on her: her navel and nipples laid', () => {
         else if (rings[k].d < 0.013) expect(gap).toBeLessThan(0.0033);
         else if (rings[k].d < 0.075) { expect(gap).toBeLessThan(0.0055); expect(rings[k].round).toBeLessThan(0.0065); }
       }
+    }
+  });
+
+  it('lays rings 1 mm apart on her crease under each breast, where she bends the most, their points 1 mm apart along it', () => {
+    // (Joshua, 2026-12-20: "make around the creases at 1mm".) MEASURED 2026-12-20 on her at 0%: her crease followed all the way
+    // along 59 and 66 of the 81 ways round (2.5 degrees apart) under her left and right breasts, 75 to 126 mm out along her skin
+    const plan = patchPlan('nipple'), zero = plan.findIndex((S) => S.kind === 'crease' && S.v === 0), K = plan.length;
+    const ringOf = (p: PatchedTemplate['patches'][number], si: number) => ({ pts: p.rings[K - 1 - si], sub: p.subs[K - 1 - si] });
+    for (const p of t.patches) {
+      if (p.kind !== 'nipple') continue;
+      const lay = lays.get(p.part)!, cr = lay.crease!, index = new Map<number, number>(); p.points.forEach((v, i) => index.set(v, i));
+      expect(cr.weight.filter((w) => w > 0.5).length).toBeGreaterThan(50);
+      const at = (v: number) => [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]];
+      // her facing at a point of ours (her vertex normals where it lies on her)
+      const herFacing = (v: number) => { const i = index.get(v)!, tt = lay.tri[i]; const n = [0, 0, 0]; for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) n[q] += lay.bary[i * 3 + k] * herN[idx[tt * 3 + k] * 3 + q]; const l = Math.hypot(...n); return n.map((x) => x / l); };
+      const turn = (a: number, b: number) => { const x = herFacing(a), y = herFacing(b); return (Math.acos(Math.max(-1, Math.min(1, x[0] * y[0] + x[1] * y[1] + x[2] * y[2]))) * 180) / Math.PI; };
+      const on = ringOf(p, zero), inner = ringOf(p, zero - 2), outer = ringOf(p, zero + 2), farIn = ringOf(p, zero - 5), farIn2 = ringOf(p, zero - 3);
+      expect(plan[zero - 5].v).toBeCloseTo(-0.01, 9); expect(plan[zero - 3].v).toBeCloseTo(-0.004, 9);
+      // the point of another ring at the same way round: the same edge of the loop, the same share along it
+      const starts = (sub: ArrayLike<number>) => { const st = [0]; for (let j = 0; j < sub.length; j++) st.push(st[j] + sub[j]); return st; };
+      const sameWay = (from: { sub: ArrayLike<number> }, i: number, to: { pts: ArrayLike<number>; sub: ArrayLike<number> }) => {
+        const a = starts(from.sub), b = starts(to.sub); let j = 0; while (a[j + 1] <= i) j++;
+        return to.pts[(b[j] + Math.round(((i - a[j]) * to.sub[j]) / from.sub[j])) % to.pts.length];
+      };
+      let across = 0, before = 0, count = 0, along = 0, alongN = 0; const apart: number[] = [], offs: number[] = []; let eased = 0;
+      for (let i = 0; i < on.pts.length; i++) {
+        // the way round of this point (all of a crease ring's rings share their points' ways), and how much it follows her crease
+        const ci = index.get(on.pts[i])!, u = lay.uv[ci * 2], w = lay.uv[ci * 2 + 1], way = ((((Math.atan2(-u, w) * 180) / Math.PI) * (p.part === OWN_PATCH.nippleR ? -1 : 1)) % 360 + 360) % 360;
+        const f = (way - cr.ways[0]) / (cr.ways[1] - cr.ways[0]), k = Math.floor(f);
+        if (k < 0 || k + 1 >= cr.ways.length || cr.weight[k] < 0.99 || cr.weight[k + 1] < 0.99) continue;
+        // (where she has a crease but the loop is too near it -- toward her middle, where the two blocks meet -- they ease off)
+        eased += lay.follow[ci] < 0.99 ? 1 : 0; if (lay.follow[ci] < 0.99) continue;
+        // on her crease: as far out as it was found
+        offs.push(Math.abs(Math.hypot(u, w) - (cr.at[k] + (f - k) * (cr.at[k + 1] - cr.at[k]))));
+        // 1 mm from the rings either side of it
+        for (const r of [ringOf(p, zero - 1), ringOf(p, zero + 1)]) { const a = at(on.pts[i]), b = at(r.pts[i]); apart.push(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); }
+        // her facing turns more over the 4 mm across her crease than over the 6 mm inside it (-10 to -4 mm; the rings there are
+        // 4 and 8 points a loop's edge: each read at the same way round)
+        across += turn(inner.pts[i], outer.pts[i]); count++;
+        before += turn(sameWay(on, i, farIn), sameWay(on, i, farIn2));
+        const nx = at(on.pts[(i + 1) % on.pts.length]), a0 = at(on.pts[i]); along = Math.max(along, Math.hypot(nx[0] - a0[0], nx[1] - a0[1], nx[2] - a0[2])); alongN++;
+      }
+      apart.sort((a, b) => a - b); offs.sort((a, b) => a - b);
+      console.log(`crease ${p.part}: off it at most ${(offs[offs.length - 1] * 1000).toFixed(3)} mm; ${eased} eased off`);
+      expect(offs[offs.length - 1]).toBeLessThan(0.0001); expect(eased).toBeLessThan(0.15 * (count + eased));
+      console.log(`crease ${p.part}: ${count} points followed; across 1 mm p5 ${(apart[Math.floor(apart.length * 0.05)] * 1000).toFixed(2)} p95 ${(apart[Math.floor(apart.length * 0.95)] * 1000).toFixed(2)} mm; along at most ${(along * 1000).toFixed(2)} mm; her turn across it ${(across / count).toFixed(1)} deg over 4 mm, inside it ${(before / count).toFixed(1)} over 6`);
+      expect(count).toBeGreaterThan(150);
+      expect(apart[Math.floor(apart.length * 0.05)]).toBeGreaterThan(0.0007); expect(apart[Math.floor(apart.length * 0.95)]).toBeLessThan(0.0014);
+      expect(along).toBeLessThan(0.0022);
+      // (a millimetre: across it 4, inside it 6)
+      expect(across / count / 4).toBeGreaterThan(1.4 * (before / count / 6));
     }
   });
 

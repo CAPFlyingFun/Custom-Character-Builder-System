@@ -3512,9 +3512,38 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     at most 5.7 mm out to 72 mm (before: none between 25.7 and 51.1 mm out, and 10 to 16 mm round over her outer breast); its
     edges p50 4.0 mm (hers 3.3), the turn of its facing from one point to the next p50 3.6 and p90 8.7 degrees (hers 3.8 and
     8.3; before 7.0 and 13.7). Its breasts stretch no more than before in any pose (1.04 at the most, her T-pose).
-    FOUND, SHOWN, NOT FIXED: the crease under her breast drawn in steps (the dense rings cross it on a slant: the crease is a U
-    and the block's bottom edge, the trunk's ring 19, lies level in it under her nipple). Offered: a ring laid along the crease
-    and the block one ring lower, so the body's grid takes over on her flat chest under it.
+    The crease under her breast was then drawn in steps (the dense rings crossed it on a slant: the crease is a U and the
+    block's bottom edge, the trunk's ring 19, lay level in it under her nipple): pictured, and fixed next.
+  - AND ON HER CREASE, RINGS 1 MM APART ACROSS IT AND ITS POINTS 1 MM APART ALONG IT (Joshua, 2026-12-20: "make around the
+    creases at 1mm"; "I'm good with 1mm and okay with the extra budget"; on `claude-work`, NOT ON `main`). Her crease is FOUND
+    ON HER SKIN as the patch is laid (`PatchCrease`, `layPatch`): along each way round from 90 to 290 degrees (0 up her, 90 toward
+    her middle for her left breast, mirrored for her right), her skin's bend toward her facing over 3 mm either side of each
+    millimetre from 45 to 160 mm out, and the one smooth line of most bend through the ways (dynamic programming), followed all
+    the way where she bends 10 degrees and more over 6 mm, none under 6. Five rings at -2 to +2 mm about it (`RingSpec` kind
+    `crease`), sixteen points a loop's edge along its section (the loop's edges from straight in toward her middle round under
+    her breast to straight out at her side: 19 of 34; 1.1 to 1.5 mm), graded in from 10 mm inside it and out to 7 mm outside it
+    (four and eight a loop's edge), each band that doubles its points about as deep as its coarser ring's points are apart; where
+    she has no crease the rings past 77 mm are laid evenly to the loop, and between, the two mixed. THE BLOCK 5 RINGS DOWN, 4 UP,
+    2 COLUMNS IN AND 6 OUT (MEASURED, along her skin from her left nipple: her crease 80 mm out under and toward her middle, 91
+    straight down, 125 out at her side; the trunk's ring 18 118 to 119 mm under her nipple, its column 9 141 to 148 out at her
+    side). Where the loop is within 6 mm of the rings about her crease it is followed less, none at 2 (`LaidPatch.follow`): toward
+    her middle, where the two blocks' columns stop, 9 points of her right breast's crease ring.
+    WRONG TURNS ON THE WAY, EACH PICTURED AND MEASURED: (1) joined straight from sixteen a loop's edge to eight over a band 6 mm
+    deep, our facing turned up to 55 degrees from one point to the next along the rings beside it (p90 18 to 20), and under her
+    crease the skin was drawn in stripes across it a millimetre apart; graded, p90 3.0 to 4.2, at most 14 -- the stripes gone.
+    (2) Before that was found, two cures that changed nothing: her distance counted across her triangles instead of along her
+    edges (`acrossHer`, kept for the breasts: it is the truer measure), and our points laid on her surface smoothed by her own
+    facing (Phong: 0.17 mm at the most). READ OUR FACING ALONG THE RINGS (its turn from one point to the next round each) BEFORE GUESSING AT HER SKIN.
+    (3) A FAULT FOUND ON THE WAY, fixed: `insertOpening` renumbered every patch's points but its joins' (`OwnPatch.joins`).
+    MEASURED 2026-12-20 on her at 0% (`tests/ownSkinPatches.test.ts`): her crease followed along 59 and 66 of the 81 ways round
+    under her left and right breasts, 75 to 126 mm out; the crease ring on it within 0.1 mm; the rings either side 0.96 to 1.04 mm
+    from it (p5 to p95); its points at most 0.98 mm apart along it; her facing turns 25 and 29 degrees over the 4 mm across her
+    crease, 12.5 and 9.8 over the 6 mm inside it. Her breast's edges p50 1.8 mm (hers 3.4), the turn of its facing from one point
+    to the next p50 2.4 and p90 6.8 degrees (hers 3.6 and 7.9). Posed: its breasts stretch at most 1.04 standing and seated, 1.11
+    squatting, 2.07 in her T-pose (the block now reaches her side toward her armpit, where the trunk's quads were: the rest of
+    our skin as before, at most 3.63). 5,202 points a breast (1,351 with option C alone): MORE THAN THE 2,000 OR SO TOLD HIM.
+    Trims worked out, not built: three rings at 1 mm (4,474), and the section only where she has a crease (4,054); 2 mm along it
+    (3,350). NOT LOOKED AT: the crease at her 100 and 200% bellies (carried as our skin is: `evenedAt`).
   - LAID IN POLAR CO-ORDINATES ON HER SKIN (`layPatch`) about her navel's floor and each nipple's tip (`findMiddles`: her
     skin's height over the bowl it makes 1.5 to 4 cm out; MEASURED, her navel (-0.0008, 1.0091, 0.0622), her nipples (±0.1045,
     1.2820, 0.0714)): how far along her skin, which way round.
@@ -3532,8 +3561,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     last the split itself, open, its two sides at one place. Its shape is her body file's at her cleft, eased in toward the split
     -- MEASURED 0.4 mm at the most from her crotch bridged: her body file's cleft is shallow there. The room draws her opening's
     area as a mesh of its own (`vulvaMesh.ts`): NOT CARRIED ONTO OURS YET.
-  - MEASURED 2026-12-20: 3,279 points plain; the navel 153 more, each breast 399 more (1,351 since his spacing,
-    above), the opening 160 in place of 15: 4,296 in all (6,200 now), of the 7,000 to 10,000 he set for her whole body.
+  - MEASURED 2026-12-20: 3,279 points plain; the navel 153 more, each breast 399 more (1,351 since his spacing, 5,202 since
+    her crease, above), the opening 160 in place of 15: 4,296 in all (6,200 with his spacing, 13,860 now), of the 7,000 to
+    10,000 he set for her whole body.
 - **AT ANOTHER SIZE OF HER BELLY IT IS EVENED** (`fit.ts` `evenedAt`; the sketches' `stage.mts` `ownAtSize`). Carried by
   where each point lies on her, it took her shapes' slide along her skin with it, each of her triangles its own (her slip):
   at her 200% its rows under her bust ran in waves, and a garment's edge along a ring there was drawn ragged (pictured). Its
@@ -3582,7 +3612,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`,
   `tests/ownSkinOpening.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures, and `garments.mts` with
-  `--close`; her breast close from her front, three-quarter and side, and her navel at `--navel 1`, `0.5` and `0`.
+  `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
+  step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 
 ## Settings
 

@@ -12,7 +12,7 @@ import { loadBody, skinMesh } from '../preview/body.mjs';
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { trunkTemplate as plainTrunk, templateTriangles, stubChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
-import { OWN_PATCH, PATCHES, cleftRows, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, patchChart, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
+import { OWN_PATCH, OWN_PATCH_NAMES, PATCHES, cleftRows, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, patchChart, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
@@ -52,6 +52,7 @@ const navelData = parseZeroRefine(new Uint8Array(readFileSync(`public/${ZERO_REF
 const navelOut0 = new Float64Array(n0), navelBowl0 = new Float64Array(n0), navelNormal: number[] = [0, 0, 1];
 pos0.set(laid0.pos); tri0.set(laid0.tri); bary0.set(laid0.bary); flat0.set(laid0.pos);
 const welded = weldedEdges(herLaid, body.index);
+const creases: Record<string, unknown> = {};
 for (const patch of patched.patches) {
   const L = patch.loop.length, lp = new Float64Array(L * 3), lt = new Int32Array(L), lb = new Float64Array(L * 3);
   for (let j = 0; j < L; j++) { const v = patch.loop[j]; lp.set(laid0.pos.subarray(v * 3, v * 3 + 3), j * 3); lt[j] = laid0.tri[v]; lb.set(laid0.bary.subarray(v * 3, v * 3 + 3), j * 3); }
@@ -71,6 +72,12 @@ for (const patch of patched.patches) {
       navelOut0[v] = navelHeight(navelData, 0, u, w) / UNITS; navelBowl0[v] = navelHeight(navelData, 1, u, w) / UNITS;
     });
     navelNormal.splice(0, 3, ...p.normal);
+  }
+  // her crease as found under a breast (`PatchCrease`): written for the pictures and the tests to read
+  if (p.crease) {
+    const cr = p.crease, on = cr.weight.reduce((a, w) => a + (w > 0.5 ? 1 : 0), 0);
+    creases[OWN_PATCH_NAMES[patch.part]] = { ways: Array.from(cr.ways), at: Array.from(cr.at, (x) => +x.toFixed(5)), weight: Array.from(cr.weight, (x) => +x.toFixed(3)), bend: Array.from(cr.bend, (x) => +x.toFixed(1)) };
+    console.log(`  her crease: followed (weight over a half) along ${on} of ${cr.ways.length} ways, ${(Math.min(...cr.at) * 1000).toFixed(0)} to ${(Math.max(...cr.at) * 1000).toFixed(0)} mm out`);
   }
   console.log(`${patch.kind} ${patch.part}: at ring ${patch.ring}, column ${patch.col}; ${patch.points.length} points (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 }
@@ -112,7 +119,7 @@ const q = (p: number) => (lens[Math.floor(p * (lens.length - 1))] * 100).toFixed
 console.log(`edges cm: p1 ${q(0.01)} p50 ${q(0.5)} p99 ${q(0.99)} max ${q(1)}`);
 
 writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({
-  plan: template.plan, patches: patchAt, opening: { rows: OPENING.rows },
+  plan: template.plan, patches: patchAt, opening: { rows: OPENING.rows }, creases,
   navel: { normal: navelNormal.map((x) => +x.toFixed(5)), out: Array.from(navelOut, (x) => +x.toFixed(5)), bowl: Array.from(navelBowl, (x) => +x.toFixed(5)) }, gusset: Array.from(template.gusset, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), chart: Array.from(template.chart, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), flat: Array.from(flat, (x) => +x.toFixed(5)), count: template.count, pos: Array.from(laid.pos, (x) => +x.toFixed(5)), quads: Array.from(laid.quads),
   part: Array.from(template.part), ring: Array.from(template.ring), col: Array.from(template.col), tri: Array.from(laid.tri), bary: Array.from(laid.bary, (x) => +x.toFixed(5)),
   loops: Object.fromEntries(Object.entries(template.loops).map(([k, v]) => [k, Array.from(v as Uint32Array)])),
