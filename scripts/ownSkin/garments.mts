@@ -1,28 +1,18 @@
 /**
  * GARMENTS ON OUR OWN SKIN, BY THEIR EDGES ON ITS GRID (`src/sarahlab/ownSkin/garment.ts`), POSED: each pixel of our trunk
  * covered or not by where it lies on the grid, read inside its own triangle; her skin's colour where it is bare (her
- * picture read where each of our points lies on her). Her own skin drawn for what ours is not (her arms, legs and head).
+ * picture read for each pixel, as a bake reads it: stage.mts `herColourAt`). Her own skin drawn for what ours is not (her
+ * arms, legs and head).
  *
  *   npx tsx scripts/ownSkin/garments.mts [--only <name,name>] [--bump 0,200] [--size 260] [--out <dir>]
  */
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
-import { loadBody } from '../preview/body.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { OWN_GARMENTS, detailShares, edgeCurve, garmentCover, garmentKeep, gridPlaces, type OwnGarment } from '../../src/sarahlab/ownSkin/garment';
 import { OWN_PART } from '../../src/sarahlab/ownSkin/template';
-import { BUMPS, OUT, SIZE, SPECS, floor, herLessIndex, herMesh, laid, option, own, posedBoth, stool, template, tris, type V } from './stage.mjs';
+import { BUMPS, OUT, SIZE, SPECS, floor, herColourAt, herLessIndex, herMesh, option, own, posedBoth, stool, template, tris, type V } from './stage.mjs';
 
-const body = await loadBody({ picture: true });
 const places = gridPlaces(own, tris);
-
-// her skin's colour at each of our points (her picture where it lies on her)
-const skin = new Float32Array(template.count * 3);
-for (let v = 0; v < template.count; v++) {
-  const t = laid.tri[v]; if (t < 0) { skin.set([0.86, 0.68, 0.6], v * 3); continue; }
-  const c = [body.index[t * 3], body.index[t * 3 + 1], body.index[t * 3 + 2]], w = [laid.bary[v * 3], laid.bary[v * 3 + 1], laid.bary[v * 3 + 2]];
-  let u = 0, vv = 0; for (let k = 0; k < 3; k++) { u += w[k] * body.uv[c[k] * 2]; vv += w[k] * body.uv[c[k] * 2 + 1]; }
-  const tx = body.skin!.texel(u, vv); skin.set([tx[0], tx[1], tx[2]], v * 3);
-}
 
 function dressed(pts: Float32Array, g: OwnGarment) {
   const cover = garmentCover(g, own);
@@ -31,7 +21,7 @@ function dressed(pts: Float32Array, g: OwnGarment) {
     shade: (f: { tri: number; b0: number; b1: number; b2: number; light: number; at: (a: ArrayLike<number>, n: number) => number[] }) => {
       const k = f.tri * 3, around = f.b0 * places.around[k] + f.b1 * places.around[k + 1] + f.b2 * places.around[k + 2];
       const along = f.b0 * places.along[k] + f.b1 * places.along[k + 1] + f.b2 * places.along[k + 2];
-      const c = cover({ part: places.part[f.tri], around, along }) ? g.colour : (f.at(skin, 3) as unknown as readonly number[]);
+      const c = cover({ part: places.part[f.tri], around, along }) ? g.colour : herColourAt(f);
       return [c[0] * f.light, c[1] * f.light, c[2] * f.light];
     },
   };

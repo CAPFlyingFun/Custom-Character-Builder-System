@@ -14,7 +14,7 @@ import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { carried, evenedAt, type Laid } from '../../src/sarahlab/ownSkin/fit';
 import { trunkTemplate, templateTriangles, type TrunkPlan } from '../../src/sarahlab/ownSkin/template';
-import { insertOpening, insertPatches, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
+import { insertOpening, insertPatches, type PatchAt, navelMove } from '../../src/sarahlab/ownSkin/patches';
 import { ownWeights } from '../../src/sarahlab/ownSkin/weights';
 import { linearSkin } from '../../src/sarahlab/ownSkin/strain';
 
@@ -24,7 +24,7 @@ export const BUMPS = option('bump', '0,100,200').split(',').map(Number);
 export type V = [number, number, number];
 
 export const her = await loadPosable('female'), body = await loadBody({ picture: true });
-export const saved = JSON.parse(readFileSync(`${IN}/own-trunk.json`, 'utf8')) as { plan: TrunkPlan; patches?: PatchAt[]; chart?: (number | null)[]; gusset?: (number | null)[]; opening?: { rows: [number, number] }; flat?: number[]; pos: number[]; quads: number[]; tri: number[]; bary: number[] };
+export const saved = JSON.parse(readFileSync(`${IN}/own-trunk.json`, 'utf8')) as { plan: TrunkPlan; navel?: { normal: number[]; out: number[]; bowl: number[] }; patches?: PatchAt[]; chart?: (number | null)[]; gusset?: (number | null)[]; opening?: { rows: [number, number] }; flat?: number[]; pos: number[]; quads: number[]; tri: number[]; bary: number[] };
 /** the trunk's template, her navel and nipples set into it as `trunk.mts` laid them (`patches.ts`) */
 const patched = insertPatches(trunkTemplate(saved.plan), saved.patches ?? []);
 export const template = saved.opening ? insertOpening(patched, saved.opening.rows) : { ...patched, gusset: new Float32Array(patched.count * 2).fill(NaN) };
@@ -112,14 +112,29 @@ export function ownAtSize(bump: number): Float32Array {
   return atSize.get(bump)!;
 }
 
+/** HER NAVEL IN AND OUT (`patches.ts` `navelMove`): each point's move along the patch's facing for the room's in/out number
+ *  `x` (0 her outie, 0.5 flat, 1 her navel as laid; `--navel`). */
+export const NAVEL_X = Number(option('navel', '1'));
+export function navelMoves(x: number): Float32Array {
+  const out = new Float32Array(template.count * 3), N = saved.navel;
+  if (!N || x === 1) return out;
+  for (let v = 0; v < template.count; v++) {
+    if (!N.out[v] && !N.bowl[v]) continue;
+    const m = navelMove(N.out[v], N.bowl[v], x); for (let k = 0; k < 3; k++) out[v * 3 + k] = m * N.normal[k];
+  }
+  return out;
+}
+
 /** Her and our trunk in a pose at a belly, set as she is set. `flatShare`: each point's share of its shape under cloth
- *  (`flat0`: her navel and nipples bridged, 1 - its DETAIL where a garment covers it). */
-export function posedBoth(spec: PoseSpec, bump: number, flatShare?: ArrayLike<number>) {
+ *  (`flat0`: her navel and nipples bridged, 1 - its DETAIL where a garment covers it); `navelX` her navel in and out. */
+export function posedBoth(spec: PoseSpec, bump: number, flatShare?: ArrayLike<number>, navelX = NAVEL_X) {
   const p = posePose(her.measure, her.bind, spec, { bump: bump / 100, unitsPerMetre: 1 });
   const turns = her.limits.limit(p.turns, []);
   const { acc, pos } = poseChain(her.bind, turns);
   let ownAt = ownAtSize(bump);
-  if (flatShare) { ownAt = Float32Array.from(ownAt); for (let v = 0; v < template.count; v++) { const f = flatShare[v]; if (f) for (let k = 0; k < 3; k++) ownAt[v * 3 + k] += f * (flat0[v * 3 + k] - laid.pos[v * 3 + k]); } }
+  if (navelX !== 1) { const m = navelMoves(navelX); ownAt = Float32Array.from(ownAt, (x, i) => x + m[i]); }
+  // (under cloth, from where it is to where it would be bridged: its navel's move undone with the rest)
+  if (flatShare) { const m = navelMoves(navelX); ownAt = Float32Array.from(ownAt); for (let v = 0; v < template.count; v++) { const f = flatShare[v]; if (f) for (let k = 0; k < 3; k++) ownAt[v * 3 + k] += f * (flat0[v * 3 + k] - laid.pos[v * 3 + k] - m[v * 3 + k]); } }
   const a = linearSkin(herAt(bump), her.joints, her.weights, her.bind, acc, pos);
   const b = linearSkin(ownAt, oJ, oW, her.bind, acc, pos);
   const j = her.measure.joints, mid: V = [(pos[j.hipL][0] + pos[j.hipR][0]) / 2, (pos[j.hipL][1] + pos[j.hipR][1]) / 2, (pos[j.hipL][2] + pos[j.hipR][2]) / 2];
@@ -136,6 +151,27 @@ export function posedBoth(spec: PoseSpec, bump: number, flatShare?: ArrayLike<nu
   const hipMid = (() => { const h = [j.hipL, j.hipR].map((b) => { const r = qRotate(p.root as never, [pos[b][0] - mid[0], pos[b][1] - mid[1], pos[b][2] - mid[2]]); return [r[0] + mid[0], r[1] + mid[1], r[2] + mid[2]]; }); return [(h[0][0] + h[1][0]) / 2, (h[0][2] + h[1][2]) / 2]; })();
   for (const arr of [a, b]) for (let i = 0; i < arr.length; i += 3) { arr[i] -= hipMid[0]; arr[i + 1] += lift; arr[i + 2] -= hipMid[1]; }
   return { her: a, own: b, support: p.support, seat: p.seat };
+}
+
+/**
+ * HER PICTURE ON OURS, A PIXEL AT A TIME, AS A BAKE READS IT: the nearest of her skin at her 0% to the pixel's own place on ours
+ * as laid (its triangle facing its way), her picture there. Each of our points' colour spread over its triangles drew her
+ * areola a polygon with streaks out from her nipple along the patch's rays, and her picture read at our points' own places in
+ * her layout drew wedges where a triangle of ours spans two pieces of it (her layout is cut in hundreds: pictured 2026-12-20).
+ * `f` the raster's pixel (its triangle of `tris` and its weights).
+ */
+const herGrid0 = new SurfaceGrid(room0, her.index);
+export function herColourAt(f: { tri: number; b0: number; b1: number; b2: number }): [number, number, number] {
+  const P = laid.pos, a = tris[f.tri * 3], b = tris[f.tri * 3 + 1], c = tris[f.tri * 3 + 2];
+  const p = [0, 1, 2].map((k) => f.b0 * P[a * 3 + k] + f.b1 * P[b * 3 + k] + f.b2 * P[c * 3 + k]);
+  const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz) || 1;
+  const hit = herGrid0.closest(p[0], p[1], p[2], 0.03, [nx / nl, ny / nl, nz / nl], 0.2) ?? herGrid0.closest(p[0], p[1], p[2], 0.03);
+  if (!hit) return [0.86, 0.68, 0.6];
+  const I = her.index, t = hit.tri, uv = body.uv;
+  const u = hit.u * uv[I[t * 3] * 2] + hit.v * uv[I[t * 3 + 1] * 2] + hit.w * uv[I[t * 3 + 2] * 2];
+  const v = hit.u * uv[I[t * 3] * 2 + 1] + hit.v * uv[I[t * 3 + 1] * 2 + 1] + hit.w * uv[I[t * 3 + 2] * 2 + 1];
+  const tx = body.skin!.texel(u, v); return [tx[0], tx[1], tx[2]];
 }
 
 export const herMesh = (pts: Float32Array, index: Uint32Array) => ({ ...skinMesh({ ...body, rest: pts, normal: vertexNormals(pts, her.index) }, { index }), keep: (f: { at: (a: ArrayLike<number>, n: number) => number }) => f.at(herSide, 1) > -0.0015 });

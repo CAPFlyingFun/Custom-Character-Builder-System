@@ -12,7 +12,9 @@ import { trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../src/sarahlab/ownSkin/fit';
 import { OWN_GARMENTS, detailShares, garmentKeep } from '../src/sarahlab/ownSkin/garment';
 import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
-import { OWN_PATCH, PATCHES, findMiddles, insertPatches, layPatch, underCloth, weldedEdges, type PatchAt, type PatchedTemplate } from '../src/sarahlab/ownSkin/patches';
+import { OWN_PATCH, PATCHES, findMiddles, insertPatches, layPatch, navelMove, underCloth, weldedEdges, type PatchAt, type PatchedTemplate } from '../src/sarahlab/ownSkin/patches';
+import { navelHeight } from '../src/sarahlab/navelPiece';
+import { parseZeroRefine, ZERO_REFINE_PATH } from '../src/sarahlab/zeroRefine';
 import { OWN_PART, stubChains, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 import { autoKeep, detailMaterial } from '../src/sarahlab/detailMaterials';
 
@@ -24,10 +26,12 @@ describe('our own skin: her navel and nipples set into the trunk', () => {
   const ringsOf = (kind: 'navel' | 'nipple') => PATCHES[kind].radii.length + PATCHES[kind].shares.length;
 
   it('adds a ring of the loop\'s points for each of its rings, and keeps every point and every open edge it had', () => {
-    const added = AT.reduce((s, a) => s + ringsOf(a.part === OWN_PATCH.navel ? 'navel' : 'nipple') * 16, 0);
+    // a block's loop: 2 (width + height) of the trunk's points (the navel's 4 x 4, a nipple's 6 x 8)
+    const loopOf = (a: PatchAt) => { const b = PATCHES[a.part === OWN_PATCH.navel ? 'navel' : 'nipple'].box; return 2 * (b.inward + b.outward + b.down + b.up); };
+    const added = AT.reduce((s, a) => s + ringsOf(a.part === OWN_PATCH.navel ? 'navel' : 'nipple') * loopOf(a), 0);
     expect(t.count).toBe(plain.count + added);
-    // each patch: its block's 16 quads out, a band of 16 a ring and the block's 16 drawn to the last ring in
-    const quadsNow = plain.quads.length / 4 + AT.reduce((s, a) => s + ringsOf(a.part === OWN_PATCH.navel ? 'navel' : 'nipple') * 16, 0);
+    // each patch: its block's quads out, a band of the loop's a ring and the block's drawn to the last ring in
+    const quadsNow = plain.quads.length / 4 + AT.reduce((s, a) => s + ringsOf(a.part === OWN_PATCH.navel ? 'navel' : 'nipple') * loopOf(a), 0);
     expect(t.quads.length / 4).toBe(quadsNow);
     const uses = new Map<string, number>();
     for (let q = 0; q < t.quads.length; q += 4) {
@@ -52,6 +56,7 @@ describe('our own skin: her navel and nipples set into the trunk', () => {
 
 describe('our own skin on her: her navel and nipples laid', () => {
   let t: PatchedTemplate, pos: Float64Array, flat: Float64Array, her0: Float32Array, herN: Float32Array, idx: Uint32Array, middles: ReturnType<typeof findMiddles>;
+  let navelUV: Float32Array = new Float32Array(0), navelNormal: number[] = [];
   beforeAll(async () => {
     const body = await loadBody({ picture: false });
     const raw = readFileSync('scripts/data/sarah-v2-shaped-0.bin'), mesh0 = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
@@ -73,6 +78,7 @@ describe('our own skin on her: her navel and nipples laid', () => {
       const m = middles[p.part === OWN_PATCH.navel ? 'navel' : p.part === OWN_PATCH.nippleL ? 'nippleL' : 'nippleR'];
       const lay = layPatch(p, { pos: lp, tri: lt, bary: lb }, skin, m, welded), under = underCloth(lay.pos, m, { pos: herLaid, normal: herN }, PATCHES[p.kind].bridge);
       p.points.forEach((v, i) => { pos.set(lay.pos.subarray(i * 3, i * 3 + 3), v * 3); flat.set(under.subarray(i * 3, i * 3 + 3), v * 3); });
+      if (p.kind === 'navel') { navelUV = lay.uv; navelNormal = [...lay.normal]; }
     }
   }, 180_000);
 
@@ -108,6 +114,21 @@ describe('our own skin on her: her navel and nipples laid', () => {
     }
   });
 
+  it('reads the room\'s navel piece where it lies: its outie out of the middle, its bowl in, a plane facing her front', () => {
+    // MEASURED 2026-12-20: the outie 10.3 mm out at the most, the bowl 8.9 in; the plane 3 degrees off straight ahead
+    const zero = parseZeroRefine(new Uint8Array(readFileSync(`public/${ZERO_REFINE_PATH}`)).buffer).navel, K = 1.11142;
+    const out: number[] = [], bowl: number[] = [], r: number[] = [];
+    for (let i = 0; i < navelUV.length / 2; i++) {
+      const u = navelUV[i * 2], v = navelUV[i * 2 + 1];
+      out.push(navelHeight(zero, 0, u * K, v * K) / K); bowl.push(navelHeight(zero, 1, u * K, v * K) / K); r.push(Math.hypot(u, v));
+    }
+    const most = out.indexOf(Math.max(...out)), deepest = bowl.indexOf(Math.min(...bowl));
+    expect(out[most]).toBeGreaterThan(0.007); expect(out[most]).toBeLessThan(0.014);
+    expect(bowl[deepest]).toBeLessThan(-0.006);
+    expect(r[most]).toBeLessThan(0.004); expect(r[deepest]).toBeLessThan(0.004);
+    expect(navelNormal[2]).toBeGreaterThan(0.99);
+  });
+
   it('lies on her skin, every one of its points', () => {
     const grid = new SurfaceGrid(her0, idx);
     for (const p of t.patches) for (const v of p.points) { const h = grid.closest(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], 0.01); expect(h).not.toBeNull(); expect(Math.sqrt(h!.d2)).toBeLessThan(0.0005); }
@@ -139,5 +160,18 @@ describe('our own skin: what of her a garment shows', () => {
     // nothing but her navel and nipples
     const inPatch = new Set(t.patches.flatMap((p) => Array.from(p.points)));
     for (let v = 0; v < t.count; v++) if (!inPatch.has(v)) expect(a[v]).toBe(0);
+  });
+});
+
+describe('our own skin: her navel in and out (the room\'s in/out number)', () => {
+  it('moves nothing at her navel as laid (1), takes the bowl out at flat (0.5), and stands the outie at 0', () => {
+    const out = 0.01, bowl = -0.008;
+    expect(navelMove(out, bowl, 1)).toBe(0);
+    expect(navelMove(out, bowl, 0.5)).toBeCloseTo(-bowl, 12);
+    expect(navelMove(out, bowl, 0)).toBeCloseTo(out - bowl, 12);
+    // as the room's navelHeight: no step at 0.5 or 1, a fuller outie under 0 and a deeper bowl over 1
+    for (const x of [0, 0.5, 1]) expect(Math.abs(navelMove(out, bowl, x - 1e-6) - navelMove(out, bowl, x + 1e-6))).toBeLessThan(1e-6);
+    expect(navelMove(out, bowl, -0.5)).toBeGreaterThan(navelMove(out, bowl, 0));
+    expect(navelMove(out, bowl, 1.5)).toBeLessThan(0);
   });
 });

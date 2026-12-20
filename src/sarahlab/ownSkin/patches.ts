@@ -4,8 +4,8 @@
  * opening, and bellybutton/nipples, but still keep it link it to the clothing visible slider for manual adjustments but leave
  * auto the default"). The trunk's grid is a centimetre and more a quad: her navel is a pit a centimetre across, her nipple a
  * bump half that, and the grid laid over them drew neither. So each is A PATCH OF ITS OWN SET INTO THE GRID:
- *  - TOPOLOGY (`insertPatch`): a block of the trunk's quads round the place (`half` quads each way: 4 x 4) is taken out; its
- *    edge (a loop of `8 half` points, the trunk's own) stays; inside it `rings` new loops of as many points, each a ring of
+ *  - TOPOLOGY (`insertPatches`): a block of the trunk's quads round the place (`box`: its navel's 4 x 4, a nipple's whole
+ *    breast) is taken out; its edge (a loop of the trunk's own points) stays; inside it `rings` new loops of as many points, each a ring of
  *    quads to the next; and inside the last, the block's own inner points again, the block's quads drawn to it -- every face a
  *    quad, no point but the patch's new ones added, none taken away.
  *  - ON HER (`layPatch`): in polar co-ordinates on her skin about the place's middle (her navel's floor, a nipple's tip):
@@ -28,7 +28,7 @@ export type OwnPatchPart = (typeof OWN_PATCH)[keyof typeof OWN_PATCH];
 export const OWN_PATCH_NAMES: Readonly<Record<number, string>> = Object.freeze({ 7: 'navel', 8: 'nippleL', 9: 'nippleR' });
 
 /**
- * GAME TUNING (2026-12-20). `half`: the block's quads each way from its middle; `radii`: each ring's distance along her skin
+ * GAME TUNING (2026-12-20). `box`: the block's quads each way from its middle (`boxOf`); `radii`: each ring's distance along her skin
  * from the middle (metres, innermost first; the patch's middle points at half the first) -- each held under 0.85 of the
  * loop's own distance that way; `bridge`: the radius of her skin bridged for the shape under cloth (under the loop's own
  * distance, so the loop is where it is under cloth too); `reach`: how far along her skin the polar chart is worked out.
@@ -39,15 +39,43 @@ export const OWN_PATCH_NAMES: Readonly<Record<number, string>> = Object.freeze({
  */
 const MM = 0.001;
 export const PATCHES = Object.freeze({
-  navel: Object.freeze({ half: 2, radii: Object.freeze([1.5, 3, 4.5, 6, 8, 11, 15].map((x) => x * MM)), shares: Object.freeze([0.62, 0.82]), bridge: 0.022, reach: 0.07 }),
-  nipple: Object.freeze({ half: 2, radii: Object.freeze([1.5, 3, 4.5, 6, 8, 11, 15].map((x) => x * MM)), shares: Object.freeze([0.62, 0.82]), bridge: 0.026, reach: 0.08 }),
+  navel: Object.freeze({ box: Object.freeze({ inward: 2, outward: 2, down: 2, up: 2 }), radii: Object.freeze([1.5, 3, 4.5, 6, 8, 11, 15].map((x) => x * MM)), shares: Object.freeze([0.62, 0.82]), bridge: 0.022, reach: 0.07 }),
+  // A NIPPLE'S BLOCK IS ITS BREAST (Joshua, 2026-12-20, of its first one, two quads each way: "Can it be a little smoother and
+  // not look so pixelated/gridded around the nipple… also the breast profile shape?"): her breast is the trunk's rings 19 to 27
+  // and its columns 1 to 6 (MEASURED on her at 0%: her crease under it 1.20 m, its top 1.35, her cleavage's middle at column
+  // 0), so the block reaches 4 rings down and up, 2 columns toward her middle and 4 out; its rings, 2 mm apart at her nipple,
+  // 5 to 6 over her areola and 8 to 12 over the rest of her breast, draw its outline smooth where the trunk's 2 to 3 cm made it
+  // a polygon. (A ring further down and a column further out each way put its outer rings over the crease under her breast,
+  // and the rays drew spokes of shade across it: pictured.)
+  nipple: Object.freeze({ box: Object.freeze({ inward: 2, outward: 4, down: 4, up: 4 }), radii: Object.freeze([1.5, 3, 4.5, 6, 8, 11, 15, 20, 26].map((x) => x * MM)), shares: Object.freeze([0.5, 0.63, 0.76, 0.88]), bridge: 0.026, reach: 0.12 }),
 });
+
+/** A block's columns and rings either side of its middle: `inward` toward her front's middle (column 0), `outward` away. */
+export type PatchBox = { readonly inward: number; readonly outward: number; readonly down: number; readonly up: number };
+
+/** A block's corner and size in the trunk's chart: its first column (it runs `width` on, toward her left), its first ring. */
+export function boxOf(box: PatchBox, ring: number, col: number, columns: number): { c0: number; r0: number; width: number; height: number; left: number; right: number } {
+  const onRight = col > columns / 2, left = onRight ? box.outward : box.inward, right = onRight ? box.inward : box.outward;
+  return { c0: col - left, r0: ring - box.down, width: left + right, height: box.down + box.up, left, right };
+}
+
+/** A block's edge in the trunk's chart (column, ring): along its bottom ring, up its right column, back along its top ring,
+ *  down its left column; 2 (width + height) points. */
+export function boxLoop(b: { c0: number; r0: number; width: number; height: number }): [number, number][] {
+  const out: [number, number][] = [];
+  for (let k = 0; k < b.width; k++) out.push([b.c0 + k, b.r0]);
+  for (let k = 0; k < b.height; k++) out.push([b.c0 + b.width, b.r0 + k]);
+  for (let k = 0; k < b.width; k++) out.push([b.c0 + b.width - k, b.r0 + b.height]);
+  for (let k = 0; k < b.height; k++) out.push([b.c0, b.r0 + b.height - k]);
+  return out;
+}
 
 export interface OwnPatch {
   readonly part: OwnPatchPart;
   readonly kind: 'navel' | 'nipple';
-  /** the trunk's ring and column at the block's middle */
-  readonly ring: number; readonly col: number; readonly half: number;
+  /** the trunk's ring and column at the block's middle, and the block about it (`boxOf`) */
+  readonly ring: number; readonly col: number; readonly box: PatchBox;
+  readonly block: { readonly c0: number; readonly r0: number; readonly width: number; readonly height: number };
   /** the block's edge, the trunk's own points, counter-clockwise in the trunk's chart from its lower-left corner */
   readonly loop: Uint32Array;
   /** the new rings, outermost first, each as many points as the loop, in its order */
@@ -55,7 +83,8 @@ export interface OwnPatch {
   /** the block's own inner points, kept as the patch's middle */
   readonly core: Uint32Array;
   /** each of the patch's points (rings and core), in order: how far out from the middle it is meant to be (metres, along her
-   *  skin; an outer ring's minus its share of the loop's distance), and its way out in the trunk's chart (columns, rings: to the loop's square, `half` quads from the middle) */
+   *  skin; an outer ring's minus its share of the loop's distance), and its way out in the trunk's chart (columns, rings: to the
+   *  block's edge) */
   readonly points: Uint32Array;
   readonly radius: Float32Array;
   readonly dir: Float32Array;
@@ -84,27 +113,22 @@ export function insertPatches(t: OwnTemplate, at: readonly PatchAt[]): PatchedTe
   const at2 = (r: number, c: number) => { const v = T.get(`${r}:${mod(c, N)}`); if (v === undefined) throw new Error(`insertPatches: no trunk point at ring ${r}, column ${c}`); return v; };
   const patches: OwnPatch[] = [];
   for (const p of at) {
-    const kind = p.part === OWN_PATCH.navel ? 'navel' : 'nipple', h = PATCHES[kind].half, K = PATCHES[kind].radii.length + PATCHES[kind].shares.length;
-    const r0 = p.ring - h, c0 = p.col - h, side = 2 * h;
-    // the loop: along its bottom ring, up its right column, back along its top ring, down its left column
-    const loopRC: [number, number][] = [];
-    for (let k = 0; k < side; k++) loopRC.push([r0, c0 + k]);
-    for (let k = 0; k < side; k++) loopRC.push([r0 + k, c0 + side]);
-    for (let k = 0; k < side; k++) loopRC.push([r0 + side, c0 + side - k]);
-    for (let k = 0; k < side; k++) loopRC.push([r0 + side - k, c0]);
+    const kind = p.part === OWN_PATCH.navel ? 'navel' : 'nipple', bx = PATCHES[kind].box, K = PATCHES[kind].radii.length + PATCHES[kind].shares.length;
+    const B = boxOf(bx, p.ring, p.col, N), r0 = B.r0, c0 = B.c0;
+    const loopRC: [number, number][] = boxLoop(B).map(([c, r]) => [r, c]);
     const loop = loopRC.map(([r, c]) => at2(r, c)), L = loop.length;
     const loopIndex = new Map<number, number>(); loop.forEach((v, k) => loopIndex.set(v, k));
     // the block's quads, taken out (found by their corners: all four in the block)
     const inBlock = new Set<number>();
-    for (let r = r0; r <= r0 + side; r++) for (let c = c0; c <= c0 + side; c++) inBlock.add(at2(r, c));
+    for (let r = r0; r <= r0 + B.height; r++) for (let c = c0; c <= c0 + B.width; c++) inBlock.add(at2(r, c));
     const core: number[] = [];
-    for (let r = r0 + 1; r < r0 + side; r++) for (let c = c0 + 1; c < c0 + side; c++) core.push(at2(r, c));
+    for (let r = r0 + 1; r < r0 + B.height; r++) for (let c = c0 + 1; c < c0 + B.width; c++) core.push(at2(r, c));
     const kept: number[] = [], keptPart: number[] = [], block: number[][] = [];
     for (let q = 0; q < quads.length / 4; q++) {
       const four = quads.slice(q * 4, q * 4 + 4);
       if (four.every((v) => inBlock.has(v))) block.push(four); else { kept.push(...four); keptPart.push(quadPart[q]); }
     }
-    if (block.length !== side * side) throw new Error(`insertPatches: the block at ring ${p.ring}, column ${p.col} is not whole (${block.length} quads)`);
+    if (block.length !== B.width * B.height) throw new Error(`insertPatches: the block at ring ${p.ring}, column ${p.col} is not whole (${block.length} quads)`);
     // the trunk laid the other way round (`fit.ts` turns a part over): its quads go (r, c), (r + 1, c), ...
     const b0 = block[0], flipped = ring[b0[1]] !== ring[b0[0]];
     quads = kept; quadPart = keptPart;
@@ -120,11 +144,13 @@ export function insertPatches(t: OwnTemplate, at: readonly PatchAt[]): PatchedTe
       }
       rings.push(now);
     }
-    // the core: the block's inner points, half the innermost ring's distance out (its middle at the middle)
+    // the core: the block's inner points inside the innermost ring, as far out as they are toward the block's edge (its middle
+    // at the middle)
     for (const v of core) {
       part[v] = p.part; ring[v] = K + 1; chartArr[v * 2] = NaN; chartArr[v * 2 + 1] = NaN;
-      const dc = ((t.col[v] - p.col + N / 2) % N + N) % N - N / 2, dr = t.ring[v] - p.ring, sq = Math.max(Math.abs(dc), Math.abs(dr));
-      pts.push(v); radius.push(sq ? R[0] * (sq / h) : 0); dir.push(sq ? (dc * h) / sq : 0, sq ? (dr * h) / sq : 0);
+      const dc = ((t.col[v] - p.col + N / 2) % N + N) % N - N / 2, dr = t.ring[v] - p.ring;
+      const sq = Math.max(Math.abs(dc) / (dc < 0 ? B.left : B.right), Math.abs(dr) / (dr < 0 ? bx.down : bx.up));
+      pts.push(v); radius.push(sq ? R[0] * sq : 0); dir.push(sq ? dc / sq : 0, sq ? dr / sq : 0);
     }
     // the quads: the loop to the first ring, ring to ring, and the block's own drawn to the last ring
     const band = (out: number[], inner: number[]) => {
@@ -138,7 +164,7 @@ export function insertPatches(t: OwnTemplate, at: readonly PatchAt[]): PatchedTe
     const last = rings[K - 1];
     for (const four of block) { quads.push(...four.map((v) => (loopIndex.has(v) ? last[loopIndex.get(v)!] : v))); quadPart.push(p.part); }
     patches.push({
-      part: p.part, kind, ring: p.ring, col: p.col, half: h, loop: Uint32Array.from(loop), rings: rings.map((r) => Uint32Array.from(r)), core: Uint32Array.from(core),
+      part: p.part, kind, ring: p.ring, col: p.col, box: bx, block: { c0, r0, width: B.width, height: B.height }, loop: Uint32Array.from(loop), rings: rings.map((r) => Uint32Array.from(r)), core: Uint32Array.from(core),
       points: Uint32Array.from(pts), radius: Float32Array.from(radius), dir: Float32Array.from(dir),
     });
   }
@@ -184,6 +210,11 @@ export interface LaidPatch {
   /** each point's share of the way out to the loop (its distance over the loop's that way): its place in the trunk's chart is
    *  the middle and that share of its way out (`patchChart`) */
   readonly rho: Float32Array;
+  /** each point's place in the plane her skin about the middle faces, as the room's navel piece reads its shapes there
+   *  (`navelPiece.ts` `navelHeight`): u across her toward her left, v up her (metres, along her skin from the middle) */
+  readonly uv: Float32Array;
+  /** that plane's facing (her skin's mean facing about the middle) */
+  readonly normal: V3;
 }
 
 /** A patch's points' places in the trunk's chart (columns, rings), from their shares of the way out. */
@@ -242,11 +273,7 @@ export function layPatch(patch: OwnPatch, loop: { pos: ArrayLike<number>; tri: A
   }
   // unwrapped: the loop's ways on her and its angles in the trunk's chart, each run one way round, closed a turn on
   for (let j = 1; j < L; j++) { while (loopW[j] - loopW[j - 1] > Math.PI) loopW[j] -= 2 * Math.PI; while (loopW[j - 1] - loopW[j] > Math.PI) loopW[j] += 2 * Math.PI; }
-  const h = patch.half, r0 = patch.ring - h, c0 = patch.col - h, side = 2 * h, loopChart: [number, number][] = [];
-  for (let k = 0; k < side; k++) loopChart.push([c0 + k, r0]);
-  for (let k = 0; k < side; k++) loopChart.push([c0 + side, r0 + k]);
-  for (let k = 0; k < side; k++) loopChart.push([c0 + side - k, r0 + side]);
-  for (let k = 0; k < side; k++) loopChart.push([c0, r0 + side - k]);
+  const loopChart = boxLoop(patch.block);
   const A = loopChart.map(([cc, rr]) => Math.atan2(rr - patch.ring, cc - patch.col));
   for (let j = 1; j < L; j++) { while (A[j] - A[j - 1] > Math.PI) A[j] -= 2 * Math.PI; while (A[j - 1] - A[j] > Math.PI) A[j] += 2 * Math.PI; }
   const turnW = Math.sign(loopW[L - 1] - loopW[0]) || 1;
@@ -260,7 +287,7 @@ export function layPatch(patch: OwnPatch, loop: { pos: ArrayLike<number>; tri: A
   const count = patch.points.length, pos = new Float64Array(count * 3), tri = new Int32Array(count), bary = new Float64Array(count * 3);
   // each point: at its way out in the chart, the loop's distance and way round on her; out its own distance (held, in
   // proportion, under the first outer ring), or an outer ring's share of the loop's
-  const cfg2 = PATCHES[patch.kind], rOut = cfg2.radii[cfg2.radii.length - 1], hold = cfg2.shares[0] - 0.08, rho = new Float32Array(count);
+  const cfg2 = PATCHES[patch.kind], rOut = cfg2.radii[cfg2.radii.length - 1], hold = cfg2.shares[0] - 0.08, rho = new Float32Array(count), uv = new Float32Array(count * 2);
   for (let i = 0; i < count; i++) {
     const dc = patch.dir[i * 2], dr = patch.dir[i * 2 + 1], r = patch.radius[i];
     let X = 0, Y = 0;
@@ -269,10 +296,24 @@ export function layPatch(patch: OwnPatch, loop: { pos: ArrayLike<number>; tri: A
       const dist = r < 0 ? -r * D : Math.min(r, (hold * D * r) / rOut);
       X = dist * Math.cos(W); Y = dist * Math.sin(W); rho[i] = dist / (D || 1);
     }
+    // (the chart's second way, e2, is toward her right: the room's u is toward her left)
+    uv[i * 2] = -Y; uv[i * 2 + 1] = X;
     const hit = lift(X, Y);
     pos.set(hit.p, i * 3); tri[i] = hit.tri; bary.set(hit.bary, i * 3);
   }
-  return { pos, tri, bary, rho };
+  return { pos, tri, bary, rho, uv, normal: nrm };
+}
+
+/**
+ * HER NAVEL IN AND OUT, AS THE ROOM'S NAVEL PIECE HAS IT (`navelPiece.ts` `navelHeight`: its outie and the reference body's
+ * bowl as heights over her skin laid clean): `out` and `bowl` each point's two heights (metres), `x` the room's in/out number
+ * -- 0 her outie, 0.5 flat, 1 the bowl (her navel as the room draws it at her 0%, and our skin is laid on), below 0 a fuller
+ * outie, over 1 a deeper bowl. How far a point moves along the patch's facing from where it was laid: none at 1.
+ */
+export function navelMove(out: number, bowl: number, x: number): number {
+  const s = Number.isFinite(x) ? x : 1;
+  const h = s <= 0 ? (1 - s) * out : s <= 0.5 ? (1 - 2 * s) * out : s <= 1 ? (2 * s - 1) * bowl : s * bowl;
+  return h - bowl;
 }
 
 /**
@@ -442,6 +483,28 @@ export function fromElliptic(mu: number, nu: number, y0: number, y1: number): [n
   const a = (y1 - y0) / 2, ym = (y0 + y1) / 2;
   // nu 0 at (0, y0): y = ym - a cosh(mu) cos(nu)
   return [a * Math.sinh(mu) * Math.sin(Math.abs(nu)) * Math.sign(nu || 1), ym - a * Math.cosh(mu) * Math.cos(nu)];
+}
+
+/**
+ * Where her cleft's two ends lie along the gusset's middle column as the trunk laid it (the plain template, before patches:
+ * its row, with the share of the way to the next): the split's ends in the gusset's chart.
+ */
+export function cleftRows(plain: OwnTemplate, pos: ArrayLike<number>, cleft: readonly V3[]): [number, number] {
+  const W = plain.plan.bridgeWidth, M = plain.plan.bridgeRows;
+  const midCol: number[] = [plain.loops.front[W / 2]];
+  for (let m = 1; m < M; m++) midCol.push(plain.part.findIndex((p, v) => p === OWN_PART.crotch && plain.ring[v] === m && plain.col[v] === W / 2));
+  midCol.push(plain.loops.back[W / 2]);
+  const rowOf = (q: readonly number[]) => {
+    let best = 0, bd = Infinity;
+    for (let m = 0; m < M; m++) {
+      const a = midCol[m] * 3, b = midCol[m + 1] * 3, e = [0, 1, 2].map((k) => pos[b + k] - pos[a + k]);
+      const f = Math.max(0, Math.min(1, ((q[0] - pos[a]) * e[0] + (q[1] - pos[a + 1]) * e[1] + (q[2] - pos[a + 2]) * e[2]) / (e[0] ** 2 + e[1] ** 2 + e[2] ** 2)));
+      const d = Math.hypot(pos[a] + f * e[0] - q[0], pos[a + 1] + f * e[1] - q[1], pos[a + 2] + f * e[2] - q[2]);
+      if (d < bd) { bd = d; best = m + f; }
+    }
+    return best;
+  };
+  return [rowOf(cleft[0]), rowOf(cleft[cleft.length - 1])];
 }
 
 /**

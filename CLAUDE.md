@@ -3455,14 +3455,25 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   neck along the next rings was drawn wavy -- Joshua, of the pictures: "a few issues with the neck collar and edgings"); each
   armscye (`ACCENT_ARMSCYE`'s loop); each stub's end.
 - LAID (`ownSkin/fit.ts` `layOnHer`): a membrane between the anchors, laid on the nearest of her skin, each part turned the
-  way her skin faces, relaxed along her skin facing its way (60 rounds), and A STUB'S COLUMNS EVENED BY THEIR LENGTH along her
-  (`stubChains`): relaxed alone, under her arm the loop runs along her armpit's fold and the arm's first rings were drawn
-  into it -- 0.9 mm from the loop to the first ring, 14 mm at the last (MEASURED). Over her crotch she is BRIDGED first
-  (`bridgedNear`: her points within 12 cm evened), so the gusset lies over her clefts as cloth does.
+  way her skin faces, relaxed along her skin facing its way (60 rounds), and A STUB'S COLUMNS EVENED BY THEIR HEIGHT down
+  the stub (`stubChains`, `OWN_FIT.evenBy`: from its loop's middle to its end ring's): relaxed alone, under her arm the loop
+  runs along her armpit's fold and the arm's first rings were drawn into it -- 0.9 mm from the loop to the first ring, 14 mm at
+  the last (MEASURED). Evened by their LENGTH instead, a column under her arm, which runs down into the fold of her armpit and
+  out again, put each ring's point there lower than its neighbours': a V in every ring, which her T-pose turned up under her
+  arm -- a sleeve's hem with a notch in it (Joshua, 2026-12-20: "I still see like a slight pinch offset in the fabric but is it
+  the skin?"; MEASURED, a ring's point off the curve its four nearest make: her arm's first ring 13.1 mm by length, 3.7 by
+  height; its eighth 1.9 and 0.5). TRIED AND TAKEN OUT: the rings faired as curves afterwards, each point moved along its
+  column -- the first two rings bunched by the loop, 4 mm apart where the rest are 11, and folded posed. Over her crotch she is
+  BRIDGED first (`bridgedNear`: her points within 12 cm evened), so the gusset lies over her clefts as cloth does.
 - ITS WEIGHTS (`ownSkin/weights.ts` `ownWeights`, `OWN_WEIGHTS`): her trunk by height (pelvis, spine at her waist, chest
   under her bust; the neck ring and the one under it partly her neck's); a limb by HOW FAR ALONG HER SKIN a point is from its
-  loop (`distanceFrom`), a smooth step from `in` inside her trunk to `out` along the limb (an arm 7 and 7 cm, a leg 4 and 6).
-  By rings instead, the millimetre between her armpit's loop and its first ring was drawn out to 4.7 cm in her T-pose.
+  loop (`distanceFrom`), none on her trunk `in` past it (an arm 7 cm, a leg 4), and SOLVED SMOOTH (harmonic over its edges)
+  to all of it from the limb's sixth ring on her arm (10 cm down it) and its eighth on her leg (12 cm: `OWN_WEIGHTS.solve`).
+  Told by distance alone, its lines ran in diamonds from the armscye's corners across the arm's first rings, and in her T-pose
+  those rings bent in a V under her arm (MEASURED, her T-pose's arm rings off a smooth curve at the most: 10.5 mm by distance,
+  1.6 solved; seated her legs' 6.7 and 2.7). Held from a ring nearer the loop her armpit and the fold of her seat drew out more
+  (from the third, 7.5 and 7.7 times); held from a distance instead of a ring (ragged along the grid's edges) the rings bent
+  again. By rings alone, the millimetre between her armpit's loop and its first ring was drawn out to 4.7 cm in her T-pose.
 - OFFLINE: `npx tsx scripts/ownSkin/trunk.mts` lays it (12 s) and writes `own-trunk.json` and pictures;
   `npx tsx scripts/ownSkin/posed.mts [--pose stand|tpose|seated|squat] [--bump 0,100,200]` poses ours beside her (her own
   skinning: `ownSkin/strain.ts` `linearSkin`), `--close` close views, `--measure` (`skinStrain`: each edge's length posed over
@@ -3472,14 +3483,44 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   at the most -- the gusset under her crotch 1.7 cm across in its six columns (1.5 to 3.3 mm). Posed, an edge's length over
   its own, ours / hers: standing at most 1.31 / 2.26, no fold / 11; T-pose 5.65 / 14.9, 1 fold / 12; seated 4.49 / 10.1, 4
   folds / 153; squatting 5.83 / 12.3, 11 folds / 369. PICTURED standing, T-pose, seated and squatting at 0, 100 and 200%, and
-  close on her armpit, her groin, her seat and her crotch from below.
+  close on her armpit, her groin, her seat and her crotch from below. With its stubs evened by height and their shares solved
+  (the same day; its navel, nipples and opening in, their own edges left out): standing 1.22, 2 folds; T-pose 3.62, none;
+  seated 3.25, 5; squatting 3.66, 7. PICTURED for him: the crop tee's sleeve in her T-pose from the front and from below, a
+  smooth hem where it had a notch, and the bike shorts' hem seated.
 - NOT RIGHT YET, AND NAMED: squatting, a small pinch at the gusset's front and a small fold at its back under her cleft, and
   her seat's cleft is shallow (a column round her every 1.9 cm, narrower than her cleft); seated and squatting, a fold or two
   at the side of each hip on her leg's loop; the back of her armpit in her T-pose still stretched 5 times (one edge); the
   stubs' ends and the neck ring meet her own skin within 3 mm when posed (it is a test piece: her own limbs and head).
-- HER NAVEL AND NIPPLES ARE NOT IN IT (Joshua, 2026-12-20, of the test piece: "looking good so far and more simple but still
-  smooth, but missing the approved bellybutton and nipples, but can be added later with the opening"): her navel is bridged
-  and her nipples are coarser than its grid. They are to be parts of their own, finer, with her opening's area.
+- **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
+  approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
+  affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the clothing visible
+  slider for manual adjustments but leave auto the default"). `ownSkin/patches.ts` (its header has each part and why):
+  - SET INTO THE GRID (`insertPatches`): a block of the trunk's quads round the place taken out, its loop kept, rings of as many
+    points inside it (a few millimetres apart in her nipple and her navel's pit), the block's own inner points as its middle;
+    every face a quad. Her navel's block 4 x 4; A NIPPLE'S BLOCK IS ITS BREAST (`PATCHES.nipple.box`: 4 rings down and up, 2
+    columns toward her middle and 4 out; his, of the first, 4 x 4: "Can it be a little smoother and not look so
+    pixelated/gridded around the nipple… also the breast profile shape?"): rings 2 mm apart at her nipple, 5 to 6 over her
+    areola, 8 to 12 over the rest of her breast, where the trunk's 2 to 3 cm drew her outline a polygon. A ring further down and
+    a column further out each way put its outer rings over the crease under her breast and drew spokes of shade (pictured).
+  - LAID IN POLAR CO-ORDINATES ON HER SKIN (`layPatch`) about her navel's floor and each nipple's tip (`findMiddles`: her
+    skin's height over the bowl it makes 1.5 to 4 cm out; MEASURED, her navel (-0.0008, 1.0091, 0.0622), her nipples (±0.1045,
+    1.2820, 0.0714)): how far along her skin, which way round.
+  - UNDER CLOTH (`underCloth`): each point taken to the bowl her skin makes round it; a garment draws it `flat + keep (laid -
+    flat)`, keep its DETAIL -- AUTO by its fabric (`OwnGarment.fabric`, the room's table: `detailMaterials.ts` `autoKeep`,
+    `autoVulva`) or set by hand (`OwnGarment.detail`), as the room's BREAST, NAVEL and VULVA DETAIL (`garment.ts`
+    `garmentKeep`, `detailShares`).
+  - HER NAVEL IN AND OUT (his: "I haven't see the outie bellybutton yet"): the room's own navel piece's two shapes
+    (`navelPiece.ts` `navelHeight`: her outie and the reference bowl) read at each of the patch's points where it lies in the
+    plane her skin faces (`LaidPatch.uv`, `normal`), kept in `own-trunk.json` (`navel.out`, `.bowl`), and moved along that
+    facing by the room's in/out number (`navelMove`: 0 her outie, 0.5 flat, 1 her navel as laid, and past them as the room's).
+    MEASURED: the outie 10.3 mm out at the most, the bowl 8.9 in. The sketches' `--navel <x>`.
+  - HER OPENING (`insertOpening`, `layOpening`): the gusset's rows 1 to 5 taken out, rings closing on a split along her cleft
+    (`herCleft`, from the room's `BIRTH_AREA`; `cleftRows` where its ends lie along the gusset), confocal ellipses about it, the
+    last the split itself, open, its two sides at one place. Its shape is her body file's at her cleft, eased in toward the split
+    -- MEASURED 0.4 mm at the most from her crotch bridged: her body file's cleft is shallow there. The room draws her opening's
+    area as a mesh of its own (`vulvaMesh.ts`): NOT CARRIED ONTO OURS YET.
+  - MEASURED 2026-12-20: 3,279 points plain; the navel 153 more, each breast 399 more, the opening 160 in place of 15: 4,296
+    in all, of the 7,000 to 10,000 he set for her whole body.
 - **AT ANOTHER SIZE OF HER BELLY IT IS EVENED** (`fit.ts` `evenedAt`; the sketches' `stage.mts` `ownAtSize`). Carried by
   where each point lies on her, it took her shapes' slide along her skin with it, each of her triangles its own (her slip):
   at her 200% its rows under her bust ran in waves, and a garment's edge along a ring there was drawn ragged (pictured). Its
@@ -3511,6 +3552,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   trunk took that slide: its rows zigzagged at her side, 3.1 mm p95 and 11 at the most off where a line's four nearest put a point
   (`templateLines`, `lineWiggle`), and a hem along a ring stepped at her side in her T-pose (pictured). On the room's 0%: rings p95
   0.60 mm, columns 0.46 (the arm holes' and the gusset's corners aside), in every pose.
+- **A SKETCH READS HER PICTURE A PIXEL AT A TIME, AS A BAKE WOULD** (`stage.mts` `herColourAt`): the nearest of her skin at her
+  0% to the pixel's own place on ours, facing its way. Each of our points' colour spread over its triangles drew her areola a
+  polygon with streaks out from her nipple along the patch's rays (the "pixelated/gridded" he saw); read at our points' places
+  in her layout and mixed over a triangle, wedges where one spans two of its pieces (her layout is cut in hundreds). IN THE ROOM
+  OUR SKIN IS TO HAVE A LAYOUT AND A PICTURE OF ITS OWN, BAKED THIS WAY (as the game skins' are): NOT BEGUN.
 - **WHERE OURS MEETS HER SKIN IN A SKETCH, NO GAP** (`stage.mts` `covered`, `herSide`): near an open end (the neck ring, the
   stubs' ends) her skin is left out only where its nearest of ours is inside the end ring and within 6 mm, by how far from the
   ring LINE it lies, and her triangles across a ring are cut along it a pixel at a time, 1.5 mm under ours (`herMesh`'s `keep`).
@@ -3521,8 +3567,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
-- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`; then `trunk.mts`, `posed.mts --measure`
-  and the four poses' pictures, and `garments.mts` with `--close`.
+- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`,
+  `tests/ownSkinOpening.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures, and `garments.mts` with
+  `--close`; her breast close from her front, three-quarter and side, and her navel at `--navel 1`, `0.5` and `0`.
 
 ## Settings
 
