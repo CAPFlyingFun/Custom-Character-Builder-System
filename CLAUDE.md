@@ -3493,7 +3493,27 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   corners', 8 rows down from it. Relaxed alone, the trunk's ring 24 at her left armpit's front corner (columns 13 and 14) sat
   9 mm OVER ring 25, the armscye's underside: the fold there standing. Evened with the corners' columns too, or 4 rows, her
   T-pose drew it 5.4 to 6.2 times out. MEASURED 2026-12-20: her left armpit's fold gone (pictured from in front and below);
-  HER RIGHT'S STAYS (ring 25 column 44 against her right arm's first ring: the stub's first ring lies along her armscye there).
+  HER RIGHT'S STAYED (ring 25 column 44 against her right arm's first ring: the stub's first ring lies along her armscye there):
+  fixed by the next.
+- **A SLEEVE'S FIRST RINGS WALKED SQUARE ACROSS FROM ITS ARMSCYE** (Joshua, 2026-12-20: "Go ahead and self fix any issues you
+  see, but keep me updated"; on `claude-work`, NOT ON `main`; `bands.ts` `squareRings`, `squareShare`, `OWN_SQUARE`; held as
+  `anchors.ts` `OWN_RING1_SQUARE`; laid by `trunk.mts` on her arm's own skin). Unrolled round her arm, a stub's rings are its
+  loop moved straight down it; where the loop runs steeply down beside its columns -- the front and back of her armpit, its U
+  45 mm deep -- each ring lay ALONG the loop (MEASURED under her arm: the first ring 1 to 7 mm across it, up to 18 mm along),
+  a strip of slivers turned over at rest (7 of each arm's 432 triangles facing into her). Now each of the first three rings
+  is walked straight across her skin from its loop point, square to the loop, as far as its column ran to it, and laid 3/4,
+  1/2 and 1/4 of the way there (none over the top of her shoulder, where the loop runs level; half at the points beside it
+  and at her armpit's front and back corners), then evened along itself twice. AN ARM'S STUB IS LAID ON HER ARM'S OWN SKIN
+  (`fit.ts`: walked or held under her arm, its rings were laid on her side, 30 to 46 mm from the arm's skin). TRIED AND TAKEN
+  OUT, each MEASURED 2026-12-21 (`OWN_SQUARE`'s comment has the numbers): the point of the stub as laid, read in its own grid,
+  square across at the first ring's distance (under her arm it lay past the second ring, which turned over behind it); one,
+  two and four rings; all of it at the corners; not evened.
+  - MEASURED 2026-12-21 on her at 0%: under her arm the first ring 9 to 14 mm across the loop and at most 6 along it; down the
+    front of her armpit 12 to 24 across (7 to 18 before), 5 to 12 along (14 to 18); an arm's triangles facing into her 3 and 1
+    (7 and 7); posed, an edge's length over its own at most and folds, at 0 / 100 / 200%: standing 1.32 and 0, 0, 0 (1, 1,
+    1); T-pose 3.57 and none; seated 3.02 and 4, 7, 6 (5, 8, 7); squatting 3.49 and 8, 12, 10 (8, 13, 11). PICTURED: both
+    armpits from in front and below, standing and in her T-pose. NOT RIGHT YET: at the front corner of her armpit the second
+    and third rings are still sheared (2 to 3 mm across, 10 to 15 along: the stub below them runs along the loop as laid).
 - **HER SEAT'S FOLDS IN ISLANDS OF RINGS A MILLIMETRE APART** (Joshua, 2026-12-20, of rings a millimetre apart at her legs' and
   arms' creases: "go with C, sorry… want it smoother"; on `claude-work`, NOT ON `main`). `ownSkin/bands.ts` (its header has each
   part and why): where a leg's loop follows her crease, the loop is moved up to 24 mm onto her trunk and the stub's first ring
@@ -3514,7 +3534,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     GROIN'S FRONT (her crease there runs into her loop's corner) and NOT AT HER ARMS: at her arms' folds the stub's first ring
     lies 13 to 16 mm ALONG the armscye, and an island in that strip was sheared flat (21 to 29 of its 1,328 triangles facing into
     her; walked straight across, her arm's first rings crossed the hollow of her armpit 25 to 49 mm off her). A sleeve's first
-    rings are to be laid square to her armscye first (`OWN_RING1_SQUARE`, off, kept for it).
+    rings are laid square to her armscye since (above): the islands there are the next try.
   - MEASURED 2026-12-20 on her at 0% (`tests/ownSkinBands.test.ts`): its line 65 points a seat, 0.82 to 0.84 mm apart, 52 and 54
     mm long; its 1 and 2 mm rings 0.96 to 0.97 and 1.89 to 1.94 mm off the line (p50); every quad convex in its own chart; 4
     of its 2,560 triangles facing into her (by its ends). Posed, an edge's length over its own at most and folds (`--skip 10`,

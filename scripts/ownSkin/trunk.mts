@@ -13,9 +13,9 @@ import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { trunkTemplate as plainTrunk, templateTriangles, stubChains as stubOnly, underArmChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
 import { OWN_PATCH, OWN_PATCH_NAMES, PATCHES, cleftRows, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, blockGrid, outlineAnchors, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
-import { trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
+import { OWN_RING1_SQUARE, trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
-import { bandRuns, insertBands, layBand, loopShifts, naturalChart, stubRing } from '../../src/sarahlab/ownSkin/bands';
+import { bandRuns, insertBands, layBand, loopShifts, naturalChart, squareRings, squareShare, stubRing } from '../../src/sarahlab/ownSkin/bands';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
@@ -46,7 +46,20 @@ console.log(`template ${plain.count} points, ${plain.quads.length / 4} quads; an
 // her limbs' creases in islands of rings (`bands.ts`): laid once without them, for where each stub's first ring lies; then
 // each loop moved onto her trunk where it follows her crease and its first ring held there
 const natural = layOnHer(plain, first.anchors, skin, {}, first.soft, stubChains(plain)).pos;
-const { anchors, soft, creases: limbCreases = [] } = process.env.OWN_BANDS === '0' ? first : trunkAnchors(plain, skin, J, creaseSkin, { natural });
+// each limb's first rings laid square across from its loop (`bands.ts` `squareRings`), on her skin
+// (an arm's on her arm's own skin: under her arm the nearest of all of her is her side, and laid there its points stood
+// 30 to 46 mm off the arm's skin they are drawn on -- MEASURED 2026-12-21)
+{
+  const g = new SurfaceGrid(herLaid, body.index), armTris: number[] = [];
+  for (let t = 0; t < body.index.length; t += 3) if (Math.max(body.limb[body.index[t]], body.limb[body.index[t + 1]], body.limb[body.index[t + 2]]) >= 0.5) armTris.push(body.index[t], body.index[t + 1], body.index[t + 2]);
+  const armIndex = Uint32Array.from(armTris), ga = new SurfaceGrid(herLaid, armIndex);
+  for (const limb of OWN_RING1_SQUARE.limbs) {
+    const arm = limb === 'armL' || limb === 'armR', on = arm ? ga : g;
+    const rings = squareRings(plain, limb, natural, { pos: herLaid, index: arm ? armIndex : body.index, normal: laidN }, on, OWN_RING1_SQUARE.rings, squareShare(plain, limb));
+    rings.forEach((sq, i) => stubRing(plain, limb, i + 1).forEach((v, k) => { const h = on.closest(sq[k * 3], sq[k * 3 + 1], sq[k * 3 + 2], 0.03); natural.set(h ? [h.x, h.y, h.z] : sq.subarray(k * 3, k * 3 + 3), v * 3); }));
+  }
+}
+const { anchors, soft, creases: limbCreases = [] } = process.env.OWN_BANDS === '0' ? first : trunkAnchors(plain, skin, J, creaseSkin, { natural, square: OWN_RING1_SQUARE.limbs });
 const laidPlain = layOnHer(plain, anchors, skin, {}, soft, stubChains(plain));
 
 // ---- her navel and nipples, patches of their own set into the trunk (`patches.ts`)

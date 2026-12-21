@@ -80,6 +80,11 @@ const CLOSE: Record<string, { at: () => number[]; yaw: number; pitch: number; sp
     { at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.crotch), yaw: 0, pitch: -35, span: 0.25 },
     { at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.crotch), yaw: 180, pitch: -35, span: 0.25 },
   ],
+  // (CLOSE=armpits: both armpits from in front and below, for her arms' first rings)
+  armpits: [
+    { at: () => Array.from(template.loops.armR), yaw: -40, pitch: -35, span: 0.22 },
+    { at: () => Array.from(template.loops.armL), yaw: 40, pitch: -35, span: 0.22 },
+  ],
   stand: [
     { at: () => [...template.loops.legL, ...template.loops.legR], yaw: 0, pitch: -20, span: 0.36 },
     { at: () => Array.from(template.loops.armL), yaw: 60, pitch: -20, span: 0.3 },

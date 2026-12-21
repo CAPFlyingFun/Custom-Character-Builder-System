@@ -16,7 +16,7 @@
 import { ACCENT_ARMSCYE } from '../accentShapes';
 import { SurfaceGrid } from '../gameSkin/surfaceGrid';
 import { creaseAcross, walkOn, type HerSurface } from './creases';
-import { OWN_BANDS, bandRuns, creaseFrame, loopShifts, stubRing, type BandLimb, type LimbCrease } from './bands';
+import { OWN_BANDS, OWN_SQUARE, bandRuns, creaseFrame, loopShifts, stubRing, type BandLimb, type LimbCrease } from './bands';
 import { OWN_PART, type OwnTemplate } from './template';
 
 type V3 = [number, number, number];
@@ -81,13 +81,10 @@ export const OWN_STUB_END = Object.freeze({ arm: 0.42, leg: 0.3 });
 export const OWN_ON_CREASE = Object.freeze({ legs: true, arms: true, ease: 0.015, middle: 0.02, armTaper: 0.04 });
 
 /**
- * EACH ARM'S STUB IN STRAIGHT COLUMNS (`armColumns`): each of its rings' points on the straight way from its armscye's point to
- * its end's point, as far along it as the ring is down the stub, put on her skin facing as the column turns from the one to the
- * other. Laid as a membrane between its loop and its end, its first ring lay 15 to 18 mm ALONG her armscye from its own point
- * under her arm, and its first strip there a sliver (MEASURED 2026-12-20, her 0%): the fold at the front corner of her
- * armpit, standing and seated; and at her arm's folds 13 to 16 mm along, so an island of rings there was sheared flat.
+ * THE LIMBS WHOSE FIRST RINGS ARE LAID SQUARE ACROSS FROM THEIR LOOP (`bands.ts` `squareRings`, `squareShare`), held there as
+ * the trunk is laid again: her arms (her groin's front, NOT YET). GAME TUNING but where MEASURED (`OWN_SQUARE`).
  */
-export const OWN_RING1_SQUARE = { arms: process.env.OWN_SQUARE === '1', rings: Number(process.env.OWN_SQUARE_RINGS ?? 2) };
+export const OWN_RING1_SQUARE = Object.freeze({ limbs: Object.freeze(['armL', 'armR']) as readonly BandLimb[], rings: OWN_SQUARE.rings });
 
 export interface HerSkin {
   /** her points (metres: her feet at y 0, facing +z, +x her left), her triangles, her points' facing */
@@ -251,7 +248,8 @@ function reachOf(ref: V3[], ring1: ArrayLike<number>, natural: ArrayLike<number>
  * A limb's loop moved onto her trunk and its stub's first ring held down the limb where the loop follows her crease
  * (`bands.ts` `bandShift`), each walked from its place on her crease's line across her skin.
  */
-function shiftLoop(c: LimbCrease, loop: ArrayLike<number>, ring1: ArrayLike<number>, skin: HerSkin, grid: SurfaceGrid, put: (v: number, p: V3 | null) => void, natural: ArrayLike<number>, square?: readonly (readonly number[])[]) {
+function shiftLoop(c: LimbCrease, loop: ArrayLike<number>, rings: readonly ArrayLike<number>[], skin: HerSkin, grid: SurfaceGrid, put: (v: number, p: V3 | null) => void, natural: ArrayLike<number>, hold = false) {
+  const ring1 = rings[0];
   if (!skin.normal) throw new Error('trunkAnchors: her points\' facing is wanted to walk across her skin');
   const surface = { pos: skin.pos, index: skin.index, normal: skin.normal }, fr = creaseFrame(c, surface, grid);
   const specs = bandRuns(c), shifts = loopShifts(c, specs, surface, grid);
@@ -262,14 +260,17 @@ function shiftLoop(c: LimbCrease, loop: ArrayLike<number>, ring1: ArrayLike<numb
     // a stub's columns are evened from the loop down); held at an island's ends, square across a corner of the loop, it
     // sheared against the ring's next point and folded seated and squatting (MEASURED 2026-12-20)
     const v = ring1[k] * 3;
-    if (square) {
-      // its first two rings walked straight across her armscye from its point, each as far from it as the trunk laid it
-      for (const [r, pts] of square.entries()) {
-        const w = pts[k] * 3, d = Math.hypot(natural[w] - at.p[0], natural[w + 1] - at.p[1], natural[w + 2] - at.p[2]);
-        const b = walkOn(surface, grid, at.p, at.across, at.along, d); void r; put(pts[k], [b.x, b.y, b.z]);
-      }
-    } else if (shifts[k] > 0) put(ring1[k], [natural[v], natural[v + 1], natural[v + 2]]);
+    // (laid square across from its loop, `OWN_RING1_SQUARE`: held where it was laid so, all round, and its next rings)
+    if (hold) for (const ring of rings) { const w = ring[k] * 3; put(ring[k], [natural[w], natural[w + 1], natural[w + 2]]); }
+    else if (shifts[k] > 0) put(ring1[k], [natural[v], natural[v + 1], natural[v + 2]]);
   }
+}
+
+/** The stub's rings held under a moved loop: its first; laid square (`OWN_RING1_SQUARE`), its first `rings`. */
+function heldRings(t: OwnTemplate, limb: BandLimb, square: boolean): number[][] {
+  const out = [stubRing(t, limb)];
+  if (square) for (let r = 2; r <= OWN_RING1_SQUARE.rings; r++) out.push(stubRing(t, limb, r));
+  return out;
 }
 
 /** The loop's way round (degrees) at each of its points: a leg's, from her groin corner round her hip to under her seat, then back by her crotch. */
@@ -361,7 +362,7 @@ export function evenRun(at: (s: number) => V3 | null, s0: number, s1: number, ed
  * point's place), each limb's loop is moved onto her trunk where it follows her crease and its stub's first ring held where
  * it lay (`bands.ts`), and each limb's crease is handed back.
  */
-export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints, crease?: HerSurface, bands?: { readonly natural: ArrayLike<number> }): Anchored {
+export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints, crease?: HerSurface, bands?: { readonly natural: ArrayLike<number>; readonly square?: readonly BandLimb[] }): Anchored {
   const n = template.count, anchors = new Float64Array(n * 3).fill(NaN), soft = new Uint8Array(n), plan = template.plan, L = template.loops;
   const creases: LimbCrease[] = [];
   let missed = 0;
@@ -403,7 +404,7 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
       const endC = f.at(OWN_STUB_END.leg), r = loopOnCrease(hits as V3[], [0, outerEdges], (p) => sub(endC, p), crease, creaseGrid, grid, OWN_ON_CREASE.middle, [outerEdges, hits.length]);
       hits = r.hits; if (r.line && bands) lc = { limb: limb as BandLimb, ...r.line, toward: endC, reach: reachOf(hits as V3[], stubRing(template, limb), bands.natural), corners: [0, outerEdges] };
     }
-    if (lc) { creases.push(lc); shiftLoop(lc, loop, stubRing(template, lc.limb), skin, grid, put, bands!.natural); }
+    if (lc) { creases.push(lc); shiftLoop(lc, loop, heldRings(template, lc.limb, !!bands?.square?.includes(lc.limb)), skin, grid, put, bands!.natural, !!bands?.square?.includes(lc.limb)); }
     else hits.forEach((p, k) => put(loop[k], p));
     // the stub's end at each loop point's own way round her thigh
     hits.forEach((p, k) => {
@@ -465,7 +466,7 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
       hits = r.hits; if (r.line && bands) lc = { limb: limb as BandLimb, ...r.line, toward: endC, reach: reachOf(hits as V3[], stubRing(template, limb), bands.natural), corners: [0, dc, dc + dr, 2 * dc + dr] };
       ways = hits.map((p) => (f.wayOf(p as V3, 0.05) * 180) / Math.PI);
     }
-    if (lc) { creases.push(lc); shiftLoop(lc, loop, stubRing(template, lc.limb), skin, grid, put, bands!.natural, OWN_RING1_SQUARE.arms ? Array.from({ length: OWN_RING1_SQUARE.rings }, (_, r) => stubRing(template, lc!.limb, r + 1)) : undefined); }
+    if (lc) { creases.push(lc); shiftLoop(lc, loop, heldRings(template, lc.limb, !!bands?.square?.includes(lc.limb)), skin, grid, put, bands!.natural, !!bands?.square?.includes(lc.limb)); }
     else hits.forEach((p, k) => put(loop[k], p));
     ways.forEach((w, k) => { const t = w * deg; put(end[k], firstHit(skin, armTris, f.at(OWN_STUB_END.arm), f.way(t))); });
   }

@@ -49,7 +49,7 @@ export interface CreaseFound {
 }
 
 /** Her facing at a hit (her points' facing, by its weights on its triangle). */
-function facingAt(s: HerSurface, h: { tri: number; u: number; v: number; w: number }): V3 {
+export function facingAt(s: HerSurface, h: { tri: number; u: number; v: number; w: number }): V3 {
   const a = s.index[h.tri * 3], b = s.index[h.tri * 3 + 1], c = s.index[h.tri * 3 + 2], N = s.normal;
   return unit([0, 1, 2].map((k) => h.u * N[a * 3 + k] + h.v * N[b * 3 + k] + h.w * N[c * 3 + k]) as V3);
 }

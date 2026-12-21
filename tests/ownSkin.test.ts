@@ -11,7 +11,9 @@ import { poseChain } from '../src/actor/bodyAngles';
 import { posePose, type PoseSpec } from '../src/actor/poseLibrary';
 import { vertexNormals } from '../src/sarahlab/gameSkin/link';
 import { fourier, trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
+import { OWN_SQUARE, squareRings, squareShare, stubRing } from '../src/sarahlab/ownSkin/bands';
 import { creaseAcross, type HerSurface } from '../src/sarahlab/ownSkin/creases';
+import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
 import { bridgedNear, carried, evenedAt, layOnHer, type Laid } from '../src/sarahlab/ownSkin/fit';
 import { linearSkin, skinStrain } from '../src/sarahlab/ownSkin/strain';
 import { OWN_PART, lineWiggle, stubChains, templateLines, templateNeighbours, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
@@ -58,7 +60,7 @@ describe('our own skin: the trunk\'s template', () => {
 });
 
 describe('our own skin on her: the trunk laid at her 0%', () => {
-  let laid: Laid, missed = 0, her: Awaited<ReturnType<typeof loadPosable>>, oJ: Uint16Array, oW: Float32Array, tris: Uint32Array, crease: HerSurface;
+  let laid: Laid, missed = 0, her: Awaited<ReturnType<typeof loadPosable>>, oJ: Uint16Array, oW: Float32Array, tris: Uint32Array, crease: HerSurface, arm: HerSurface;
   beforeAll(async () => {
     const body = await loadBody({ picture: false });
     const raw = readFileSync('scripts/data/sarah-v2-shaped-0.bin'), mesh0 = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
@@ -69,6 +71,7 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     const J = Object.fromEntries(Object.entries(names).map(([k, name]) => [k, body.joint(name)])) as unknown as HerJoints;
     const skin = { pos: herLaid, index: body.index, normal: vertexNormals(herLaid, body.index), limb: body.limb };
     crease = { pos: her0, index: body.index, normal: vertexNormals(her0, body.index) };
+    { const at: number[] = []; for (let t = 0; t < body.index.length; t += 3) if (Math.max(body.limb[body.index[t]], body.limb[body.index[t + 1]], body.limb[body.index[t + 2]]) >= 0.5) at.push(body.index[t], body.index[t + 1], body.index[t + 2]); arm = { pos: herLaid, index: Uint32Array.from(at), normal: skin.normal }; }
     const a = trunkAnchors(template, skin, J, crease);
     missed = a.missed;
     laid = layOnHer(template, a.anchors, skin, {}, a.soft, stubChains(template));
@@ -85,8 +88,30 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     expect(missed).toBe(0);
     const off = Array.from(laid.off).sort((a, b) => a - b);
     expect(off[Math.floor(off.length * 0.99)]).toBeLessThan(0.002);
-    expect(off[off.length - 1]).toBeLessThan(0.005);
+    // (at the most 5.2 mm: an arm's stub is laid on her arm's own skin (`fit.ts`), and laid here as the trunk script first lays
+    // it, before its first rings are laid square, a point of its second ring under her arm is 5.2 mm from it; laid square, 0.1)
+    expect(off[off.length - 1]).toBeLessThan(0.006);
     for (const t of laid.tri) expect(t).toBeGreaterThanOrEqual(0);
+  });
+
+  it('walks an arm\'s first rings square across from its armscye under her arm (`squareRings`)', () => {
+    // MEASURED 2026-12-21, her 0%, under each arm (the loop's points 1 to 5): laid, the first ring 1 to 7 mm across the loop and
+    // up to 18 mm along it; walked, 9 to 14 mm across and at most 6 along
+    const g = new SurfaceGrid(arm.pos, arm.index);
+    for (const limb of ['armL', 'armR'] as const) {
+      const loop = template.loops[limb], K = loop.length, P = (v: number) => [laid.pos[v * 3], laid.pos[v * 3 + 1], laid.pos[v * 3 + 2]];
+      const rings = squareRings(template, limb, laid.pos, arm, g, OWN_SQUARE.rings, squareShare(template, limb));
+      expect(rings.length).toBe(OWN_SQUARE.rings);
+      const was = stubRing(template, limb);
+      for (let k = 1; k <= 5; k++) {
+        const L = P(loop[k]), a = P(loop[(k - 1 + K) % K]), b = P(loop[(k + 1) % K]), T = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(T[0], T[1], T[2]);
+        const split = (p: number[]) => { const d = [p[0] - L[0], p[1] - L[1], p[2] - L[2]], along = (d[0] * T[0] + d[1] * T[1] + d[2] * T[2]) / l; return { along: Math.abs(along), across: Math.sqrt(Math.max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - along ** 2)) }; };
+        const now = split([rings[0][k * 3], rings[0][k * 3 + 1], rings[0][k * 3 + 2]]), before = split(P(was[k]));
+        expect(now.across).toBeGreaterThan(0.007);
+        expect(now.along).toBeLessThan(0.008);
+        expect(now.along / now.across).toBeLessThan(Math.max(0.6, before.along / before.across));
+      }
+    }
   });
 
   it('lays each leg\'s loop on her crease where she has one, a smooth line', () => {

@@ -17,7 +17,7 @@
  * Pure.
  */
 import { SurfaceGrid } from '../gameSkin/surfaceGrid';
-import { walkOn, type HerSurface } from './creases';
+import { facingAt, walkOn, type HerSurface } from './creases';
 import { joinRun } from './patches';
 import { OWN_PART, type OwnTemplate } from './template';
 
@@ -466,4 +466,81 @@ export function naturalChart(plain: OwnTemplate, natural: ArrayLike<number>, que
     out[i * 2] = ((at[0] % N) + N) % N; out[i * 2 + 1] = at[1];
   }
   return out;
+}
+
+/**
+ * HOW A STUB'S FIRST RINGS ARE LAID SQUARE (`squareRings`, `squareShare`). GAME TUNING but where MEASURED, each tried on her
+ * at 0% (2026-12-21; an arm's triangles facing into her at rest, and posed: an edge's length over its own at most and folds,
+ * standing, T-pose, seated, squatting):
+ * - `rings` 3: one (fully square), 6 and 5 facing into her, a fold more squatting; two, 9 and 3 and two folds more; four, 5
+ *   and 11 and the fold standing back. Ring r is (rings + 1 - r) / (rings + 1) of the way to square.
+ * - `top` 0, `beside` 0.5: over the top of her shoulder none of it, and half of it at the two points beside -- at her
+ *   shoulder's back corner half of it turned a quad over in her T-pose (her trunk's ring 31 against the arm's first ring).
+ * - `under` 0.5 at the front and back corners of her armpit: all of it, 3 mm diagonals there drawn out 5.2 times in her
+ *   T-pose; none of it, 7 and 6 facing into her and the fold standing back.
+ * - `even` 2 rounds along each ring (each point halfway to the middle of its neighbours, along the ring): without, the corner
+ *   of her armpit's columns crowded (3.0 mm from one ring's point to the next ring's neighbour) and drew out 5.1 times in
+ *   her T-pose; with, 3.57 at the most, as before.
+ */
+export const OWN_SQUARE = Object.freeze({ rings: 3, top: 0, beside: 0.5, under: 0.5, even: 2 });
+
+/**
+ * A STUB'S FIRST RINGS SQUARE ACROSS FROM ITS LOOP (Joshua, 2026-12-20: "self fix any issues you see"). Laid as a membrane, a
+ * stub's columns run straight down its limb and its rings follow its loop down them: unrolled round her arm (an angle round
+ * it, a height down it), the rings are the loop moved straight down. Where the loop runs steeply down beside the columns --
+ * the front and back of her armpit, where her armscye dips in a U 45 mm deep from its corners to the hollow of her armpit --
+ * a ring moved straight down lies along the loop, 1 to 7 mm across it where it is 15 to 18 mm down (MEASURED 2026-12-20, her
+ * 0%): each strip a sliver, turned over under her arm (7 of each arm's 432 triangles facing into her), the fold at the front
+ * corner of her right armpit standing. So each of a stub's first `rings` rings is walked straight across her skin from its
+ * loop point, square to the loop there (`walkOn`, in the plane across the loop's way at the point), as far as its own column
+ * runs to that ring as laid; ring r is (rings + 1 - r) / (rings + 1) of the way from where it was laid to there, times
+ * `share(k)`. Under the U and over her shoulder, where her loop runs level, the walk is the column as laid. TRIED FIRST: the
+ * point of the stub as laid (read in its own grid) square across from the loop at its first ring's distance -- under her arm
+ * that point is past the second ring as laid (its distance there is mostly along the loop), the second and third rings stayed
+ * behind it and turned over (MEASURED 2026-12-21: 10 and 8 triangles facing into her), and at the front corner it was
+ * found in the next columns over, past their own first ring. `surface` and `grid`: the skin the stub is laid on (an arm's,
+ * her arm's own: `fit.ts`). Pure but for her skin.
+ */
+export function squareRings(t: OwnTemplate, limb: BandLimb, pos: ArrayLike<number>, surface: HerSurface, grid: SurfaceGrid, rings = OWN_SQUARE.rings, share: (k: number) => number = () => 1): Float64Array[] {
+  const loop = t.loops[limb], K = loop.length, R = limb === 'armL' || limb === 'armR' ? t.plan.armRings : t.plan.legRings;
+  const P = (v: number): V3 => [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]];
+  const rows: V3[][] = [Array.from(loop, P)];
+  for (let r = 1; r <= Math.min(R, rings); r++) rows.push(stubRing(t, limb, r).map(P));
+  const out: Float64Array[] = rows.slice(1).map(() => new Float64Array(K * 3));
+  for (let k = 0; k < K; k++) {
+    const L = rows[0][k], T = unit(sub(rows[0][(k + 1) % K], rows[0][(k - 1 + K) % K]));
+    // (toward the stub, square to the loop on her skin: her facing there across the loop's way, turned the way its column
+    // runs -- the column itself, less its share along the loop, is little more than noise where it runs along the loop)
+    const h = grid.closest(L[0], L[1], L[2], 0.05), n = h ? facingAt(surface, h) : unit(cross(T, sub(rows[1][k], L)));
+    const down = sub(rows[rows.length - 1][k], L);
+    let across = unit(cross(n, T)); if (dot(across, down) < 0) across = [-across[0], -across[1], -across[2]];
+    let run = 0;
+    for (let r = 1; r < rows.length; r++) {
+      run += Math.hypot(...sub(rows[r][k], rows[r - 1][k]));
+      const w = walkOn(surface, grid, L, across, T, run), f = (share(k) * (rows.length - r)) / rows.length, o = rows[r][k];
+      out[r - 1].set([o[0] + f * (w.x - o[0]), o[1] + f * (w.y - o[1]), o[2] + f * (w.z - o[2])], k * 3);
+    }
+  }
+  // (each ring evened along itself, its points toward the middle of their neighbours along the ring's way there)
+  for (let round = 0; round < OWN_SQUARE.even; round++) for (const ring of out) {
+    const was = Float64Array.from(ring);
+    for (let k = 0; k < K; k++) {
+      const a: V3 = [was[((k - 1 + K) % K) * 3], was[((k - 1 + K) % K) * 3 + 1], was[((k - 1 + K) % K) * 3 + 2]], b: V3 = [was[((k + 1) % K) * 3], was[((k + 1) % K) * 3 + 1], was[((k + 1) % K) * 3 + 2]];
+      const p: V3 = [was[k * 3], was[k * 3 + 1], was[k * 3 + 2]], m: V3 = [(a[0] + b[0]) / 2 - p[0], (a[1] + b[1]) / 2 - p[1], (a[2] + b[2]) / 2 - p[2]], tg = unit(sub(b, a)), f = 0.5 * dot(m, tg);
+      ring.set([p[0] + tg[0] * f, p[1] + tg[1] * f, p[2] + tg[2] * f], k * 3);
+    }
+  }
+  return out;
+}
+
+/**
+ * How much of each loop point's rings are laid square (`squareRings`, `OWN_SQUARE`): a leg's all of them; an arm's all of them
+ * under her arm and down the front and back of her armpit, half at its two corners there, none over the top of her shoulder
+ * (half at the two points beside it): there her armscye arcs round her shoulder and runs level, its rings as laid are square to
+ * it already, and squared across its arc they drew together, 1.1 to 4.7 mm apart where they are 15 to 25 (MEASURED 2026-12-20).
+ */
+export function squareShare(t: OwnTemplate, limb: BandLimb): (k: number) => number {
+  if (limb === 'legL' || limb === 'legR') return () => 1;
+  const dc = t.plan.armColumns, dr = t.plan.armRows[1] - t.plan.armRows[0], top0 = dc + dr, top1 = 2 * dc + dr, S = OWN_SQUARE;
+  return (k) => (k >= top0 && k <= top1 ? S.top : k === top0 - 1 || k === top1 + 1 ? S.beside : k === 0 || k === dc ? S.under : 1);
 }

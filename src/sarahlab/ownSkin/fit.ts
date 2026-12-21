@@ -16,7 +16,7 @@
  * Pure: arrays in, arrays out.
  */
 import { SurfaceGrid } from '../gameSkin/surfaceGrid';
-import { templateNeighbours, templateTriangles, type OwnTemplate } from './template';
+import { OWN_PART, templateNeighbours, templateTriangles, type OwnTemplate } from './template';
 
 /** GAME TUNING: rounds and steps of the fit. */
 export const OWN_FIT = Object.freeze({
@@ -59,7 +59,7 @@ export function pointNormals(pos: ArrayLike<number>, tris: ArrayLike<number>, n:
  * Lays the template on her. `anchors`: three numbers a point, NaN where it is free; `soft`, 1 where an anchor shapes the
  * membrane alone and is let go for the relaxing. `skin`: her points, triangles and points' facing (metres).
  */
-export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, tune: Partial<typeof OWN_FIT> = {}, soft?: Uint8Array, chains: readonly (readonly number[])[] = []): Laid {
+export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number>; limb?: ArrayLike<number> }, tune: Partial<typeof OWN_FIT> = {}, soft?: Uint8Array, chains: readonly (readonly number[])[] = []): Laid {
   const T = { ...OWN_FIT, ...tune }, n = template.count, nb = templateNeighbours(template);
   const fixed = new Uint8Array(n), pos = new Float64Array(n * 3);
   let cx = 0, cy = 0, cz = 0, k = 0;
@@ -82,6 +82,13 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
   }
 
   const grid = new SurfaceGrid(skin.pos, skin.index);
+  // AN ARM'S STUB IS LAID ON HER ARM'S SKIN ALONE (her `limb` flag, where given): with its first ring held square across from
+  // her armscye (`bands.ts` `squareRings`), its second ring under her arm, between the two, was laid on her SIDE -- in
+  // the gap between her arm and her trunk, 34 mm from where it lay before (MEASURED 2026-12-20)
+  const flag = (skin as { limb?: ArrayLike<number> }).limb, armTris: number[] = [];
+  if (flag) for (let t = 0; t < skin.index.length / 3; t++) if (Math.max(flag[skin.index[t * 3]], flag[skin.index[t * 3 + 1]], flag[skin.index[t * 3 + 2]]) >= 0.5) armTris.push(t);
+  const armGrid = armTris.length ? new SurfaceGrid(skin.pos, Uint32Array.from(armTris.flatMap((t) => [skin.index[t * 3], skin.index[t * 3 + 1], skin.index[t * 3 + 2]]))) : null;
+  const onArm = (v: number) => armGrid !== null && (template.part[v] === OWN_PART.armL || template.part[v] === OWN_PART.armR);
   const herFacing = (tri: number, u: number, v: number, w: number): [number, number, number] => {
     const a = skin.index[tri * 3] * 3, b = skin.index[tri * 3 + 1] * 3, c = skin.index[tri * 3 + 2] * 3, N = skin.normal;
     const x = N[a] * u + N[b] * v + N[c] * w, y = N[a + 1] * u + N[b + 1] * v + N[c + 1] * w, z = N[a + 2] * u + N[b + 2] * v + N[c + 2] * w, l = Math.hypot(x, y, z) || 1;
@@ -89,11 +96,11 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
   };
   const tri = new Int32Array(n).fill(-1), bary = new Float64Array(n * 3), off = new Float64Array(n);
   const onHer = (v: number, way: [number, number, number] | null, gate: number, reach: number = T.reach): boolean => {
-    const h = grid.closest(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], reach, way, gate);
+    const arm = onArm(v), h = (arm ? armGrid! : grid).closest(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], reach, way, gate);
     if (!h) return false;
     off[v] = Math.sqrt(h.d2);
     if (!fixed[v]) { pos[v * 3] = h.x; pos[v * 3 + 1] = h.y; pos[v * 3 + 2] = h.z; }
-    tri[v] = h.tri; bary[v * 3] = h.u; bary[v * 3 + 1] = h.v; bary[v * 3 + 2] = h.w;
+    tri[v] = arm ? armTris[h.tri] : h.tri; bary[v * 3] = h.u; bary[v * 3 + 1] = h.v; bary[v * 3 + 2] = h.w;
     return true;
   };
 
