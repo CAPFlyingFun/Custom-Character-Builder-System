@@ -119,6 +119,22 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     }
   });
 
+  it('lays each armscye\'s front and back on the fold where her arm meets her chest and her back', () => {
+    // MEASURED 2026-12-20 on her at 0%: before it, that fold 15.0 and 11.1 mm off our armscyes' fronts (p50), 9.4 and 5.8
+    // off their backs; now 2.4 and 1.6, 4.1 and 1.7 (eased off over 4 cm into the side held under her arm)
+    const P = laid.pos, at = (v: number): [number, number, number] => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
+    for (const [loop, end] of [[template.loops.armL, template.loops.armEndL], [template.loops.armR, template.loops.armEndR]] as const) {
+      const c = [0, 1, 2].map((k) => Array.from(end).reduce((s, v) => s + P[v * 3 + k], 0) / end.length);
+      const f = creaseAcross(crease, Array.from(loop, at), (p) => [c[0] - p[0], c[1] - p[1], c[2] - p[2]]);
+      for (const [lo, hi] of [[0.25, 0.5], [0.75, 1]]) {
+        const offs = [...f.off].filter((_, k) => f.weight[k] >= 0.5 && f.share[k] >= lo && f.share[k] < hi).map(Math.abs).sort((a, b) => a - b);
+        console.log(`armscye ${lo < 0.5 ? 'back' : 'front'}: ${offs.length} steps on her crease; off it p50 ${(offs[offs.length >> 1] * 1000).toFixed(1)} mm`);
+        expect(offs.length).toBeGreaterThan(20);
+        expect(offs[offs.length >> 1]).toBeLessThan(0.005);
+      }
+    }
+  });
+
   it('rings the base of her neck on one smooth curve, a level ray at each way round', () => {
     // MEASURED 2026-12-20: in the tilted plane it was 6.5 mm off a smooth curve at the notch between her collarbones, the notch
     // 1.2 cm higher than its sides (a crew neck along the next rings drawn wavy); now on the curve to the bit
@@ -150,8 +166,9 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     for (const chain of stubChains(template)) {
       const gaps = chain.slice(1).map((v, i) => Math.hypot(laid.pos[v * 3] - laid.pos[chain[i] * 3], laid.pos[v * 3 + 1] - laid.pos[chain[i] * 3 + 1], laid.pos[v * 3 + 2] - laid.pos[chain[i] * 3 + 2]));
       // (MEASURED, evened by height down the stub: 0.75 and more but where a column under her arm crosses the fold of her
-      // armpit, 0.66 at the least)
-      expect(Math.min(...gaps) / Math.max(...gaps)).toBeGreaterThan(0.6);
+      // armpit, 0.66 at the least; 0.59 since its armscye's front lies on her crease -- her left arm's second column under it,
+      // 19.4 mm from the loop to its first ring and 11.3 to 12.6 on down)
+      expect(Math.min(...gaps) / Math.max(...gaps)).toBeGreaterThan(0.55);
     }
   });
 

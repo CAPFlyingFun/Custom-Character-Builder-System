@@ -67,9 +67,17 @@ export const OWN_STUB_END = Object.freeze({ arm: 0.42, leg: 0.3 });
  * a loop 2 cm off her crease would turn a corner where it began to follow it. Never nearer her middle than `middle` across
  * her (the gusset between the two leg loops: beside her crotch her crease runs into her vulva's). GAME TUNING but where
  * MEASURED: before it, the leg loops lay 12 mm off her crease at the middle (p50) where she has one, 28 at the most; the
- * armscyes 8 to 14, 28 at the most.
+ * armscyes 6 to 15, 28 at the most.
+ *
+ * AN ARMSCYE'S SIDE UNDER HER ARM IS HELD AT THE TOP OF HER ARMPIT, and its move eased from none there to all of it over
+ * `armTaper` (metres along it) up its front and its back. Under her arm the finder's "crease" is the valley where her
+ * hanging arm meets her side, 15 to 28 mm down it (MEASURED): moved there, the trunk's row under the armhole stood within a
+ * millimetre of it and her T-pose drew that quad out 19 times; held with no ease, the move smeared into the held side and
+ * sheared her arm's first ring against it (2.9 mm from it, 5.8 times out in her T-pose). With a 4 cm ease (3 and 5 tried):
+ * the fold where her arm meets her chest 2.4 and 1.6 mm off its front (p50), 4.1 and 1.7 off its back (15.0 and 11.1, 9.4
+ * and 5.8 before); over her shoulder, where she has none, it is carried straight between them, about 1 cm nearer her neck.
  */
-export const OWN_ON_CREASE = Object.freeze({ legs: true, arms: false, ease: 0.015, middle: 0.02 });
+export const OWN_ON_CREASE = Object.freeze({ legs: true, arms: true, ease: 0.015, middle: 0.02, armTaper: 0.04 });
 
 export interface HerSkin {
   /** her points (metres: her feet at y 0, facing +z, +x her left), her triangles, her points' facing */
@@ -138,7 +146,7 @@ function limbFrame(top: V3, mid: V3, end: V3, outward: number) {
  * A closed loop of points (`hits`, on her), moved onto her crease where she has one (`OWN_ON_CREASE`), its points laid again
  * evenly along the line it now follows between each two of its `corners` (indices kept, each at its own share along it).
  */
-function loopOnCrease(hits: V3[], corners: number[], toward: (p: V3) => V3, crease: HerSurface, creaseGrid: SurfaceGrid, onSkin: SurfaceGrid, middle: number, pinned?: readonly [number, number]): V3[] {
+function loopOnCrease(hits: V3[], corners: number[], toward: (p: V3) => V3, crease: HerSurface, creaseGrid: SurfaceGrid, onSkin: SurfaceGrid, middle: number, pinned?: readonly [number, number], taper = 0): V3[] {
   const f = creaseAcross(crease, hits, toward, {}, creaseGrid), K = f.off.length, step = Math.hypot(f.base[3] - f.base[0], f.base[4] - f.base[1], f.base[5] - f.base[2]) || 0.002;
   const base = (k: number): V3 => [f.base[k * 3], f.base[k * 3 + 1], f.base[k * 3 + 2]];
   // each loop point's share along the line it was laid on, and the line's length
@@ -172,6 +180,14 @@ function loopOnCrease(hits: V3[], corners: number[], toward: (p: V3) => V3, crea
   // its move off the line as laid, evened along it (a bell over `ease` either side), so that where it starts and stops
   // following her crease it turns no corner
   const reach = Math.max(1, Math.round(OWN_ON_CREASE.ease / step)), Q: V3[] = [];
+  // and, with a `taper`, none of it on the run held and from none to all of it over `taper` (metres along it) beside that run
+  const toHeld = new Float64Array(K).fill(Infinity);
+  if (pinned && taper > 0) {
+    for (let k = 0; k < K; k++) if (held(k)) toHeld[k] = 0;
+    for (let round = 0; round < 2; round++) for (let k = 0; k < 2 * K; k++) { const i = k % K, j = (k - 1 + K) % K; toHeld[i] = Math.min(toHeld[i], toHeld[j] + step); }
+    for (let round = 0; round < 2; round++) for (let k = 2 * K - 1; k >= 0; k--) { const i = k % K, j = (k + 1) % K; toHeld[i] = Math.min(toHeld[i], toHeld[j] + step); }
+  }
+  const taperAt = (k: number) => { if (!(taper > 0) || !pinned) return 1; const u = Math.min(1, toHeld[k] / taper); return u * u * (3 - 2 * u); };
   for (let k = 0; k < K; k++) {
     const d: V3 = [0, 0, 0]; let c = 0;
     for (let q = -reach; q <= reach; q++) {
@@ -179,8 +195,8 @@ function loopOnCrease(hits: V3[], corners: number[], toward: (p: V3) => V3, crea
       for (let i = 0; i < 3; i++) d[i] += g * (P[kk][i] - b0[i]);
       c += g;
     }
-    const b0 = base(k);
-    let p: V3 = [b0[0] + d[0] / c, b0[1] + d[1] / c, b0[2] + d[2] / c];
+    const b0 = base(k), t = taperAt(k);
+    let p: V3 = [b0[0] + (t * d[0]) / c, b0[1] + (t * d[1]) / c, b0[2] + (t * d[2]) / c];
     // never nearer her middle than `middle`, where it was laid further off it
     if (Math.abs(p[0]) < middle && Math.abs(b0[0]) >= Math.abs(p[0])) p = [Math.sign(b0[0] || 1) * Math.min(Math.abs(b0[0]), middle), p[1], p[2]];
     Q.push(p);
@@ -381,9 +397,8 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     // onto her crease where she has one (its four corners kept)
     if (crease && creaseGrid && OWN_ON_CREASE.arms && hits.every((p) => p)) {
       const endC = f.at(OWN_STUB_END.arm);
-      // (its side under her arm held where it was laid: moved down onto the crease deep in her armpit, the trunk's row under the
-      // armhole stood within a millimetre of it, and in her T-pose that quad was drawn out 19 times: MEASURED)
-      hits = loopOnCrease(hits as V3[], [0, dc, dc + dr, 2 * dc + dr], (p) => sub(endC, p), crease, creaseGrid, grid, 0, [0, dc]);
+      // (its side under her arm held at the top of her armpit, the move eased in up its front and its back: `OWN_ON_CREASE`)
+      hits = loopOnCrease(hits as V3[], [0, dc, dc + dr, 2 * dc + dr], (p) => sub(endC, p), crease, creaseGrid, grid, 0, [0, dc], OWN_ON_CREASE.armTaper);
       ways = hits.map((p) => (f.wayOf(p as V3, 0.05) * 180) / Math.PI);
     }
     hits.forEach((p, k) => put(loop[k], p));

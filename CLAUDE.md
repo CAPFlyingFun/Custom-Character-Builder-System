@@ -3471,10 +3471,23 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   follows it (the rest of her crease is by her crotch, held); posed, an edge's length over its own at most and folds, all but
   her opening: standing 1.22, 1 fold (2 before); T-pose 3.62, none; seated 2.96, 5 (3.25, 5); squatting 3.42, 6 (3.66, 7).
   PICTURED: the briefs' leg openings now in her groin's crease and the fold under her seat (they dipped under her cheeks in
-  an arc), the high-cut bottom; the groin's wires seated and squatting. THE ARMSCYES NOT YET (`OWN_ON_CREASE.arms` false):
-  moved onto her armpit's crease (8 to 14 mm off it at the middle), its side under her arm stood within a millimetre of the
-  trunk's row under the armhole and her T-pose drew that quad out 19 times; held, a corner drew her arm's first ring 2.9 mm
-  from it and 5.8 times out (MEASURED). Her cleft is already on our back's middle column (2.3 mm at the middle).
+  an arc), the high-cut bottom; the groin's wires seated and squatting. Her cleft is already on our back's middle column
+  (2.3 mm at the middle).
+- **ITS ARMSCYES ON THE FOLD WHERE HER ARM MEETS HER CHEST AND HER BACK** (the same request; on `claude-work`, NOT ON
+  `main`). Each armscye's front and back moved onto her crease as a leg's loop is, over her shoulder (where she has none) the
+  move carried straight between them -- about a centimetre nearer her neck. ITS SIDE UNDER HER ARM IS HELD AT THE TOP OF HER
+  ARMPIT, the move eased from none there to all of it over 4 cm up its front and back (`OWN_ON_CREASE.armTaper`,
+  `loopOnCrease`'s `taper`): under her arm the finder's "crease" is the valley where her hanging arm meets her side, 15 to 28
+  mm down it, and moved there the trunk's row under the armhole stood within a millimetre of it and her T-pose drew that quad
+  out 19 times; held with no ease, the move smeared into the held side and sheared her arm's first ring against it (2.9 mm,
+  5.8 times out in her T-pose). MEASURED 2026-12-20 on her at 0%: the fold 2.4 and 1.6 mm off the armscyes' fronts (p50),
+  4.1 and 1.7 off their backs (15.0 and 11.1, 9.4 and 5.8 before; with a 3 cm ease 1.0 and 0.6, 2.3 and 1.1, a fold more
+  standing; with 5 cm 4.8 and 1.9, 5.4 and 2.4); posed, standing 1.25, 2 folds (1.22, 1); T-pose 3.58, none (3.62); seated
+  2.96, 6 (5); squatting 3.42, 8 (6) -- the folds added at the front corners of her armpits under her arms (one was there
+  before, on her left: r25 c12), where the trunk's row under the armhole, the breast's outline and the arm's first ring meet
+  (FOUND, NOT FIXED: shown to him). Her left arm's second column under it is 19.4 mm from the loop to its first ring and 11.3
+  on down (0.59; `tests/ownSkin.test.ts`). The tank's shoulders a little narrower, the crop tee's sleeves a little longer
+  (pictured).
 - LAID (`ownSkin/fit.ts` `layOnHer`): a membrane between the anchors, laid on the nearest of her skin, each part turned the
   way her skin faces, relaxed along her skin facing its way (60 rounds), and A STUB'S COLUMNS EVENED BY THEIR HEIGHT down
   the stub (`stubChains`, `OWN_FIT.evenBy`: from its loop's middle to its end ring's): relaxed alone, under her arm the loop
