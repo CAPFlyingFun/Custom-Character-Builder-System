@@ -3723,7 +3723,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     125 and 168 a foot (202 and 177 with the root alone); standing 1.32, none; curled 4.00, 81 folds (97); turned up 2.79, 90
     (104). PICTURED from below (`toe-roots-from-below-before-after.png`): the star under her left fourth toe's root gone.
     TRIED AND TAKEN OUT: its points over its middle as well, to her skin, to 2 mm and to 3.5 mm under it -- the web across each small
-    toe's cleft stood at the cleft's top as a flat triangle seen from above (pictured, all three).
+    toe's cleft stood at the cleft's top as a flat triangle seen from above (pictured, all three); and, for the knob at the inner
+    top of her fourth toe's root (its root's quads curled over toward her third toe, pictured in wire), its points over its middle
+    no deeper than its second ring's and 0.5 mm (folds 111 and 156, the flat triangles faintly), and a toe's root's points laid out
+    from its middle as its tube's are (`toeCentres` over its root: the knob rounder, pictured).
   - ITS BONES (`toeBones.ts`): each toe two of its own after her rig's (68): its ROOT, `root` of her foot's length (276 mm,
     MEASURED) from its tip back along its line (0.22, 0.19, 0.17, 0.15, 0.125), a child of her toe bone (Bone_011 / Bone_006), and
     its MIDDLE JOINT `middle` of the way from its tip (0.43, then 0.46), never further from its tip than `free` (0.6) of its length
