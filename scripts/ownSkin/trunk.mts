@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadBody, skinMesh } from '../preview/body.mjs';
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
-import { HAND_FINE, HAND_PLAN, HEAD_PLAN, TRUNK_PLAN, trunkTemplate, templateTriangles, stubChains as stubOnly, underArmChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
+import { FOOT_FINE, HAND_FINE, HAND_PLAN, HEAD_PLAN, TOE_PLAN, TRUNK_PLAN, trunkTemplate, templateTriangles, stubChains as stubOnly, underArmChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
 import { OWN_PATCH, OWN_PATCH_NAMES, PATCHES, cleftRows, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, blockGrid, outlineAnchors, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { OWN_RING1_SQUARE, trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
@@ -51,7 +51,9 @@ const handSkin = { pos: drawn.pos, index: drawn.index, normal: drawn.normal, lim
 // (her hands, in progress, with OWN_HANDS=1: `template.ts` `HAND_PLAN`; her neck and head with OWN_HEAD=1: `HEAD_PLAN`)
 // (a hand's finer grid, `HAND_FINE`, unless OWN_HAND_FINE=0; or its three numbers, palm,finger,along: OWN_HAND_FINE=2,6,7)
 const fineEnv = process.env.OWN_HAND_FINE, handFine = fineEnv === '0' ? null : fineEnv ? (([palm, finger, along]) => ({ palm, finger, along }))(fineEnv.split(',').map(Number)) : HAND_FINE;
-const plainTrunk = () => trunkTemplate({ ...TRUNK_PLAN, ...(process.env.OWN_HANDS === '1' ? { hand: handFine ? { ...HAND_PLAN, fine: handFine } : HAND_PLAN } : {}), ...(process.env.OWN_HEAD === '1' ? { head: HEAD_PLAN } : {}) });
+// (her feet cut finer, `FOOT_FINE`, with OWN_FOOT_FINE=1; her toes with OWN_TOES=1, `TOE_PLAN`, cut finer with her feet)
+const footFine = process.env.OWN_FOOT_FINE === '1' ? FOOT_FINE : undefined, toePlan = footFine ? TOE_PLAN : { ...TOE_PLAN, fine: undefined };
+const plainTrunk = () => trunkTemplate({ ...TRUNK_PLAN, ...(footFine ? { footFine } : {}), ...(process.env.OWN_HANDS === '1' ? { hand: handFine ? { ...HAND_PLAN, fine: handFine } : HAND_PLAN } : {}), ...(process.env.OWN_HEAD === '1' ? { head: HEAD_PLAN } : {}), ...(process.env.OWN_TOES === '1' ? { toes: toePlan } : {}) });
 const plain = plainTrunk();
 // each stub's columns, and the trunk's under each arm hole (`template.ts` `underArmChains`)
 const stubChains = (t: typeof plain) => (process.env.OWN_UNDERARM === '0' ? stubOnly(t) : [...stubOnly(t), ...underArmChains(t)]);
@@ -60,6 +62,11 @@ const skin = { pos: herLaid, index: body.index, normal: laidN, limb: body.limb }
 const creaseSkin = { pos: her0, index: body.index, normal: herN };
 const first = trunkAnchors(plain, skin, J, creaseSkin, undefined, handSkin);
 console.log(`template ${plain.count} points, ${plain.quads.length / 4} quads; anchors missed ${first.missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+// (OWN_ANCHORS_ONLY=1: the first anchors alone, as a lay's file, and stop -- a quick look at what the rays and the fine grids put)
+if (process.env.OWN_ANCHORS_ONLY === '1') {
+  writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({ plan: plain.plan, count: plain.count, pos: Array.from(first.anchors, (x) => (Number.isFinite(x) ? +x.toFixed(6) : 0)), quads: Array.from(plain.quads), part: Array.from(plain.part), ring: Array.from(plain.ring), col: Array.from(plain.col) }));
+  process.exit(0);
+}
 // her limbs' creases in islands of rings (`bands.ts`): laid once without them, for where each stub's first ring lies; then
 // each loop moved onto her trunk where it follows her crease and its first ring held there
 const natural = layOnHer(plain, first.anchors, skin, {}, first.soft, stubChains(plain)).pos;

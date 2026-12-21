@@ -25,11 +25,11 @@
  */
 
 /** What of her a point is. */
-export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24, earL: 25, earR: 26, nostrilL: 27, nostrilR: 28 } as const);
+export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24, earL: 25, earR: 26, nostrilL: 27, nostrilR: 28, toesL: 29, toesR: 30 } as const);
 export type OwnPart = (typeof OWN_PART)[keyof typeof OWN_PART];
-export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips', 25: 'earL', 26: 'earR', 27: 'nostrilL', 28: 'nostrilR' });
+export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips', 25: 'earL', 26: 'earR', 27: 'nostrilL', 28: 'nostrilR', 29: 'toesL', 30: 'toesR' });
 /** A foot's part's leg (her feet are her legs' for her weights: `weights.ts`). */
-export const FOOT_LEG: Readonly<Record<number, number>> = Object.freeze({ 15: 4, 16: 5 });
+export const FOOT_LEG: Readonly<Record<number, number>> = Object.freeze({ 15: 4, 16: 5, 29: 4, 30: 5 });
 /** A hand's part's arm. */
 export const HAND_ARM: Readonly<Record<number, number>> = Object.freeze({ 17: 2, 18: 3 });
 /**
@@ -56,6 +56,19 @@ export interface HandPlan { readonly palm: number; readonly thumbRows: readonly 
  * 10 along them.
  */
 export interface HandFine { readonly palm: number; readonly finger: number; readonly along: number }
+/**
+ * HER TOES (2026-12-21, Joshua: "1mm for all 10 fingers and toes, I'd do 3mm for the hand and feet to the wrist and ankle"): her
+ * toes are one piece in her file, each lying against the next with a groove between (pictured), and one bone carries them all
+ * (her skeleton's Bone_011 and Bone_006), so they are one part of ours, not five tubes: `rings` more rings of the foot's columns
+ * on over the roots of her toes, then a cap over their fronts, a grid `across` her foot by `over` from its top round her toes'
+ * tips to her sole, its edges the last ring (`across` + `over` its columns' half; `across` even, its top edge centred on the
+ * ring's column 0, her foot's top). Its finer grid (`fine`): her toes `toe` round and `along` along them, the cap `toe` both
+ * ways (a side as the side it meets or in three times as many: `toe` the foot's cut round it, `FootFine.round`, or three times it).
+ */
+export interface ToePlan { readonly rings: number; readonly across: number; readonly over: number; readonly fine?: { readonly toe: number; readonly along: number } }
+/** A FOOT CUT FINER (Joshua's 3 mm to the ankle): its quads `round` round it by `along` along it; `round` 1 or 3 (her leg's in
+ *  threes, a quad's sides adding up to an even number of edges). */
+export interface FootFine { readonly round: number; readonly along: number }
 /**
  * HER NECK AND HEAD'S PLAN (2026-12-21): `neck` rings on up from the trunk's neck ring (part `neck`, rings 1..neck, the last
  * of them round her neck where it meets her head: under her jaw, under her ears, her nape), its rings 1..neck-1 of the trunk's
@@ -133,6 +146,10 @@ export interface TrunkPlan {
   /** each foot's rings past its leg's end ring, round her heel and along her foot to the root of her toes (`anchors.ts`
    *  `OWN_FOOT`); absent or 0, no foot */
   readonly footRings?: number;
+  /** each foot cut finer (`FootFine`); absent, as laid */
+  readonly footFine?: FootFine;
+  /** each foot's toes (`ToePlan`), on from its end ring; absent, her feet end open behind her toes */
+  readonly toes?: ToePlan;
   /** each hand (`HandPlan`), on from its arm's end ring; absent, no hands (her arms end open at her wrists) */
   readonly hand?: HandPlan;
   /** her neck and head (`HeadPlan`), on from the trunk's neck ring; absent, our skin ends open round the base of her neck */
@@ -186,6 +203,13 @@ export const HAND_PLAN: HandPlan = Object.freeze({ palm: 7, thumbRows: Object.fr
  * 3, 9, 7 (0.9 by 1.4 mm).
  */
 export const HAND_FINE: HandFine = Object.freeze({ palm: 3, finger: 9, along: 10 });
+/** Her toes (`ToePlan`), IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_TOES=1.
+ *  GAME TUNING: three rings over the roots of her toes, a cap 10 across her foot by 5 over their fronts; cut finer at his spacing
+ *  (9 round by 8 along, and the cap 9 by 9, about 1 mm). */
+export const TOE_PLAN: ToePlan = Object.freeze({ rings: 3, across: 10, over: 5, fine: Object.freeze({ toe: 9, along: 8 }) });
+/** Her feet cut finer at his spacing (2026-12-21, "3mm for the hand and feet to the wrist and ankle"): her foot's coarse quads
+ *  (5 to 12 mm round it, 10 to 19 along it, MEASURED) in threes round and fours along, about 3 mm. GAME TUNING. */
+export const FOOT_FINE: FootFine = Object.freeze({ round: 3, along: 4 });
 
 export interface OwnLoops {
   /** ring `rows - 1`, columns 0.. */
@@ -308,6 +332,24 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
   // ---- each foot: on from its leg's end ring, its own part, its rings counted from 1 (`footRings`)
   const F = plan.footRings ?? 0;
   const footEndL = F > 0 ? stub(legEndL, F, OWN_PART.footL) : legEndL, footEndR = F > 0 ? stub(legEndR, F, OWN_PART.footR) : legEndR;
+  // ---- each foot's toes (`ToePlan`): rings on from its end ring, then the cap over their fronts
+  const TP = plan.toes;
+  const toes = (end: number[], p: number) => {
+    if (!TP || F <= 0) return;
+    const K = end.length, a = TP.across, b = TP.over;
+    if (2 * (a + b) !== K || a % 2) throw new Error(`trunkTemplate: toes' cap ${a} by ${b} wants its edges the ring's ${K} columns, ${a} even`);
+    const last = TP.rings > 0 ? stub(end, TP.rings, p as OwnPart) : end, c0 = K - a / 2;
+    const P: number[][] = [];
+    for (let i = 0; i <= a; i++) {
+      P.push([]);
+      for (let j = 0; j <= b; j++) {
+        const edge = j === 0 ? (c0 + i) % K : i === a ? (c0 + a + j) % K : j === b ? (c0 + a + b + (a - i)) % K : i === 0 ? (c0 + 2 * a + b + (b - j)) % K : -1;
+        P[i].push(edge >= 0 ? last[edge] : add(p, TP.rings + 1, 100 + (i - 1) * (b - 1) + (j - 1)));
+      }
+    }
+    for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) quad(P[i][j], P[i + 1][j], P[i + 1][j + 1], P[i][j + 1], p);
+  };
+  toes(footEndL, OWN_PART.toesL); toes(footEndR, OWN_PART.toesR);
   // ---- each hand (`HandPlan`): its palm on from its arm's end ring, its four fingers off its web ring, its thumb off a hole
   const HP = plan.hand;
   const tube = (loop: number[], R: number, p: number, col0: number, capCol: number) => {
@@ -457,7 +499,7 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
   // (a loop's own points are the trunk's or the gusset's; the stubs' labels start at ring 1)
 
   // ---- each hand's finer grid (`HandFine`)
-  const refined = HP?.fine ? refineHands(HP.fine, part, ring, col, quads, quadPart, add) : undefined;
+  const FF = F > 0 ? plan.footFine : undefined, refined = HP?.fine || FF ? refineQuads(cutOf(HP?.fine, FF, FF && TP?.fine ? TP : undefined), part, ring, col, quads, quadPart, add) : undefined;
   const u32 = (a: number[]) => Uint32Array.from(a);
   return {
     plan, count: part.length, part: Uint8Array.from(part), ring: Int16Array.from(ring), col: Int16Array.from(col),
@@ -477,18 +519,29 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
  * `weights.ts` `fingerOf`, and a coarse point, made first, is the first with its labels). A coarse quad of the hand is its palm's unless a corner is a
  * finger's or her thumb's (column 24 and on); a tip's if a corner is a tip (60 and on).
  */
-function refineHands(HF: HandFine, part: number[], ring: number[], col: number[], quads: number[], quadPart: number[], add: (p: number, r: number, c: number) => number) {
-  const hands = new Set<number>([OWN_PART.handL, OWN_PART.handR]);
-  // (a quad's sides, counted in edges, add up to an even number: so a side is cut as its neighbour or in three times as many)
-  if (![1, 3].includes(HF.palm) || ![HF.palm, 3 * HF.palm].includes(HF.finger) || HF.along < 1 || HF.along % 1) throw new Error(`refineHands: a palm's cut ${HF.palm} wants 1 or 3 (her arm's in threes), a finger's ${HF.finger} the palm's or three times it`);
-  const nq = quadPart.length, factors = (q: number): [number, number] => {
-    const cs = [0, 1, 2, 3].map((k) => col[quads[q * 4 + k]]);
-    return cs.some((c) => c >= 60) ? [HF.finger, HF.finger] : cs.some((c) => c >= 24) ? [HF.finger, HF.along] : [HF.palm, HF.palm];
+/** How a quad is cut (round it, along it), by its part and its corners' labels; null, not cut. A side is cut as the side it meets
+ *  or in three times as many (a quad's sides add up to an even number of edges): a palm or a foot in 1 or 3 (her limb's in threes),
+ *  a finger or her toes as its palm or foot or three times it. */
+function cutOf(HF: HandFine | undefined, FF: FootFine | undefined, TP: ToePlan | undefined) {
+  if (HF && (![1, 3].includes(HF.palm) || ![HF.palm, 3 * HF.palm].includes(HF.finger) || HF.along < 1 || HF.along % 1)) throw new Error(`refineQuads: a palm's cut ${HF.palm} wants 1 or 3 (her arm's in threes), a finger's ${HF.finger} the palm's or three times it`);
+  if (FF && (![1, 3].includes(FF.round) || FF.along < 1 || FF.along % 1)) throw new Error(`refineQuads: a foot's cut ${FF.round} wants 1 or 3 (her leg's in threes)`);
+  const T = TP?.fine;
+  if (T && (!FF || ![FF.round, 3 * FF.round].includes(T.toe) || T.along < 1)) throw new Error(`refineQuads: her toes' cut ${T.toe} wants her foot's or three times it`);
+  return (cs: number[], p: number): [number, number] | null => {
+    if (HF && (p === OWN_PART.handL || p === OWN_PART.handR)) return cs.some((c) => c >= 60) ? [HF.finger, HF.finger] : cs.some((c) => c >= 24) ? [HF.finger, HF.along] : [HF.palm, HF.palm];
+    if (FF && (p === OWN_PART.footL || p === OWN_PART.footR)) return [FF.round, FF.along];
+    if (T && (p === OWN_PART.toesL || p === OWN_PART.toesR)) return cs.some((c) => c >= 100) ? [T.toe, T.toe] : [T.toe, T.along];
+    return null;
   };
-  // each edge's count: the least any quad it is a side of asks (a quad not a hand's asks 1: it is not cut)
+}
+
+function refineQuads(cut: ReturnType<typeof cutOf>, part: number[], ring: number[], col: number[], quads: number[], quadPart: number[], add: (p: number, r: number, c: number) => number) {
+  const nq = quadPart.length, cutting = (q: number) => cut([0, 1, 2, 3].map((k) => col[quads[q * 4 + k]]), quadPart[q]);
+  const factors = (q: number): [number, number] => cutting(q)!;
+  // each edge's count: the least any quad it is a side of asks (a quad not cut asks 1)
   const key = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`), want = new Map<string, number>();
   for (let q = 0; q < nq; q++) {
-    const f = hands.has(quadPart[q]) ? factors(q) : [1, 1];
+    const f = cutting(q) ?? [1, 1];
     for (let s = 0; s < 4; s++) { const k = key(quads[q * 4 + s], quads[q * 4 + ((s + 1) % 4)]), n = f[s % 2]; want.set(k, Math.min(want.get(k) ?? Infinity, n)); }
   }
   const at: { a: number; b: number; c: number; d: number; u: number; v: number }[] = [];
@@ -500,11 +553,11 @@ function refineHands(HF: HandFine, part: number[], ring: number[], col: number[]
   };
   for (let q = 0; q < nq; q++) {
     const Q = [0, 1, 2, 3].map((k) => quads[q * 4 + k]);
-    if (!hands.has(quadPart[q])) { kept.push(...Q); keptPart.push(quadPart[q]); continue; }
+    if (!cutting(q)) { kept.push(...Q); keptPart.push(quadPart[q]); continue; }
     coarse.push(...Q);
     const p = quadPart[q], [fu0, fv0] = factors(q), n = [0, 1, 2, 3].map((s) => want.get(key(Q[s], Q[(s + 1) % 4]))!);
     const full = (s: number) => (s % 2 ? fv0 : fu0), low = [0, 1, 2, 3].filter((s) => n[s] !== full(s));
-    if (low.length > 1 || low.some((s) => 3 * n[s] !== full(s))) throw new Error(`refineHands: a quad of part ${p} with sides ${n.join(', ')} against ${fu0} by ${fv0}`);
+    if (low.length > 1 || low.some((s) => 3 * n[s] !== full(s))) throw new Error(`refineQuads: a quad of part ${p} with sides ${n.join(', ')} against ${fu0} by ${fv0}`);
     // turned so a coarser side is its bottom: (a, b, c, d) the coarse corners from it; (u', v') in it to (u, v) in the quad as it is
     const s0 = low.length ? low[0] : 0, a4 = [0, 1, 2, 3].map((k) => Q[(k + s0) % 4]), fu = s0 % 2 ? fv0 : fu0, fv = s0 % 2 ? fu0 : fv0;
     const orig = (u: number, v: number): [number, number] => (s0 === 0 ? [u, v] : s0 === 1 ? [1 - v, u] : s0 === 2 ? [1 - u, 1 - v] : [v, 1 - u]);
@@ -586,7 +639,7 @@ export function templateTriangles(t: OwnTemplate, pos?: ArrayLike<number>): Uint
  *  hands, the root of each foot's toes (her legs' ends where there are no feet). */
 export function openEnds(t: OwnTemplate): Uint32Array[] {
   const L = t.loops;
-  return [...(t.plan.head ? [] : [L.neck]), ...(t.plan.hand ? [] : [L.armEndL, L.armEndR]), L.footEndL ?? L.legEndL, L.footEndR ?? L.legEndR];
+  return [...(t.plan.head ? [] : [L.neck]), ...(t.plan.hand ? [] : [L.armEndL, L.armEndR]), ...(t.plan.toes && (t.plan.footRings ?? 0) > 0 ? [] : [L.footEndL ?? L.legEndL, L.footEndR ?? L.legEndR])];
 }
 
 /** Each stub's columns from its loop out to its end: the loop's point, then the stub's ring 1, 2.. in that column. */

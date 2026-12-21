@@ -84,6 +84,9 @@ export const OWN_LIMB_END = Object.freeze({ arm: 1, leg: 0.95 });
  * middle some 3 cm off the floor under her arch): the bend's end 8 cm forward and 8 down from her ankle joint, at 3 cm.
  */
 export const OWN_FOOT = Object.freeze({ bend: 0.08, ahead: -0.008, heel: 0.06 });
+/** Her toes (`layToes`): the rays stepped on `step` at a time to `most` along her foot, and the last ring `share` of each column's
+ *  run short of its end (the cap over the rest). GAME TUNING. */
+export const OWN_TOES = Object.freeze({ step: 0.001, most: 0.12, share: 0.2 });
 /**
  * HER HANDS (2026-12-21; the template's `HandPlan`): her arm's wrist ring turned over her forearm so its column 0 is on her thumb's
  * side (`down`'s `endWay`); her web ring where each finger comes free of the next (every ray round it within `free`, and `web`
@@ -247,16 +250,17 @@ export function trianglesWhere(skin: HerSkin, keep: (x: number, y: number, z: nu
 }
 
 /**
- * A HAND'S FINER GRID (`template.ts` `HandFine`), laid between its coarse points as they were put (`at`): each fine point of the
- * hand `part` at its coarse quad's bilinear mix, taken to the nearest of her hand (`on`'s triangles `tris`) facing the quad's way
+ * A PART'S FINER GRID (`template.ts` `HandFine`, `ToePlan.fine`), laid between its coarse points as they were put (`at`): each fine
+ * point of the part `part` (a hand, a foot, her toes) at its coarse quad's bilinear mix, taken to the nearest of her hand (`on`'s triangles `tris`) facing the quad's way
  * within `OWN_HAND.fine.reach`, then evened along her skin `fine.rounds` times (each toward the middle of its neighbours on its
  * quads, square to her facing, `fine.step` of the way) and taken to her again. Her surface is read SMOOTH between her points
  * (`fine.phong`: her facing at her three points mixed, Phong's way): taken to her flat triangles, our quads, finer than hers,
  * crossed the edges between them and drew her facets in a sawtooth (pictured 2026-12-21, flat-shaded).
  */
-export function layHandFine(template: OwnTemplate, part: number, at: (v: number) => V3, on: HerSkin, tris: ArrayLike<number>, hand?: HerHand, tune: Partial<typeof OWN_HAND.fine> = {}): Map<number, V3> {
+export function layFine(template: OwnTemplate, parts: number | readonly number[], at: (v: number) => V3, on: HerSkin, tris: ArrayLike<number>, hand?: HerHand, tune: Partial<typeof OWN_HAND.fine> = {}): Map<number, V3> {
+  const partSet = new Set<number>(typeof parts === 'number' ? [parts] : parts), part = typeof parts === 'number' ? parts : parts[0];
   const R = template.refined!, F = { ...OWN_HAND.fine, ...tune }, n = template.count, ours: number[] = [], out = new Map<number, V3>();
-  for (let v = 0; v < n; v++) if (R.a[v] >= 0 && template.part[v] === part) ours.push(v);
+  for (let v = 0; v < n; v++) if (R.a[v] >= 0 && partSet.has(template.part[v])) ours.push(v);
   const sub3 = Uint32Array.from(Array.from(tris).flatMap((t) => [on.index[t * 3], on.index[t * 3 + 1], on.index[t * 3 + 2]]));
   // her hand evened first (`fine.smooth` rounds of Taubin's, shrink-free), and its facing worked out again: where her fingers are
   // cut apart her skin stands in spikes at the top of each cut (`herHands.mts`), and at 1 mm our skin took them (pictured)
@@ -362,14 +366,20 @@ export function layHandFine(template: OwnTemplate, part: number, at: (v: number)
   // (its neighbours over its hand's quads; a coarse neighbour is held where it was put)
   const nb: number[][] = []; for (const v of ours) nb[v] = [];
   for (let q = 0; q < template.quadPart.length; q++) {
-    if (template.quadPart[q] !== part) continue;
+    if (!partSet.has(template.quadPart[q])) continue;
     for (let s = 0; s < 4; s++) { const a = template.quads[q * 4 + s], b = template.quads[q * 4 + ((s + 1) % 4)]; if (mine[a] && !nb[a].includes(b)) nb[a].push(b); if (mine[b] && !nb[b].includes(a)) nb[b].push(a); }
   }
   const pt = (v: number): V3 => (mine[v] ? [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]] : at(v));
+  // (a point on an open edge of ours -- a foot's end ring, where her toes are her own -- is not evened: its neighbours are all on
+  // one side of it, and evened it was drawn in from the edge, the edge in teeth; pictured)
+  const used = new Map<string, number>();
+  for (let q = 0; q < template.quads.length; q += 4) for (let k = 0; k < 4; k++) { const a = template.quads[q + k], b = template.quads[q + ((k + 1) % 4)], key = a < b ? `${a},${b}` : `${b},${a}`; if (mine[a] || mine[b]) used.set(key, (used.get(key) ?? 0) + 1); }
+  const open = new Uint8Array(n); for (const [key, c] of used) if (c === 1) for (const v of key.split(',').map(Number)) open[v] = 1;
   for (let round = 0; round < F.rounds; round++) {
     const next = Float64Array.from(P);
     for (const v of ours) {
-      const list = nb[v]; if (!list.length) continue;
+      if (open[v]) continue;
+      const list = nb[v].filter((u) => Number.isFinite(pt(u)[0])); if (!list.length) continue;
       const m = list.reduce((s, u) => add(s, pt(u), 1 / list.length), [0, 0, 0] as V3), p = pt(v), nf: V3 = [Nf[v * 3], Nf[v * 3 + 1], Nf[v * 3 + 2]];
       const d = sub(m, p), t = sub(d, add([0, 0, 0], nf, dot(d, nf)));
       next[v * 3] = p[0] + F.step * t[0]; next[v * 3 + 1] = p[1] + F.step * t[1]; next[v * 3 + 2] = p[2] + F.step * t[2];
@@ -377,6 +387,7 @@ export function layHandFine(template: OwnTemplate, part: number, at: (v: number)
     for (const v of ours) toHer(v, next[v * 3], next[v * 3 + 1], next[v * 3 + 2], [Nf[v * 3], Nf[v * 3 + 1], Nf[v * 3 + 2]]);
   }
   for (const v of ours) out.set(v, [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]);
+  if (typeof process !== 'undefined' && process.env?.OWN_DEBUG_FINE) { let nanC = 0, nanP = 0; for (const v of ours) { if (!Number.isFinite(P[v * 3])) nanP++; if ([R.a[v], R.b[v], R.c[v], R.d[v]].some((c) => !Number.isFinite(at(c)[0]))) nanC++; } console.log(`layFine ${[...partSet]}: ${ours.length} points, ${nanP} not laid, ${nanC} with a corner not laid`); }
   return out;
 }
 
@@ -688,11 +699,13 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     const un = [legWays[0]]; for (let k = 1; k < K; k++) { let d = legWays[k] - legWays[k - 1]; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; un.push(un[k - 1] + d); }
     const turn = Math.sign(un[K - 1] - un[0]) || 1;
     const rings: ArrayLike<number>[] = [limb === 'legL' ? L.legEndL : L.legEndR], hits: (V3 | null)[][] = [];
+    let endWays: number[] = [];
     for (let r = 1; r <= F; r++) {
       rings.push(r === F ? (limb === 'legL' ? L.footEndL : L.footEndR) : footRing(part, r, K));
       const { p, turn: a } = at(lengthAt((heelTotal * r) / F)), hit = (t: number) => firstHit(skin, footTris, p, turnBy(f.wayAt(OWN_LIMB_END.leg, t), a));
       const even = evenRun(hit, un[0], un[0] + turn * 2 * Math.PI, K).s;
       hits.push(even.slice(0, K).map(hit));
+      if (r === F) endWays = even.slice(0, K);
     }
     // EACH COLUMN EVEN ALONG ITS LENGTH ON HER, from its leg's end to the root of her toes, and held there: laid by the rays
     // alone her instep's rings were 4 to 8 mm apart where her heel's are 19; let go (soft) the membrane's relaxing drew the
@@ -706,6 +719,53 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
         const want = (len[F] * r) / F; while (j < F - 1 && len[j + 1] < want) j++;
         const u = (want - len[j]) / Math.max(1e-12, len[j + 1] - len[j]), q = add(line[j], sub(line[j + 1], line[j]), u), h = r < F ? grid.closest(q[0], q[1], q[2], 0.02) : null;
         put(rings[r][k], r === F ? line[F] : h ? [h.x, h.y, h.z] : q);
+      }
+    }
+    if (plan.toes) layToes(limb, rings[F], endWays, at(lengthAt(heelTotal)), (t: number, a: number) => turnBy(f.wayAt(OWN_LIMB_END.leg, t), a), d2, footTris);
+    // its finer grid (`FootFine`) and its toes' (`ToePlan.fine`), between the coarse points as laid (`layFine`)
+    if (template.refined && plan.footFine) {
+      const laid = (v: number): V3 => [anchors[v * 3], anchors[v * 3 + 1], anchors[v * 3 + 2]];
+      for (const [v, q] of layFine(template, plan.toes?.fine ? [part, limb === 'legL' ? OWN_PART.toesL : OWN_PART.toesR] : part, laid, skin, footTris, undefined, typeof process !== 'undefined' && process.env?.OWN_FOOT_TUNE ? JSON.parse(process.env.OWN_FOOT_TUNE) : {})) put(v, q);
+    }
+  };
+  // HER TOES (`template.ts` `ToePlan`): each of the foot's columns on along her skin from its end ring to where its toe ends (a ray
+  // from inside that toe, the way the column's end ring ray went, from the middle of the foot's end ring and its own end ring
+  // point, stepped on along her foot, until it meets none of her or meets her from outside), its rings at their share of that
+  // run (`OWN_TOES.share` of it the last); then the cap over her toes' fronts, each of its columns a fan of rays from the middle of
+  // its top and bottom points on the last ring, round from up over her toe's front to down. All held.
+  const layToes = (limb: BandLimb, endRing: ArrayLike<number>, ways: number[], end: { p: V3; turn: number }, dirOf: (t: number, a: number) => V3, d2: V3, footTris: Uint32Array) => {
+    const TP = plan.toes!, part = limb === 'legL' ? OWN_PART.toesL : OWN_PART.toesR, K = endRing.length, R = TP.rings, TS = OWN_TOES;
+    const at = (v: number): V3 => [anchors[v * 3], anchors[v * 3 + 1], anchors[v * 3 + 2]];
+    const ringPoint = (r: number, k: number): number => { if (r === 0) return endRing[k]; for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === r && template.col[v] === k) return v; throw new Error(`no toe point ${r}/${k}`); };
+    const P = skin.pos, I = skin.index;
+    const facingAt = (q: V3, d: V3): number => { let best = Infinity, dd = 0; for (let k = 0; k < footTris.length; k++) { const t = footTris[k], a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3; const m: V3 = [(P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3], e = Math.hypot(...sub(m, q)); if (e < best) { best = e; const n = cross([P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]]); dd = dot(n, d); } } return dd; };
+    const rows: V3[][] = Array.from({ length: R + 1 }, () => []);
+    for (let k = 0; k < K; k++) {
+      const p0 = at(endRing[k]), o0 = add(add([0, 0, 0], end.p, 0.5), p0, 0.5), dir = unit(dirOf(ways[k], end.turn)), line: V3[] = [p0];
+      for (let s = TS.step; s < TS.most; s += TS.step) {
+        const o = add(o0, d2, s), h = firstHit(skin, footTris, o, dir);
+        if (!h || facingAt(h, dir) < 0 || dot(sub(h, line[line.length - 1]), d2) < -TS.step) break;
+        line.push(h);
+      }
+      const len = [0]; for (let i = 1; i < line.length; i++) len.push(len[i - 1] + Math.hypot(...sub(line[i], line[i - 1])));
+      const total = len[len.length - 1];
+      for (let r = 1; r <= R; r++) {
+        const want = (total * (1 - TS.share) * r) / R; let j = 0; while (j < line.length - 2 && len[j + 1] < want) j++;
+        const u = (want - len[j]) / Math.max(1e-12, len[j + 1] - len[j]);
+        rows[r][k] = line.length > 1 ? add(line[j], sub(line[j + 1], line[j]), Math.min(1, u)) : p0;
+      }
+    }
+    for (let r = 1; r <= R; r++) for (let k = 0; k < K; k++) { const q = rows[r][k], h = grid.closest(q[0], q[1], q[2], 0.01); put(ringPoint(r, k), h ? [h.x, h.y, h.z] : q); }
+    // the cap
+    const a = TP.across, b = TP.over, c0 = K - a / 2, last = (k: number) => at(ringPoint(R, ((k % K) + K) % K));
+    for (let i = 1; i < a; i++) {
+      const T = last(c0 + i), B = last(c0 + a + b + (a - i)), O: V3 = add(add([0, 0, 0], T, 0.5), B, 0.5), up = unit(sub(T, O)), fwd = unit(sub(d2, add([0, 0, 0], up, dot(d2, up))));
+      for (let j = 1; j < b; j++) {
+        const th = (Math.PI * j) / b, d = add(add([0, 0, 0], up, Math.cos(th)), fwd, Math.sin(th));
+        // (a ray that meets none of her -- her right foot's outer edge, where the middle of a column's two ends lies outside her
+        // -- the nearest of her to where it would be, as far out as its top)
+        const ray = firstHit(skin, footTris, O, unit(d)), guess = add(O, unit(d), Math.hypot(...sub(T, O))), near = ray ? null : grid.closest(guess[0], guess[1], guess[2], 0.03);
+        put(ringPoint(R + 1, 100 + (i - 1) * (b - 1) + (j - 1)), ray ?? (near ? [near.x, near.y, near.z] : guess));
       }
     }
   };
@@ -856,10 +916,11 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     if (sense !== byHole && typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log('hand: her thumb turned against her palm by its facing');
     rings.forEach((r, j) => { for (let k = 0; k < nHole; k++) put(j === 0 ? hole[k] : handPoint(part, j, 48 + k), ray(r.o, add(add([0, 0, 0], r.D, Math.cos(wayOf(sense, k))), r.A, Math.sin(wayOf(sense, k))))); });
     put(handPoint(part, HP.thumb + 1, 64), tTip);
-    // ITS FINER GRID (`HandFine`), between the coarse points as laid (`layHandFine`)
-    if (template.refined) { const fine = layHandFine(template, part, at, on, tris, hand); for (const [v, p] of fine) put(v, p); }
+    // ITS FINER GRID (`HandFine`), between the coarse points as laid (`layFine`)
+    if (template.refined) { const fine = layFine(template, part, at, on, tris, hand); for (const [v, p] of fine) put(v, p); }
   };
-  const footRing = (part: number, r: number, K: number): number[] => { const out = new Array<number>(K).fill(-1); for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === r) out[template.col[v]] = v; return out; };
+  // (the first point with its labels: a part cut finer labels its fine points by their coarse quad's nearest corner, made after it)
+  const footRing = (part: number, r: number, K: number): number[] => { const out = new Array<number>(K).fill(-1); for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === r && out[template.col[v]] < 0) out[template.col[v]] = v; return out; };
   // (a ray down her middle is moved off it by a hair: her mesh's seam runs there)
   const off = (p: V3): V3 => [Math.abs(p[0]) < 1e-4 ? 3e-4 : p[0], p[1], p[2]];
 

@@ -3640,6 +3640,28 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     alone (squatting 20 folds, seated 9 -- her knees'). PICTURED: from her front, side, back, below and her inner side standing,
     squatting, and her heel beside her own from below, behind and her side.
   - NOT RIGHT YET, AND NAMED: from her side her heel's corner a little sharper than hers (its column there 19 mm a ring); her toes.
+  - CUT FINER AT HIS SPACING (Joshua, 2026-12-21: "3mm for the hand and feet to the wrist and ankle"; `template.ts` `FootFine`,
+    `FOOT_FINE`; `trunk.mts` OWN_FOOT_FINE=1): each foot's coarse quads 3 round by 4 along (a band of threes at her leg's end ring,
+    which is not cut), laid as the hands' fine points are (`anchors.ts` `layFine`, on her foot, no fingers to keep apart); a point
+    on its open end ring (her toes are her own) is not evened (evened, its neighbours all on one side, the edge stood in teeth --
+    pictured). A FAULT FOUND ON THE WAY, fixed: a foot's rings were found by their labels, the last point with them (`footRing`),
+    and a finer foot's fine points share their nearest corner's labels: every coarse ring point of the foot was left unlaid and the
+    fit spread the foot in shards (pictured). The first with them now, as `handPoint` and the toes' are. MEASURED 2026-12-21 (her
+    0%): 6,540 points a foot (540 coarse); its edges p50 3.0 mm, p95 4.4, none over 1 cm; on her p50 0.04 mm, at most 0.33. Posed
+    (with the finer hands, `--skip 10`): standing 1.32 and none; T-pose 3.57, none; seated 2.97, 9; squatting 3.42, 20 (under 0.6
+    of their length 300 edges, 233 coarse: the front of her ankle); her head turned 2.46; the fist as the hands'. PICTURED from
+    her sides and below beside the coarse foot.
+- **HER TOES, IN PROGRESS, OFF** (2026-12-21; `template.ts` `ToePlan`, `TOE_PLAN`; `anchors.ts` `layToes`, `OWN_TOES`; `trunk.mts`
+  OWN_TOES=1). Her toes are one piece in her file, each against the next with a groove between, and one bone carries them all, so
+  they are one part of ours (`toesL` 29, `toesR` 30): three rings on from the foot's end ring, each column on along her skin to
+  where its own toe ends (a ray from inside the toe stepped on along her foot until it meets none of her or meets her from
+  outside), the rings at their share of that run, the last 20% of it short; then a cap 10 across her foot by 5 over the fronts
+  (its edges the last ring), each of its columns a fan of rays from the middle of its top and bottom points. Cut finer (`fine`:
+  9 round by 8 along, the cap 9 by 9, about 1 mm) with her feet. The template closed and wound one way (`tests/ownSkinFeetFine`).
+  MEASURED and PICTURED (the first anchors, OWN_ANCHORS_ONLY=1): 10,576 points a foot's toes; down their lengths they follow her
+  grooves; THEIR TIPS DO NOT: the cap lies in flat lids across her big toe's and second toe's fronts (a longer reach for its fine
+  points changed nothing: its coarse points are the lid). ASKED OF HIM: one piece with a better cap, or each toe its own tube cut
+  apart from the next as her fingers are (`herDrawnHands`).
 - **HER HANDS, IN PROGRESS, OFF BY DEFAULT** (the same night; on `claude-work`, NOT ON `main`; `scripts/ownSkin/trunk.mts` lays them
   with OWN_HANDS=1, `template.ts` `HAND_PLAN`, not in `TRUNK_PLAN`). Each hand its own part (`OWN_PART.handL`, `handR`; `HAND_ARM`):
   its palm 7 rings on from its arm's wrist ring (24 points: each finger three on her palm's side and three on its back, the last
