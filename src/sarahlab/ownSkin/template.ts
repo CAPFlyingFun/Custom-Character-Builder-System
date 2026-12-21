@@ -25,11 +25,24 @@
  */
 
 /** What of her a point is. */
-export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16 } as const);
+export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18 } as const);
 export type OwnPart = (typeof OWN_PART)[keyof typeof OWN_PART];
-export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR' });
+export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR' });
 /** A foot's part's leg (her feet are her legs' for her weights: `weights.ts`). */
 export const FOOT_LEG: Readonly<Record<number, number>> = Object.freeze({ 15: 4, 16: 5 });
+/** A hand's part's arm. */
+export const HAND_ARM: Readonly<Record<number, number>> = Object.freeze({ 17: 2, 18: 3 });
+/**
+ * A HAND'S PLAN (2026-12-21): its palm `palm` rings on from its arm's end ring at her wrist (24 points: each of her four fingers
+ * three of them over its back and three under it, its last ring the WEB RING at the root of her fingers); a hole for her thumb in
+ * the palm's rings `thumbRows` between its columns 23 and 0 (her index finger's outer side: six points round it); each finger
+ * and her thumb a tube of six columns, `finger` / `thumb` rings, closed at its tip by three quads round a point. Its columns:
+ * the palm's the arm's 0..23 (her index finger's back 0..2, her middle finger's 3..5, her ring finger's 6..8, her little
+ * finger's 9..11, then under them from her little finger back to her index finger 12..23); a finger's 24 + 6 f + k (f 0 her
+ * index finger .. 3 her little finger, k round it from its back on her index finger's side), her thumb's 48 + k; a tip's point
+ * 60 + f (64 her thumb's).
+ */
+export interface HandPlan { readonly palm: number; readonly thumbRows: readonly [number, number]; readonly finger: number; readonly thumb: number }
 
 export interface TrunkPlan {
   /** points round her trunk a ring (a multiple of 4: her front, left, back and right each on a column) */
@@ -54,6 +67,8 @@ export interface TrunkPlan {
   /** each foot's rings past its leg's end ring, round her heel and along her foot to the root of her toes (`anchors.ts`
    *  `OWN_FOOT`); absent or 0, no foot */
   readonly footRings?: number;
+  /** each hand (`HandPlan`), on from its arm's end ring; absent, no hands (her arms end open at her wrists) */
+  readonly hand?: HandPlan;
 }
 
 /**
@@ -66,6 +81,9 @@ export const TRUNK_PLAN: TrunkPlan = Object.freeze({
   columns: 56, rows: 38, armRows: Object.freeze([25, 31] as const), armColumns: 6, bridgeWidth: 6, bridgeRows: 8,
   armRings: 27, legRings: 46, armHeld: 9, legHeld: 12, footRings: 18,
 });
+/** Her hands, IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_HANDS=1. Her
+ *  fingers lie on her drawn fingers; her thumb and her palm's side under her fingers are not right yet (CLAUDE.md). */
+export const HAND_PLAN: HandPlan = Object.freeze({ palm: 7, thumbRows: Object.freeze([3, 5] as const), finger: 6, thumb: 5 });
 
 export interface OwnLoops {
   /** ring `rows - 1`, columns 0.. */
@@ -181,6 +199,38 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
   // ---- each foot: on from its leg's end ring, its own part, its rings counted from 1 (`footRings`)
   const F = plan.footRings ?? 0;
   const footEndL = F > 0 ? stub(legEndL, F, OWN_PART.footL) : legEndL, footEndR = F > 0 ? stub(legEndR, F, OWN_PART.footR) : legEndR;
+  // ---- each hand (`HandPlan`): its palm on from its arm's end ring, its four fingers off its web ring, its thumb off a hole
+  const HP = plan.hand;
+  const tube = (loop: number[], R: number, p: number, col0: number, capCol: number) => {
+    let prev = loop;
+    for (let j = 1; j <= R; j++) {
+      const now = loop.map((_, k) => add(p, j, col0 + k));
+      for (let k = 0; k < loop.length; k++) quad(prev[k], prev[(k + 1) % loop.length], now[(k + 1) % loop.length], now[k], p);
+      prev = now;
+    }
+    const c = add(p, R + 1, capCol);
+    quad(prev[0], prev[1], prev[2], c, p); quad(prev[2], prev[3], prev[4], c, p); quad(prev[4], prev[5], prev[0], c, p);
+  };
+  const hand = (end: number[], p: number) => {
+    if (!HP) return;
+    const K = end.length, [t0, t1] = HP.thumbRows;
+    if (K !== 24) throw new Error('trunkTemplate: a hand wants an arm of 24 columns');
+    const rings = [end];
+    for (let r = 1; r <= HP.palm; r++) {
+      const now = end.map((_, k) => add(p, r, k)), prev = rings[r - 1];
+      for (let k = 0; k < K; k++) if (!(k === K - 1 && r > t0 && r <= t1)) quad(prev[k], prev[(k + 1) % K], now[(k + 1) % K], now[k], p);
+      rings.push(now);
+    }
+    const web = rings[HP.palm], under = (f: number) => 12 + 3 * (3 - f);
+    for (let f = 0; f < 4; f++) tube([3 * f, 3 * f + 1, 3 * f + 2, under(f), under(f) + 1, under(f) + 2].map((i) => web[i]), HP.finger, p, 24 + 6 * f, 60 + f);
+    for (let f = 0; f < 3; f++) quad(web[3 * f + 2], web[3 * f + 3], web[under(f + 1) + 2], web[under(f)], p);
+    const thumbLoop = [rings[t0][K - 1], rings[t0][0]];
+    for (let r = t0 + 1; r <= t1; r++) thumbLoop.push(rings[r][0]);
+    thumbLoop.push(rings[t1][K - 1]);
+    for (let r = t1 - 1; r > t0; r--) thumbLoop.push(rings[r][K - 1]);
+    tube(thumbLoop, HP.thumb, p, 48, 64);
+  };
+  hand(armEndL, OWN_PART.handL); hand(armEndR, OWN_PART.handR);
   // (a loop's own points are the trunk's or the gusset's; the stubs' labels start at ring 1)
 
   const u32 = (a: number[]) => Uint32Array.from(a);
@@ -220,11 +270,11 @@ export function templateTriangles(t: OwnTemplate, pos?: ArrayLike<number>): Uint
   return out;
 }
 
-/** Its open ends, where our skin meets her own: the base of her neck, her wrists, the root of each foot's toes (her legs'
- *  ends where there are no feet). */
+/** Its open ends, where our skin meets her own: the base of her neck, her wrists where there are no hands, the root of each
+ *  foot's toes (her legs' ends where there are no feet). */
 export function openEnds(t: OwnTemplate): Uint32Array[] {
   const L = t.loops;
-  return [L.neck, L.armEndL, L.armEndR, L.footEndL ?? L.legEndL, L.footEndR ?? L.legEndR];
+  return [L.neck, ...(t.plan.hand ? [] : [L.armEndL, L.armEndR]), L.footEndL ?? L.legEndL, L.footEndR ?? L.legEndR];
 }
 
 /** Each stub's columns from its loop out to its end: the loop's point, then the stub's ring 1, 2.. in that column. */

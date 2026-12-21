@@ -15,7 +15,7 @@ import { skinStrain } from '../../src/sarahlab/ownSkin/strain';
 import type { PoseSpec } from '../../src/actor/poseLibrary';
 import { BUMPS, OUT, SIZE, SPECS, covered, floor, her, herLessIndex, herMesh, oJ, oW, option, ownAtSize, posedBoth, stool, template, tris, type V } from './stage.mjs';
 
-const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.62, 0.76, 0.92], [OWN_PART.armL]: [0.64, 0.86, 0.64], [OWN_PART.armR]: [0.64, 0.86, 0.64], [OWN_PART.legL]: [0.92, 0.78, 0.55], [OWN_PART.legR]: [0.92, 0.78, 0.55], [OWN_PART.crotch]: [0.88, 0.6, 0.78], [OWN_PART.footL]: [0.95, 0.7, 0.45], [OWN_PART.footR]: [0.95, 0.7, 0.45] };
+const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.62, 0.76, 0.92], [OWN_PART.armL]: [0.64, 0.86, 0.64], [OWN_PART.armR]: [0.64, 0.86, 0.64], [OWN_PART.legL]: [0.92, 0.78, 0.55], [OWN_PART.legR]: [0.92, 0.78, 0.55], [OWN_PART.crotch]: [0.88, 0.6, 0.78], [OWN_PART.footL]: [0.95, 0.7, 0.45], [OWN_PART.footR]: [0.95, 0.7, 0.45], [OWN_PART.handL]: [0.6, 0.8, 0.85], [OWN_PART.handR]: [0.6, 0.8, 0.85] };
 const diag = new Int8Array(tris.length / 3);
 for (let t = 0; t < tris.length / 3; t += 2) { const A = [tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]], B = [tris[t * 3 + 3], tris[t * 3 + 4], tris[t * 3 + 5]]; diag[t] = A.findIndex((v) => !B.includes(v)); diag[t + 1] = B.findIndex((v) => !A.includes(v)); }
 const ownMesh = (pts: Float32Array) => ({
@@ -97,6 +97,8 @@ const CLOSE: Record<string, { at: () => number[]; yaw: number; pitch: number; sp
   ],
   // (CLOSE=feet: her left foot from her front and above, its outer side, behind, below and its inner side)
   feet: [[0, 30], [90, 5], [180, 10], [20, -70], [-90, 5]].map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.footL), yaw, pitch, span: 0.26 })),
+  // (CLOSE=hands: her left hand from its back, its thumb's side, its palm, its little finger's side and below)
+  hands: ((process.env.HAND_VIEWS ? JSON.parse(process.env.HAND_VIEWS) : [[90, 0], [0, 0], [-90, 0], [180, 0], [60, -60]]) as number[][]).map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.handL), yaw, pitch, span: Number(process.env.HAND_SPAN ?? 0.2) })),
   // (CLOSE=heel: her left heel from behind, below and her outer side, close)
   heel: [[180, 10], [180, -60], [120, -20]].map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.footL && template.ring[v] <= 9), yaw, pitch, span: 0.14 })),
   // (CLOSE=limbs: her left knee from behind and from her front, her left elbow from behind)

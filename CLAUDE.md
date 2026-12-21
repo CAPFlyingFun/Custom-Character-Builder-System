@@ -3640,6 +3640,22 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     alone (squatting 20 folds, seated 9 -- her knees'). PICTURED: from her front, side, back, below and her inner side standing,
     squatting, and her heel beside her own from below, behind and her side.
   - NOT RIGHT YET, AND NAMED: from her side her heel's corner a little sharper than hers (its column there 19 mm a ring); her toes.
+- **HER HANDS, IN PROGRESS, OFF BY DEFAULT** (the same night; on `claude-work`, NOT ON `main`; `scripts/ownSkin/trunk.mts` lays them
+  with OWN_HANDS=1, `template.ts` `HAND_PLAN`, not in `TRUNK_PLAN`). Each hand its own part (`OWN_PART.handL`, `handR`; `HAND_ARM`):
+  its palm 7 rings on from its arm's wrist ring (24 points: each finger three over its back and three under it, the last ring the
+  WEB RING at her fingers' roots), a six-point hole for her thumb in the palm's rings 3 to 5 between columns 23 and 0 (her index
+  finger's outer side), each finger and her thumb a tube of six columns closed at its tip by three quads round a point (`HandPlan`,
+  its comment has the columns). 347 points a hand. Laid by rays (`anchors.ts` `layHand`, `OWN_HAND`), all held: her wrist ring
+  turned over her forearm so column 0 is on her thumb's side (`down`'s `endWay`); her web ring and each finger's rings square to
+  its bones from its knuckle on; her palm's rings from her hand's line, each column's way from her wrist's to the web ring's.
+  - ON HER HANDS AS THE ROOM DRAWS THEM (`scripts/ownSkin/herHands.mts` `herDrawnHands`, the game skin's `herDrawnSkin`: her
+    fingers cut apart and closed, 581 cut, 18 holes, on her body file's rest and facing -- on her 0% points with their facing
+    worked out afresh, 122 edges were left open). Her file's fingers are joined one to the next along their length: laid on it,
+    each finger was flat at its sides and fused to the next (pictured).
+  - NOT RIGHT YET (pictured beside hers at rest): HER THUMB, a short six-sided cone off the side of her palm -- her thumb's root runs
+    down the palm's edge in our palm's columns, and the hole's strip to its first ring crosses 2 cm; HER PALM'S SIDE under her
+    fingers in dark slots where the web ring meets the palm's last rings; four points of her right ring finger's end missed; no
+    weights of her fingers' own bones yet (they ride her hand's). Six columns a finger is coarse (asked of him).
 - **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
   approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
   affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the clothing visible

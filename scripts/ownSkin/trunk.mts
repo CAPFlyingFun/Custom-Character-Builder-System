@@ -11,10 +11,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadBody, skinMesh } from '../preview/body.mjs';
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
-import { trunkTemplate as plainTrunk, templateTriangles, stubChains as stubOnly, underArmChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
+import { HAND_PLAN, TRUNK_PLAN, trunkTemplate, templateTriangles, stubChains as stubOnly, underArmChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
 import { OWN_PATCH, OWN_PATCH_NAMES, PATCHES, cleftRows, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, blockGrid, outlineAnchors, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { OWN_RING1_SQUARE, trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
+import { herDrawnHands } from './herHands.mjs';
 import { bandRuns, insertBands, layBand, loopShifts, naturalChart, squareRings, squareShare, stubRing } from '../../src/sarahlab/ownSkin/bands';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
@@ -35,13 +36,27 @@ const herLaid = bridgedNear(her0, body.index, [0, 0.8, -0.06], 0.12);
 const herN = vertexNormals(her0, body.index), laidN = vertexNormals(herLaid, body.index);
 const J = Object.fromEntries((['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR', 'toesL', 'toesR'] as const).map((k) => [k, body.joint(({ hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019', toesL: 'Bone_011', toesR: 'Bone_006' })[k])])) as unknown as HerJoints;
 
+// her hands' joints (`anchors.ts` `HerHand`): her thumb's, then each finger's from her index finger to her little finger
+const handOf = (names: string[][]) => ({ thumb: names[0].map((n) => body.joint(n)), fingers: names.slice(1).map((c) => c.map((n) => body.joint(n))) });
+Object.assign(J, {
+  handL: handOf([['Bone_051', 'Bone_050', 'Bone_049', 'Bone_048'], ['Bone_063', 'Bone_062', 'Bone_061', 'Bone_060'], ['Bone_067', 'Bone_066', 'Bone_065', 'Bone_064'], ['Bone_059', 'Bone_058', 'Bone_057', 'Bone_056'], ['Bone_055', 'Bone_054', 'Bone_053', 'Bone_052']]),
+  handR: handOf([['Bone_031', 'Bone_030', 'Bone_029', 'Bone_028'], ['Bone_043', 'Bone_042', 'Bone_041', 'Bone_040'], ['Bone_047', 'Bone_046', 'Bone_045', 'Bone_044'], ['Bone_039', 'Bone_038', 'Bone_037', 'Bone_036'], ['Bone_035', 'Bone_034', 'Bone_033', 'Bone_032']]),
+});
+// her hands as the room draws them, her fingers cut apart and closed (`herHands.mts`), for our hands to be laid on
+const handChain = (h: { thumb: V3l[]; fingers: V3l[][] }, wrist: V3l) => ({ wrist, thumb: h.thumb, fingers: h.fingers });
+type V3l = [number, number, number];
+const drawn = herDrawnHands(body.rest, body.index, body.limb, body.uv, [handChain(J.handL as never, body.joint('Bone_024')), handChain(J.handR as never, body.joint('Bone_019'))], body.normal);
+console.log(`her hands as drawn: ${drawn.split.cut} triangles cut, ${drawn.split.filled} closing, ${drawn.split.holes} holes (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+const handSkin = { pos: drawn.pos, index: drawn.index, normal: drawn.normal, limb: drawn.limb };
+// (her hands, in progress, with OWN_HANDS=1: `template.ts` `HAND_PLAN`)
+const plainTrunk = () => trunkTemplate(process.env.OWN_HANDS === '1' ? { ...TRUNK_PLAN, hand: HAND_PLAN } : TRUNK_PLAN);
 const plain = plainTrunk();
 // each stub's columns, and the trunk's under each arm hole (`template.ts` `underArmChains`)
 const stubChains = (t: typeof plain) => (process.env.OWN_UNDERARM === '0' ? stubOnly(t) : [...stubOnly(t), ...underArmChains(t)]);
 const skin = { pos: herLaid, index: body.index, normal: laidN, limb: body.limb };
 // her leg loops and armscyes onto her creases, read on her skin as it is (`anchors.ts` `OWN_ON_CREASE`)
 const creaseSkin = { pos: her0, index: body.index, normal: herN };
-const first = trunkAnchors(plain, skin, J, creaseSkin);
+const first = trunkAnchors(plain, skin, J, creaseSkin, undefined, handSkin);
 console.log(`template ${plain.count} points, ${plain.quads.length / 4} quads; anchors missed ${first.missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 // her limbs' creases in islands of rings (`bands.ts`): laid once without them, for where each stub's first ring lies; then
 // each loop moved onto her trunk where it follows her crease and its first ring held there
@@ -59,7 +74,7 @@ const natural = layOnHer(plain, first.anchors, skin, {}, first.soft, stubChains(
     rings.forEach((sq, i) => stubRing(plain, limb, i + 1).forEach((v, k) => { const h = on.closest(sq[k * 3], sq[k * 3 + 1], sq[k * 3 + 2], 0.03); natural.set(h ? [h.x, h.y, h.z] : sq.subarray(k * 3, k * 3 + 3), v * 3); }));
   }
 }
-const { anchors, soft, creases: limbCreases = [] } = process.env.OWN_BANDS === '0' ? first : trunkAnchors(plain, skin, J, creaseSkin, { natural, square: OWN_RING1_SQUARE.limbs });
+const { anchors, soft, creases: limbCreases = [] } = process.env.OWN_BANDS === '0' ? first : trunkAnchors(plain, skin, J, creaseSkin, { natural, square: OWN_RING1_SQUARE.limbs }, handSkin);
 const laidPlain = layOnHer(plain, anchors, skin, {}, soft, stubChains(plain));
 
 // ---- her navel and nipples, patches of their own set into the trunk (`patches.ts`)

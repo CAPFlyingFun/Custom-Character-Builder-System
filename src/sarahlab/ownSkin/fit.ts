@@ -88,7 +88,7 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
   const flag = (skin as { limb?: ArrayLike<number> }).limb, armTris: number[] = [];
   if (flag) for (let t = 0; t < skin.index.length / 3; t++) if (Math.max(flag[skin.index[t * 3]], flag[skin.index[t * 3 + 1]], flag[skin.index[t * 3 + 2]]) >= 0.5) armTris.push(t);
   const armGrid = armTris.length ? new SurfaceGrid(skin.pos, Uint32Array.from(armTris.flatMap((t) => [skin.index[t * 3], skin.index[t * 3 + 1], skin.index[t * 3 + 2]]))) : null;
-  const onArm = (v: number) => armGrid !== null && (template.part[v] === OWN_PART.armL || template.part[v] === OWN_PART.armR);
+  const onArm = (v: number) => armGrid !== null && (template.part[v] === OWN_PART.armL || template.part[v] === OWN_PART.armR || template.part[v] === OWN_PART.handL || template.part[v] === OWN_PART.handR);
   const herFacing = (tri: number, u: number, v: number, w: number): [number, number, number] => {
     const a = skin.index[tri * 3] * 3, b = skin.index[tri * 3 + 1] * 3, c = skin.index[tri * 3 + 2] * 3, N = skin.normal;
     const x = N[a] * u + N[b] * v + N[c] * w, y = N[a + 1] * u + N[b + 1] * v + N[c + 1] * w, z = N[a + 2] * u + N[b + 2] * v + N[c + 2] * w, l = Math.hypot(x, y, z) || 1;

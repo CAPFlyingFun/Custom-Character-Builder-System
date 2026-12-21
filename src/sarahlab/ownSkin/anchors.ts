@@ -83,6 +83,16 @@ export const OWN_LIMB_END = Object.freeze({ arm: 1, leg: 0.95 });
  * middle some 3 cm off the floor under her arch): the bend's end 8 cm forward and 8 down from her ankle joint, at 3 cm.
  */
 export const OWN_FOOT = Object.freeze({ bend: 0.08, ahead: -0.008, heel: 0.06 });
+/**
+ * HER HANDS (2026-12-21; the template's `HandPlan`): her arm's wrist ring turned over her forearm so its column 0 is on her thumb's
+ * side (`down`'s `endWay`); her palm's rings by rays from her hand's line (her wrist joint to the middle of her fingers' roots),
+ * each column's way round it from her wrist's to her web ring's; her web ring by rays from each finger's line `web` metres past its
+ * knuckle, three over its back and three under it (60 degrees apart); each finger's and her thumb's rings by rays square to its
+ * bones, its tip by a ray on along its last bone; her thumb's rings from round the hole in her palm (its first ring past the
+ * hole's furthest point along her thumb's root bone, `thumbStart` of the rest's share) coming even round it. All held. GAME TUNING but where MEASURED (her left hand at rest: wrist (0.282,
+ * 0.913, -0.037), knuckles 0.827 to 0.833 m up, her index finger's front z 0.003 to her little finger's -0.050).
+ */
+export const OWN_HAND = Object.freeze({ web: 0.012, thumbStart: 0.15 });
 /** Over how many rings past a limb's held ring its columns come even round it (`trunkAnchors`' `down`). GAME TUNING. */
 export const OWN_LIMB_EVEN = 16;
 /**
@@ -127,6 +137,14 @@ export interface HerJoints {
   readonly shoulderL: V3; readonly shoulderR: V3; readonly elbowL: V3; readonly elbowR: V3; readonly wristL: V3; readonly wristR: V3;
   /** the joint at the root of each foot's toes (her toes' bone's head), for her feet (`OWN_FOOT`) */
   readonly toesL?: V3; readonly toesR?: V3;
+  /** each hand's joints, for her hands (`OWN_HAND`) */
+  readonly handL?: HerHand; readonly handR?: HerHand;
+}
+/** A hand's joints: her thumb's four (its root, its middle joints, its end), each finger's four (its knuckle, its two middle
+ *  joints, its end) from her index finger to her little finger. */
+export interface HerHand {
+  readonly thumb: readonly V3[];
+  readonly fingers: readonly (readonly V3[])[];
 }
 
 /** The first of her skin a ray meets past `from` (Moller-Trumbore over the triangles listed). */
@@ -183,6 +201,8 @@ function limbFrame(top: V3, mid: V3, end: V3, outward: number) {
     way(t: number): V3 { return unit(add(add([0, 0, 0], f, Math.cos(t)), o, Math.sin(t))); },
     /** the way round at `along`: the upper bone's to its joint, the lower bone's past it */
     wayAt(along: number, t: number): V3 { return along <= midAt ? this.way(t) : unit(add(add([0, 0, 0], f2, Math.cos(t)), o2, Math.sin(t))); },
+    /** the way round (radians) a place is from the line at `along`, in that place's frame (`wayAt`'s) */
+    wayOfAt(p: V3, along: number): number { const d = sub(p, this.at(along)), a = along <= midAt ? f : f2, b = along <= midAt ? o : o2; return Math.atan2(dot(d, b), dot(d, a)); },
     /** the way round (radians) a place is from the line at `along` */
     wayOf(p: V3, along: number): number { const d = sub(p, this.at(along)); return Math.atan2(dot(d, o), dot(d, f)); },
   };
@@ -401,7 +421,7 @@ export function evenRun(at: (s: number) => V3 | null, s0: number, s1: number, ed
  * point's place), each limb's loop is moved onto her trunk where it follows her crease and its stub's first ring held where
  * it lay (`bands.ts`), and each limb's crease is handed back.
  */
-export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints, crease?: HerSurface, bands?: { readonly natural: ArrayLike<number>; readonly square?: readonly BandLimb[] }): Anchored {
+export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints, crease?: HerSurface, bands?: { readonly natural: ArrayLike<number>; readonly square?: readonly BandLimb[] }, hands?: HerSkin): Anchored {
   const n = template.count, anchors = new Float64Array(n * 3).fill(NaN), soft = new Uint8Array(n), plan = template.plan, L = template.loops;
   const creases: LimbCrease[] = [];
   let missed = 0;
@@ -426,7 +446,7 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
   // its middle, as a long tube between two rings does, and laid on the nearest of her from there its points were in no order
   // round her shin (MEASURED 2026-12-21: a column's way round her shin jumping 100 degrees and more from ring to ring between her
   // knee and her ankle, the skin there crumpled).
-  const down = (limb: BandLimb, end: ArrayLike<number>, ways: number[], f: ReturnType<typeof limbFrame>, tris: Uint32Array) => {
+  const down = (limb: BandLimb, end: ArrayLike<number>, ways: number[], f: ReturnType<typeof limbFrame>, tris: Uint32Array, endWay?: number) => {
     const arm = limb === 'armL' || limb === 'armR', R = arm ? plan.armRings : plan.legRings, H = (arm ? plan.armHeld : plan.legHeld) ?? R;
     const a0 = arm ? OWN_STUB_END.arm : OWN_STUB_END.leg, a1 = arm ? OWN_LIMB_END.arm : OWN_LIMB_END.leg, K = ways.length;
     // (her triangles about each ring's height, for its rays: `OWN_LIMB_BAND` either side)
@@ -435,12 +455,14 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     // (unwrapped, the way the loop runs round)
     const un = [ways[0]]; for (let k = 1; k < K; k++) { let d = ways[k] - ways[k - 1]; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; un.push(un[k - 1] + d); }
     const turn = Math.sign(un[K - 1] - un[0]) || 1;
+    // (with `endWay`, column 0 turned round the limb as it goes down, from where its loop put it to that way at its end)
+    let toTurn = 0; if (endWay !== undefined) { toTurn = endWay - un[0]; while (toTurn > Math.PI) toTurn -= 2 * Math.PI; while (toTurn < -Math.PI) toTurn += 2 * Math.PI; }
     for (let r = H + 1; r <= R; r++) {
       const ring = r === R ? end : stubRing(template, limb, r), share = (r - H) / (R - H), along = a0 + (a1 - a0) * share, o = f.at(along), band = near(o[1]);
-      const hit = (t: number) => firstHit(skin, band, o, f.wayAt(along, t));
-      // even round THIS ring, by length along it (column 0 where it was)
-      const even = evenRun(hit, un[0], un[0] + turn * 2 * Math.PI, K).s, e = Math.min(1, (r - H) / OWN_LIMB_EVEN), toEven = e * e * (3 - 2 * e);
-      for (let k = 0; k < K; k++) { const v = ring[k]; put(v, hit(un[k] + toEven * (even[k] - un[k]))); if (r < R) soft[v] = 1; }
+      const hit = (t: number) => firstHit(skin, band, o, f.wayAt(along, t)), first = un[0] + toTurn * share * share * (3 - 2 * share), shift = first - un[0];
+      // even round THIS ring, by length along it (column 0 where it was, or turned)
+      const even = evenRun(hit, first, first + turn * 2 * Math.PI, K).s, e = Math.min(1, (r - H) / OWN_LIMB_EVEN), toEven = e * e * (3 - 2 * e);
+      for (let k = 0; k < K; k++) { const v = ring[k], b = un[k] + shift; put(v, hit(b + toEven * (even[k] - b))); if (r < R) soft[v] = 1; }
     }
   };
   // A FOOT (`OWN_FOOT`): its path from its leg's end ring's middle down to her ankle joint, round the bend, along her foot
@@ -484,6 +506,74 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
         put(rings[r][k], r === F ? line[F] : h ? [h.x, h.y, h.z] : q);
       }
     }
+  };
+  // A HAND (`OWN_HAND`, the template's `HandPlan`)
+  const handPoint = (part: number, ring: number, col: number): number => { for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === ring && template.col[v] === col) return v; throw new Error(`no hand point ${part}/${ring}/${col}`); };
+  const layHand = (limb: BandLimb, end: ArrayLike<number>, hand: HerHand, outward: number) => {
+    const HP = plan.hand!, part = limb === 'armL' ? OWN_PART.handL : OWN_PART.handR, K = end.length, P = HP.palm, [t0, t1] = HP.thumbRows;
+    // (on her hand as the room draws it, her fingers cut apart and closed, where it is given: `hands`)
+    const on = hands ?? skin, tris = trianglesWhere(on, (x, y, _z, l) => l >= 0.5 && y < 0.97 && x * outward > 0.12);
+    const ray = (o: V3, d: V3) => firstHit(on, tris, o, unit(d));
+    const at = (v: number): V3 => [anchors[v * 3], anchors[v * 3 + 1], anchors[v * 3 + 2]];
+    const mcp = hand.fingers.map((c) => c[0]), mid = mcp.reduce((m, p) => add(m, p, 1 / mcp.length), [0, 0, 0] as V3);
+    const wrist = end.length ? Array.from(end).reduce((m, v) => add(m, at(v), 1 / K), [0, 0, 0] as V3) : mid;
+    // her hand's frame: its line down from her wrist, across it toward her little finger, its back
+    const axis = unit(sub(mid, wrist)), across0 = sub(mcp[3], mcp[0]), across = unit(sub(across0, add([0, 0, 0], axis, dot(across0, axis))));
+    const back = add([0, 0, 0], unit(cross(axis, across)), outward);
+    // which face of her hand the palm's columns 0..11 run along (from her index finger's side): the one her wrist's column 1 is turned to
+    const ang = (p: V3, o: V3, ax: V3) => { const d = sub(p, o), dd = sub(d, add([0, 0, 0], ax, dot(d, ax))); return Math.atan2(dot(dd, across), dot(dd, back)); };
+    const a0 = ang(at(end[0]), wrist, axis), a1 = ang(at(end[1]), wrist, axis), faceSign = Math.sin(a1 - a0) > 0 ? 1 : -1;
+    const T = add([0, 0, 0], back, faceSign);
+    const six = (D: V3, A: V3): V3[] => [add(add([0, 0, 0], D, 0.5), A, -0.866), D, add(add([0, 0, 0], D, 0.5), A, 0.866), add(add([0, 0, 0], D, -0.5), A, 0.866), add([0, 0, 0], D, -1), add(add([0, 0, 0], D, -0.5), A, -0.866)];
+    const frameOn = (u: V3, D0: V3): [V3, V3] => { const D = unit(sub(D0, add([0, 0, 0], u, dot(D0, u)))); let A = unit(cross(u, D)); if (dot(A, across) < 0) A = add([0, 0, 0], A, -1); return [D, A]; };
+    // her web ring, and each finger's rings and tip
+    const under = (f: number) => 12 + 3 * (3 - f), webCentre: V3[] = [];
+    hand.fingers.forEach((chain, f) => {
+      const u0 = unit(sub(chain[1], chain[0])), C = add(chain[0], u0, OWN_HAND.web); webCentre.push(C);
+      let [D, A] = frameOn(u0, T);
+      const cols = [3 * f, 3 * f + 1, 3 * f + 2, under(f), under(f) + 1, under(f) + 2], web = cols.map((c) => handPoint(part, P, c));
+      six(D, A).forEach((d, k) => put(web[k], ray(C, d)));
+      const line = [C, chain[1], chain[2], chain[3]], len = [0]; for (let i = 1; i < 4; i++) len.push(len[i - 1] + Math.hypot(...sub(line[i], line[i - 1])));
+      for (let j = 1; j <= HP.finger; j++) {
+        const want = (len[3] * j) / HP.finger; let i = 0; while (i < 2 && len[i + 1] < want) i++;
+        const u = unit(sub(line[i + 1], line[i])), o = add(line[i], u, want - len[i]);
+        [D, A] = frameOn(u, D);
+        six(D, A).forEach((d, k) => put(handPoint(part, j, 24 + 6 * f + k), ray(o, d)));
+      }
+      const uEnd = unit(sub(chain[3], chain[2])); put(handPoint(part, HP.finger + 1, 60 + f), ray(chain[3], uEnd));
+    });
+    // her palm's rings: each column's way round her hand's line from her wrist's to her web ring's
+    const webMid = webCentre.reduce((m, p) => add(m, p, 1 / webCentre.length), [0, 0, 0] as V3), palmAxis = unit(sub(webMid, wrist));
+    const [Dp, Ap] = frameOn(palmAxis, T), angOf = (p: V3, o: V3) => { const d = sub(p, o); return Math.atan2(dot(d, Ap), dot(d, Dp)); };
+    const webRing = Array.from({ length: K }, (_, c) => handPoint(part, P, c));
+    for (let r = 1; r < P; r++) {
+      const sh = r / P, o = add(wrist, sub(webMid, wrist), sh);
+      for (let c = 0; c < K; c++) {
+        const aw = angOf(at(end[c]), wrist), ap = angOf(at(webRing[c]), webMid); let d = ap - aw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+        const a = aw + d * sh; put(handPoint(part, r, c), ray(o, add(add([0, 0, 0], Dp, Math.cos(a)), Ap, Math.sin(a))));
+      }
+    }
+    // her thumb: from round the hole in her palm, its rings coming even round it, its tip
+    const hole: number[] = [handPoint(part, t0, K - 1), handPoint(part, t0, 0)];
+    for (let r = t0 + 1; r <= t1; r++) hole.push(handPoint(part, r, 0));
+    hole.push(handPoint(part, t1, K - 1));
+    for (let r = t1 - 1; r > t0; r--) hole.push(handPoint(part, r, K - 1));
+    const th = hand.thumb, tl = [0]; for (let i = 1; i < th.length; i++) tl.push(tl[i - 1] + Math.hypot(...sub(th[i], th[i - 1])));
+    const tu0 = unit(sub(th[1], th[0]));
+    let [Dt, At] = frameOn(tu0, T);
+    // (each of the hole's points' way round her thumb's root bone, from the nearest of that bone)
+    const phi = hole.map((v) => { const p = at(v), w = Math.max(0, Math.min(tl[1], dot(sub(p, th[0]), tu0))), d = sub(p, add(th[0], tu0, w)); return Math.atan2(dot(d, At), dot(d, Dt)); });
+    const un = [phi[0]]; for (let k = 1; k < phi.length; k++) { let d = phi[k] - phi[k - 1]; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; un.push(un[k - 1] + d); }
+    // (its first ring past the hole's furthest point along her thumb, by `thumbStart` of what is left of it)
+    const past = Math.max(...hole.map((v) => dot(sub(at(v), th[0]), tu0)));
+    const sense = Math.sign(un[un.length - 1] - un[0]) || 1, s0 = Math.min(tl[3] * 0.8, past + (tl[3] - past) * OWN_HAND.thumbStart / (1 + OWN_HAND.thumbStart));
+    for (let j = 1; j <= HP.thumb; j++) {
+      const want = s0 + ((tl[3] - s0) * j) / HP.thumb; let i = 0; while (i < 2 && tl[i + 1] < want) i++;
+      const u = unit(sub(th[i + 1], th[i])), o = add(th[i], u, want - tl[i]); [Dt, At] = frameOn(u, Dt);
+      const e = j / HP.thumb;
+      for (let k = 0; k < 6; k++) { const a = un[k] + e * (un[0] + (sense * k * Math.PI) / 3 - un[k]); put(handPoint(part, j, 48 + k), ray(o, add(add([0, 0, 0], Dt, Math.cos(a)), At, Math.sin(a)))); }
+    }
+    put(handPoint(part, HP.thumb + 1, 64), ray(th[3], unit(sub(th[3], th[2]))));
   };
   const footRing = (part: number, r: number, K: number): number[] => { const out = new Array<number>(K).fill(-1); for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === r) out[template.col[v]] = v; return out; };
   // (a ray down her middle is moved off it by a hair: her mesh's seam runs there)
@@ -588,7 +678,9 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     // the ring held where the stub ended, and the arm's end at her wrist, at each loop point's own way round her arm
     const held = heldRing(limb, end), armWays = ways.map((w) => w * deg);
     armWays.forEach((t, k) => put(held[k], firstHit(skin, armTris, f.at(OWN_STUB_END.arm), f.way(t))));
-    if (held !== end) down(limb, end, armWays, f, foreTris);
+    const hand = limb === 'armL' ? J.handL : J.handR, hands = !!plan.hand && !!hand && held !== end;
+    if (held !== end) down(limb, end, armWays, f, foreTris, hands ? f.wayOfAt(hand!.thumb[0], OWN_LIMB_END.arm) : undefined);
+    if (hands) layHand(limb, end, hand!, outward);
   }
   return { anchors, soft, missed, creases };
 }
