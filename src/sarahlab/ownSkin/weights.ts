@@ -28,8 +28,10 @@ import { FOOT_LEG, HAND_ARM, OWN_PART, templateNeighbours, type OwnTemplate } fr
 export const OWN_WEIGHTS = Object.freeze({
   spine: Object.freeze({ from: -0.09, to: 0.07 }),
   chest: Object.freeze({ from: -0.09, to: 0.05 }),
-  /** of the neck's ring and the one under it, the neck's share */
-  neck: Object.freeze([0.45, 0.12] as const),
+  /** of the neck's ring and the rings under it, the neck's share. [0.45, 0.12] until 2026-12-21: her head turned 40 degrees
+   *  (`posed.mts --pose look`, her neck flexed 25 and tipped 15) drew the 5 mm between the neck's ring and the next out to 2 cm
+   *  at the back of her neck on her right, 3.66 times; spread down four rings, 2.46 (MEASURED, with her head on). */
+  neck: Object.freeze([0.55, 0.35, 0.18, 0.06] as const),
   /** a limb's share: none `in` inside the loop on her trunk, half on the loop, all of it `out` along the limb. MEASURED
    * 2026-12-20 offline, her T-pose, seated and squatting, ours against the same poses (`scripts/ownSkin/posed.mts --measure`):
    * the arm at 4.5 / 5 cm drew one edge of her armpit 15.8 times its length in her T-pose, at 7 / 7 cm 10.9 and no fold; the
@@ -59,6 +61,11 @@ export const OWN_WEIGHTS = Object.freeze({
    *  root (in her palm), its knuckle and last joint; and her palm's share of her thumb's root bone, all of it within `thumbNear`
    *  of that bone, none past `thumbFar`. GAME TUNING (2026-12-21). */
   hand: Object.freeze({ knuckle: 0.012, middle: 0.008, last: 0.006, thumbRoot: 0.015, thumbKnuckle: 0.01, thumbLast: 0.007, thumbNear: 0.012, thumbFar: 0.03 }),
+  /** her neck's rings: her chest's share of its first rings up from the trunk's neck ring (which is 0.45 her neck's), her head's
+   *  of its rings down from where it meets her head (that ring first). GAME TUNING (2026-12-21): with half her head's at that
+   *  ring and all of it on the next, 2 mm on, her head turned 40 degrees drew those 2 mm out to 2.4 cm at her nape (MEASURED,
+   *  `posed.mts --pose look`); her head's share is spread down her neck, as her neck twists along its length. */
+  head: Object.freeze({ chest: Object.freeze([0.3, 0.1] as const), head: Object.freeze([1, 0.75, 0.5, 0.25, 0.08] as const) }),
 });
 
 /** A finger's or her thumb's bones, from its root, and where its joints are: its three joints and its end (metres). */
@@ -87,6 +94,9 @@ export interface OwnBones {
   readonly bend?: Readonly<Record<'armL' | 'armR' | 'legL' | 'legR', { readonly lower: number; readonly end: number; readonly at: readonly [readonly number[], readonly number[], readonly number[]] }>>;
   /** each hand's fingers' and thumb's bones. Absent: a hand is its arm's end bone's. */
   readonly hand?: Readonly<Record<'armL' | 'armR', OwnHandBones>>;
+  /** her head's bone (the one a pose turns her head by: `bodyAngles.ts`), where the template has a head. Absent: her head is
+   *  her neck's bone's. */
+  readonly head?: number;
 }
 
 const unit3 = (a: number[]) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -138,7 +148,7 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
   const nb = templateNeighbours(solveOn);
   // a loop moved onto her trunk (`bands.ts` `bandShift`) is that far from where it was: her trunk's distances counted from there
   const shiftOf = (loop: ArrayLike<number>, r1: number[] | undefined) => (banded && r1 ? Array.from(loop, (v, k) => { const ac = band![v * 3 + 2]; if (!Number.isFinite(ac)) return 0; const w = r1[k]; return ac * Math.hypot(rest[w * 3] - rest[v * 3], rest[w * 3 + 1] - rest[v * 3 + 1], rest[w * 3 + 2] - rest[v * 3 + 2]); }) : undefined);
-  const W = { ...OWN_WEIGHTS, arm: { ...OWN_WEIGHTS.arm, ...tune.arm }, leg: { ...OWN_WEIGHTS.leg, ...tune.leg }, spine: { ...OWN_WEIGHTS.spine, ...tune.spine }, chest: { ...OWN_WEIGHTS.chest, ...tune.chest }, bend: { ...OWN_WEIGHTS.bend, ...tune.bend } };
+  const W = { ...OWN_WEIGHTS, arm: { ...OWN_WEIGHTS.arm, ...tune.arm }, leg: { ...OWN_WEIGHTS.leg, ...tune.leg }, spine: { ...OWN_WEIGHTS.spine, ...tune.spine }, chest: { ...OWN_WEIGHTS.chest, ...tune.chest }, bend: { ...OWN_WEIGHTS.bend, ...tune.bend }, neck: (tune.neck as readonly number[] | undefined) ?? OWN_WEIGHTS.neck, head: { ...OWN_WEIGHTS.head, ...tune.head } };
   const limbs = [
     { loop: L.armL, part: OWN_PART.armL, bone: B.shoulderL, reach: W.arm }, { loop: L.armR, part: OWN_PART.armR, bone: B.shoulderR, reach: W.arm },
     { loop: L.legL, part: OWN_PART.legL, bone: B.hipL, reach: W.leg }, { loop: L.legR, part: OWN_PART.legR, bone: B.hipR, reach: W.leg },
@@ -233,6 +243,13 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
       if (hand) handShares(hand, v, p, w * lower * end, b.end); else give(b.end, w * lower * end);
     });
     let trunk = Math.max(0, 1 - total * scale);
+    // HER NECK AND HEAD: her neck's rings her neck bone's, the trunk's share of her chest given up over its first two, her head's
+    // bone's taken on up it to all of it where it meets her head; her head her head bone's, all of it (`OWN_WEIGHTS.head`)
+    if (t.part[v] === OWN_PART.head || t.part[v] === OWN_PART.eyeL || t.part[v] === OWN_PART.eyeR) { give(B.head ?? B.neck, trunk); trunk = 0; }
+    else if (t.part[v] === OWN_PART.neck) {
+      const j = t.ring[v], NK = t.plan.head?.neck ?? 1, chest = W.head.chest[j - 1] ?? 0, head = W.head.head[NK - j] ?? 0;
+      give(B.chest, trunk * chest); give(B.head ?? B.neck, trunk * head); give(B.neck, trunk * (1 - chest - head)); trunk = 0;
+    }
     if (t.part[v] === OWN_PART.trunk) {
       const top = R - 1 - t.ring[v];
       if (top < W.neck.length) { give(B.neck, trunk * W.neck[top]); trunk *= 1 - W.neck[top]; }

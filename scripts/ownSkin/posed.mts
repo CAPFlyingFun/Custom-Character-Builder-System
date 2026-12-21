@@ -15,7 +15,7 @@ import { skinStrain } from '../../src/sarahlab/ownSkin/strain';
 import type { PoseSpec } from '../../src/actor/poseLibrary';
 import { BUMPS, OUT, SIZE, SPECS, covered, floor, her, herLessIndex, herMesh, oJ, oW, option, ownAtSize, posedBoth, stool, template, tris, type V } from './stage.mjs';
 
-const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.62, 0.76, 0.92], [OWN_PART.armL]: [0.64, 0.86, 0.64], [OWN_PART.armR]: [0.64, 0.86, 0.64], [OWN_PART.legL]: [0.92, 0.78, 0.55], [OWN_PART.legR]: [0.92, 0.78, 0.55], [OWN_PART.crotch]: [0.88, 0.6, 0.78], [OWN_PART.footL]: [0.95, 0.7, 0.45], [OWN_PART.footR]: [0.95, 0.7, 0.45], [OWN_PART.handL]: [0.6, 0.8, 0.85], [OWN_PART.handR]: [0.6, 0.8, 0.85] };
+const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.62, 0.76, 0.92], [OWN_PART.armL]: [0.64, 0.86, 0.64], [OWN_PART.armR]: [0.64, 0.86, 0.64], [OWN_PART.legL]: [0.92, 0.78, 0.55], [OWN_PART.legR]: [0.92, 0.78, 0.55], [OWN_PART.crotch]: [0.88, 0.6, 0.78], [OWN_PART.footL]: [0.95, 0.7, 0.45], [OWN_PART.footR]: [0.95, 0.7, 0.45], [OWN_PART.handL]: [0.6, 0.8, 0.85], [OWN_PART.handR]: [0.6, 0.8, 0.85], [OWN_PART.neck]: [0.78, 0.72, 0.92], [OWN_PART.head]: [0.85, 0.8, 0.95], [OWN_PART.eyeL]: [0.95, 0.85, 0.6], [OWN_PART.eyeR]: [0.95, 0.85, 0.6] };
 const diag = new Int8Array(tris.length / 3);
 for (let t = 0; t < tris.length / 3; t += 2) { const A = [tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]], B = [tris[t * 3 + 3], tris[t * 3 + 4], tris[t * 3 + 5]]; diag[t] = A.findIndex((v) => !B.includes(v)); diag[t + 1] = B.findIndex((v) => !A.includes(v)); }
 const ownMesh = (pts: Float32Array) => ({
@@ -61,6 +61,12 @@ function measure(id: string, spec: PoseSpec, bump: number) {
 const only = option('pose', '');
 /** Close views: a place of ours (the mean of some of our points), a way to look and a span. */
 const CLOSE: Record<string, { at: () => number[]; yaw: number; pitch: number; span: number }[]> = {
+  // her neck and head turned (the head's own template), from her front, her left and behind
+  look: [
+    { at: () => Array.from(template.loops.jaw ?? template.loops.neck), yaw: 0, pitch: 5, span: 0.32 },
+    { at: () => Array.from(template.loops.jaw ?? template.loops.neck), yaw: 70, pitch: 5, span: 0.32 },
+    { at: () => Array.from(template.loops.jaw ?? template.loops.neck), yaw: 200, pitch: 10, span: 0.32 },
+  ],
   tpose: [
     { at: () => Array.from(template.loops.armL), yaw: 35, pitch: -25, span: 0.32 },
     { at: () => Array.from(template.loops.armL), yaw: 145, pitch: -25, span: 0.32 },

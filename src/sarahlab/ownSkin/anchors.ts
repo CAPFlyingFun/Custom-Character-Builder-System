@@ -99,6 +99,42 @@ export const OWN_HAND = Object.freeze({ web: 0.012, tipGap: 0.6, round: 16, free
 /** Over how many rings past a limb's held ring its columns come even round it (`trunkAnchors`' `down`). GAME TUNING. */
 export const OWN_LIMB_EVEN = 16;
 /**
+ * HER NECK AND HEAD (2026-12-21; `template.ts` `HeadPlan`), laid by rays, all held:
+ *  - THE LINE WHERE HER NECK MEETS HER HEAD, her neck's last ring: a level ray out from her neck's middle line (`OWN_NECK.centre`
+ *    to `neckTop`) at each way round her at the height a smooth curve through `jaw` gives (heights MEASURED 2026-12-21 on her
+ *    profiles about her neck's middle line, the corner where her throat meets the underside of her jaw: 1.478 m at her front's
+ *    middle, 1.484 at 15 degrees, 1.491 at 30, 1.502 at 45, 1.513 at 60; under her ears and round her nape her neck widens into
+ *    her head with no corner, and the line is taken where it starts to: GAME TUNING), held 4 mm under the corner in front: a
+ *    level ray at the corner's own height runs on along the underside of her jaw to her chin. Even along her skin.
+ *  - HER NECK'S RINGS between the trunk's neck ring and that line, each column straight from one to the other and out from her
+ *    neck's middle line onto her.
+ *  - HER HEAD: each column a path over her from that line to the cap's edge, a ray at each step from a point inside her head
+ *    (`low` under her jaw, moving up to `high` in her skull by `highFrom` of the way) at an angle up from it rising evenly to the
+ *    cap's (`cap`), and round her: from where the column leaves her neck to its place among her face's columns (crowded to her
+ *    front, `t - front sin t` of an even turn t) by `faceFrom` of the way, even round her again from `evenFrom` to the cap. Its
+ *    rings along it by length, `face.times` as many a length over her face (between `face.from` and `face.to` in height, eased
+ *    over `ease`, on her front by the cosine of the way round her raised to `wide`): her lips, nose and eyes about 4 mm apart, the
+ *    underside of her jaw and her scalp further. The first of her skin a ray meets; a hit on her ear (`ear`) passed over, so
+ *    the column goes straight across under it as the side of her head is there: the first rays met the roots of her ears and
+ *    our skin wrapped up into them in jagged flaps (pictured 2026-12-21). Her ears are parts of their own, to come.
+ *  - THE CAP: its edge the head's last ring; inside, a grid laid out harmonic in the plane each ray from `high` meets one metre
+ *    over it (a ray up through each point of it), a ray from `high` out to her through each of its points.
+ * GAME TUNING but where MEASURED.
+ */
+export const OWN_HEAD = Object.freeze({
+  neckTop: Object.freeze([0, 1.51, -0.104] as const),
+  jaw: Object.freeze([[0, 1.474], [15, 1.48], [30, 1.487], [45, 1.497], [60, 1.507], [75, 1.515], [90, 1.52], [120, 1.515], [150, 1.508], [180, 1.505]] as const),
+  low: Object.freeze([0, 1.53, -0.09] as const), high: Object.freeze([0, 1.585, -0.075] as const), highFrom: 0.5,
+  cap: 60, front: 0.4, faceFrom: 0.25, evenFrom: 0.7,
+  face: Object.freeze({ from: 1.49, to: 1.645, ease: 0.012, times: 3, wide: 1 }),
+  /** her ears, seen from her side: an ellipse round each (MEASURED 2026-12-21 on her points: z -0.113 to -0.078, y 1.545 to
+   *  1.597) and a little more, past `x` out from her middle */
+  ear: Object.freeze({ y: 1.571, z: -0.095, ry: 0.032, rz: 0.023, x: 0.055 }),
+  /** her eyes' finer grids (`HeadPlan.eye`) inset this much of a column and a ring inside their blocks */
+  eyeInset: 0.5,
+  steps: 400,
+});
+/**
  * THE LOOPS ON HER CREASES (Joshua, 2026-12-20: "the hardest areas are the breast, navel, crouch, and any creases like under
  * the arms"; shown her creases found beside our loops, red and blue: "Both, doesn't matter which order"). Each leg's loop and
  * each armscye, laid as above, is moved onto her own crease where she has one (`creases.ts` `creaseAcross`, read on her skin
@@ -765,5 +801,116 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     if (held !== end) down(limb, end, armWays, f, foreTris, hands ? f.wayOfAt(hand!.thumb[0], OWN_LIMB_END.arm) : undefined);
     if (hands) layHand(limb, end, hand!, outward);
   }
+  // ---- her neck and head (`OWN_HEAD`), on from the base of her neck
+  if (plan.head) {
+    const h = headAnchors(template, skin, Array.from(L.neck, (v) => (Number.isFinite(anchors[v * 3]) ? [anchors[v * 3], anchors[v * 3 + 1], anchors[v * 3 + 2]] as V3 : null)));
+    for (let v = 0; v < template.count; v++) if (Number.isFinite(h.anchors[v * 3])) put(v, [h.anchors[v * 3], h.anchors[v * 3 + 1], h.anchors[v * 3 + 2]]);
+    missed += h.missed;
+  }
   return { anchors, soft, missed, creases };
+}
+
+/** Her neck's and head's anchors (`OWN_HEAD`; the template's `HeadPlan`), from the trunk's neck ring as laid (`neck`, its columns'
+ *  places): three numbers a point, NaN where it is not her neck's or her head's. */
+export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly (V3 | null)[]): { anchors: Float64Array; missed: number } {
+  const HD = template.plan.head, L = template.loops, N = template.plan.columns, anchors = new Float64Array(template.count * 3).fill(NaN);
+  let missed = 0;
+  if (!HD || !L.jaw || !L.crown) return { anchors, missed };
+  const put = (v: number, p: V3 | null) => { if (!p) { missed++; if (typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log('missed', template.part[v], template.ring[v], template.col[v]); return; } anchors[v * 3] = p[0]; anchors[v * 3 + 1] = p[1]; anchors[v * 3 + 2] = p[2]; };
+  const off = (p: V3): V3 => [Math.abs(p[0]) < 1e-4 ? 3e-4 : p[0], p[1], p[2]];
+  const H = OWN_HEAD, F = 2 * N, n0 = OWN_NECK.centre as unknown as V3, n1 = H.neckTop as unknown as V3;
+  const headTris = trianglesWhere(skin, (_x, y, _z, l) => l < 0.5 && y > 1.36 && y < 1.75);
+  const axisAt = (y: number): V3 => { const f = (y - n0[1]) / (n1[1] - n0[1]); return [n0[0] + (n1[0] - n0[0]) * f, y, n0[2] + (n1[2] - n0[2]) * f]; };
+  // where her neck meets her head: heights round her (mirrored on her right), a smooth curve through them, a level ray out
+  const js: [number, number][] = [];
+  for (const [a, y] of H.jaw) { js.push([a * deg, y]); if (a > 0 && a < 180) js.push([(360 - a) * deg, y]); }
+  const jawY = fourier(js, 4);
+  const jawAt = (t: number) => firstHit(skin, headTris, off(axisAt(jawY(t))), [Math.sin(t), 0, Math.cos(t)]);
+  const jawRun = evenRun(jawAt, 0, 2 * Math.PI, F), start = jawRun.p.slice(0, F);
+  for (let c = 0; c < N; c++) put(L.jaw[c], start[2 * c]);
+  // her neck's rings, straight between the trunk's neck ring and that line, out from her neck's middle line
+  const neckRing = (j: number) => Array.from({ length: N }, (_, c) => template.part.findIndex((p, i) => p === OWN_PART.neck && template.ring[i] === j && template.col[i] === c));
+  for (let j = 1; j < HD.neck; j++) {
+    const ring = neckRing(j), f = j / HD.neck;
+    for (let c = 0; c < N; c++) {
+      const a = neck[c], b = start[2 * c];
+      if (!a || !b) { put(ring[c], null); continue; }
+      const p = add(a, sub(b, a), f), o = axisAt(p[1]), d = unit([p[0] - o[0], 0, p[2] - o[2]]);
+      put(ring[c], firstHit(skin, headTris, off(o), d));
+    }
+  }
+  // her head's columns
+  const lo = H.low as unknown as V3, hi = H.high as unknown as V3, K = HD.rings, S = F / 4;
+  const ease = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+  const wrap = (a: number, near: number) => { while (a - near > Math.PI) a -= 2 * Math.PI; while (a - near < -Math.PI) a += 2 * Math.PI; return a; };
+  const headAt = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === OWN_PART.head) headAt.set(`${template.ring[v]}:${template.col[v]}`, v);
+  // (each of her head's triangles' way round her and how far out, about her head's middle line)
+  const triWay = new Float64Array(headTris.length), triFar = new Float64Array(headTris.length);
+  headTris.forEach((tr, k) => { let x = 0, z = 0; for (let q = 0; q < 3; q++) { const v = skin.index[tr * 3 + q]; x += skin.pos[v * 3] / 3; z += skin.pos[v * 3 + 2] / 3; } triWay[k] = Math.atan2(x, z - lo[2]); triFar[k] = Math.hypot(x, z - lo[2]); });
+  // (her ears: a ray's hit on one is passed over, and the column goes straight across under it, as her head's side is there)
+  const inEar = (p: V3) => Math.abs(p[0]) > H.ear.x && ((p[1] - H.ear.y) / H.ear.ry) ** 2 + ((p[2] - H.ear.z) / H.ear.rz) ** 2 < 1;
+  const face = H.face, band = (y: number) => ease((y - face.from + face.ease) / (2 * face.ease)) * (1 - ease((y - face.to + face.ease) / (2 * face.ease)));
+  const crown: (V3 | null)[] = new Array(F).fill(null), paths = new Map<number, { pts: V3[]; len: number[] }>();
+  // a column's path for a column u (a fraction between two columns for her eyes' finer grids: its start straight between theirs)
+  const pathFor = (u: number): { pts: V3[]; len: number[] } => {
+    const key = Math.round(u * 1e6) / 1e6, had = paths.get(key); if (had) return had;
+    const i0 = Math.floor(u), g = u - i0, sa = start[((i0 % F) + F) % F], sb = start[(((i0 + 1) % F) + F) % F];
+    const p0 = sa && sb ? add(sa, sub(sb, sa), g) : null, tt = (2 * Math.PI * u) / F, W = tt - H.front * Math.sin(tt), U = tt;
+    if (!p0) { const none = { pts: [], len: [] }; paths.set(key, none); return none; }
+    const d0 = sub(p0, lo), a0 = wrap(Math.atan2(d0[0], d0[2]), W), e0 = Math.asin(d0[1] / Math.hypot(d0[0], d0[1], d0[2]));
+    const pts: V3[] = [], len: number[] = [];
+    // (her triangles round her within a wedge about this column's ways round her: the rays are tried against those alone)
+    const ways = [a0, W, U], amid = (Math.min(...ways) + Math.max(...ways)) / 2, ahalf = (Math.max(...ways) - Math.min(...ways)) / 2 + 0.7;
+    const near = headTris.filter((_, k) => { let d = triWay[k] - amid; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d) < ahalf || triFar[k] < 0.03; });
+    let sum = 0;
+    for (let k = 0; k <= H.steps; k++) {
+      const s = k / H.steps, o = add(lo, sub(hi, lo), ease(s / H.highFrom));
+      const a = a0 + (W - a0) * ease(s / H.faceFrom) + (U - W) * ease((s - H.evenFrom) / (1 - H.evenFrom)), e = e0 + (H.cap * deg - e0) * s;
+      const p = k === 0 ? p0 : firstHit(skin, near, off(o), [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]);
+      if (!p || inEar(p)) continue;
+      if (pts.length) { const q = pts[pts.length - 1], w = 1 + (face.times - 1) * ((1 + Math.cos(W)) / 2) ** face.wide * band((p[1] + q[1]) / 2); sum += w * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
+      pts.push(p); len.push(sum);
+    }
+    const out = { pts, len }; paths.set(key, out); return out;
+  };
+  // a place on her head by its column u and its ring v (fractions between for her eyes' finer grids), by the column's weighted length
+  const along = (u: number, v: number): V3 | null => {
+    const { pts, len } = pathFor(u); if (pts.length < 2) return null;
+    const want = (len[len.length - 1] * v) / K; let j = 1; while (j < len.length - 1 && len[j] < want) j++;
+    const f = len[j] > len[j - 1] ? Math.min(1, Math.max(0, (want - len[j - 1]) / (len[j] - len[j - 1]))) : 0, a = pts[j - 1], b = pts[j];
+    return add(a, sub(b, a), f);
+  };
+  for (let k = 0; k < (3 * N) / 2; k++) put(headAt.get(`0:${k}`)!, along(4 * Math.floor(k / 3) + 1 + (k % 3), 0.5));
+  for (let r = 1; r <= K; r++) for (let i = 0; i < F; i++) { const v = headAt.get(`${r}:${i}`); const p = along(i, r); if (v !== undefined) put(v, p); if (r === K) crown[i] = p; }
+  // HER EYES' FINER GRIDS (`HeadPlan.eye`): the grid inset `OWN_HEAD.eyeInset` of a column and a ring inside its block, the band's
+  // points half way between the grid's loop and the block's at the same share of the way round
+  if (HD.eye) {
+    const d = H.eyeInset;
+    [[HD.eye.cols[0], HD.eye.cols[1]], [F - HD.eye.cols[1], F - HD.eye.cols[0]]].forEach(([c0, c1], e) => {
+      const p = e === 0 ? OWN_PART.eyeL : OWN_PART.eyeR, r0 = HD.eye!.rings[0], r1 = HD.eye!.rings[1], a = c1 - c0, h = r1 - r0;
+      const at2 = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === p) at2.set(`${template.ring[v]}:${template.col[v]}`, v);
+      const gu = (i: number) => c0 + d + ((a - 2 * d) * i) / (2 * a), gv = (j: number) => r0 + d + ((h - 2 * d) * j) / (2 * h);
+      for (let j = 0; j <= 2 * h; j++) for (let i = 0; i <= 2 * a; i++) put(at2.get(`${j}:${i}`)!, along(gu(i), gv(j)));
+      const coarse: [number, number][] = [], fine: [number, number][] = [];
+      for (let i = c0; i < c1; i++) coarse.push([i, r0]); for (let r = r0; r < r1; r++) coarse.push([c1, r]); for (let i = c1; i > c0; i--) coarse.push([i, r1]); for (let r = r1; r > r0; r--) coarse.push([c0, r]);
+      for (let i = 0; i < 2 * a; i++) fine.push([gu(i), gv(0)]); for (let j = 0; j < 2 * h; j++) fine.push([gu(2 * a), gv(j)]); for (let i = 2 * a; i > 0; i--) fine.push([gu(i), gv(2 * h)]); for (let j = 2 * h; j > 0; j--) fine.push([gu(0), gv(j)]);
+      const n = coarse.length;
+      for (let k = 0; k < (3 * n) / 2; k++) {
+        const q = 4 * Math.floor(k / 3) + 1 + (k % 3), f = fine[q], cq = q / 2, ca = coarse[Math.floor(cq) % n], cb = coarse[(Math.floor(cq) + 1) % n], g = cq - Math.floor(cq);
+        const c: [number, number] = [ca[0] + (cb[0] - ca[0]) * g, ca[1] + (cb[1] - ca[1]) * g];
+        put(at2.get(`-1:${k}`)!, along((f[0] + c[0]) / 2, (f[1] + c[1]) / 2));
+      }
+    });
+  }
+  // the cap: harmonic in the plane one metre over `high`, a ray from `high` through each of its points
+  const G: ([number, number] | null)[][] = Array.from({ length: S + 1 }, () => new Array(S + 1).fill(null));
+  const walk = (q: number): [number, number] => (q < S ? [0, q] : q < 2 * S ? [q - S, S] : q < 3 * S ? [S, S - (q - 2 * S)] : [S - (q - 3 * S), 0]);
+  for (let c = 0; c < F; c++) { const p = crown[c], [i, j] = walk((c + S / 2) % F); if (p) { const d = sub(p, hi); G[i][j] = [d[0] / d[1], d[2] / d[1]]; } }
+  for (let i = 1; i < S; i++) for (let j = 1; j < S; j++) G[i][j] = [0, 0];
+  for (let round = 0; round < 3000; round++) for (let i = 1; i < S; i++) for (let j = 1; j < S; j++) {
+    const ns = [G[i - 1][j], G[i + 1][j], G[i][j - 1], G[i][j + 1]].filter((g): g is [number, number] => !!g);
+    G[i][j] = [ns.reduce((s2, g) => s2 + g[0], 0) / ns.length, ns.reduce((s2, g) => s2 + g[1], 0) / ns.length];
+  }
+  for (let i = 1; i < S; i++) for (let j = 1; j < S; j++) { const g = G[i][j]!; put(headAt.get(`${K + i}:${j}`)!, firstHit(skin, headTris, off(hi), unit([g[0], 1, g[1]]))); }
+    return { anchors, missed };
 }

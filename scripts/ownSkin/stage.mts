@@ -61,6 +61,8 @@ export const { joints: oJ, weights: oW } = ownWeights(own, laid.pos, {
   })) as never,
   // her hands' fingers' and thumb's bones (`weights.ts` `OwnHandBones`), where the template has hands
   ...(saved.plan.hand ? { hand: herHandBones(her.bind) } : {}),
+  // her head's bone (the one her poses turn her head by), where the template has a head
+  ...(saved.plan.head ? { head: J.head } : {}),
 }, JSON.parse(process.env.OWN_TUNE ?? '{}'));
 
 /**
@@ -209,5 +211,7 @@ export const SPECS: { id: string; spec: PoseSpec; views: [number, number][] }[] 
   { id: 'seated', spec: { id: 'own-seated', name: 'Seated', sheet: 'own', ref: '', tags: [], support: 'seat', seat: 0.5, angles: { armL: { raise: 15, toward: -12, elbow: 20 }, armR: { raise: 15, toward: -12, elbow: 20 }, legL: { flex: 88, abduct: 6, knee: 88 }, legR: { flex: 88, abduct: 6, knee: 88 } }, contacts: [] } as PoseSpec, views: [[30, 10], [90, 5], [180, 15]] },
   // (her hands closed to a loose fist, her arms a little out: for her fingers' and thumb's bones, `weights.ts` `hand`)
   { id: 'fist', spec: { id: 'own-fist', name: 'Fist', sheet: 'own', ref: '', tags: [], support: 'feet', angles: { armL: { raise: 12, toward: 0, fingers: 1 }, armR: { raise: 12, toward: 0, fingers: 1 } }, contacts: [] } as PoseSpec, views: [[0, 5], [90, 5], [180, 5]] },
+  // (her head turned to her left, tipped down and to her side: for her neck's and head's bones)
+  { id: 'look', spec: { id: 'own-look', name: 'Look', sheet: 'own', ref: '', tags: [], support: 'feet', angles: { neck: { flex: 25, side: 15, twist: 40 } }, contacts: [] } as PoseSpec, views: [[0, 5], [90, 5], [180, 5]] },
   { id: 'squat', spec: { id: 'own-squat', name: 'Squat', sheet: 'own', ref: '', tags: [], support: 'floor', angles: { back: { flex: 20 }, armL: { raise: 30, toward: 20, elbow: 40 }, armR: { raise: 30, toward: 20, elbow: 40 }, legL: { flex: 110, abduct: 28, twist: -15, knee: 125, ankle: 25 }, legR: { flex: 110, abduct: 28, twist: -15, knee: 125, ankle: 25 } }, contacts: [] } as PoseSpec, views: [[0, 15], [90, 5], [180, 15]] },
 ];

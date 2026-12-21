@@ -3679,6 +3679,36 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     back, palm, thumb's side and little finger's side beside hers at rest, her thumb's root close, and the fist.
   - NOT RIGHT YET: her thumb's tip a little pointed; six columns a finger is coarse (asked of him); not in any garment's chart;
     the room does not wear it.
+- **HER NECK AND HEAD, IN PROGRESS, OFF BY DEFAULT** (2026-12-21, the next part after her hands: "Sounds good. Keep working:)"; on
+  `claude-work`, NOT ON `main`; `trunk.mts` lays them with OWN_HEAD=1, `template.ts` `HEAD_PLAN`, `anchors.ts` `OWN_HEAD`,
+  `headAnchors`). Her neck `neck` (19) five rings on from the trunk's neck ring, its last where her neck meets her head; a band doubling
+  its 56 columns to 112; her head `head` (20) 40 rings of 112; a cap over her crown, a 28 x 28 grid whose edge is her head's last ring
+  (its corners on her crown's diagonals); each eye's block (rings 21..29, columns 3..19, mirrored) twice as fine each way (`eyeL`,
+  `eyeR`, 21 and 22: a band doubling the block's loop, `joinRun`'s shape, and a grid inside). Every face a quad, closed: no open end
+  at her neck. 6,629 points (her eyes 528 each more), 13,892 in the plain template. Laid by rays, all held:
+  - WHERE HER NECK MEETS HER HEAD: a level ray from her neck's middle line (`OWN_NECK.centre` to `neckTop`) at each way round at the
+    height of a smooth curve through `jaw` (MEASURED on her profiles about that line, 2026-12-21: the corner of her throat and the
+    underside of her jaw 1.478 m at her front's middle to 1.513 at 60 degrees; under her ears and round her nape no corner, GAME
+    TUNING), 4 mm under the corner in front. Her neck's rings straight between it and the trunk's neck ring, out from that line.
+  - HER HEAD: each column a path from that line to the cap's edge, a ray at each step from inside her head (`low` under her jaw to
+    `high` in her skull) rising evenly to the cap's angle, round her from where it leaves her neck to its place among her face's
+    columns (crowded to her front, `t - 0.4 sin t`) and even again by the cap; its rings by length, three times as many a length over
+    her face (1.49 to 1.645 m, on her front): lips and nose about 4 mm apart. A column's path is worked for any column u (a fraction
+    between two for her eyes' grids), cached (`pathFor`, `along(u, v)`).
+  - HER EARS PASSED OVER (`ear`, an ellipse from her side MEASURED on her points): a ray's hit on one is skipped and the column goes
+    straight across under it, as the side of her head is there. The first rays met her ears' roots and our skin wrapped up into them in
+    jagged flaps (pictured 2026-12-21). Her ears are parts of their own, to come (in the sketches hers are hidden: within 2 cm of ours).
+  - ITS WEIGHTS (`weights.ts`): her head and eyes all her head's bone (`OwnBones.head`: the one her poses turn her head by, Bone_015,
+    her measure's `head`); her neck's rings her neck's bone's, her chest's 0.3 and 0.1 on its first two, her head's 1, 0.75, 0.5, 0.25,
+    0.08 down from where it meets her head (`OWN_WEIGHTS.head`). With half her head's on that ring and all of it 2 mm on, her head
+    turned 40 degrees (`posed.mts --pose look`: neck flexed 25, tipped 15) drew the 2 mm out to 2.4 cm at her nape. And the trunk's
+    neck share spread down its top four rings, 0.55, 0.35, 0.18, 0.06 (it was 0.45, 0.12: the trunk's top rings 3.66 times there).
+  - MEASURED 2026-12-21 (her 0%): her head's skin off ours p50 0.10 mm, p90 0.50, p99 1.33, at most 2.45 (her nostrils); her eyes p90
+    0.16 and at most 0.49 (0.46 and 0.92 before their finer grids); her nose p90 1.12, her lips 0.76. Posed, at the most and folds
+    (`--skip 10`): standing 1.32, none; T-pose 3.57, none; seated 2.97, 9; squatting 3.42, 20 (all as before); her head turned 2.46,
+    none. PICTURED: her head from her front, three-quarter, side, back, above and below beside hers; an eye close; her head turned.
+  - NOT RIGHT YET: her ears; her nostrils a little shallow and her lips' line soft (a finer block for each, as her eyes': asked); the
+    room does not wear it.
 - **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
   approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
   affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the clothing visible
@@ -3855,7 +3885,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
-- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`,
+- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`,
   `tests/ownSkinOpening.test.ts`, `tests/ownSkinHands.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures, and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.

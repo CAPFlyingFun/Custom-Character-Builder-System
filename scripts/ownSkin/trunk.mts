@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadBody, skinMesh } from '../preview/body.mjs';
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
-import { HAND_PLAN, TRUNK_PLAN, trunkTemplate, templateTriangles, stubChains as stubOnly, underArmChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
+import { HAND_PLAN, HEAD_PLAN, TRUNK_PLAN, trunkTemplate, templateTriangles, stubChains as stubOnly, underArmChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
 import { OWN_PATCH, OWN_PATCH_NAMES, PATCHES, cleftRows, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, blockGrid, outlineAnchors, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { OWN_RING1_SQUARE, trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
@@ -48,8 +48,8 @@ type V3l = [number, number, number];
 const drawn = herDrawnHands(body.rest, body.index, body.limb, body.uv, [handChain(J.handL as never, body.joint('Bone_024')), handChain(J.handR as never, body.joint('Bone_019'))], body.normal);
 console.log(`her hands as drawn: ${drawn.split.cut} triangles cut, ${drawn.split.filled} closing, ${drawn.split.holes} holes (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 const handSkin = { pos: drawn.pos, index: drawn.index, normal: drawn.normal, limb: drawn.limb };
-// (her hands, in progress, with OWN_HANDS=1: `template.ts` `HAND_PLAN`)
-const plainTrunk = () => trunkTemplate(process.env.OWN_HANDS === '1' ? { ...TRUNK_PLAN, hand: HAND_PLAN } : TRUNK_PLAN);
+// (her hands, in progress, with OWN_HANDS=1: `template.ts` `HAND_PLAN`; her neck and head with OWN_HEAD=1: `HEAD_PLAN`)
+const plainTrunk = () => trunkTemplate({ ...TRUNK_PLAN, ...(process.env.OWN_HANDS === '1' ? { hand: HAND_PLAN } : {}), ...(process.env.OWN_HEAD === '1' ? { head: HEAD_PLAN } : {}) });
 const plain = plainTrunk();
 // each stub's columns, and the trunk's under each arm hole (`template.ts` `underArmChains`)
 const stubChains = (t: typeof plain) => (process.env.OWN_UNDERARM === '0' ? stubOnly(t) : [...stubOnly(t), ...underArmChains(t)]);
@@ -219,7 +219,7 @@ writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({
 
 // ---- pictures: her beside our trunk over her
 const ownPos = Float32Array.from(laid.pos), ownN = vertexNormals(ownPos, tris);
-const COLOUR: Record<number, [number, number, number]> = { 11: [0.95, 0.85, 0.3], 12: [0.95, 0.85, 0.3], 13: [0.75, 0.95, 0.4], 14: [0.75, 0.95, 0.4], 10: [0.95, 0.5, 0.35], [OWN_PATCH.navel]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleL]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleR]: [0.95, 0.5, 0.35], [OWN_PART.trunk]: [0.55, 0.72, 0.9], [OWN_PART.armL]: [0.6, 0.85, 0.6], [OWN_PART.armR]: [0.6, 0.85, 0.6], [OWN_PART.legL]: [0.9, 0.75, 0.5], [OWN_PART.legR]: [0.9, 0.75, 0.5], [OWN_PART.crotch]: [0.85, 0.55, 0.75] };
+const COLOUR: Record<number, [number, number, number]> = { 11: [0.95, 0.85, 0.3], 12: [0.95, 0.85, 0.3], 13: [0.75, 0.95, 0.4], 14: [0.75, 0.95, 0.4], 10: [0.95, 0.5, 0.35], [OWN_PATCH.navel]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleL]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleR]: [0.95, 0.5, 0.35], [OWN_PART.trunk]: [0.55, 0.72, 0.9], [OWN_PART.armL]: [0.6, 0.85, 0.6], [OWN_PART.armR]: [0.6, 0.85, 0.6], [OWN_PART.legL]: [0.9, 0.75, 0.5], [OWN_PART.legR]: [0.9, 0.75, 0.5], [OWN_PART.crotch]: [0.85, 0.55, 0.75], [OWN_PART.neck]: [0.75, 0.68, 0.9], [OWN_PART.head]: [0.82, 0.76, 0.94], [OWN_PART.eyeL]: [0.95, 0.85, 0.6], [OWN_PART.eyeR]: [0.95, 0.85, 0.6] };
 // each triangle: which of its edges is a quad's diagonal (the edge opposite this corner)
 const diag = new Int8Array(tris.length / 3);
 for (let t = 0; t < tris.length / 3; t += 2) {
