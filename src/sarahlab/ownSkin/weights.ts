@@ -23,6 +23,7 @@
  */
 import { BAND_LIMB_PART, isBandPart, stubRing, type BandLimb } from './bands';
 import { FOOT_LEG, HAND_ARM, OWN_PART, templateNeighbours, type OwnTemplate } from './template';
+import type { ToeJoint } from './toeBones';
 
 /** GAME TUNING (2026-12-20, the test piece). Heights in metres about the joint, from / to; distances along her skin, metres. */
 export const OWN_WEIGHTS = Object.freeze({
@@ -70,6 +71,12 @@ export const OWN_WEIGHTS = Object.freeze({
    *  `posed.mts --pose look`); her head's share is spread down her neck, as her neck twists along its length. (Tuned on five
    *  rings, its chest's 0.3 and 0.1 on the first two and its head's 1, 0.75, 0.5, 0.25, 0.08 down from the top: the same shares
    *  at the same heights, read for any number of rings.) */
+  /** her toes' joints (metres either side of each joint's plane): a toe's root and its middle joint (`toeBones.ts`). Where a
+   *  point is shared by the two toes whose middle lines (root to tip) are nearest it, half each where it is as near one as the other,
+   *  all of the nearer's from `blend` nearer it: a toe's own skin is its own, and the web between two toes and her forefoot over
+   *  them are shared (each wholly its own toe's by its place in the template, the two sides of a web 0.6 mm apart were drawn out
+   *  17 times with her toes curled -- MEASURED). GAME TUNING (2026-12-21). */
+  toe: Object.freeze({ root: 0.012, middle: 0.006, blend: 0.006 }),
   head: Object.freeze({
     chest: Object.freeze([[0, 0.45], [0.2, 0.3], [0.4, 0.1], [0.6, 0]] as const),
     head: Object.freeze([[0, 0], [0.2, 0.08], [0.4, 0.25], [0.6, 0.5], [0.8, 0.75], [1, 1]] as const),
@@ -105,7 +112,12 @@ export interface OwnBones {
   /** her head's bone (the one a pose turns her head by: `bodyAngles.ts`), where the template has a head. Absent: her head is
    *  her neck's bone's. */
   readonly head?: number;
+  /** each foot's toes' bones (`toeBones.ts`): each toe's root bone and middle joint's, and where its joints are. Absent: a foot
+   *  is its leg's end bone's, toes and all. */
+  readonly toes?: Readonly<Record<'legL' | 'legR', OwnToeBones>>;
 }
+/** A foot's toes' bones, her big toe first. */
+export interface OwnToeBones { readonly bones: readonly (readonly [number, number])[]; readonly joints: readonly ToeJoint[] }
 
 const unit3 = (a: number[]) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -238,6 +250,18 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     const fs = digitShares(h.fingers[f], p, [HW.knuckle, HW.middle, HW.last]);
     give(handBone, w * (1 - thumb) * fs[0]); h.fingers[f].bones.forEach((b, i) => give(b, w * (1 - thumb) * fs[i + 1]));
   };
+  // A FOOT'S TOES: its toe's root bone past its root's band, its middle joint's past that joint's; a point no one toe's shared by
+  // the two toes whose middle lines it is nearest
+  const TW = OWN_WEIGHTS.toe;
+  const toeShares = (T: OwnToeBones, p: number[], w: number, footBone: number) => {
+    const far = T.joints.map((j, k) => { const ab = sub3(j.tip, j.root), q = Math.max(0, Math.min(1, dot3(sub3(p, j.root), ab) / Math.max(1e-12, dot3(ab, ab)))); return [k, Math.hypot(...sub3(p, [j.root[0] + ab[0] * q, j.root[1] + ab[1] * q, j.root[2] + ab[2] * q]))] as [number, number]; }).sort((a, b) => a[1] - b[1]);
+    const [a, b] = far, wa = 0.5 + 0.5 * smooth(0, TW.blend, b[1] - a[1]), mine: [number, number][] = [[a[0], wa], [b[0], 1 - wa]];
+    for (const [k, share] of mine) {
+      const j = T.joints[k], u1 = unit3(sub3(j.middle, j.root)), u2 = unit3(sub3(j.tip, j.middle)), half = unit3([u1[0] + u2[0], u1[1] + u2[1], u1[2] + u2[2]]);
+      const s1 = smooth(-TW.root, TW.root, dot3(sub3(p, j.root), u1)), s2 = smooth(-TW.middle, TW.middle, dot3(sub3(p, j.middle), half));
+      give(footBone, w * share * (1 - s1)); give(T.bones[k][0], w * share * s1 * (1 - s2)); give(T.bones[k][1], w * share * s1 * s2);
+    }
+  };
   for (let v = 0; v < n; v++) {
     const share = new Map<number, number>();
     give = (bone: number, w: number) => { if (w > 1e-6) share.set(bone, (share.get(bone) ?? 0) + w); };
@@ -254,7 +278,8 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
       const end = smooth(-wEnd, wEnd, (p[0] - a2[0]) * u2[0] + (p[1] - a2[1]) * u2[1] + (p[2] - a2[2]) * u2[2]);
       give(l.bone, w * (1 - lower)); give(b.lower, w * lower * (1 - end));
       const hand = arm && HAND_ARM[t.part[v]] ? B.hand?.[k === 0 ? 'armL' : 'armR'] : undefined;
-      if (hand) handShares(hand, v, p, w * lower * end, b.end); else give(b.end, w * lower * end);
+      const toes = !arm && FOOT_LEG[t.part[v]] ? B.toes?.[k === 2 ? 'legL' : 'legR'] : undefined;
+      if (hand) handShares(hand, v, p, w * lower * end, b.end); else if (toes) toeShares(toes, p, w * lower * end, b.end); else give(b.end, w * lower * end);
     });
     let trunk = Math.max(0, 1 - total * scale);
     // HER NECK AND HEAD: her neck's rings her neck bone's, the trunk's share of her chest given up over its first two, her head's

@@ -16,6 +16,7 @@ import { OWN_PATCH, OWN_PATCH_NAMES, PATCHES, cleftRows, findMiddles, herCleft, 
 import { OWN_RING1_SQUARE, trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
 import { herDrawnHands } from './herHands.mjs';
+import { herDrawnToes } from './herToes.mjs';
 import { bandRuns, insertBands, layBand, loopShifts, naturalChart, squareRings, squareShare, stubRing } from '../../src/sarahlab/ownSkin/bands';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
@@ -55,12 +56,20 @@ const fineEnv = process.env.OWN_HAND_FINE, handFine = fineEnv === '0' ? null : f
 const footFine = process.env.OWN_FOOT_FINE === '1' ? FOOT_FINE : undefined, toePlan = footFine ? TOE_PLAN : { ...TOE_PLAN, fine: undefined };
 const plainTrunk = () => trunkTemplate({ ...TRUNK_PLAN, ...(footFine ? { footFine } : {}), ...(process.env.OWN_HANDS === '1' ? { hand: handFine ? { ...HAND_PLAN, fine: handFine } : HAND_PLAN } : {}), ...(process.env.OWN_HEAD === '1' ? { head: HEAD_PLAN } : {}), ...(process.env.OWN_TOES === '1' ? { toes: toePlan } : {}) });
 const plain = plainTrunk();
+// her toes cut apart and closed round (`herToes.mts`), for our five toes to be laid on, with OWN_TOES=1 (on her body file's rest,
+// as her hands are: her feet the same at her 0%, checked here)
+const toesDrawn = process.env.OWN_TOES === '1' ? herDrawnToes(body.rest, body.index, body.limb, { toesL: J.toesL!, toesR: J.toesR!, ankleL: J.ankleL, ankleR: J.ankleR }, body.normal) : null;
+if (toesDrawn) {
+  let most = 0; for (let i = 0; i < body.rest.length / 3; i++) if (body.rest[i * 3 + 1] < 0.12) most = Math.max(most, Math.hypot(body.rest[i * 3] - herLaid[i * 3], body.rest[i * 3 + 1] - herLaid[i * 3 + 1], body.rest[i * 3 + 2] - herLaid[i * 3 + 2]));
+  console.log(`her toes as drawn: ${toesDrawn.split.cut} triangles cut, ${toesDrawn.split.filled} closing, ${toesDrawn.split.holes} holes; webs ${toesDrawn.feet.map((f) => f.webs.map((w) => (w * 1000).toFixed(0)).join('/')).join(', ')} mm; her feet at her 0% off her file's rest ${(most * 1000).toFixed(2)} mm at the most`);
+}
+const toeSkin = toesDrawn ? { skin: { pos: toesDrawn.pos, index: toesDrawn.index, normal: toesDrawn.normal, limb: toesDrawn.limb }, feet: toesDrawn.feet, toe: toesDrawn.toe } : undefined;
 // each stub's columns, and the trunk's under each arm hole (`template.ts` `underArmChains`)
 const stubChains = (t: typeof plain) => (process.env.OWN_UNDERARM === '0' ? stubOnly(t) : [...stubOnly(t), ...underArmChains(t)]);
 const skin = { pos: herLaid, index: body.index, normal: laidN, limb: body.limb };
 // her leg loops and armscyes onto her creases, read on her skin as it is (`anchors.ts` `OWN_ON_CREASE`)
 const creaseSkin = { pos: her0, index: body.index, normal: herN };
-const first = trunkAnchors(plain, skin, J, creaseSkin, undefined, handSkin);
+const first = trunkAnchors(plain, skin, J, creaseSkin, undefined, handSkin, toeSkin);
 console.log(`template ${plain.count} points, ${plain.quads.length / 4} quads; anchors missed ${first.missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 // (OWN_ANCHORS_ONLY=1: the first anchors alone, as a lay's file, and stop -- a quick look at what the rays and the fine grids put)
 if (process.env.OWN_ANCHORS_ONLY === '1') {
@@ -83,7 +92,7 @@ const natural = layOnHer(plain, first.anchors, skin, {}, first.soft, stubChains(
     rings.forEach((sq, i) => stubRing(plain, limb, i + 1).forEach((v, k) => { const h = on.closest(sq[k * 3], sq[k * 3 + 1], sq[k * 3 + 2], 0.03); natural.set(h ? [h.x, h.y, h.z] : sq.subarray(k * 3, k * 3 + 3), v * 3); }));
   }
 }
-const { anchors, soft, creases: limbCreases = [] } = process.env.OWN_BANDS === '0' ? first : trunkAnchors(plain, skin, J, creaseSkin, { natural, square: OWN_RING1_SQUARE.limbs }, handSkin);
+const { anchors, soft, creases: limbCreases = [] } = process.env.OWN_BANDS === '0' ? first : trunkAnchors(plain, skin, J, creaseSkin, { natural, square: OWN_RING1_SQUARE.limbs }, handSkin, toeSkin);
 const laidPlain = layOnHer(plain, anchors, skin, {}, soft, stubChains(plain));
 
 // ---- her navel and nipples, patches of their own set into the trunk (`patches.ts`)

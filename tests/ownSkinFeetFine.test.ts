@@ -1,10 +1,10 @@
 /**
  * OUR OWN SKIN'S FEET CUT FINER, AND HER TOES (IN PROGRESS) (`template.ts` `FootFine`, `FOOT_FINE`, `ToePlan`, `TOE_PLAN`): a foot's
- * coarse quads cut 3 round by 4 along, a band of threes at her leg's end ring; her toes three rings on from the foot's end ring
- * and a cap over their fronts, closed; every coarse point kept first with its labels.
+ * coarse quads cut 3 round by 4 along, a band of threes at her leg's end ring; her five toes, each a tube off a web ring over
+ * her forefoot, closed; every coarse point kept first with its labels.
  */
 import { describe, expect, it } from 'vitest';
-import { FOOT_FINE, OWN_PART, TOE_PLAN, TRUNK_PLAN, openEnds, trunkTemplate } from '../src/sarahlab/ownSkin/template';
+import { FOOT_FINE, OWN_PART, TOE_PLAN, TRUNK_PLAN, openEnds, toeColumns, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 
 const feetOf = (t: ReturnType<typeof trunkTemplate>) => Array.from(t.part).filter((p) => p === OWN_PART.footL || p === OWN_PART.footR || p === OWN_PART.toesL || p === OWN_PART.toesR).length;
 const closed = (t: ReturnType<typeof trunkTemplate>, parts: number[]) => {
@@ -33,14 +33,23 @@ describe('our own skin: her feet cut finer', () => {
   });
 });
 
-describe('our own skin: her toes (in progress)', () => {
-  it('closes each foot over her toes: three rings and a cap 10 by 5', () => {
+describe('our own skin: her five toes (in progress)', () => {
+  it('closes each foot over her toes: three rings over her forefoot, five tubes of four rings, their tips and the web between', () => {
     const t = trunkTemplate({ ...TRUNK_PLAN, toes: { ...TOE_PLAN, fine: undefined } }), plain = trunkTemplate();
-    expect(t.count - plain.count).toBe(2 * (3 * 30 + 9 * 4));
+    // a foot's forefoot 3 rings of 30; her big toe 14 round, the others 4, 4 rings each; her big toe's tip grid 4 by 3 (6 of its own)
+    expect(t.count - plain.count).toBe(2 * (3 * 30 + 4 * (14 + 4 * 4) + 3 * 2));
     expect(closed(t, [OWN_PART.footL, OWN_PART.footR, OWN_PART.toesL, OWN_PART.toesR])).toEqual({ open: 0, twice: 0 });
     expect(openEnds(t).length).toBe(3);
   });
-  it('cuts them three times as fine as her feet, closed', () => {
+  it('gives her big toe 7 columns over her foot and each other toe 2, the web ring round', () => {
+    const { cols, first } = toeColumns();
+    expect(cols.map((c) => c.length)).toEqual([14, 4, 4, 4, 4]);
+    expect(first).toEqual([30, 44, 48, 52, 56]);
+    expect(new Set(cols.flat()).size).toBe(30);
+    expect(cols[0].slice(0, 7)).toEqual([25, 26, 27, 28, 29, 0, 1]);
+    expect(cols[4]).toEqual([8, 9, 10, 11]);
+  });
+  it('cuts them three times as fine as her feet round them, closed', () => {
     const t = trunkTemplate({ ...TRUNK_PLAN, footFine: FOOT_FINE, toes: TOE_PLAN });
     expect(closed(t, [OWN_PART.footL, OWN_PART.footR, OWN_PART.toesL, OWN_PART.toesR])).toEqual({ open: 0, twice: 0 });
     // (cut only with her feet: a toe's side is cut as the foot's it meets, or in three times as many)

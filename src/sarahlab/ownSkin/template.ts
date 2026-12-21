@@ -57,15 +57,36 @@ export interface HandPlan { readonly palm: number; readonly thumbRows: readonly 
  */
 export interface HandFine { readonly palm: number; readonly finger: number; readonly along: number }
 /**
- * HER TOES (2026-12-21, Joshua: "1mm for all 10 fingers and toes, I'd do 3mm for the hand and feet to the wrist and ankle"): her
- * toes are one piece in her file, each lying against the next with a groove between (pictured), and one bone carries them all
- * (her skeleton's Bone_011 and Bone_006), so they are one part of ours, not five tubes: `rings` more rings of the foot's columns
- * on over the roots of her toes, then a cap over their fronts, a grid `across` her foot by `over` from its top round her toes'
- * tips to her sole, its edges the last ring (`across` + `over` its columns' half; `across` even, its top edge centred on the
- * ring's column 0, her foot's top). Its finer grid (`fine`): her toes `toe` round and `along` along them, the cap `toe` both
- * ways (a side as the side it meets or in three times as many: `toe` the foot's cut round it, `FootFine.round`, or three times it).
+ * HER TOES, FIVE OF THEM (Joshua, 2026-12-21, of one piece or five: "5 and if we can rig the toes that would be cool"). Her toes
+ * are cut apart from one another as her fingers are (`toes.ts`), so each is a tube of its own, as a finger is, off a WEB RING at
+ * their roots:
+ *  - `web` rings of the foot's columns on from its end ring over her forefoot, the last of them the web ring;
+ *  - the web ring's columns over her foot (`TOE_RING`: 15 of its 30, from her foot's inner edge outward) her big toe's first
+ *    `big` and each other toe's `small` after it; under her foot as many, from her little toe back to her big toe;
+ *  - each toe a tube of its columns (her big toe `2 big`, each other `2 small`), `rings` rings, closed at its tip -- her big
+ *    toe's by a grid `capAcross` over its top's middle by `capOver` round its sides (2 (across + over) its columns), each
+ *    other's by one quad;
+ *  - between each two toes one quad at the web ring, from the one's last column over her foot to the next's first and under
+ *    her foot back again: the skin between them where they come apart.
+ * Its columns: the forefoot's and the web ring's the foot's 0..29; a toe's 30 + its first column + k round it (her big toe
+ * 30..43, then 44.., 48.., 52.., 56.. her little toe's); its cap's own points 100 + k. Its rings: the forefoot's 1..`web`, a
+ * toe's `web` + 1.., its cap's points one more. Its finer grid (`fine`): each toe `toe` round, `along` along (her big toe
+ * `big`), its cap `toe` both ways; the forefoot and the web between toes as her foot's round (`FootFine.round`), along it
+ * `web` (a side as the side it meets or in three times as many: `toe` the foot's or three times it).
  */
-export interface ToePlan { readonly rings: number; readonly across: number; readonly over: number; readonly fine?: { readonly toe: number; readonly along: number } }
+export interface ToePlan { readonly web: number; readonly rings: number; readonly capAcross: number; readonly capOver: number; readonly fine?: { readonly toe: number; readonly along: number; readonly big: number; readonly little?: number; readonly web: number } }
+/** The web ring's columns (`ToePlan`): on a foot of 30, over her foot from her foot's inner edge (MEASURED, her laid feet's end
+ *  ring: columns 25..9 lie over her foot, 10..24 under it), her big toe's `big` and each other toe's `small`. */
+export const TOE_RING = Object.freeze({ columns: 30, start: 25, big: 7, small: 2 });
+/** Each toe's columns on the web ring, round it in the ring's order (her big toe first, her little toe last), and each toe's
+ *  first column label (`ToePlan`). */
+export function toeColumns(): { cols: number[][]; first: number[] } {
+  const { columns: K, start, big, small } = TOE_RING, top = (j: number) => (start + j) % K, under = (j: number) => (start + K / 2 + j) % K;
+  const counts = [big, small, small, small, small], cols: number[][] = [], first: number[] = [];
+  let t = 0, u = K / 2, f0 = 30;
+  for (const c of counts) { u -= c; cols.push([...Array.from({ length: c }, (_, k) => top(t + k)), ...Array.from({ length: c }, (_, k) => under(u + k))]); t += c; first.push(f0); f0 += 2 * c; }
+  return { cols, first };
+}
 /** A FOOT CUT FINER (Joshua's 3 mm to the ankle): its quads `round` round it by `along` along it; `round` 1 or 3 (her leg's in
  *  threes, a quad's sides adding up to an even number of edges). */
 export interface FootFine { readonly round: number; readonly along: number }
@@ -204,9 +225,9 @@ export const HAND_PLAN: HandPlan = Object.freeze({ palm: 7, thumbRows: Object.fr
  */
 export const HAND_FINE: HandFine = Object.freeze({ palm: 3, finger: 9, along: 10 });
 /** Her toes (`ToePlan`), IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_TOES=1.
- *  GAME TUNING: three rings over the roots of her toes, a cap 10 across her foot by 5 over their fronts; cut finer at his spacing
- *  (9 round by 8 along, and the cap 9 by 9, about 1 mm). */
-export const TOE_PLAN: ToePlan = Object.freeze({ rings: 3, across: 10, over: 5, fine: Object.freeze({ toe: 9, along: 8 }) });
+ *  GAME TUNING: three rings over her forefoot, four along each toe, her big toe's tip a grid 4 by 3; cut finer at his spacing
+ *  (each toe 9 round, her big toe 10 along and the others 6, her forefoot 3 round and 4 along: about 1 mm on her toes). */
+export const TOE_PLAN: ToePlan = Object.freeze({ web: 3, rings: 4, capAcross: 4, capOver: 3, fine: Object.freeze({ toe: 9, along: 6, big: 10, little: 3, web: 4 }) });
 /** Her feet cut finer at his spacing (2026-12-21, "3mm for the hand and feet to the wrist and ankle"): her foot's coarse quads
  *  (5 to 12 mm round it, 10 to 19 along it, MEASURED) in threes round and fours along, about 3 mm. GAME TUNING. */
 export const FOOT_FINE: FootFine = Object.freeze({ round: 3, along: 4 });
@@ -332,22 +353,38 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
   // ---- each foot: on from its leg's end ring, its own part, its rings counted from 1 (`footRings`)
   const F = plan.footRings ?? 0;
   const footEndL = F > 0 ? stub(legEndL, F, OWN_PART.footL) : legEndL, footEndR = F > 0 ? stub(legEndR, F, OWN_PART.footR) : legEndR;
-  // ---- each foot's toes (`ToePlan`): rings on from its end ring, then the cap over their fronts
+  // ---- each foot's toes (`ToePlan`): its forefoot's rings on from its end ring to the web ring, each toe's tube off it, the
+  // web between each two, each toe's tip
   const TP = plan.toes;
   const toes = (end: number[], p: number) => {
     if (!TP || F <= 0) return;
-    const K = end.length, a = TP.across, b = TP.over;
-    if (2 * (a + b) !== K || a % 2) throw new Error(`trunkTemplate: toes' cap ${a} by ${b} wants its edges the ring's ${K} columns, ${a} even`);
-    const last = TP.rings > 0 ? stub(end, TP.rings, p as OwnPart) : end, c0 = K - a / 2;
-    const P: number[][] = [];
-    for (let i = 0; i <= a; i++) {
-      P.push([]);
-      for (let j = 0; j <= b; j++) {
-        const edge = j === 0 ? (c0 + i) % K : i === a ? (c0 + a + j) % K : j === b ? (c0 + a + b + (a - i)) % K : i === 0 ? (c0 + 2 * a + b + (b - j)) % K : -1;
-        P[i].push(edge >= 0 ? last[edge] : add(p, TP.rings + 1, 100 + (i - 1) * (b - 1) + (j - 1)));
+    const K = end.length, { cols, first } = toeColumns();
+    if (K !== TOE_RING.columns) throw new Error(`trunkTemplate: her toes want a foot of ${TOE_RING.columns} columns, not ${K}`);
+    const web = TP.web > 0 ? stub(end, TP.web, p as OwnPart) : end;
+    cols.forEach((cs, s) => {
+      const loop = cs.map((c) => web[c]), n = loop.length;
+      let prev = loop;
+      for (let j = 1; j <= TP.rings; j++) {
+        const now = loop.map((_, k) => add(p, TP.web + j, first[s] + k));
+        for (let k = 0; k < n; k++) quad(prev[k], prev[(k + 1) % n], now[(k + 1) % n], now[k], p);
+        prev = now;
       }
-    }
-    for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) quad(P[i][j], P[i + 1][j], P[i + 1][j + 1], P[i][j + 1], p);
+      if (n === 4) { quad(prev[0], prev[1], prev[2], prev[3], p); return; }
+      // her big toe's tip: a grid over its top's middle (`capAcross`) and round its sides (`capOver`), its edges its last ring
+      const a = TP.capAcross, b = TP.capOver;
+      if (2 * (a + b) !== n) throw new Error(`trunkTemplate: her big toe's tip ${a} by ${b} wants its ${n} columns`);
+      const c0 = (n / 2 - 1 - a) / 2, G: number[][] = [];
+      for (let i = 0; i <= a; i++) {
+        G.push([]);
+        for (let j = 0; j <= b; j++) {
+          const edge = j === 0 ? c0 + i : i === a ? c0 + a + j : j === b ? c0 + a + b + (a - i) : i === 0 ? c0 + 2 * a + b + (b - j) : -1;
+          G[i].push(edge >= 0 ? prev[edge % n] : add(p, TP.web + TP.rings + 1, 100 + (i - 1) * (b - 1) + (j - 1)));
+        }
+      }
+      for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) quad(G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1], p);
+    });
+    // the web between each two toes: from the one's last column over her foot to the next's first, under her foot back again
+    for (let s = 0; s + 1 < cols.length; s++) { const A = cols[s], B = cols[s + 1], h = A.length / 2, g = B.length / 2; quad(web[A[h - 1]], web[B[0]], web[B[2 * g - 1]], web[A[h]], p); }
   };
   toes(footEndL, OWN_PART.toesL); toes(footEndR, OWN_PART.toesR);
   // ---- each hand (`HandPlan`): its palm on from its arm's end ring, its four fingers off its web ring, its thumb off a hole
@@ -526,17 +563,23 @@ function cutOf(HF: HandFine | undefined, FF: FootFine | undefined, TP: ToePlan |
   if (HF && (![1, 3].includes(HF.palm) || ![HF.palm, 3 * HF.palm].includes(HF.finger) || HF.along < 1 || HF.along % 1)) throw new Error(`refineQuads: a palm's cut ${HF.palm} wants 1 or 3 (her arm's in threes), a finger's ${HF.finger} the palm's or three times it`);
   if (FF && (![1, 3].includes(FF.round) || FF.along < 1 || FF.along % 1)) throw new Error(`refineQuads: a foot's cut ${FF.round} wants 1 or 3 (her leg's in threes)`);
   const T = TP?.fine;
-  if (T && (!FF || ![FF.round, 3 * FF.round].includes(T.toe) || T.along < 1)) throw new Error(`refineQuads: her toes' cut ${T.toe} wants her foot's or three times it`);
-  return (cs: number[], p: number): [number, number] | null => {
+  if (T && (!FF || ![FF.round, 3 * FF.round].includes(T.toe) || T.along < 1 || T.big < 1 || T.web < 1)) throw new Error(`refineQuads: her toes' cut ${T.toe} wants her foot's or three times it`);
+  return (cs: number[], p: number, rs: number[]): [number, number] | null => {
     if (HF && (p === OWN_PART.handL || p === OWN_PART.handR)) return cs.some((c) => c >= 60) ? [HF.finger, HF.finger] : cs.some((c) => c >= 24) ? [HF.finger, HF.along] : [HF.palm, HF.palm];
     if (FF && (p === OWN_PART.footL || p === OWN_PART.footR)) return [FF.round, FF.along];
-    if (T && (p === OWN_PART.toesL || p === OWN_PART.toesR)) return cs.some((c) => c >= 100) ? [T.toe, T.toe] : [T.toe, T.along];
+    if (T && FF && TP && (p === OWN_PART.toesL || p === OWN_PART.toesR)) {
+      // its tips (her big toe's grid, each other's quad), its tubes, the web between toes, its forefoot
+      if (cs.some((c) => c >= 100) || (cs.every((c) => c >= 30 && c < 100) && rs.every((r) => r === rs[0]))) return [T.toe, T.toe];
+      if (cs.some((c) => c >= 30)) return [T.toe, cs.some((c) => c >= 30 && c < 44) ? T.big : cs.some((c) => c >= 56 && c < 60) ? (T.little ?? T.along) : T.along];
+      if (rs.every((r) => r === TP.web)) return [FF.round, FF.round];
+      return [FF.round, T.web];
+    }
     return null;
   };
 }
 
 function refineQuads(cut: ReturnType<typeof cutOf>, part: number[], ring: number[], col: number[], quads: number[], quadPart: number[], add: (p: number, r: number, c: number) => number) {
-  const nq = quadPart.length, cutting = (q: number) => cut([0, 1, 2, 3].map((k) => col[quads[q * 4 + k]]), quadPart[q]);
+  const nq = quadPart.length, cutting = (q: number) => cut([0, 1, 2, 3].map((k) => col[quads[q * 4 + k]]), quadPart[q], [0, 1, 2, 3].map((k) => ring[quads[q * 4 + k]]));
   const factors = (q: number): [number, number] => cutting(q)!;
   // each edge's count: the least any quad it is a side of asks (a quad not cut asks 1)
   const key = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`), want = new Map<string, number>();

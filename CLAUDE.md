@@ -3651,17 +3651,52 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     (with the finer hands, `--skip 10`): standing 1.32 and none; T-pose 3.57, none; seated 2.97, 9; squatting 3.42, 20 (under 0.6
     of their length 300 edges, 233 coarse: the front of her ankle); her head turned 2.46; the fist as the hands'. PICTURED from
     her sides and below beside the coarse foot.
-- **HER TOES, IN PROGRESS, OFF** (2026-12-21; `template.ts` `ToePlan`, `TOE_PLAN`; `anchors.ts` `layToes`, `OWN_TOES`; `trunk.mts`
-  OWN_TOES=1). Her toes are one piece in her file, each against the next with a groove between, and one bone carries them all, so
-  they are one part of ours (`toesL` 29, `toesR` 30): three rings on from the foot's end ring, each column on along her skin to
-  where its own toe ends (a ray from inside the toe stepped on along her foot until it meets none of her or meets her from
-  outside), the rings at their share of that run, the last 20% of it short; then a cap 10 across her foot by 5 over the fronts
-  (its edges the last ring), each of its columns a fan of rays from the middle of its top and bottom points. Cut finer (`fine`:
-  9 round by 8 along, the cap 9 by 9, about 1 mm) with her feet. The template closed and wound one way (`tests/ownSkinFeetFine`).
-  MEASURED and PICTURED (the first anchors, OWN_ANCHORS_ONLY=1): 10,576 points a foot's toes; down their lengths they follow her
-  grooves; THEIR TIPS DO NOT: the cap lies in flat lids across her big toe's and second toe's fronts (a longer reach for its fine
-  points changed nothing: its coarse points are the lid). ASKED OF HIM: one piece with a better cap, or each toe its own tube cut
-  apart from the next as her fingers are (`herDrawnHands`).
+- **HER FIVE TOES, CUT APART AND RIGGED, OFF BY DEFAULT** (Joshua, 2026-12-21, of one piece or five: "5 and if we can rig the toes
+  that would be cool… 😎"; on `claude-work`, NOT ON `main`; `trunk.mts` OWN_TOES=1 with OWN_FOOT_FINE=1). Before it, one piece
+  (part `toesL` 29, `toesR` 30) whose tip lay in flat lids across her toes' fronts.
+  - HER TOES FOUND (`toes.ts` `findToes`): their tips by her foot's front outline (her big toe the furthest along, each next where
+    the outline turns forward), each traced back slice by slice (2 mm), each two parted at the groove over and under them; each
+    pair's WEB where the bridge between them is again 0.8 of the thinner toe; a neighbour not yet begun in a slice (past its tip)
+    parts a toe at the edge of their spans and the place past it is the neighbour's (by distance alone her big toe took her
+    second toe's tip end and the skin under it, a tab cut off her second toe -- pictured). `roomAt`: a toe's room across her foot
+    between its partings. MEASURED (left): tips 87, 67, 53, 37, 22 mm along her foot from her rig's toe joint; webs 36, 28, 4, 10.
+  - CUT APART (`scripts/ownSkin/herToes.mts` `herDrawnToes`; `fingerSplit.ts` takes `more`: each point's owner and which
+    triangles to cut, past each pair's web), each cut side closed and rounded by an ellipse a slice (`toeShapes`) KEPT ON ITS OWN
+    SIDE OF ITS PARTINGS (`OWN_TOE_SHAPE.gap` 0.3 mm: rounded alone, each closed side stood into the next toe and our toes went
+    through one another -- pictured), and the closings with two rings of her points round them evened (`OWN_TOE_CLEFT`, 20 rounds:
+    the walls between toes stood in ridges). MEASURED: 1,688 triangles cut, 1,590 closing, 27 holes, none open; her feet at her 0%
+    are her file's rest (0.00 mm).
+  - THE TEMPLATE (`ToePlan`, `TOE_RING`, `toeColumns`): three forefoot rings of the foot's 30 columns, the last the WEB RING; from
+    it each toe a tube of its own columns (her big toe 14, the others 4), 4 rings, its tip a 4 x 3 grid (her big toe) or one quad;
+    between each two toes a WEB quad across their cleft where it ends. Cut finer (toe 9 round, 6 along, big toe 10, LITTLE TOE 3:
+    at 6 her short little toe's fine rings were a fifth of a millimetre apart, folded). 10,522 points a foot.
+  - LAID (`anchors.ts` `layToes`, `OWN_TOES`): each toe's rings by rays square to its line from the middle of ITS OWN POINTS within
+    a millimetre of each plane (its fitted line ran out of her right little toe; rays met her foot 4 cm off -- MEASURED), on its own
+    skin and closing only; its first ring at its webs (slanted, `slant` 8 mm at the most); its last where its girth is still
+    `endGirth` (0.75) of its first, a small toe's `endGirthSmall` (0.55); a ray past `far` (1.8) times the ring's middle reach taken
+    as through a gap. TRIED AND OFF (`saddle`): each first-ring point at its own web: a small toe's top corner went onto her foot's top
+    in a spike. The forefoot's rings on her skin as it is.
+  - ITS FINE POINTS (`layFine` with `toeDigit`, `toeCentres`): a point's toe by its COARSE QUAD (not its nearest corner: points
+    by a toe's web ring went to her groove and stood in fins): a toe's own quads on that toe, started out from its middle as far as
+    its quad's corners stand (`toeCentres`: at a quad's bilinear mix, a quarter of the way round a small toe, a point stood a third
+    of the way in and went to the far side or the closing -- her small toes crumpled); the forefoot's, and the forefoot quad over a
+    cleft's top, on her skin as it is, not evened (`free`); a web quad (-2) its bilinear sheet, evened.
+  - ITS BONES (`toeBones.ts`): each toe two of its own after her rig's (68): its ROOT, `root` of her foot's length (276 mm,
+    MEASURED) from its tip back along its line (0.22, 0.19, 0.17, 0.15, 0.125), a child of her toe bone (Bone_011 / Bone_006), and
+    its MIDDLE JOINT `middle` of the way from its tip (0.43, then 0.46), never further from its tip than `free` (0.6) of its length
+    past its web (her little toe's was behind its web); each bends about the level line square to it, positive under her foot. GAME
+    TUNING: her rig has no joints of her toes to measure. Weighted (`weights.ts` `toeShares`, `OWN_WEIGHTS.toe`): past its root's
+    band (12 mm) its root bone's, past its middle joint's (6 mm) its middle's; every point shared by the two toes whose lines are
+    nearest it, half each where as near one as the other, all the nearer's from `blend` (6 mm) nearer (each point wholly its own
+    toe's by the template, a web's two sides 0.6 mm apart were drawn out 17 times curled -- MEASURED).
+  - THE SKETCHES (`stage.mts` `bind`, `toeTurns`; `posed.mts` poses `toecurl` (root 30, middle 45 degrees) and `toeup` (-35, -10),
+    close views CLOSE=toes). MEASURED 2026-12-21 (her 0%, `--skip 10`): her foot's skin off ours p50 0.05 mm, our foot's off hers
+    0.05 (our toes' sides in her clefts up to 8 mm inside her uncut skin, as cut); folds in our toes at rest 85 (left) and 206
+    (right, most on her little toe) of 10,476 quads a foot (1,561 on the left before today's fixes); standing 1.32 at the most, no
+    fold; toes curled 4.28 at the most, 97 folds, 5,846 edges over 1.5 times; turned up 2.57, 63 folds. PICTURED: her foot and ours
+    at rest from her front, sides and below, the same to the eye; curled and turned up.
+  - NOT RIGHT YET: thin slivers at the top of each cleft (the web quads); curled, crumpling where the small toes' clefts close;
+    her little toes' folds; our foot shows less of her tendons than hers (3 mm); the room does not wear it.
 - **HER HANDS, IN PROGRESS, OFF BY DEFAULT** (the same night; on `claude-work`, NOT ON `main`; `scripts/ownSkin/trunk.mts` lays them
   with OWN_HANDS=1, `template.ts` `HAND_PLAN`, not in `TRUNK_PLAN`). Each hand its own part (`OWN_PART.handL`, `handR`; `HAND_ARM`):
   its palm 7 rings on from its arm's wrist ring (24 points: each finger three on her palm's side and three on its back, the last
@@ -4041,7 +4076,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils),
-  `tests/ownSkinOpening.test.ts`, `tests/ownSkinHands.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures, and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinHands.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 

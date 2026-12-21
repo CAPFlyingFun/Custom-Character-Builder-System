@@ -70,9 +70,13 @@ const smoothstep = (a: number, b: number, v: number) => { const t = Math.min(1, 
 
 /**
  * `pos` her points at rest (metres, x y z each), `tris` her triangles, `lines` each finger's line at rest from its knuckle
- * out along its bones (every finger but the thumbs); `nrm` her normals at rest, if she has them.
+ * out along its bones (every finger but the thumbs); `nrm` her normals at rest, if she has them. `cutHere` (optional): a join
+ * is cut only where it says so as well, given its three corners (her points) and the two fingers it joins; `ownerOf` (optional)
+ * says which finger each of her points lies on (-1 none), in place of the nearest line's -- her toes (ownSkin/toes.ts): each two
+ * come apart at a web of their own, and a toe is told by the grooves between it and its neighbours (2026-12-21).
  */
-export function splitFingers(pos: ArrayLike<number>, tris: ArrayLike<number>, lines: readonly (readonly V3[])[], o: { readonly reach: number; readonly web: number; readonly clear: number; readonly slice: number; readonly weld: number; readonly rounds: number; readonly round: number; readonly ease: number; readonly smooth: number; readonly keep: number } = FINGER_SPLIT, nrm?: ArrayLike<number>): FingerSplit {
+export function splitFingers(pos: ArrayLike<number>, tris: ArrayLike<number>, lines: readonly (readonly V3[])[], o: { readonly reach: number; readonly web: number; readonly clear: number; readonly slice: number; readonly weld: number; readonly rounds: number; readonly round: number; readonly ease: number; readonly smooth: number; readonly keep: number } = FINGER_SPLIT, nrm?: ArrayLike<number>, more?: { readonly cutHere?: (corners: readonly [number, number, number], a: number, b: number) => boolean; readonly ownerOf?: (i: number) => number }): FingerSplit {
+  const cutHere = more?.cutHere;
   const n = Math.floor(pos.length / 3), P = (i: number): V3 => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
   // (only her hands are looked at: the points within reach of a finger's line and a little more -- the rest of her body,
   // nine points in ten, is left alone and costs nothing)
@@ -109,7 +113,10 @@ export function splitFingers(pos: ArrayLike<number>, tris: ArrayLike<number>, li
   });
   const ownerW = new Int16Array(W).fill(-1), pastW = new Float32Array(W), plain = new Uint8Array(W);
   for (let w = 0; w < W; w++) {
-    const p = P(first[w]), r = nearestOf(middles, p);
+    const p = P(first[w]);
+    // (whose it is where the caller says, held)
+    if (more?.ownerOf) { const f = more.ownerOf(first[w]); if (f >= 0 && lines[f]?.length >= 2) { ownerW[w] = f; pastW[w] = alongLine(p, lines[f]).s; plain[w] = 1; } continue; }
+    const r = nearestOf(middles, p);
     // (the middle lines say whose it is; the line of bones how far along it is)
     if (r.f >= 0 && firstOwner[w] >= 0) { ownerW[w] = r.f; pastW[w] = alongLine(p, lines[r.f]).s; plain[w] = r.db - r.da > o.clear ? 1 : 0; }
   }
@@ -151,6 +158,7 @@ export function splitFingers(pos: ArrayLike<number>, tris: ArrayLike<number>, li
     if (oa < 0 || ob < 0 || oc < 0 || (oa === ob && ob === oc)) continue;
     // (any corner past it: a join that reaches past the webbing, where each finger's skin is handed to it alone)
     if (Math.max(pastW[a], pastW[b], pastW[c]) <= o.web) continue;
+    if (cutHere) { const two = [...new Set([oa, ob, oc])].sort((x, y) => x - y); if (!cutHere([tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]], two[0], two[1])) continue; }
     cutAt[t] = 1; cut++;
   }
   // THE HOLES THEY LEAVE: each edge of a kept triangle with no kept triangle the other way round, that had one before
