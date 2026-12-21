@@ -16,8 +16,10 @@
  *    joined under her by `bridgeRows` rows -- so ring 0 and the gusset leave TWO LOOPS, one round the top of each thigh
  *    (her legs' openings): ring 0 from her groin round her hip to under her seat, and the gusset's side back to her groin.
  *    Her seat is her trunk's (ring 0 runs along the fold under it), as a pelvis carries it, not her thighs'.
- *  - STUBS: from each arm hole a tube of `armRings` rings down her arm, from each leg loop `legRings` rings down her
- *    thigh (the test piece's joints, her shoulders and hips, have both sides of them).
+ *  - HER LIMBS: from each arm hole a tube of `armRings` rings down her arm to her wrist, from each leg loop `legRings`
+ *    rings down her leg to above her ankle (her hands and feet are parts of their own, to come). Ring `armHeld` / `legHeld`
+ *    of each is held where each stub ended in the test piece (above her elbow, at her mid-thigh), so a limb's first rings
+ *    are laid as they were (Joshua, 2026-12-20: "work on the remaining body parts").
  * Quads are counter-clockwise from outside where the template is laid as written; `fit.ts` turns a part over if it is
  * laid the other way. Pure.
  */
@@ -40,18 +42,24 @@ export interface TrunkPlan {
   readonly bridgeWidth: number;
   /** the gusset's rows from front to back */
   readonly bridgeRows: number;
-  /** each arm stub's rings past its hole, each thigh stub's past its loop */
+  /** each arm's rings past its hole (to her wrist), each leg's past its loop (to above her ankle) */
   readonly armRings: number;
   readonly legRings: number;
+  /** the ring of each arm, and of each leg, held by rays where the test piece's stub ended (`anchors.ts` `OWN_STUB_END`);
+   *  equal to `armRings` / `legRings` (or absent) for a stub with nothing past it */
+  readonly armHeld?: number;
+  readonly legHeld?: number;
 }
 
 /**
  * GAME TUNING (the test piece, 2026-12-20): 56 columns -- 1.3 cm a column round her waist, 1.9 round her hips, about 2.5
  * over a 200% bump; 38 rings, 1.6 to 2.2 cm apart; arm holes of 6 + 6 (24 points round her armscye, some 40 cm); a
- * gusset 6 wide and 8 long; stubs to above her elbow and to mid-thigh.
+ * gusset 6 wide and 8 long; stubs to above her elbow (9 rings) and to mid-thigh (12), held there; her limbs on from there
+ * to her wrist and to above her ankle (2026-12-21), their rings about as far apart as the stubs'.
  */
 export const TRUNK_PLAN: TrunkPlan = Object.freeze({
-  columns: 56, rows: 38, armRows: Object.freeze([25, 31] as const), armColumns: 6, bridgeWidth: 6, bridgeRows: 8, armRings: 9, legRings: 12,
+  columns: 56, rows: 38, armRows: Object.freeze([25, 31] as const), armColumns: 6, bridgeWidth: 6, bridgeRows: 8,
+  armRings: 27, legRings: 46, armHeld: 9, legHeld: 12,
 });
 
 export interface OwnLoops {
@@ -63,7 +71,7 @@ export interface OwnLoops {
   /** each leg's loop, from her groin (ring 0 at the gusset's front corner) round her hip to under her seat, then along
    *  the gusset's side back to her groin */
   readonly legL: Uint32Array; readonly legR: Uint32Array;
-  /** each stub's last ring, in its loop's order */
+  /** each limb's last ring (at her wrist, above her ankle), in its loop's order */
   readonly armEndL: Uint32Array; readonly armEndR: Uint32Array; readonly legEndL: Uint32Array; readonly legEndR: Uint32Array;
   /** ring 0's front band and back band (the gusset's two ends), each from her right to her left */
   readonly front: Uint32Array; readonly back: Uint32Array;

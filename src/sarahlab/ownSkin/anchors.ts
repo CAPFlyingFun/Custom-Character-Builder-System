@@ -56,8 +56,21 @@ export const OWN_WAIST = Object.freeze({ y: 1.1, row: 12 });
 /** The base of her neck: the middle of her neck there (metres), the plane's tilt (degrees, its front lower) its heights are
  *  first read in, and how many waves round her neck the smooth curve through them keeps. */
 export const OWN_NECK = Object.freeze({ centre: Object.freeze([0, 1.43, -0.115] as const), tilt: 20, waves: 2 });
-/** The stubs' ends: along her arm (share of shoulder-to-wrist), along her thigh (share of hip-to-ankle). */
+/** Where the test piece's stubs ended, and each limb's ring `armHeld` / `legHeld` is held: along her arm (share of
+ *  shoulder-to-wrist), along her thigh (share of hip-to-ankle). */
 export const OWN_STUB_END = Object.freeze({ arm: 0.42, leg: 0.3 });
+/**
+ * WHERE HER LIMBS END (2026-12-21): her arm at her wrist joint (1 of shoulder-to-wrist: her hand to be its own part, joined
+ * there); her leg at 0.95 of hip-to-ankle, 4 cm over her ankle joint -- under it her shin's skin runs onto the top of her foot
+ * in front and her heel behind, the foot's own part to come. A limb's end ring is laid by rays square to its LOWER bone (her
+ * forearm, her shin), carried round from the upper bone's frame by the least turn (`limbFrame`'s `wayAt`), so a column runs
+ * down the limb on one side of it. GAME TUNING but where MEASURED (her joints at rest: shoulder (0.156, 1.371, -0.116), elbow
+ * (0.216, 1.119, -0.096), wrist (0.282, 0.913, -0.037): her forearm 12 degrees off her upper arm; hip (0.103, 0.887,
+ * -0.063), knee (0.103, 0.521, -0.083), ankle (0.110, 0.110, -0.129): her left).
+ */
+export const OWN_LIMB_END = Object.freeze({ arm: 1, leg: 0.95 });
+/** Over how many rings past a limb's held ring its columns come even round it (`trunkAnchors`' `down`). GAME TUNING. */
+export const OWN_LIMB_EVEN = 16;
 /**
  * THE LOOPS ON HER CREASES (Joshua, 2026-12-20: "the hardest areas are the breast, navel, crouch, and any creases like under
  * the arms"; shown her creases found beside our loops, red and blue: "Both, doesn't matter which order"). Each leg's loop and
@@ -138,6 +151,11 @@ function limbFrame(top: V3, mid: V3, end: V3, outward: number) {
   const oRaw: V3 = [outward, 0, 0], o = unit(sub(sub(oRaw, add([0, 0, 0], dir, dot(oRaw, dir))), add([0, 0, 0], f, dot(oRaw, f))));
   const lineDir = unit(line);
   const midAt = dot(sub(mid, top), line) / dot(line, line);
+  // the lower bone's frame: the upper's turned onto it by the least turn (about their cross, by the angle between them)
+  const dir2 = unit(sub(end, mid)), axis = cross(dir, dir2), sn = Math.hypot(...axis), cs = dot(dir, dir2);
+  const k = sn > 1e-9 ? ([axis[0] / sn, axis[1] / sn, axis[2] / sn] as V3) : ([1, 0, 0] as V3);
+  const turn = (v: V3): V3 => { const kv = cross(k, v), kd = dot(k, v); return [0, 1, 2].map((i) => v[i] * cs + kv[i] * sn + k[i] * kd * (1 - cs)) as V3; };
+  const f2 = turn(f), o2 = turn(o);
   return {
     len,
     /** the point on the line at `along` (past the top along the line itself; between top and mid, mid and end, the bones) */
@@ -147,6 +165,8 @@ function limbFrame(top: V3, mid: V3, end: V3, outward: number) {
       return add(mid, sub(end, mid), Math.min(1, (along - midAt) / (1 - midAt)));
     },
     way(t: number): V3 { return unit(add(add([0, 0, 0], f, Math.cos(t)), o, Math.sin(t))); },
+    /** the way round at `along`: the upper bone's to its joint, the lower bone's past it */
+    wayAt(along: number, t: number): V3 { return along <= midAt ? this.way(t) : unit(add(add([0, 0, 0], f2, Math.cos(t)), o2, Math.sin(t))); },
     /** the way round (radians) a place is from the line at `along` */
     wayOf(p: V3, along: number): number { const d = sub(p, this.at(along)); return Math.atan2(dot(d, o), dot(d, f)); },
   };
@@ -373,6 +393,40 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
   const notArm = trianglesWhere(skin, (_x, y, _z, l) => l < 0.5 && y > 0.6 && y < 1.6);
   const legTris = trianglesWhere(skin, (_x, y, _z, l) => l < 0.5 && y > 0.45 && y < 1.05);
   const armTris = trianglesWhere(skin, (x, y) => y > 0.95 && y < 1.6 && Math.abs(x) > 0.04);
+  // (past the held rings: her arm's own skin down to her wrist, her legs' and her trunk's down to her ankles)
+  const foreTris = trianglesWhere(skin, (_x, y, _z, l) => l >= 0.5 && y > 0.7 && y < 1.6);
+  const shinTris = trianglesWhere(skin, (_x, y, _z, l) => l < 0.5 && y > 0.03 && y < 1.05);
+  // a limb's ring held where the test piece's stub ended (`TrunkPlan.armHeld`, `legHeld`); a stub with nothing past it, its end
+  const heldRing = (limb: BandLimb, end: ArrayLike<number>): ArrayLike<number> => {
+    const arm = limb === 'armL' || limb === 'armR', R = arm ? plan.armRings : plan.legRings, H = arm ? plan.armHeld : plan.legHeld;
+    return H !== undefined && H < R ? stubRing(template, limb, H) : end;
+  };
+  // A LIMB PAST ITS HELD RING: each ring by rays square to its bone, its columns coming EVEN ROUND IT (by length along that
+  // ring, column 0 where it was) over `OWN_LIMB_EVEN` rings: at the held ring they are where her loop put them, 9 to 16 degrees apart round her thigh (her
+  // crotch's run of the loop sparser than her groin's), and carried straight down they drew the front of her shin in strips a
+  // third as wide as its back (pictured 2026-12-21). The rings between, SOFT (they shape the membrane, then are let go:
+  // `fit.ts`), each by rays at its share of the way down the bone and of the way from the held ring's ways to the end's: a
+  // membrane alone between the held ring and the end ring 34 rings on (55 cm of leg, 7 cm round) drew in toward the bone at
+  // its middle, as a long tube between two rings does, and laid on the nearest of her from there its points were in no order
+  // round her shin (MEASURED 2026-12-21: a column's way round her shin jumping 100 degrees and more from ring to ring between her
+  // knee and her ankle, the skin there crumpled).
+  const down = (limb: BandLimb, end: ArrayLike<number>, ways: number[], f: ReturnType<typeof limbFrame>, tris: Uint32Array) => {
+    const arm = limb === 'armL' || limb === 'armR', R = arm ? plan.armRings : plan.legRings, H = (arm ? plan.armHeld : plan.legHeld) ?? R;
+    const a0 = arm ? OWN_STUB_END.arm : OWN_STUB_END.leg, a1 = arm ? OWN_LIMB_END.arm : OWN_LIMB_END.leg, K = ways.length;
+    // (her triangles about each ring's height, for its rays: `OWN_LIMB_BAND` either side)
+    const ys = Float64Array.from(tris, (t) => (skin.pos[skin.index[t * 3] * 3 + 1] + skin.pos[skin.index[t * 3 + 1] * 3 + 1] + skin.pos[skin.index[t * 3 + 2] * 3 + 1]) / 3);
+    const near = (y: number) => Uint32Array.from(Array.from(tris).filter((_, i) => Math.abs(ys[i] - y) < 0.06));
+    // (unwrapped, the way the loop runs round)
+    const un = [ways[0]]; for (let k = 1; k < K; k++) { let d = ways[k] - ways[k - 1]; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; un.push(un[k - 1] + d); }
+    const turn = Math.sign(un[K - 1] - un[0]) || 1;
+    for (let r = H + 1; r <= R; r++) {
+      const ring = r === R ? end : stubRing(template, limb, r), share = (r - H) / (R - H), along = a0 + (a1 - a0) * share, o = f.at(along), band = near(o[1]);
+      const hit = (t: number) => firstHit(skin, band, o, f.wayAt(along, t));
+      // even round THIS ring, by length along it (column 0 where it was)
+      const even = evenRun(hit, un[0], un[0] + turn * 2 * Math.PI, K).s, e = Math.min(1, (r - H) / OWN_LIMB_EVEN), toEven = e * e * (3 - 2 * e);
+      for (let k = 0; k < K; k++) { const v = ring[k]; put(v, hit(un[k] + toEven * (even[k] - un[k]))); if (r < R) soft[v] = 1; }
+    }
+  };
   // (a ray down her middle is moved off it by a hair: her mesh's seam runs there)
   const off = (p: V3): V3 => [Math.abs(p[0]) < 1e-4 ? 3e-4 : p[0], p[1], p[2]];
 
@@ -409,12 +463,10 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     }
     if (lc) { creases.push(lc); shiftLoop(lc, loop, heldRings(template, lc.limb, !!bands?.square?.includes(lc.limb)), skin, grid, put, bands!.natural, !!bands?.square?.includes(lc.limb)); }
     else hits.forEach((p, k) => put(loop[k], p));
-    // the stub's end at each loop point's own way round her thigh
-    hits.forEach((p, k) => {
-      let t = (outer.s[Math.min(k, outer.s.length - 1)] ?? 0) * deg;
-      if ((k >= outerEdges || moved) && p) t = f.wayOf(p, 0.1);
-      put(end[k], firstHit(skin, legTris, f.at(OWN_STUB_END.leg), f.way(t)));
-    });
+    // the ring held where the stub ended, and the leg's end over her ankle, at each loop point's own way round her thigh
+    const held = heldRing(limb, end), legWays = hits.map((p, k) => ((k >= outerEdges || moved) && p ? f.wayOf(p, 0.1) : (outer.s[Math.min(k, outer.s.length - 1)] ?? 0) * deg));
+    legWays.forEach((t, k) => put(held[k], firstHit(skin, legTris, f.at(OWN_STUB_END.leg), f.way(t))));
+    if (held !== end) down(limb, end, legWays, f, shinTris);
   }
   // ---- the gusset's two ends: straight between the loops' corners, laid on the nearest of her facing her front (or her back)
   for (const [band, way] of [[L.front, 1], [L.back, -1]] as const) {
@@ -471,7 +523,10 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     }
     if (lc) { creases.push(lc); shiftLoop(lc, loop, heldRings(template, lc.limb, !!bands?.square?.includes(lc.limb)), skin, grid, put, bands!.natural, !!bands?.square?.includes(lc.limb)); }
     else hits.forEach((p, k) => put(loop[k], p));
-    ways.forEach((w, k) => { const t = w * deg; put(end[k], firstHit(skin, armTris, f.at(OWN_STUB_END.arm), f.way(t))); });
+    // the ring held where the stub ended, and the arm's end at her wrist, at each loop point's own way round her arm
+    const held = heldRing(limb, end), armWays = ways.map((w) => w * deg);
+    armWays.forEach((t, k) => put(held[k], firstHit(skin, armTris, f.at(OWN_STUB_END.arm), f.way(t))));
+    if (held !== end) down(limb, end, armWays, f, foreTris);
   }
   return { anchors, soft, missed, creases };
 }

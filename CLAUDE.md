@@ -3445,6 +3445,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   middle, a quarter her left side) by 38 rows from her hips' line to the base of her neck; an armhole under each shoulder
   (rows 25 to 31, 6 columns); a gusset 6 columns across under her crotch (8 rows); 9 rings of each arm and 12 of each thigh.
   3,279 points, 3,200 quads; its five open ends the neck ring and the four stubs' ends. `OWN_PART` names each point's part.
+  (Since 2026-12-21 the stubs go on to her wrists and over her ankles: "HER WHOLE ARMS AND LEGS", below.)
 - ITS ANCHORS (`ownSkin/anchors.ts` `trunkAnchors`, each number's reason by it): rays from inside her out to her skin, each
   run evened by its length along her (`evenRun`) -- each leg's line round her thigh (`OWN_LEG_LINE`, a curve through seven
   ways round it: the side of her hip a centimetre over her hip joint, her seat's fold 11% down her leg behind) and along the
@@ -3589,6 +3590,35 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   her seat's cleft is shallow (a column round her every 1.9 cm, narrower than her cleft); seated and squatting, a fold or two
   at the side of each hip on her leg's loop; the back of her armpit in her T-pose still stretched 5 times (one edge); the
   stubs' ends and the neck ring meet her own skin within 3 mm when posed (it is a test piece: her own limbs and head).
+- **HER WHOLE ARMS AND LEGS** (Joshua, 2026-12-21, of the next body part offered: "Sounds good. Keep working:)"; on `claude-work`,
+  NOT ON `main`). Each stub carried on: an arm 27 rings to her wrist joint, a leg 46 rings to 4 cm over her ankle joint
+  (`TRUNK_PLAN` `armRings`, `legRings`; `OWN_LIMB_END`), its rings about 15 mm apart down it as the stubs' are. 6,183 points
+  plain, 18,036 laid with her patches and islands (15,132 before). Her hands and feet are parts of their own, to come: our skin
+  meets hers at her wrists and over her ankles.
+  - ITS RING WHERE THE STUB ENDED IS HELD (`armHeld` 9, `legHeld` 12: by the stub's own rays, `OWN_STUB_END`), so everything
+    from the loop to it is laid as the test piece's was (MEASURED: the trunk and the stubs within 0.12 mm at p99, 0.39 at the
+    most, of the laying before), and a limb's columns are evened by height on two axes, loop to held ring and held ring to end
+    (`fit.ts`).
+  - PAST IT, EACH RING BY RAYS SQUARE TO ITS BONE (`anchors.ts` `down`; past the elbow or knee the lower bone's frame, turned
+    from the upper's by the least turn: `limbFrame` `wayAt`), its end ring held, the rings between SOFT (they shape the
+    membrane and are let go). A membrane alone between the held ring and the end 34 rings on drew in toward the bone at its
+    middle, as a long tube between two rings does, and laid on the nearest of her from there its points were in no order round
+    her shin (MEASURED: a column's way round her jumping 100 degrees and more from ring to ring, her lower legs and elbows
+    crumpled; pictured).
+  - ITS COLUMNS COME EVEN ROUND IT over `OWN_LIMB_EVEN` (16) rings, by length along each ring, column 0 where it was. At the held
+    ring they are where her loop put them (7 to 29 mm apart round her thigh); carried straight down they drew the front of her
+    shin in strips a third as wide as its back; evened over 8 rings the columns slanted 40 degrees in 12 cm (pictured). MEASURED
+    after: round her knee 10 to 14 mm, her ankle 7; her forearm 7 to 11, her wrist 6 to 7.
+  - ITS WEIGHTS BEND AT HER ELBOW AND KNEE (`weights.ts` `OWN_WEIGHTS.bend`, `OwnBones.bend`): down the limb its share given from
+    the upper bone to the lower across a band about the plane halving the angle at the joint (elbow 3.5 cm either side, knee
+    5), and to her hand across 2 cm about her wrist (its end ring half her hand's), to her foot about her ankle. GAME TUNING:
+    the knee at 3.5, 5, 7 and 9 cm, folds seated 10, 8, 12, 13 and squatting 26, 20, 10, 11.
+  - MEASURED 2026-12-21 (her 0%, `posed.mts --measure --skip 10`): standing at most 1.32, no fold; T-pose 3.58, none; seated
+    2.97, 8 folds (4 at her knees); squatting 3.43, 20 (14 at the sides of her knees, a little over the joint). PICTURED: whole from her front, side and
+    back, seated, squatting, in her T-pose; close on her knee from behind and in front and her elbow, standing and squatting.
+  - NOT RIGHT YET, AND NAMED: squatting, the front of her knee pinches in a notch and the sides of her knees fold (plain bones'
+    weights: the room lays pose fields on her own knees, `BIRTH_KNEES_FIELD`); a forearm's quads 7 by 16 mm (24 columns round
+    it, as round her upper arm); the hem of the briefs by her crotch (the leg loop's corner there, its points 3 cm apart).
 - **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
   approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
   affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the clothing visible

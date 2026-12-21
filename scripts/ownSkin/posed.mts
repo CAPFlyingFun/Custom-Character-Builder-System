@@ -95,6 +95,13 @@ const CLOSE: Record<string, { at: () => number[]; yaw: number; pitch: number; sp
     { at: () => Array.from(template.loops.legL).slice(15, 23), yaw: 180, pitch: -15, span: 0.12 },
     { at: () => Array.from(template.loops.legR).slice(15, 23), yaw: 180, pitch: -15, span: 0.12 },
   ],
+  // (CLOSE=limbs: her left knee from behind and from her front, her left elbow from behind)
+  limbs: [
+    { at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.legL && template.ring[v] === 24), yaw: 180, pitch: 0, span: 0.3 },
+    { at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.legL && template.ring[v] === 24), yaw: 20, pitch: 0, span: 0.3 },
+    { at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.legL && template.ring[v] === 24), yaw: 90, pitch: 0, span: 0.3 },
+    { at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.armL && template.ring[v] === 14), yaw: 160, pitch: 0, span: 0.25 },
+  ],
   stand: [
     { at: () => [...template.loops.legL, ...template.loops.legR], yaw: 0, pitch: -20, span: 0.36 },
     { at: () => Array.from(template.loops.armL), yaw: 60, pitch: -20, span: 0.3 },

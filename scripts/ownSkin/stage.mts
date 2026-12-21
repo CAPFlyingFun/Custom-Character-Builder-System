@@ -43,6 +43,11 @@ const J = her.measure.joints;
 export const { joints: oJ, weights: oW } = ownWeights(own, laid.pos, {
   pelvis: J.pelvis, spine: J.spine, chest: J.chest, neck: J.neck, shoulderL: J.shoulderL, shoulderR: J.shoulderR, hipL: J.hipL, hipR: J.hipR,
   spineY: her.bind[J.spine].y, chestY: her.bind[J.chest].y,
+  bend: Object.fromEntries((['L', 'R'] as const).flatMap((s) => {
+    const at = (j: number) => [her.bind[j].x, her.bind[j].y, her.bind[j].z];
+    return [[`arm${s}`, { lower: J[`elbow${s}`], end: J[`wrist${s}`], at: [at(J[`shoulder${s}`]), at(J[`elbow${s}`]), at(J[`wrist${s}`])] }],
+      [`leg${s}`, { lower: J[`knee${s}`], end: J[`ankle${s}`], at: [at(J[`hip${s}`]), at(J[`knee${s}`]), at(J[`ankle${s}`])] }]];
+  })) as never,
 }, JSON.parse(process.env.OWN_TUNE ?? '{}'));
 
 /**

@@ -10,6 +10,10 @@
  *    where the two are equal, as an arm's are; a leg's loop 0.35). Told by distance, not by rings: in the fold of her armpit the loop and the arm's first ring lie a
  *    millimetre apart (MEASURED, her 0%), and by rings (half and 0.8 of her shoulder) the T-pose drew that millimetre out to
  *    4.7 cm; by distance they move together and the stretch is spread over the skin as it is long.
+ *  - DOWN A LIMB, ITS BONES BY WHERE A POINT IS ABOUT EACH JOINT (`OWN_WEIGHTS.bend`; with `OwnBones.bend`): the limb's share
+ *    given from its upper bone to its lower (her forearm, her shin) across a band about the plane through her elbow or knee
+ *    that halves the angle between the two bones, and from the lower bone to her hand or foot across a band about her wrist
+ *    or ankle square to the lower bone.
  * Pure.
  */
 import { BAND_LIMB_PART, isBandPart, stubRing, type BandLimb } from './bands';
@@ -43,6 +47,9 @@ export const OWN_WEIGHTS = Object.freeze({
    *  and 1.8. Held from a nearer ring her armpit and the fold of her seat drew out more posed (from the third, 7.5 and 7.7
    *  times); held from a DISTANCE instead of a ring (along the grid's edges, ragged) the rings bent again. 0: by distance. */
   solve: Object.freeze({ armFrom: 6, legFrom: 8, rounds: 1500 }),
+  /** a limb's joints down it (metres either side of each joint's plane, the lower bone's side +): her elbow, her wrist (her
+   *  arm's end ring is at her wrist joint: half her hand's), her knee, her ankle. GAME TUNING (2026-12-21). */
+  bend: Object.freeze({ elbow: 0.035, wrist: 0.02, knee: 0.05, ankle: 0.03 }),
 });
 
 export interface OwnBones {
@@ -50,8 +57,12 @@ export interface OwnBones {
   readonly shoulderL: number; readonly shoulderR: number; readonly hipL: number; readonly hipR: number;
   /** the heights (metres) of her spine's and her chest's joints */
   readonly spineY: number; readonly chestY: number;
+  /** each limb's bones down it, past its upper bone (the `shoulder`/`hip` above): its lower bone and its end's (her forearm and
+   *  hand, her shin and foot), and where its three joints are (metres). Absent: the limb is its upper bone's all the way down. */
+  readonly bend?: Readonly<Record<'armL' | 'armR' | 'legL' | 'legR', { readonly lower: number; readonly end: number; readonly at: readonly [readonly number[], readonly number[], readonly number[]] }>>;
 }
 
+const unit3 = (a: number[]) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** How far along the template's edges (metres, at `rest`) each point is from a loop (`init`: each loop point's own start). */
@@ -100,7 +111,7 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
   const nb = templateNeighbours(solveOn);
   // a loop moved onto her trunk (`bands.ts` `bandShift`) is that far from where it was: her trunk's distances counted from there
   const shiftOf = (loop: ArrayLike<number>, r1: number[] | undefined) => (banded && r1 ? Array.from(loop, (v, k) => { const ac = band![v * 3 + 2]; if (!Number.isFinite(ac)) return 0; const w = r1[k]; return ac * Math.hypot(rest[w * 3] - rest[v * 3], rest[w * 3 + 1] - rest[v * 3 + 1], rest[w * 3 + 2] - rest[v * 3 + 2]); }) : undefined);
-  const W = { ...OWN_WEIGHTS, arm: { ...OWN_WEIGHTS.arm, ...tune.arm }, leg: { ...OWN_WEIGHTS.leg, ...tune.leg }, spine: { ...OWN_WEIGHTS.spine, ...tune.spine }, chest: { ...OWN_WEIGHTS.chest, ...tune.chest } };
+  const W = { ...OWN_WEIGHTS, arm: { ...OWN_WEIGHTS.arm, ...tune.arm }, leg: { ...OWN_WEIGHTS.leg, ...tune.leg }, spine: { ...OWN_WEIGHTS.spine, ...tune.spine }, chest: { ...OWN_WEIGHTS.chest, ...tune.chest }, bend: { ...OWN_WEIGHTS.bend, ...tune.bend } };
   const limbs = [
     { loop: L.armL, part: OWN_PART.armL, bone: B.shoulderL, reach: W.arm }, { loop: L.armR, part: OWN_PART.armR, bone: B.shoulderR, reach: W.arm },
     { loop: L.legL, part: OWN_PART.legL, bone: B.hipL, reach: W.leg }, { loop: L.legR, part: OWN_PART.legR, bone: B.hipR, reach: W.leg },
@@ -155,7 +166,17 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     const give = (bone: number, w: number) => { if (w > 1e-6) share.set(bone, (share.get(bone) ?? 0) + w); };
     const asked = shares.map((a) => a[v]);
     const total = asked.reduce((s, a) => s + a, 0), scale = total > 1 ? 1 / total : 1;
-    limbs.forEach((l, k) => give(l.bone, asked[k] * scale));
+    limbs.forEach((l, k) => {
+      const w = asked[k] * scale, b = B.bend?.[(['armL', 'armR', 'legL', 'legR'] as const)[k]];
+      if (!b || w <= 1e-6) { give(l.bone, w); return; }
+      // past the limb's upper bone: its lower bone across a band about the joint's halving plane, its end's about its end joint
+      const [a0, a1, a2] = b.at, arm = k < 2, BW = W.bend, p = [rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]];
+      const u1 = unit3([a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]]), u2 = unit3([a2[0] - a1[0], a2[1] - a1[1], a2[2] - a1[2]]), half = unit3([u1[0] + u2[0], u1[1] + u2[1], u1[2] + u2[2]]);
+      const wMid = arm ? BW.elbow : BW.knee, wEnd = arm ? BW.wrist : BW.ankle;
+      const lower = smooth(-wMid, wMid, (p[0] - a1[0]) * half[0] + (p[1] - a1[1]) * half[1] + (p[2] - a1[2]) * half[2]);
+      const end = smooth(-wEnd, wEnd, (p[0] - a2[0]) * u2[0] + (p[1] - a2[1]) * u2[1] + (p[2] - a2[2]) * u2[2]);
+      give(l.bone, w * (1 - lower)); give(b.lower, w * lower * (1 - end)); give(b.end, w * lower * end);
+    });
     let trunk = Math.max(0, 1 - total * scale);
     if (t.part[v] === OWN_PART.trunk) {
       const top = R - 1 - t.ring[v];

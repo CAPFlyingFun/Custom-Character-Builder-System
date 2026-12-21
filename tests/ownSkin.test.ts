@@ -23,9 +23,11 @@ import { OPENING } from '../src/sarahlab/ownSkin/patches';
 const template = trunkTemplate();
 
 describe('our own skin: the trunk\'s template', () => {
-  it('is 3,279 points in 3,200 quads, each edge in two quads but at its five open ends', () => {
-    expect(template.count).toBe(3279);
-    expect(template.quads.length / 4).toBe(3200);
+  it('is 6,183 points in 6,104 quads, each edge in two quads but at its five open ends', () => {
+    // (the test piece's trunk and stubs 3,279 points in 3,200 quads; its arms on to her wrists 18 rings of 24 more each, its
+    // legs on to above her ankles 34 rings of 30)
+    expect(template.count).toBe(6183);
+    expect(template.quads.length / 4).toBe(6104);
     const uses = new Map<string, number>();
     for (let q = 0; q < template.quads.length; q += 4) {
       const four = Array.from(template.quads.subarray(q, q + 4));
@@ -81,8 +83,52 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     ({ joints: oJ, weights: oW } = ownWeights({ ...template, quads: laid.quads }, laid.pos, {
       pelvis: j.pelvis, spine: j.spine, chest: j.chest, neck: j.neck, shoulderL: j.shoulderL, shoulderR: j.shoulderR, hipL: j.hipL, hipR: j.hipR,
       spineY: her.bind[j.spine].y, chestY: her.bind[j.chest].y,
+      bend: Object.fromEntries((['L', 'R'] as const).flatMap((s) => {
+        const at = (k: number) => [her.bind[k].x, her.bind[k].y, her.bind[k].z];
+        return [[`arm${s}`, { lower: j[`elbow${s}`], end: j[`wrist${s}`], at: [at(j[`shoulder${s}`]), at(j[`elbow${s}`]), at(j[`wrist${s}`])] }],
+          [`leg${s}`, { lower: j[`knee${s}`], end: j[`ankle${s}`], at: [at(j[`hip${s}`]), at(j[`knee${s}`]), at(j[`ankle${s}`])] }]];
+      })) as never,
     }));
   }, 180_000);
+
+  it('lays each limb on to her wrist and to above her ankle: its columns in order round it, even round its end', () => {
+    // (MEASURED 2026-12-21, laid at her 0%: past the held ring a column's way round her thigh or shin moves no more than 30
+    // degrees from ring to ring as it comes even; at her wrist the columns 6 to 7 mm apart, over her ankle 7)
+    for (const [limb, part, rings] of [['armL', OWN_PART.armL, template.plan.armRings], ['armR', OWN_PART.armR, template.plan.armRings], ['legL', OWN_PART.legL, template.plan.legRings], ['legR', OWN_PART.legR, template.plan.legRings]] as const) {
+      const K = template.loops[limb].length, ring = (r: number) => { const out = new Array<number>(K); for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === r) out[template.col[v]] = v; return out; };
+      const P = (v: number) => [laid.pos[v * 3], laid.pos[v * 3 + 1], laid.pos[v * 3 + 2]];
+      const end = ring(rings), gaps = end.map((v, k) => Math.hypot(...P(v).map((x, i) => x - P(end[(k + 1) % K])[i])));
+      expect(Math.min(...gaps) / Math.max(...gaps)).toBeGreaterThan(0.75);
+      // each column's way round its ring's middle, from one ring to the next
+      let prev: number[] | null = null;
+      for (let r = 1; r <= rings; r++) {
+        const now = ring(r), c = now.map(P).reduce((a, p) => a.map((x, i) => x + p[i] / K), [0, 0, 0]);
+        const up = r > 1 ? ring(r - 1).map(P).reduce((a, p) => a.map((x, i) => x + p[i] / K), [0, 0, 0]) : c, ax = c.map((x, i) => x - up[i]);
+        const a = Math.hypot(...ax) > 1e-6 ? ax.map((x) => x / Math.hypot(...ax)) : [0, -1, 0];
+        let f = [0, 0, 1]; const d = f[0] * a[0] + f[1] * a[1] + f[2] * a[2]; f = f.map((x, i) => x - d * a[i]); const fl = Math.hypot(...f); f = f.map((x) => x / fl);
+        const o = [a[1] * f[2] - a[2] * f[1], a[2] * f[0] - a[0] * f[2], a[0] * f[1] - a[1] * f[0]];
+        const ang = now.map((v) => { const p = P(v).map((x, i) => x - c[i]); return Math.atan2(p[0] * o[0] + p[1] * o[1] + p[2] * o[2], p[0] * f[0] + p[1] * f[1] + p[2] * f[2]); });
+        if (prev && r > (part === OWN_PART.armL || part === OWN_PART.armR ? template.plan.armHeld! : template.plan.legHeld!)) for (let k = 0; k < K; k++) {
+          let dd = Math.abs(ang[k] - prev[k]); if (dd > Math.PI) dd = 2 * Math.PI - dd;
+          expect(dd * 180 / Math.PI).toBeLessThan(30);
+        }
+        prev = ang;
+      }
+    }
+  });
+
+  it('bends each limb\'s weights at its elbow or knee and its wrist: its held ring its upper bone\'s, its end at her wrist half her hand\'s', () => {
+    const j = her.measure.joints, w = (v: number, bone: number) => { let s = 0; for (let k = 0; k < 4; k++) if (oJ[v * 4 + k] === bone) s += oW[v * 4 + k]; return s; };
+    for (const [limb, part, upper, lower, end] of [['armL', OWN_PART.armL, j.shoulderL, j.elbowL, j.wristL], ['legR', OWN_PART.legR, j.hipR, j.kneeR, j.ankleR]] as const) {
+      const arm = part === OWN_PART.armL, H = arm ? template.plan.armHeld! : template.plan.legHeld!, R = arm ? template.plan.armRings : template.plan.legRings;
+      for (let v = 0; v < template.count; v++) {
+        if (template.part[v] !== part) continue;
+        if (template.ring[v] === H) expect(w(v, upper)).toBeGreaterThan(0.99);
+        if (template.ring[v] === R) { if (arm) { expect(w(v, end)).toBeGreaterThan(0.3); expect(w(v, end)).toBeLessThan(0.7); } else expect(w(v, lower)).toBeGreaterThan(0.99); }
+      }
+      void limb;
+    }
+  });
 
   it('finds every anchor and lies on her skin', () => {
     expect(missed).toBe(0);
@@ -190,10 +236,15 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     expect(most).toBeLessThan(0.06);
     for (const chain of stubChains(template)) {
       const gaps = chain.slice(1).map((v, i) => Math.hypot(laid.pos[v * 3] - laid.pos[chain[i] * 3], laid.pos[v * 3 + 1] - laid.pos[chain[i] * 3 + 1], laid.pos[v * 3 + 2] - laid.pos[chain[i] * 3 + 2]));
+      const part = template.part[chain[1]], H = part === OWN_PART.armL || part === OWN_PART.armR ? template.plan.armHeld! : template.plan.legHeld!;
+      const even = (g: number[]) => Math.min(...g) / Math.max(...g);
       // (MEASURED, evened by height down the stub: 0.75 and more but where a column under her arm crosses the fold of her
       // armpit, 0.66 at the least; 0.59 since its armscye's front lies on her crease -- her left arm's second column under it,
-      // 19.4 mm from the loop to its first ring and 11.3 to 12.6 on down)
-      expect(Math.min(...gaps) / Math.max(...gaps)).toBeGreaterThan(0.55);
+      // 19.4 mm from the loop to its first ring and 11.3 to 12.6 on down; 0.55 with her whole arm laid on from its held ring,
+      // 20.5 and 11.4 -- that column's first ring is laid square across her armscye in the end, `squareRings`)
+      expect(even(gaps.slice(0, H))).toBeGreaterThan(0.5);
+      // (past the held ring, to her wrist or above her ankle: MEASURED 0.78 at the least, 14.8 to 18.9 mm, her knee's back)
+      expect(even(gaps.slice(H))).toBeGreaterThan(0.7);
     }
   });
 
@@ -204,10 +255,11 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
       expect(sum).toBeCloseTo(1, 5);
     }
     const share = (v: number, bone: number) => { let w = 0; for (let k = 0; k < 4; k++) if (oJ[v * 4 + k] === bone) w += oW[v * 4 + k]; return w; };
-    const limbs: [number, number][] = [[OWN_PART.armL, j.shoulderL], [OWN_PART.armR, j.shoulderR], [OWN_PART.legL, j.hipL], [OWN_PART.legR, j.hipR]];
-    for (const [part, bone] of limbs) {
+    const limbs: [number, number, number, number][] = [[OWN_PART.armL, j.shoulderL, j.elbowL, j.wristL], [OWN_PART.armR, j.shoulderR, j.elbowR, j.wristR], [OWN_PART.legL, j.hipL, j.kneeL, j.ankleL], [OWN_PART.legR, j.hipR, j.kneeR, j.ankleR]];
+    for (const [part, bone, lower, end] of limbs) {
       const from = part === OWN_PART.armL || part === OWN_PART.armR ? OWN_WEIGHTS.solve.armFrom : OWN_WEIGHTS.solve.legFrom;
-      for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] >= from) expect(share(v, bone)).toBeCloseTo(1, 5);
+      // (all of it the limb's bones: its upper one's, and down it its lower one's and its end's)
+      for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] >= from) expect(share(v, bone) + share(v, lower) + share(v, end)).toBeCloseTo(1, 5);
       // round its loop between a tenth and a half (MEASURED: her arms' 0.28 to 0.35, her legs' 0.16 to 0.26), and smooth along
       // it: no step of 0.06 from one point to the next (MEASURED 0.035 and 0.044)
       const loop = { [OWN_PART.armL]: template.loops.armL, [OWN_PART.armR]: template.loops.armR, [OWN_PART.legL]: template.loops.legL, [OWN_PART.legR]: template.loops.legR }[part]!;
@@ -253,8 +305,12 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     const s = posedOurs(spec('own-seated', 'seat', { armL: { raise: 15, toward: -12, elbow: 20 }, armR: { raise: 15, toward: -12, elbow: 20 }, legL: { flex: 88, abduct: 6, knee: 88 }, legR: { flex: 88, abduct: 6, knee: 88 } }));
     expect(s.max).toBeLessThan(6);
     // not the gusset's rows her opening takes the place of (patches.ts): its outer columns fold against her thighs, six of them
-    const [r0, r1] = OPENING.rows, kept = s.foldAt.filter((v) => !(template.part[v] === OWN_PART.crotch && template.ring[v] >= r0 && template.ring[v] <= r1));
+    // (and not her limbs past their held rings: her knees, MEASURED 2026-12-21 four folds at the back of each knee's band, bent 88
+    // degrees: plain bones' weights, none of the room's pose fields)
+    const past = (v: number) => (template.part[v] === OWN_PART.armL || template.part[v] === OWN_PART.armR) ? template.ring[v] > template.plan.armHeld! : (template.part[v] === OWN_PART.legL || template.part[v] === OWN_PART.legR) && template.ring[v] > template.plan.legHeld!;
+    const [r0, r1] = OPENING.rows, kept = s.foldAt.filter((v) => !(template.part[v] === OWN_PART.crotch && template.ring[v] >= r0 && template.ring[v] <= r1) && !past(v));
     expect(kept.length).toBeLessThanOrEqual(6);
+    expect(s.foldAt.filter(past).length).toBeLessThanOrEqual(6);
   });
 
   it('at her 200% belly, its rows evened: no wave a centimetre high under her bust as carried', () => {

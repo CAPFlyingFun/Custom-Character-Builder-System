@@ -147,14 +147,19 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
   // fabric but is it the skin?"). MEASURED, a ring's point off the curve its four nearest make, at most: by length 13.1 mm on
   // her arm's first ring, 1.9 on its eighth; by height 3.7 and 0.5. (Fairing the rings as curves afterwards, moving each point
   // along its column, bunched the first two rings by the loop, 4 mm apart where the rest are 11, and folded them posed.)
-  const stubOf = new Int32Array(n).fill(-1), axes: { o: number[]; d: number[] }[] = [];
+  // (a whole limb's columns: two axes, from its loop to its ring held where the test piece's stub ended (`TrunkPlan.armHeld`,
+  // `legHeld`) and from there to its end -- her upper arm and her forearm, her thigh and her shin; a stub's, one)
+  const stubOf = new Int32Array(n).fill(-1), axes: { o: number[]; d: number[]; at: number; o2?: number[]; d2?: number[] }[] = [];
   if (T.evenBy === 'height') {
     const byPart = new Map<number, (readonly number[])[]>();
     for (const chain of chains) { const p = template.part[chain[1]]; if (!byPart.has(p)) byPart.set(p, []); byPart.get(p)!.push(chain); }
-    for (const [, cs] of byPart) {
-      const mean = (end: boolean) => { const m = [0, 0, 0]; for (const c of cs) { const v = end ? c[c.length - 1] : c[0]; for (let k = 0; k < 3; k++) m[k] += pos[v * 3 + k] / cs.length; } return m; };
-      const o = mean(false), e = mean(true), d = [e[0] - o[0], e[1] - o[1], e[2] - o[2]], l = Math.hypot(d[0], d[1], d[2]) || 1;
-      axes.push({ o, d: d.map((x) => x / l) });
+    for (const [p, cs] of byPart) {
+      const len0 = cs[0].length, arm = p === OWN_PART.armL || p === OWN_PART.armR, limb = arm || p === OWN_PART.legL || p === OWN_PART.legR;
+      const H = limb ? ((arm ? template.plan.armHeld : template.plan.legHeld) ?? len0 - 1) : len0 - 1, at = H > 0 && H < len0 - 1 && cs.every((c) => c.length === len0) ? H : len0 - 1;
+      const mean = (i: number) => { const m = [0, 0, 0]; for (const c of cs) { const v = i < 0 ? c[c.length - 1] : c[i]; for (let k = 0; k < 3; k++) m[k] += pos[v * 3 + k] / cs.length; } return m; };
+      const dir = (a: number[], b: number[]) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]) || 1; return d.map((x) => x / l); };
+      const o = mean(0), m = at < len0 - 1 ? mean(at) : mean(-1), e = mean(-1);
+      axes.push(at < len0 - 1 ? { o, d: dir(o, m), at, o2: m, d2: dir(m, e) } : { o, d: dir(o, e), at: Infinity });
       for (const c of cs) for (const v of c) stubOf[v] = axes.length - 1;
     }
   }
@@ -163,7 +168,11 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
     for (const chain of chains) {
       const at = chain.map((v) => [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]]), len = [0];
       const ax = stubOf[chain[1]] >= 0 ? axes[stubOf[chain[1]]] : null;
-      if (ax) for (let i = 1; i < at.length; i++) len.push(Math.max(len[i - 1], (at[i][0] - ax.o[0]) * ax.d[0] + (at[i][1] - ax.o[1]) * ax.d[1] + (at[i][2] - ax.o[2]) * ax.d[2] - ((at[0][0] - ax.o[0]) * ax.d[0] + (at[0][1] - ax.o[1]) * ax.d[1] + (at[0][2] - ax.o[2]) * ax.d[2])));
+      if (ax) for (let i = 1; i < at.length; i++) {
+        const on = (j: number, o: number[], d: number[]) => (at[j][0] - o[0]) * d[0] + (at[j][1] - o[1]) * d[1] + (at[j][2] - o[2]) * d[2];
+        const h = i <= ax.at ? on(i, ax.o, ax.d) - on(0, ax.o, ax.d) : len[ax.at] + on(i, ax.o2!, ax.d2!) - on(ax.at, ax.o2!, ax.d2!);
+        len.push(Math.max(len[i - 1], h));
+      }
       else for (let i = 1; i < at.length; i++) len.push(len[i - 1] + Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1], at[i][2] - at[i - 1][2]));
       // (between each two of its fixed points -- its loop, its end, and a ring held between them, as a crease band's limb side
       // holds its stub's first ring: `bands.ts` -- even shares of that run; with none held between, the whole column's)
