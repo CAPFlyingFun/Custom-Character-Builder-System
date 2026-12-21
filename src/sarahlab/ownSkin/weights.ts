@@ -17,7 +17,7 @@
  * Pure.
  */
 import { BAND_LIMB_PART, isBandPart, stubRing, type BandLimb } from './bands';
-import { OWN_PART, templateNeighbours, type OwnTemplate } from './template';
+import { FOOT_LEG, OWN_PART, templateNeighbours, type OwnTemplate } from './template';
 
 /** GAME TUNING (2026-12-20, the test piece). Heights in metres about the joint, from / to; distances along her skin, metres. */
 export const OWN_WEIGHTS = Object.freeze({
@@ -117,18 +117,20 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     { loop: L.legL, part: OWN_PART.legL, bone: B.hipL, reach: W.leg }, { loop: L.legR, part: OWN_PART.legR, bone: B.hipR, reach: W.leg },
   ].map((l) => ({ ...l, d: distanceFrom(solveOn, rest, l.loop, nb, shiftOf(l.loop, ring1[(['armL', 'armR', 'legL', 'legR'] as const)[[OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR].indexOf(l.part as 2)]])) }));
   const joints = new Uint16Array(n * 4), weights = new Float32Array(n * 4), R = t.plan.rows;
+  const limbOf = (v: number) => FOOT_LEG[t.part[v]] ?? t.part[v];
   // each limb's share by distance from its loop, then evened where it is between none and all
   const SV = { ...OWN_WEIGHTS.solve, ...(tune.solve as object | undefined) } as { armFrom: number; legFrom: number; rounds: number };
   const shares = limbs.map((l) => {
     const a = new Float64Array(n);
-    for (let v = 0; v < n; v++) a[v] = t.part[v] === l.part ? smooth(-l.reach.in, l.reach.out, l.d[v]) : LIMBS.has(t.part[v]) ? 0 : smooth(-l.reach.in, l.reach.out, -l.d[v]);
+    // (her feet are her legs': `FOOT_LEG`)
+    for (let v = 0; v < n; v++) a[v] = limbOf(v) === l.part ? smooth(-l.reach.in, l.reach.out, l.d[v]) : LIMBS.has(limbOf(v)) ? 0 : smooth(-l.reach.in, l.reach.out, -l.d[v]);
     const from = l.part === OWN_PART.armL || l.part === OWN_PART.armR ? SV.armFrom : SV.legFrom;
     if (from > 0) {
       // held: all of it from the limb's ring `from` out, none on another limb or past `in` on her trunk; solved between
       const held = new Uint8Array(n);
       for (let v = 0; v < n; v++) {
-        if (t.part[v] === l.part) { if (t.ring[v] >= from) { held[v] = 1; a[v] = 1; } }
-        else if (LIMBS.has(t.part[v]) || l.d[v] >= l.reach.in) { held[v] = 1; a[v] = 0; }
+        if (limbOf(v) === l.part) { if (t.ring[v] >= from || FOOT_LEG[t.part[v]]) { held[v] = 1; a[v] = 1; } }
+        else if (LIMBS.has(limbOf(v)) || l.d[v] >= l.reach.in) { held[v] = 1; a[v] = 0; }
       }
       for (let v = 0; v < n; v++) if (isBandPart(t.part[v])) held[v] = 1;
       for (let v = 0; v < n; v++) if (!held[v]) a[v] = t.part[v] === l.part ? 0.75 : 0.25;

@@ -33,7 +33,7 @@ for (let i = 0; i < mesh0.length; i += 3) { her0[i] = 0.89974678 * mesh0[i]; her
 // her crotch's clefts bridged for our skin to lie over (fit.ts `bridgedNear`); she is pictured as she is
 const herLaid = bridgedNear(her0, body.index, [0, 0.8, -0.06], 0.12);
 const herN = vertexNormals(her0, body.index), laidN = vertexNormals(herLaid, body.index);
-const J = Object.fromEntries((['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR'] as const).map((k) => [k, body.joint(({ hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019' })[k])])) as unknown as HerJoints;
+const J = Object.fromEntries((['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR', 'toesL', 'toesR'] as const).map((k) => [k, body.joint(({ hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019', toesL: 'Bone_011', toesR: 'Bone_006' })[k])])) as unknown as HerJoints;
 
 const plain = plainTrunk();
 // each stub's columns, and the trunk's under each arm hole (`template.ts` `underArmChains`)

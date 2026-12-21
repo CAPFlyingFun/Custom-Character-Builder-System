@@ -13,7 +13,7 @@ import { POSES } from '../../src/data/poses';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { carried, evenedAt, type Laid } from '../../src/sarahlab/ownSkin/fit';
-import { trunkTemplate, templateTriangles, type TrunkPlan } from '../../src/sarahlab/ownSkin/template';
+import { openEnds, trunkTemplate, templateTriangles, type TrunkPlan } from '../../src/sarahlab/ownSkin/template';
 import { insertOpening, insertPatches, type PatchAt, navelMove } from '../../src/sarahlab/ownSkin/patches';
 import { insertBands, type BandSpec } from '../../src/sarahlab/ownSkin/bands';
 import { ownWeights } from '../../src/sarahlab/ownSkin/weights';
@@ -74,8 +74,8 @@ export const covered = new Uint8Array(her.n);
  *  stage showed between) */
 export const herSide = new Float32Array(her.n).fill(1);
 {
-  const at0 = herAt(0), g = new SurfaceGrid(Float32Array.from(laid.pos), tris), L = template.loops;
-  const atEnd = new Uint8Array(template.count), endLoops = [L.neck, L.armEndL, L.armEndR, L.legEndL, L.legEndR];
+  const at0 = herAt(0), g = new SurfaceGrid(Float32Array.from(laid.pos), tris);
+  const atEnd = new Uint8Array(template.count), endLoops = openEnds(template);
   for (const loop of endLoops) for (const v of loop) atEnd[v] = 1;
   const P = laid.pos;
   for (let v = 0; v < her.n; v++) {
@@ -108,7 +108,7 @@ export const herLessIndex = Uint32Array.from(herLess);
 /** Our trunk at a size of her belly: where it was laid (her 0%), carried by her belly's move where it lies on her, evened
  *  (`evenedAt`; `--carried` leaves it as carried). */
 const atSize = new Map<number, Float32Array>(), rest0 = Float32Array.from(laid.pos), carried0 = carried(laid, room0, her.index);
-const L = template.loops, holdEnds = [...L.neck, ...L.armEndL, ...L.armEndR, ...L.legEndL, ...L.legEndR];
+const holdEnds = openEnds(template).flatMap((l) => Array.from(l));
 export function ownAtSize(bump: number): Float32Array {
   if (!atSize.has(bump)) {
     if (bump === 0) atSize.set(0, rest0);

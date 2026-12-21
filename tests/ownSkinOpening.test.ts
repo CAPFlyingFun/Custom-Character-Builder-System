@@ -13,7 +13,7 @@ import { trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../src/sarahlab/ownSkin/fit';
 import { OWN_GARMENTS, detailShares, garmentKeep } from '../src/sarahlab/ownSkin/garment';
 import { OPENING, OWN_OPENING_PART, OWN_PATCH, cleftRows, herCleft, insertOpening, insertPatches, layOpening, weldedEdges, type PatchAt } from '../src/sarahlab/ownSkin/patches';
-import { OWN_PART, stubChains, trunkTemplate } from '../src/sarahlab/ownSkin/template';
+import { OWN_PART, openEnds, stubChains, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 
 const plain = trunkTemplate();
 const AT: PatchAt[] = [{ part: OWN_PATCH.navel, ring: 7, col: 0 }, { part: OWN_PATCH.nippleL, ring: 23, col: 3 }, { part: OWN_PATCH.nippleR, ring: 23, col: 53 }];
@@ -42,7 +42,7 @@ describe('our own skin: her opening set into the gusset', () => {
       expect(new Set(four).size).toBe(4);
       for (let k = 0; k < 4; k++) { const a = four[k], b = four[(k + 1) % 4], key = a < b ? `${a},${b}` : `${b},${a}`; uses.set(key, (uses.get(key) ?? 0) + 1); }
     }
-    const Lp = t.loops, ends = new Set([...Lp.neck, ...Lp.armEndL, ...Lp.armEndR, ...Lp.legEndL, ...Lp.legEndR]), split = new Set(t.opening.rings[t.opening.rings.length - 1]);
+    const ends = new Set(openEnds(t).flatMap((l) => Array.from(l))), split = new Set(t.opening.rings[t.opening.rings.length - 1]);
     let splitEdges = 0;
     for (const [key, n] of uses) {
       expect(n).toBeLessThanOrEqual(2);

@@ -1016,7 +1016,7 @@ export function insertOpening(t: PatchedTemplate, rows: readonly [number, number
     quads: Uint32Array.from(quads), quadPart: Uint8Array.from(quadPart), chart: Float32Array.from(chartKept),
     loops: {
       neck: re(L0.neck), armL: re(L0.armL), armR: re(L0.armR), legL: re(L0.legL), legR: re(L0.legR),
-      armEndL: re(L0.armEndL), armEndR: re(L0.armEndR), legEndL: re(L0.legEndL), legEndR: re(L0.legEndR), front: re(L0.front), back: re(L0.back),
+      armEndL: re(L0.armEndL), armEndR: re(L0.armEndR), legEndL: re(L0.legEndL), legEndR: re(L0.legEndR), footEndL: re(L0.footEndL ?? L0.legEndL), footEndR: re(L0.footEndR ?? L0.legEndR), front: re(L0.front), back: re(L0.back),
     },
     patches: t.patches.map((p) => ({ ...p, loop: re(p.loop), rings: p.rings.map(re), joins: p.joins.map(re), core: re(p.core), points: re(p.points) })),
     // the islands of rings at her limbs' creases (`bands.ts`), if set in first

@@ -9,10 +9,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadBody } from '../scripts/preview/body.mjs';
 import { vertexNormals } from '../src/sarahlab/gameSkin/link';
 import { trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
-import { OWN_BANDS, bandRuns, chartAt, insertBands, layBand, loopShifts, stubRing, type BandSpec, type LimbCrease } from '../src/sarahlab/ownSkin/bands';
+import { OWN_BANDS, bandRuns, chartAt, insertBands, isBandPart, layBand, loopShifts, stubRing, type BandSpec, type LimbCrease } from '../src/sarahlab/ownSkin/bands';
 import { bridgedNear, layOnHer } from '../src/sarahlab/ownSkin/fit';
 import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
-import { stubChains, trunkTemplate, underArmChains } from '../src/sarahlab/ownSkin/template';
+import { openEnds, stubChains, trunkTemplate, underArmChains } from '../src/sarahlab/ownSkin/template';
 import { ownWeights } from '../src/sarahlab/ownSkin/weights';
 
 const plain = trunkTemplate();
@@ -42,7 +42,7 @@ describe('our own skin: an island of rings at a crease', () => {
       for (let k = 0; k < 4; k++) { const a = four[k], c = four[(k + 1) % 4], key = a < c ? `${a},${c}` : `${c},${a}`; uses.set(key, (uses.get(key) ?? 0) + 1); }
     }
     const open = new Set<number>(); for (const [key, k] of uses) { expect(k).toBeLessThanOrEqual(2); if (k === 1) for (const v of key.split(',')) open.add(Number(v)); }
-    const L = t.loops, ends = new Set([...L.neck, ...L.armEndL, ...L.armEndR, ...L.legEndL, ...L.legEndR]);
+    const ends = new Set(openEnds(t).flatMap((l) => Array.from(l)));
     expect([...open].sort((a, c) => a - c)).toEqual([...ends].sort((a, c) => a - c));
     // the island's edge is the strip's own points: the loop's j0..j0+n and its stub's first ring back
     const r1 = stubRing(plain, 'legL');
@@ -147,7 +147,7 @@ describe('our own skin on her: her legs\' creases in islands, at her 0%', () => 
     let bad = 0, all = 0;
     const herNrm = (v: number) => { const tt = tri[v]; if (tt < 0) return [0, 0, 0]; const a = idx[tt * 3], c = idx[tt * 3 + 1], d = idx[tt * 3 + 2]; return [0, 1, 2].map((k) => (herN[a * 3 + k] + herN[c * 3 + k] + herN[d * 3 + k]) / 3); };
     for (let q = 0; q < t.quads.length; q += 4) {
-      const f = Array.from(t.quads.subarray(q, q + 4)); if (!f.some((v) => t.part[v] >= 11)) continue;
+      const f = Array.from(t.quads.subarray(q, q + 4)); if (!f.some((v) => isBandPart(t.part[v]))) continue;
       for (const [a, c, d] of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) {
         const A = [pos[a * 3], pos[a * 3 + 1], pos[a * 3 + 2]], u = [pos[c * 3] - A[0], pos[c * 3 + 1] - A[1], pos[c * 3 + 2] - A[2]], w = [pos[d * 3] - A[0], pos[d * 3 + 1] - A[1], pos[d * 3 + 2] - A[2]];
         const nn = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], h = herNrm(a);

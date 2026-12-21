@@ -16,18 +16,18 @@ import { creaseAcross, type HerSurface } from '../src/sarahlab/ownSkin/creases';
 import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
 import { bridgedNear, carried, evenedAt, layOnHer, type Laid } from '../src/sarahlab/ownSkin/fit';
 import { linearSkin, skinStrain } from '../src/sarahlab/ownSkin/strain';
-import { OWN_PART, lineWiggle, stubChains, templateLines, templateNeighbours, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
+import { OWN_PART, lineWiggle, openEnds, stubChains, templateLines, templateNeighbours, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 import { OWN_WEIGHTS, distanceFrom, ownWeights } from '../src/sarahlab/ownSkin/weights';
 import { OPENING } from '../src/sarahlab/ownSkin/patches';
 
 const template = trunkTemplate();
 
 describe('our own skin: the trunk\'s template', () => {
-  it('is 6,183 points in 6,104 quads, each edge in two quads but at its five open ends', () => {
+  it('is 7,263 points in 7,184 quads, each edge in two quads but at its five open ends', () => {
     // (the test piece's trunk and stubs 3,279 points in 3,200 quads; its arms on to her wrists 18 rings of 24 more each, its
-    // legs on to above her ankles 34 rings of 30)
-    expect(template.count).toBe(6183);
-    expect(template.quads.length / 4).toBe(6104);
+    // legs on to above her ankles 34 rings of 30, its feet 18 rings of 30 to the root of her toes)
+    expect(template.count).toBe(7263);
+    expect(template.quads.length / 4).toBe(7184);
     const uses = new Map<string, number>();
     for (let q = 0; q < template.quads.length; q += 4) {
       const four = Array.from(template.quads.subarray(q, q + 4));
@@ -36,7 +36,7 @@ describe('our own skin: the trunk\'s template', () => {
     }
     const open = new Set<number>();
     for (const [key, n] of uses) { expect(n).toBeLessThanOrEqual(2); if (n === 1) for (const v of key.split(',')) open.add(Number(v)); }
-    const L = template.loops, ends = new Set([...L.neck, ...L.armEndL, ...L.armEndR, ...L.legEndL, ...L.legEndR]);
+    const ends = new Set(openEnds(template).flatMap((l) => Array.from(l)));
     expect([...open].sort((a, b) => a - b)).toEqual([...ends].sort((a, b) => a - b));
   });
 
@@ -69,7 +69,7 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     const her0 = new Float32Array(mesh0.length);
     for (let i = 0; i < mesh0.length; i += 3) { her0[i] = 0.89974678 * mesh0[i]; her0[i + 1] = 0.89974678 * mesh0[i + 1] + 0.8002533; her0[i + 2] = 0.89974678 * mesh0[i + 2] - 0.0340415; }
     const herLaid = bridgedNear(her0, body.index, [0, 0.8, -0.06], 0.12);
-    const names = { hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019' } as const;
+    const names = { hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019', toesL: 'Bone_011', toesR: 'Bone_006' } as const;
     const J = Object.fromEntries(Object.entries(names).map(([k, name]) => [k, body.joint(name)])) as unknown as HerJoints;
     const skin = { pos: herLaid, index: body.index, normal: vertexNormals(herLaid, body.index), limb: body.limb };
     crease = { pos: her0, index: body.index, normal: vertexNormals(her0, body.index) };
@@ -113,6 +113,27 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
           expect(dd * 180 / Math.PI).toBeLessThan(30);
         }
         prev = ang;
+      }
+    }
+  });
+
+  it('lays each foot round her heel to the root of her toes: its heel as far out as hers, its columns even round it', () => {
+    // MEASURED 2026-12-21, her left: her heel's furthest each way from straight back to straight down, ours 0.7 to 1.4 mm short
+    // of hers (the root of her toes: 1.8); round each of its rings the columns 5 to 12 mm apart, no gap under half the widest
+    const raw = readFileSync('scripts/data/sarah-v2-shaped-0.bin'), m0 = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
+    for (const deg of [0, 30, 45, 60]) {
+      const a = (deg * Math.PI) / 180, d = [0, -Math.sin(a), -Math.cos(a)];
+      let hers = -Infinity, ours = -Infinity;
+      for (let i = 0; i < m0.length; i += 3) { const x = 0.89974678 * m0[i], y = 0.89974678 * m0[i + 1] + 0.8002533, z = 0.89974678 * m0[i + 2] - 0.0340415; if (x > 0.03 && y < 0.2) hers = Math.max(hers, y * d[1] + z * d[2]); }
+      for (let v = 0; v < template.count; v++) if (template.part[v] === OWN_PART.footL) ours = Math.max(ours, laid.pos[v * 3 + 1] * d[1] + laid.pos[v * 3 + 2] * d[2]);
+      expect(hers - ours).toBeLessThan(0.003);
+    }
+    for (const part of [OWN_PART.footL, OWN_PART.footR]) {
+      const K = template.loops.legEndL.length;
+      for (let r = 1; r <= template.plan.footRings!; r++) {
+        const ring = new Array<number>(K); for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === r) ring[template.col[v]] = v;
+        const gaps = ring.map((v, k) => Math.hypot(laid.pos[v * 3] - laid.pos[ring[(k + 1) % K] * 3], laid.pos[v * 3 + 1] - laid.pos[ring[(k + 1) % K] * 3 + 1], laid.pos[v * 3 + 2] - laid.pos[ring[(k + 1) % K] * 3 + 2]));
+        expect(Math.min(...gaps) / Math.max(...gaps)).toBeGreaterThan(0.4);
       }
     }
   });
@@ -316,7 +337,7 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
   it('at her 200% belly, its rows evened: no wave a centimetre high under her bust as carried', () => {
     // MEASURED 2026-12-20, rows 14 to 22, how far a point stands off the middle of its two neighbours round her: at her 0%
     // 23.6 mm at the most (her own roundness); at her 200% carried 54.3, evened 24.1
-    const L = template.loops, hold = [...L.neck, ...L.armEndL, ...L.armEndR, ...L.legEndL, ...L.legEndR], N = template.plan.columns;
+    const hold = openEnds(template).flatMap((l) => Array.from(l)), N = template.plan.columns;
     const at = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === OWN_PART.trunk) at.set(`${template.ring[v]},${template.col[v]}`, v);
     const most = (P: ArrayLike<number>) => { let m = 0; for (let r = 14; r <= 22; r++) for (let c = 0; c < N; c++) { const a = at.get(`${r},${(c + N - 1) % N}`), b = at.get(`${r},${c}`), e = at.get(`${r},${(c + 1) % N}`); if (a === undefined || b === undefined || e === undefined) continue; m = Math.max(m, Math.hypot(P[a * 3] - 2 * P[b * 3] + P[e * 3], P[a * 3 + 1] - 2 * P[b * 3 + 1] + P[e * 3 + 1], P[a * 3 + 2] - 2 * P[b * 3 + 2] + P[e * 3 + 2])); } return m; };
     const own = { ...template, quads: laid.quads }, rest = carried(laid, shaped(her, 0), her.index), h = shaped(her, 200), c = carried(laid, h, her.index);

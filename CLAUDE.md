@@ -3619,6 +3619,27 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - NOT RIGHT YET, AND NAMED: squatting, the front of her knee pinches in a notch and the sides of her knees fold (plain bones'
     weights: the room lays pose fields on her own knees, `BIRTH_KNEES_FIELD`); a forearm's quads 7 by 16 mm (24 columns round
     it, as round her upper arm); the hem of the briefs by her crotch (the leg loop's corner there, its points 3 cm apart).
+- **HER FEET, TO THE ROOT OF HER TOES** (the same night, "Keep working:)"; on `claude-work`, NOT ON `main`). Each foot its own part
+  (`OWN_PART.footL`, `footR`; `FOOT_LEG` its leg), 18 rings of its leg's 30 columns on from the leg's end ring (`footRings`), its
+  end ring 8 mm behind the joint at the root of her toes (`anchors.ts` `OWN_FOOT`, `layFoot`; her toes' joints `HerJoints.toesL`,
+  `toesR`: Bone_011, Bone_006). 540 points a foot; our skin 19,116 in all. Her toes are her own, to come (a part like her hands'
+  fingers). Read in its leg's chart, its rings on from the leg's last (`garment.ts`: a sock is a leg's rings to its end).
+  - A BENT TUBE: a path from the leg's end ring down her shin's line to her ankle joint, round a quarter circle of 8 cm onto her
+    foot's way (level, toward her toes' joint) and along it; each ring by rays square to the path (the leg's end ring's frame
+    turned with the path), its columns even round it by length, column 0 where its leg's is; its rings spaced evenly along her
+    HEEL's side of the path (6 cm out: round the bend 1.75 times as far apart as along its middle).
+  - THEN EACH COLUMN EVEN ALONG ITS OWN LENGTH ON HER, AND ALL OF IT HELD (not soft). MEASURED 2026-12-21, as each was tried: the
+    rays alone, her instep's rings 4 to 8 mm apart where her heel's were 19; soft, the membrane's relaxing drew the columns off
+    her heel round each ring, 21 to 26 mm apart there and 9 elsewhere (12 as laid), and her heel stood in facets from behind and
+    below, a point under it (pictured beside her own); 26 rings in place of 18 changed none of that. Held: round each ring 5 to
+    12 mm, her heel within 0.4 to 1.5 mm of hers every way from straight back to straight down, round from behind and below.
+  - ITS END RING 8 mm BEHIND HER TOES' JOINT: at the joint and 1 cm past it, its rays fell into the cleft between her big toe and
+    the next (two of its points 1.7 mm apart, the next 16.7).
+  - ITS WEIGHTS her leg's (`weights.ts` `limbOf`), given to her foot about her ankle (`OWN_WEIGHTS.bend.ankle`).
+  - MEASURED 2026-12-21 (her 0%, `posed.mts --measure --skip 10`): no fold in her feet in any pose; all poses as with the limbs
+    alone (squatting 20 folds, seated 9 -- her knees'). PICTURED: from her front, side, back, below and her inner side standing,
+    squatting, and her heel beside her own from below, behind and her side.
+  - NOT RIGHT YET, AND NAMED: from her side her heel's corner a little sharper than hers (its column there 19 mm a ring); her toes.
 - **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
   approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
   affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the clothing visible

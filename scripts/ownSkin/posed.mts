@@ -10,12 +10,12 @@ import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { shaped } from '../preview/pose.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
-import { OWN_PART } from '../../src/sarahlab/ownSkin/template';
+import { OWN_PART, openEnds } from '../../src/sarahlab/ownSkin/template';
 import { skinStrain } from '../../src/sarahlab/ownSkin/strain';
 import type { PoseSpec } from '../../src/actor/poseLibrary';
 import { BUMPS, OUT, SIZE, SPECS, covered, floor, her, herLessIndex, herMesh, oJ, oW, option, ownAtSize, posedBoth, stool, template, tris, type V } from './stage.mjs';
 
-const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.62, 0.76, 0.92], [OWN_PART.armL]: [0.64, 0.86, 0.64], [OWN_PART.armR]: [0.64, 0.86, 0.64], [OWN_PART.legL]: [0.92, 0.78, 0.55], [OWN_PART.legR]: [0.92, 0.78, 0.55], [OWN_PART.crotch]: [0.88, 0.6, 0.78] };
+const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.62, 0.76, 0.92], [OWN_PART.armL]: [0.64, 0.86, 0.64], [OWN_PART.armR]: [0.64, 0.86, 0.64], [OWN_PART.legL]: [0.92, 0.78, 0.55], [OWN_PART.legR]: [0.92, 0.78, 0.55], [OWN_PART.crotch]: [0.88, 0.6, 0.78], [OWN_PART.footL]: [0.95, 0.7, 0.45], [OWN_PART.footR]: [0.95, 0.7, 0.45] };
 const diag = new Int8Array(tris.length / 3);
 for (let t = 0; t < tris.length / 3; t += 2) { const A = [tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]], B = [tris[t * 3 + 3], tris[t * 3 + 4], tris[t * 3 + 5]]; diag[t] = A.findIndex((v) => !B.includes(v)); diag[t + 1] = B.findIndex((v) => !A.includes(v)); }
 const ownMesh = (pts: Float32Array) => ({
@@ -40,7 +40,7 @@ function measure(id: string, spec: PoseSpec, bump: number) {
   // ours against her posed skin, and the ends where ours meets her (neck, the stubs' ends)
   const g = new SurfaceGrid(x.her, her.index), d: number[] = [];
   for (let v = 0; v < template.count; v++) { const h = g.closest(x.own[v * 3], x.own[v * 3 + 1], x.own[v * 3 + 2], 0.2); d.push(h ? Math.sqrt(h.d2) : 0.2); }
-  const ends = [template.loops.neck, template.loops.armEndL, template.loops.armEndR, template.loops.legEndL, template.loops.legEndR].flatMap((l) => Array.from(l));
+  const ends = openEnds(template).flatMap((l) => Array.from(l));
   const sorted = [...d].sort((a, b) => a - b), endMax = Math.max(...ends.map((v) => d[v]));
   if (process.argv.includes('--worst')) {
     const seen = new Set<string>(), worst: [number, string][] = [];
@@ -95,6 +95,10 @@ const CLOSE: Record<string, { at: () => number[]; yaw: number; pitch: number; sp
     { at: () => Array.from(template.loops.legL).slice(15, 23), yaw: 180, pitch: -15, span: 0.12 },
     { at: () => Array.from(template.loops.legR).slice(15, 23), yaw: 180, pitch: -15, span: 0.12 },
   ],
+  // (CLOSE=feet: her left foot from her front and above, its outer side, behind, below and its inner side)
+  feet: [[0, 30], [90, 5], [180, 10], [20, -70], [-90, 5]].map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.footL), yaw, pitch, span: 0.26 })),
+  // (CLOSE=heel: her left heel from behind, below and her outer side, close)
+  heel: [[180, 10], [180, -60], [120, -20]].map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.footL && template.ring[v] <= 9), yaw, pitch, span: 0.14 })),
   // (CLOSE=limbs: her left knee from behind and from her front, her left elbow from behind)
   limbs: [
     { at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.legL && template.ring[v] === 24), yaw: 180, pitch: 0, span: 0.3 },

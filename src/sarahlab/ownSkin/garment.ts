@@ -21,7 +21,7 @@
  *    VULVA DETAIL. Over her navel and nipples (`patches.ts`) the garment draws her shape `flat + keep (hers - flat)`.
  * Pure.
  */
-import { OWN_PART, type OwnTemplate } from './template';
+import { FOOT_LEG, OWN_PART, type OwnTemplate } from './template';
 import { autoKeep, autoVulva, detailMaterial } from '../detailMaterials';
 import { OWN_PATCH } from './patches';
 import { BAND_LIMB_PART } from './bands';
@@ -208,6 +208,8 @@ export function gridPlaces(t: OwnTemplate, tris: ArrayLike<number>): { part: Uin
     else if (inChart) m.set(OWN_PART.trunk, [chart[v * 2] * colDeg, chart[v * 2 + 1]]);
     // her opening, set into the gusset (`patches.ts` `insertOpening`): read in the gusset's chart
     else if (gusset && Number.isFinite(gusset[v * 2])) m.set(OWN_PART.crotch, [gusset[v * 2], gusset[v * 2 + 1]]);
+    // a foot (`template.ts` `FOOT_LEG`): in its leg's chart, its rings on from the leg's last (a sock is a leg's rings to its end)
+    else if (FOOT_LEG[p]) m.set(FOOT_LEG[p], [t.col[v], t.plan.legRings + t.ring[v]]);
     else m.set(p, [t.col[v], t.ring[v]]);
     charts.push(m);
   }

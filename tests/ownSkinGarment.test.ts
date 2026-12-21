@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { OWN_GARMENTS, edgeCurve, garmentCover, gridPlaces, periodicMonotone } from '../src/sarahlab/ownSkin/garment';
-import { OWN_PART, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
+import { FOOT_LEG, OWN_PART, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 
 const template = trunkTemplate();
 const named = (name: string) => OWN_GARMENTS.find((g) => g.name === name)!;
@@ -74,7 +74,8 @@ describe('each triangle\'s chart', () => {
 
   it('is the part its corners share, a stub\'s and the gusset\'s before the trunk\'s', () => {
     for (let f = 0; f < tris.length / 3; f++) {
-      const parts = new Set([tris[f * 3], tris[f * 3 + 1], tris[f * 3 + 2]].map((v) => template.part[v]));
+      // (a foot's points are read in its leg's chart: `garment.ts`)
+      const parts = new Set([tris[f * 3], tris[f * 3 + 1], tris[f * 3 + 2]].map((v) => FOOT_LEG[template.part[v]] ?? template.part[v]));
       const p = places.part[f];
       if (parts.size === 1) expect(p).toBe([...parts][0]);
       else expect(parts.has(p)).toBe(true);

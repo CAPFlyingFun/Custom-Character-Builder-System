@@ -15,7 +15,7 @@ import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
 import { OWN_PATCH, PATCHES, blockGrid, patchChart, findMiddles, insertPatches, joinBand, layPatch, middleOf, navelMove, outlineAnchors, patchPlan, ringDistance, underCloth, weldedEdges, type PatchAt, type PatchedTemplate } from '../src/sarahlab/ownSkin/patches';
 import { navelHeight } from '../src/sarahlab/navelPiece';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../src/sarahlab/zeroRefine';
-import { OWN_PART, stubChains, trunkTemplate } from '../src/sarahlab/ownSkin/template';
+import { OWN_PART, openEnds, stubChains, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 import { autoKeep, detailMaterial } from '../src/sarahlab/detailMaterials';
 
 const plain = trunkTemplate();
@@ -65,7 +65,7 @@ describe('our own skin: her navel and nipples set into the trunk', () => {
     }
     const open = new Set<number>();
     for (const [key, n] of uses) { expect(n).toBeLessThanOrEqual(2); if (n === 1) for (const v of key.split(',')) open.add(Number(v)); }
-    const L = plain.loops, ends = new Set([...L.neck, ...L.armEndL, ...L.armEndR, ...L.legEndL, ...L.legEndR]);
+    const ends = new Set(openEnds(plain).flatMap((l) => Array.from(l)));
     expect([...open].sort((a, b) => a - b)).toEqual([...ends].sort((a, b) => a - b));
   });
 

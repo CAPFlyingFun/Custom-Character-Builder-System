@@ -25,9 +25,11 @@
  */
 
 /** What of her a point is. */
-export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6 } as const);
+export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16 } as const);
 export type OwnPart = (typeof OWN_PART)[keyof typeof OWN_PART];
-export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch' });
+export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR' });
+/** A foot's part's leg (her feet are her legs' for her weights: `weights.ts`). */
+export const FOOT_LEG: Readonly<Record<number, number>> = Object.freeze({ 15: 4, 16: 5 });
 
 export interface TrunkPlan {
   /** points round her trunk a ring (a multiple of 4: her front, left, back and right each on a column) */
@@ -49,6 +51,9 @@ export interface TrunkPlan {
    *  equal to `armRings` / `legRings` (or absent) for a stub with nothing past it */
   readonly armHeld?: number;
   readonly legHeld?: number;
+  /** each foot's rings past its leg's end ring, round her heel and along her foot to the root of her toes (`anchors.ts`
+   *  `OWN_FOOT`); absent or 0, no foot */
+  readonly footRings?: number;
 }
 
 /**
@@ -59,7 +64,7 @@ export interface TrunkPlan {
  */
 export const TRUNK_PLAN: TrunkPlan = Object.freeze({
   columns: 56, rows: 38, armRows: Object.freeze([25, 31] as const), armColumns: 6, bridgeWidth: 6, bridgeRows: 8,
-  armRings: 27, legRings: 46, armHeld: 9, legHeld: 12,
+  armRings: 27, legRings: 46, armHeld: 9, legHeld: 12, footRings: 18,
 });
 
 export interface OwnLoops {
@@ -73,6 +78,8 @@ export interface OwnLoops {
   readonly legL: Uint32Array; readonly legR: Uint32Array;
   /** each limb's last ring (at her wrist, above her ankle), in its loop's order */
   readonly armEndL: Uint32Array; readonly armEndR: Uint32Array; readonly legEndL: Uint32Array; readonly legEndR: Uint32Array;
+  /** each foot's last ring (round the root of her toes), in its leg's order; its leg's end where there is no foot */
+  readonly footEndL: Uint32Array; readonly footEndR: Uint32Array;
   /** ring 0's front band and back band (the gusset's two ends), each from her right to her left */
   readonly front: Uint32Array; readonly back: Uint32Array;
 }
@@ -171,6 +178,9 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
   };
   const armEndL = stub(armL, plan.armRings, OWN_PART.armL), armEndR = stub(armR, plan.armRings, OWN_PART.armR);
   const legEndL = stub(legL, plan.legRings, OWN_PART.legL), legEndR = stub(legR, plan.legRings, OWN_PART.legR);
+  // ---- each foot: on from its leg's end ring, its own part, its rings counted from 1 (`footRings`)
+  const F = plan.footRings ?? 0;
+  const footEndL = F > 0 ? stub(legEndL, F, OWN_PART.footL) : legEndL, footEndR = F > 0 ? stub(legEndR, F, OWN_PART.footR) : legEndR;
   // (a loop's own points are the trunk's or the gusset's; the stubs' labels start at ring 1)
 
   const u32 = (a: number[]) => Uint32Array.from(a);
@@ -179,7 +189,7 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
     quads: u32(quads), quadPart: Uint8Array.from(quadPart),
     loops: {
       neck: u32(T[R - 1]), armL: u32(armL), armR: u32(armR), legL: u32(legL), legR: u32(legR),
-      armEndL: u32(armEndL), armEndR: u32(armEndR), legEndL: u32(legEndL), legEndR: u32(legEndR), front: u32(front), back: u32(back),
+      armEndL: u32(armEndL), armEndR: u32(armEndR), legEndL: u32(legEndL), legEndR: u32(legEndR), footEndL: u32(footEndL), footEndR: u32(footEndR), front: u32(front), back: u32(back),
     },
   };
 }
@@ -208,6 +218,13 @@ export function templateTriangles(t: OwnTemplate, pos?: ArrayLike<number>): Uint
     else out.set([a, b, c, a, c, d], o);
   }
   return out;
+}
+
+/** Its open ends, where our skin meets her own: the base of her neck, her wrists, the root of each foot's toes (her legs'
+ *  ends where there are no feet). */
+export function openEnds(t: OwnTemplate): Uint32Array[] {
+  const L = t.loops;
+  return [L.neck, L.armEndL, L.armEndR, L.footEndL ?? L.legEndL, L.footEndR ?? L.legEndR];
 }
 
 /** Each stub's columns from its loop out to its end: the loop's point, then the stub's ring 1, 2.. in that column. */

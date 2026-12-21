@@ -69,6 +69,20 @@ export const OWN_STUB_END = Object.freeze({ arm: 0.42, leg: 0.3 });
  * -0.063), knee (0.103, 0.521, -0.083), ankle (0.110, 0.110, -0.129): her left).
  */
 export const OWN_LIMB_END = Object.freeze({ arm: 1, leg: 0.95 });
+/**
+ * HER FEET (2026-12-21): each a tube on from its leg's end ring (4 cm over her ankle joint), down her shin's line to her ankle
+ * joint, round a quarter circle of `bend` metres onto her foot's way (level, from her ankle joint toward the root of her toes)
+ * and along it to `ahead` metres past the joint at the root of her toes -- her heel the bend's outside, her instep its inside.
+ * Each ring by rays square to that path, its columns even round it by length (column 0 where its leg's is); then each column
+ * even along its own length on her, all of it held.
+ * Its rings are spaced evenly along her HEEL's side of the path (`heel` metres out from it: round the bend, (bend + heel) /
+ * bend as far apart as along its middle): spaced along its middle, the bend's 7 rings were 3 cm apart round her heel, and
+ * its quads cut across her heel's round in facets, to a point under it (pictured).
+ * Her toes are her own, to come. GAME TUNING on her MEASURED foot (her left at rest: ankle joint (0.110, 0.110, -0.129), the
+ * joint at her toes' root (0.103, 0.037, 0.003); her foot from z -0.186 (her heel's back) to 0.090 (her big toe's tip), its
+ * middle some 3 cm off the floor under her arch): the bend's end 8 cm forward and 8 down from her ankle joint, at 3 cm.
+ */
+export const OWN_FOOT = Object.freeze({ bend: 0.08, ahead: -0.008, heel: 0.06 });
 /** Over how many rings past a limb's held ring its columns come even round it (`trunkAnchors`' `down`). GAME TUNING. */
 export const OWN_LIMB_EVEN = 16;
 /**
@@ -111,6 +125,8 @@ export interface HerSkin {
 export interface HerJoints {
   readonly hipL: V3; readonly hipR: V3; readonly kneeL: V3; readonly kneeR: V3; readonly ankleL: V3; readonly ankleR: V3;
   readonly shoulderL: V3; readonly shoulderR: V3; readonly elbowL: V3; readonly elbowR: V3; readonly wristL: V3; readonly wristR: V3;
+  /** the joint at the root of each foot's toes (her toes' bone's head), for her feet (`OWN_FOOT`) */
+  readonly toesL?: V3; readonly toesR?: V3;
 }
 
 /** The first of her skin a ray meets past `from` (Moller-Trumbore over the triangles listed). */
@@ -427,6 +443,49 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
       for (let k = 0; k < K; k++) { const v = ring[k]; put(v, hit(un[k] + toEven * (even[k] - un[k]))); if (r < R) soft[v] = 1; }
     }
   };
+  // A FOOT (`OWN_FOOT`): its path from its leg's end ring's middle down to her ankle joint, round the bend, along her foot
+  const layFoot = (limb: BandLimb, legWays: number[], f: ReturnType<typeof limbFrame>, ankle: V3, toes: V3, outward: number) => {
+    const F = plan.footRings!, K = legWays.length, FT = OWN_FOOT, part = limb === 'legL' ? OWN_PART.footL : OWN_PART.footR;
+    const S = f.at(OWN_LIMB_END.leg), d1 = unit(sub(ankle, S)), d2 = unit([toes[0] - ankle[0], 0, toes[2] - ankle[2]]);
+    const nRaw = sub(d2, add([0, 0, 0], d1, dot(d2, d1))), nb = unit(nRaw), Phi = Math.acos(Math.max(-1, Math.min(1, dot(d1, d2)))), C = add(ankle, nb, FT.bend);
+    const E = add(C, add(add([0, 0, 0], nb, -Math.cos(Phi)), d1, Math.sin(Phi)), FT.bend), last = dot(sub(toes, E), d2) + FT.ahead;
+    const l0 = Math.hypot(...sub(ankle, S)), l1 = FT.bend * Phi;
+    // (the rings even along her heel's side: round the bend a length of the path is (bend + heel) / bend of it there)
+    const grow = (FT.bend + FT.heel) / FT.bend, heelTotal = l0 + l1 * grow + Math.max(0, last);
+    const lengthAt = (u: number) => (u <= l0 ? u : u <= l0 + l1 * grow ? l0 + (u - l0) / grow : u - l1 * grow + l1);
+    // the path's point, way and frame at a length along it (the leg's end ring's frame, turned with the path about the bend's axis)
+    const axis = unit(cross(d1, nb)), turnBy = (v: V3, a: number): V3 => { const c = Math.cos(a), s2 = Math.sin(a), kv = cross(axis, v), kd = dot(axis, v); return [0, 1, 2].map((i) => v[i] * c + kv[i] * s2 + axis[i] * kd * (1 - c)) as V3; };
+    const at = (len: number): { p: V3; turn: number } => {
+      if (len <= l0) return { p: add(S, d1, len), turn: 0 };
+      if (len <= l0 + l1) { const a = (len - l0) / FT.bend; return { p: add(C, add(add([0, 0, 0], nb, -Math.cos(a)), d1, Math.sin(a)), FT.bend), turn: a }; }
+      return { p: add(E, d2, len - l0 - l1), turn: Phi };
+    };
+    const footTris = trianglesWhere(skin, (x, y, _z, l) => l < 0.5 && y < 0.22 && x * outward > 0.02);
+    const un = [legWays[0]]; for (let k = 1; k < K; k++) { let d = legWays[k] - legWays[k - 1]; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; un.push(un[k - 1] + d); }
+    const turn = Math.sign(un[K - 1] - un[0]) || 1;
+    const rings: ArrayLike<number>[] = [limb === 'legL' ? L.legEndL : L.legEndR], hits: (V3 | null)[][] = [];
+    for (let r = 1; r <= F; r++) {
+      rings.push(r === F ? (limb === 'legL' ? L.footEndL : L.footEndR) : footRing(part, r, K));
+      const { p, turn: a } = at(lengthAt((heelTotal * r) / F)), hit = (t: number) => firstHit(skin, footTris, p, turnBy(f.wayAt(OWN_LIMB_END.leg, t), a));
+      const even = evenRun(hit, un[0], un[0] + turn * 2 * Math.PI, K).s;
+      hits.push(even.slice(0, K).map(hit));
+    }
+    // EACH COLUMN EVEN ALONG ITS LENGTH ON HER, from its leg's end to the root of her toes, and held there: laid by the rays
+    // alone her instep's rings were 4 to 8 mm apart where her heel's are 19; let go (soft) the membrane's relaxing drew the
+    // columns off her heel round each ring, 21 to 26 mm apart there and 9 elsewhere (MEASURED 2026-12-21, 12 as laid), and her
+    // heel stood in facets from behind and below (pictured beside her own)
+    for (let k = 0; k < K; k++) {
+      const v0 = rings[0][k], line: V3[] = [[anchors[v0 * 3], anchors[v0 * 3 + 1], anchors[v0 * 3 + 2]], ...hits.map((h) => h[k] as V3)];
+      if (line.some((q) => !q || !Number.isFinite(q[0]))) { for (let r = 1; r <= F; r++) put(rings[r][k], hits[r - 1][k]); continue; }
+      const len = [0]; for (let i = 1; i < line.length; i++) len.push(len[i - 1] + Math.hypot(...sub(line[i], line[i - 1])));
+      for (let r = 1, j = 0; r <= F; r++) {
+        const want = (len[F] * r) / F; while (j < F - 1 && len[j + 1] < want) j++;
+        const u = (want - len[j]) / Math.max(1e-12, len[j + 1] - len[j]), q = add(line[j], sub(line[j + 1], line[j]), u), h = r < F ? grid.closest(q[0], q[1], q[2], 0.02) : null;
+        put(rings[r][k], r === F ? line[F] : h ? [h.x, h.y, h.z] : q);
+      }
+    }
+  };
+  const footRing = (part: number, r: number, K: number): number[] => { const out = new Array<number>(K).fill(-1); for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === r) out[template.col[v]] = v; return out; };
   // (a ray down her middle is moved off it by a hair: her mesh's seam runs there)
   const off = (p: V3): V3 => [Math.abs(p[0]) < 1e-4 ? 3e-4 : p[0], p[1], p[2]];
 
@@ -467,6 +526,9 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     const held = heldRing(limb, end), legWays = hits.map((p, k) => ((k >= outerEdges || moved) && p ? f.wayOf(p, 0.1) : (outer.s[Math.min(k, outer.s.length - 1)] ?? 0) * deg));
     legWays.forEach((t, k) => put(held[k], firstHit(skin, legTris, f.at(OWN_STUB_END.leg), f.way(t))));
     if (held !== end) down(limb, end, legWays, f, shinTris);
+    // her foot, on from her leg's end
+    const footEnd = limb === 'legL' ? L.footEndL : L.footEndR, toes = limb === 'legL' ? J.toesL : J.toesR;
+    if (footEnd && footEnd !== end && toes && (plan.footRings ?? 0) > 0) layFoot(limb, legWays, f, ankle, toes, outward);
   }
   // ---- the gusset's two ends: straight between the loops' corners, laid on the nearest of her facing her front (or her back)
   for (const [band, way] of [[L.front, 1], [L.back, -1]] as const) {
