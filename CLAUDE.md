@@ -3684,8 +3684,13 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `headAnchors`). Her neck `neck` (19) five rings on from the trunk's neck ring, its last where her neck meets her head; a band doubling
   its 56 columns to 112; her head `head` (20) 40 rings of 112; a cap over her crown, a 28 x 28 grid whose edge is her head's last ring
   (its corners on her crown's diagonals); each eye's block (rings 21..29, columns 3..19, mirrored) twice as fine each way (`eyeL`,
-  `eyeR`, 21 and 22: a band doubling the block's loop, `joinRun`'s shape, and a grid inside). Every face a quad, closed: no open end
-  at her neck. 6,629 points (her eyes 528 each more), 13,892 in the plain template. Laid by rays, all held:
+  `eyeR`, 21 and 22: a band doubling the block's loop, `joinRun`'s shape, and a grid inside); and down her face's middle her NOSE's
+  block (rings 15..21, 8 columns either side, `nose` 23) and her LIPS' (rings 7..15, 10 either side, `lips` 24), the same
+  (`HeadPlan.middle`, `headBlocks`; MEASURED, the ring and column nearest her landmarks: her nose's tip ring 19, its foot ring 15,
+  its wings ring 17 column 6; her lips' corners ring 13 column 8, her lower lip's foot ring 8, her chin ring 7; each block two
+  columns past them, GAME TUNING). Two blocks may share an edge (her nose's and her lips' at ring 15, her nose's top and each eye's
+  foot), never a quad. Every face a quad, closed: no open end at her neck. 7,697 points (her eyes 528 each more, her nose 420, her
+  lips 648), 14,960 in the plain template. Laid by rays, all held:
   - WHERE HER NECK MEETS HER HEAD: a level ray from her neck's middle line (`OWN_NECK.centre` to `neckTop`) at each way round at the
     height of a smooth curve through `jaw` (MEASURED on her profiles about that line, 2026-12-21: the corner of her throat and the
     underside of her jaw 1.478 m at her front's middle to 1.513 at 60 degrees; under her ears and round her nape no corner, GAME
@@ -3694,7 +3699,13 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     `high` in her skull) rising evenly to the cap's angle, round her from where it leaves her neck to its place among her face's
     columns (crowded to her front, `t - 0.4 sin t`) and even again by the cap; its rings by length, three times as many a length over
     her face (1.49 to 1.645 m, on her front): lips and nose about 4 mm apart. A column's path is worked for any column u (a fraction
-    between two for her eyes' grids), cached (`pathFor`, `along(u, v)`).
+    between two for her face's finer grids), cached (`pathFor`, `along(u, v)`).
+  - A JUMP IS COUNTED 2 MM (`OWN_HEAD.jump`): a step of a column's rays longer than that, where none was passed over, is across a
+    hollow the rays see edge on (into a nostril and out over her nose's wing; along the underside of her nose), and counts 2 mm in
+    its length. MEASURED 2026-12-21: her rays' steps over her face 0.8 to 1.5 mm; the column 6 mm off her middle jumped 12.8 mm out
+    of her nostril, 38 mm more weighted length than its neighbours, and every ring under her nose stood 2 to 4 mm higher on it than
+    on them and every ring over it lower: her lips in zigzags and her chin in vertical ridges (pictured). A point of a ring off the
+    middle of its neighbours round her, at her chin: 3.3 mm at the most before, 1.1 after.
   - HER EARS PASSED OVER (`ear`, an ellipse from her side MEASURED on her points): a ray's hit on one is skipped and the column goes
     straight across under it, as the side of her head is there. The first rays met her ears' roots and our skin wrapped up into them in
     jagged flaps (pictured 2026-12-21). Her ears are parts of their own, to come (in the sketches hers are hidden: within 2 cm of ours).
@@ -3703,12 +3714,14 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     0.08 down from where it meets her head (`OWN_WEIGHTS.head`). With half her head's on that ring and all of it 2 mm on, her head
     turned 40 degrees (`posed.mts --pose look`: neck flexed 25, tipped 15) drew the 2 mm out to 2.4 cm at her nape. And the trunk's
     neck share spread down its top four rings, 0.55, 0.35, 0.18, 0.06 (it was 0.45, 0.12: the trunk's top rings 3.66 times there).
-  - MEASURED 2026-12-21 (her 0%): her head's skin off ours p50 0.10 mm, p90 0.50, p99 1.33, at most 2.45 (her nostrils); her eyes p90
-    0.16 and at most 0.49 (0.46 and 0.92 before their finer grids); her nose p90 1.12, her lips 0.76. Posed, at the most and folds
-    (`--skip 10`): standing 1.32, none; T-pose 3.57, none; seated 2.97, 9; squatting 3.42, 20 (all as before); her head turned 2.46,
-    none. PICTURED: her head from her front, three-quarter, side, back, above and below beside hers; an eye close; her head turned.
-  - NOT RIGHT YET: her ears; her nostrils a little shallow and her lips' line soft (a finer block for each, as her eyes': asked); the
-    room does not wear it.
+  - MEASURED 2026-12-21 (her 0%): her head's skin off ours p50 0.09 mm, p90 0.30, p99 1.23, at most 2.35 (inside her nostrils); her
+    eyes p90 0.16 and at most 0.49 (0.46 and 0.92 before their finer grids); her nose p90 0.72 (1.12 before its block), her lips 0.25
+    and at most 0.83 (0.76 and 2.4). Our head's triangles facing into her: 2 of the head's 9,996 and 3 of the nose's 914 (in her
+    nostrils). Posed, at the most and folds (`--skip 10`): standing 1.32, none; T-pose 3.57, none; seated 2.97, 9; squatting 3.42,
+    20 (all as before); her head turned 2.46, none. PICTURED: her head from her front, three-quarter, side, back, above and below
+    beside hers; an eye close; her head turned; her nose and lips from her front, three-quarter, side and below, before and after.
+  - NOT RIGHT YET: her ears; her nostrils bridged a little shallow (our rays from inside her head do not reach into them); faint
+    creases left under her chin (about a millimetre); the room does not wear it.
 - **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
   approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
   affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the clothing visible

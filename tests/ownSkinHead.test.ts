@@ -6,20 +6,22 @@
  * her neck's rings her neck's taking on her head's up it.
  */
 import { describe, expect, it } from 'vitest';
-import { HEAD_PLAN, OWN_PART, TRUNK_PLAN, openEnds, trunkTemplate } from '../src/sarahlab/ownSkin/template';
+import { HEAD_PLAN, OWN_PART, TRUNK_PLAN, headBlocks, openEnds, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 import { ownWeights } from '../src/sarahlab/ownSkin/weights';
 
 const plain = trunkTemplate(), t = trunkTemplate({ ...TRUNK_PLAN, head: HEAD_PLAN });
-const HEADS = new Set<number>([OWN_PART.neck, OWN_PART.head, OWN_PART.eyeL, OWN_PART.eyeR]);
+const HEADS = new Set<number>([OWN_PART.neck, OWN_PART.head, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips]);
 const isHead = (v: number) => HEADS.has(t.part[v]);
 
 describe('our own skin: her neck and head (in progress)', () => {
-  it('adds her neck, her head, its cap and her eyes, and leaves the rest as it was', () => {
-    const N = TRUNK_PLAN.columns, F = 2 * N, S = F / 4, [r0, r1] = HEAD_PLAN.eye!.rings, [c0, c1] = HEAD_PLAN.eye!.cols, a = c1 - c0, h = r1 - r0;
-    // her neck's rings of the trunk's columns; the band's points between; her head's rings of twice them, less each eye block's
-    // inside; the cap's inside; each eye's grid twice as fine and its band's points
-    const eye = (2 * a + 1) * (2 * h + 1) + 3 * (a + h) - (a - 1) * (h - 1);
-    expect(t.count - plain.count).toBe(HEAD_PLAN.neck * N + (3 * N) / 2 + HEAD_PLAN.rings * F + (S - 1) ** 2 + 2 * eye);
+  it('adds her neck, her head, its cap and her face\'s finer blocks, and leaves the rest as it was', () => {
+    const N = TRUNK_PLAN.columns, F = 2 * N, S = F / 4, blocks = headBlocks(HEAD_PLAN, F);
+    expect(blocks.map((b) => b.part)).toEqual([OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips]);
+    // her neck's rings of the trunk's columns; the band's points between; her head's rings of twice them, less each block's
+    // inside; the cap's inside; each block's grid twice as fine and its band's points
+    const block = ({ c0, c1, r0, r1 }: { c0: number; c1: number; r0: number; r1: number }) => { const a = c1 - c0, h = r1 - r0; return (2 * a + 1) * (2 * h + 1) + 3 * (a + h) - (a - 1) * (h - 1); };
+    expect(t.count - plain.count).toBe(HEAD_PLAN.neck * N + (3 * N) / 2 + HEAD_PLAN.rings * F + (S - 1) ** 2 + blocks.reduce((s, b) => s + block(b), 0));
+    for (const b of blocks) expect(t.part.filter((p) => p === b.part).length).toBe(block(b) + (b.c1 - b.c0 - 1) * (b.r1 - b.r0 - 1));
     for (let v = 0; v < plain.count; v++) expect([t.part[v], t.ring[v], t.col[v]]).toEqual([plain.part[v], plain.ring[v], plain.col[v]]);
   });
 
@@ -51,7 +53,7 @@ describe('our own skin: her neck and head (in progress)', () => {
     const { joints, weights } = ownWeights(t, rest, B, { solve: { rounds: 0 } } as never);
     const share = (v: number, bone: number) => [0, 1, 2, 3].reduce((s, k) => s + (joints[v * 4 + k] === bone ? weights[v * 4 + k] : 0), 0);
     for (let v = 0; v < t.count; v++) {
-      if (t.part[v] === OWN_PART.head || t.part[v] === OWN_PART.eyeL || t.part[v] === OWN_PART.eyeR) expect(share(v, 9)).toBeCloseTo(1, 5);
+      if (HEADS.has(t.part[v]) && t.part[v] !== OWN_PART.neck) expect(share(v, 9)).toBeCloseTo(1, 5);
       if (t.part[v] === OWN_PART.neck && t.ring[v] === HEAD_PLAN.neck) expect(share(v, 9)).toBeCloseTo(1, 5);
       if (t.part[v] === OWN_PART.neck && t.ring[v] === 1) { expect(share(v, 3)).toBeGreaterThan(share(v, 2)); expect(share(v, 2)).toBeGreaterThan(share(v, 9)); }
     }

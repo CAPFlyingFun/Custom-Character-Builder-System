@@ -17,7 +17,7 @@ import { ACCENT_ARMSCYE } from '../accentShapes';
 import { SurfaceGrid } from '../gameSkin/surfaceGrid';
 import { creaseAcross, walkOn, type HerSurface } from './creases';
 import { OWN_BANDS, OWN_SQUARE, bandRuns, creaseFrame, loopShifts, stubRing, type BandLimb, type LimbCrease } from './bands';
-import { handHole, OWN_PART, type OwnTemplate } from './template';
+import { handHole, headBlocks, OWN_PART, type OwnTemplate } from './template';
 
 type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -130,9 +130,16 @@ export const OWN_HEAD = Object.freeze({
   /** her ears, seen from her side: an ellipse round each (MEASURED 2026-12-21 on her points: z -0.113 to -0.078, y 1.545 to
    *  1.597) and a little more, past `x` out from her middle */
   ear: Object.freeze({ y: 1.571, z: -0.095, ry: 0.032, rz: 0.023, x: 0.055 }),
-  /** her eyes' finer grids (`HeadPlan.eye`) inset this much of a column and a ring inside their blocks */
+  /** her face's finer grids (`HeadPlan.eye`, `.middle`) inset this much of a column and a ring inside their blocks */
   eyeInset: 0.5,
   steps: 400,
+  /** a step of a column's rays longer than this (metres) is a JUMP across a hollow the rays see edge on -- into a nostril and
+   *  out over her nose's wing, along the underside of her nose -- and is counted this long in the column's length (a jump across
+   *  her ear, where rays were passed over, is counted whole: it is her head's side). MEASURED 2026-12-21: her rays' steps over her
+   *  face 0.8 to 1.5 mm; the column 6 mm off her middle jumped 12.8 mm out of her nostril, 38 mm of its weighted length more than
+   *  its neighbours', and every ring under her nose stood 2 to 4 mm higher on it than on them (her chin and lips in vertical
+   *  ridges, pictured) and every ring over it lower. */
+  jump: 0.002,
 });
 /**
  * THE LOOPS ON HER CREASES (Joshua, 2026-12-20: "the hardest areas are the breast, navel, crouch, and any creases like under
@@ -862,14 +869,17 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
     // (her triangles round her within a wedge about this column's ways round her: the rays are tried against those alone)
     const ways = [a0, W, U], amid = (Math.min(...ways) + Math.max(...ways)) / 2, ahalf = (Math.max(...ways) - Math.min(...ways)) / 2 + 0.7;
     const near = headTris.filter((_, k) => { let d = triWay[k] - amid; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d) < ahalf || triFar[k] < 0.03; });
-    let sum = 0;
+    let sum = 0, passed = false;
     for (let k = 0; k <= H.steps; k++) {
       const s = k / H.steps, o = add(lo, sub(hi, lo), ease(s / H.highFrom));
       const a = a0 + (W - a0) * ease(s / H.faceFrom) + (U - W) * ease((s - H.evenFrom) / (1 - H.evenFrom)), e = e0 + (H.cap * deg - e0) * s;
       const p = k === 0 ? p0 : firstHit(skin, near, off(o), [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]);
-      if (!p || inEar(p)) continue;
-      if (pts.length) { const q = pts[pts.length - 1], w = 1 + (face.times - 1) * ((1 + Math.cos(W)) / 2) ** face.wide * band((p[1] + q[1]) / 2); sum += w * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
-      pts.push(p); len.push(sum);
+      if (!p || inEar(p)) { passed = true; continue; }
+      if (pts.length) {
+        const q = pts[pts.length - 1], w = 1 + (face.times - 1) * ((1 + Math.cos(W)) / 2) ** face.wide * band((p[1] + q[1]) / 2), step = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+        sum += w * (passed ? step : Math.min(step, H.jump));
+      }
+      pts.push(p); len.push(sum); passed = false;
     }
     const out = { pts, len }; paths.set(key, out); return out;
   };
@@ -882,12 +892,12 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
   };
   for (let k = 0; k < (3 * N) / 2; k++) put(headAt.get(`0:${k}`)!, along(4 * Math.floor(k / 3) + 1 + (k % 3), 0.5));
   for (let r = 1; r <= K; r++) for (let i = 0; i < F; i++) { const v = headAt.get(`${r}:${i}`); const p = along(i, r); if (v !== undefined) put(v, p); if (r === K) crown[i] = p; }
-  // HER EYES' FINER GRIDS (`HeadPlan.eye`): the grid inset `OWN_HEAD.eyeInset` of a column and a ring inside its block, the band's
-  // points half way between the grid's loop and the block's at the same share of the way round
-  if (HD.eye) {
+  // HER FACE'S FINER GRIDS (`headBlocks`: her eyes', her nose's, her lips'): the grid inset `OWN_HEAD.eyeInset` of a column and a
+  // ring inside its block, the band's points half way between the grid's loop and the block's at the same share of the way round
+  {
     const d = H.eyeInset;
-    [[HD.eye.cols[0], HD.eye.cols[1]], [F - HD.eye.cols[1], F - HD.eye.cols[0]]].forEach(([c0, c1], e) => {
-      const p = e === 0 ? OWN_PART.eyeL : OWN_PART.eyeR, r0 = HD.eye!.rings[0], r1 = HD.eye!.rings[1], a = c1 - c0, h = r1 - r0;
+    headBlocks(HD, F).forEach(({ part: p, c0, c1, r0, r1 }) => {
+      const a = c1 - c0, h = r1 - r0;
       const at2 = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === p) at2.set(`${template.ring[v]}:${template.col[v]}`, v);
       const gu = (i: number) => c0 + d + ((a - 2 * d) * i) / (2 * a), gv = (j: number) => r0 + d + ((h - 2 * d) * j) / (2 * h);
       for (let j = 0; j <= 2 * h; j++) for (let i = 0; i <= 2 * a; i++) put(at2.get(`${j}:${i}`)!, along(gu(i), gv(j)));

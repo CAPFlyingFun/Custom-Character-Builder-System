@@ -125,6 +125,8 @@ export function distanceFrom(t: OwnTemplate, rest: ArrayLike<number>, loop: Arra
 }
 
 const LIMBS = new Set<number>([OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR]);
+/** her head and its finer blocks: all her head bone's */
+const FACE_PARTS = new Set<number>([OWN_PART.head, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips]);
 
 /** Four bones and weights a point. `rest`: the template's points on her at rest (metres). */
 export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones, tune: Partial<{ [K in keyof typeof OWN_WEIGHTS]: (typeof OWN_WEIGHTS)[K] extends number ? number : Partial<(typeof OWN_WEIGHTS)[K]> }> = {}): { joints: Uint16Array; weights: Float32Array } {
@@ -245,7 +247,7 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     let trunk = Math.max(0, 1 - total * scale);
     // HER NECK AND HEAD: her neck's rings her neck bone's, the trunk's share of her chest given up over its first two, her head's
     // bone's taken on up it to all of it where it meets her head; her head her head bone's, all of it (`OWN_WEIGHTS.head`)
-    if (t.part[v] === OWN_PART.head || t.part[v] === OWN_PART.eyeL || t.part[v] === OWN_PART.eyeR) { give(B.head ?? B.neck, trunk); trunk = 0; }
+    if (FACE_PARTS.has(t.part[v])) { give(B.head ?? B.neck, trunk); trunk = 0; }
     else if (t.part[v] === OWN_PART.neck) {
       const j = t.ring[v], NK = t.plan.head?.neck ?? 1, chest = W.head.chest[j - 1] ?? 0, head = W.head.head[NK - j] ?? 0;
       give(B.chest, trunk * chest); give(B.head ?? B.neck, trunk * head); give(B.neck, trunk * (1 - chest - head)); trunk = 0;

@@ -25,9 +25,9 @@
  */
 
 /** What of her a point is. */
-export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22 } as const);
+export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24 } as const);
 export type OwnPart = (typeof OWN_PART)[keyof typeof OWN_PART];
-export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR' });
+export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips' });
 /** A foot's part's leg (her feet are her legs' for her weights: `weights.ts`). */
 export const FOOT_LEG: Readonly<Record<number, number>> = Object.freeze({ 15: 4, 16: 5 });
 /** A hand's part's arm. */
@@ -58,6 +58,24 @@ export interface HeadPlan {
   /** her left eye's block of the head's grid (its rings and columns, from..to, each an even number of quads): its quads made
    *  twice as fine each way (`eyeL`; her right eye's mirrored, `eyeR`) */
   readonly eye?: { readonly rings: readonly [number, number]; readonly cols: readonly [number, number] };
+  /** blocks down her face's middle made twice as fine each way as an eye's is (her nose, `nose`; her lips, `lips`): its rings,
+   *  from..to, and `half` its columns either side of her front's middle (each an even number of quads) */
+  readonly middle?: readonly { readonly part: 'nose' | 'lips'; readonly rings: readonly [number, number]; readonly half: number }[];
+}
+
+/** A block of her head's grid made twice as fine each way: its part, its columns c0..c1 (c0 below 0 round past her front's middle,
+ *  column F + c0) and its rings r0..r1. Two blocks may share an edge, never a quad. */
+export interface HeadBlock { readonly part: number; readonly c0: number; readonly c1: number; readonly r0: number; readonly r1: number }
+/** Her head's finer blocks (`HeadPlan.eye`, her left eye's and her right's mirrored; `HeadPlan.middle`), on a head of F columns. */
+export function headBlocks(head: HeadPlan, F: number): HeadBlock[] {
+  const out: HeadBlock[] = [];
+  if (head.eye) {
+    const { rings: [r0, r1], cols: [c0, c1] } = head.eye;
+    out.push({ part: OWN_PART.eyeL, c0, c1, r0, r1 }, { part: OWN_PART.eyeR, c0: F - c1, c1: F - c0, r0, r1 });
+  }
+  for (const m of head.middle ?? []) out.push({ part: OWN_PART[m.part], c0: -m.half, c1: m.half, r0: m.rings[0], r1: m.rings[1] });
+  for (const b of out) if ((b.c1 - b.c0) % 2 || (b.r1 - b.r0) % 2) throw new Error('headBlocks: a block wants an even number of columns and rings');
+  return out;
 }
 
 export interface TrunkPlan {
@@ -101,7 +119,16 @@ export const TRUNK_PLAN: TrunkPlan = Object.freeze({
 });
 /** Her neck and head, IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_HEAD=1.
  *  GAME TUNING: five rings up her neck (about 1.5 cm apart in front, 2 at her sides); 112 columns and 40 rings over her head. */
-export const HEAD_PLAN: HeadPlan = Object.freeze({ neck: 5, rings: 40, eye: Object.freeze({ rings: Object.freeze([21, 29] as const), cols: Object.freeze([3, 19] as const) }) });
+export const HEAD_PLAN: HeadPlan = Object.freeze({
+  neck: 5, rings: 40, eye: Object.freeze({ rings: Object.freeze([21, 29] as const), cols: Object.freeze([3, 19] as const) }),
+  // MEASURED on our head as laid (2026-12-21, the ring and column nearest each of her landmarks): her nose's tip ring 19, the foot
+  // of her nose (subnasale) ring 15, its wings ring 17 column 6, where it leaves her cheek ring 21 column 4; her lips' corners
+  // ring 13 column 8, her lower lip's foot ring 8, her chin ring 7. Each block two columns past what it holds (GAME TUNING).
+  middle: Object.freeze([
+    Object.freeze({ part: 'nose' as const, rings: Object.freeze([15, 21] as const), half: 8 }),
+    Object.freeze({ part: 'lips' as const, rings: Object.freeze([7, 15] as const), half: 10 }),
+  ]),
+});
 /** Her hands, IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_HANDS=1. Her
  *  fingers lie on her drawn fingers; her thumb and her palm's side under her fingers are not right yet (CLAUDE.md). */
 export const HAND_PLAN: HandPlan = Object.freeze({ palm: 7, thumbRows: Object.freeze([4, 5] as const), thumbCols: Object.freeze([1, 2] as const), finger: 6, thumb: 5 });
@@ -271,10 +298,11 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
       quad(C0, A, f(1), f(0), OWN_PART.head); quad(A, B, f(2), f(1), OWN_PART.head); quad(B, D, f(3), f(2), OWN_PART.head); quad(D, C2, f(4), f(3), OWN_PART.head);
       quad(C0, C1, B, A, OWN_PART.head); quad(C1, C2, D, B, OWN_PART.head);
     }
-    // her eyes' blocks (`HeadPlan.eye`; her left eye's, and her right's mirrored): no point inside, no quad
-    const blocks = HD.eye ? [[HD.eye.cols[0], HD.eye.cols[1]], [F - HD.eye.cols[1], F - HD.eye.cols[0]]].map(([c0, c1]) => ({ c0, c1, r0: HD.eye!.rings[0], r1: HD.eye!.rings[1] })) : [];
-    const inside = (r: number, i: number) => blocks.some((b) => r > b.r0 && r < b.r1 && i > b.c0 && i < b.c1);
-    const quadIn = (r: number, i: number) => blocks.some((b) => r >= b.r0 && r < b.r1 && i >= b.c0 && i < b.c1);
+    // her face's finer blocks (`headBlocks`: her eyes', her nose's, her lips'): no point inside, no quad
+    const blocks = headBlocks(HD, F), md = (i: number) => ((i % F) + F) % F, rel = (b: HeadBlock, i: number) => md(i - b.c0);
+    const inside = (r: number, i: number) => blocks.some((b) => r > b.r0 && r < b.r1 && rel(b, i) > 0 && rel(b, i) < b.c1 - b.c0);
+    const quadIn = (r: number, i: number) => blocks.some((b) => r >= b.r0 && r < b.r1 && rel(b, i) < b.c1 - b.c0);
+    for (let r = 1; r < HD.rings; r++) for (let i = 0; i < F; i++) if (blocks.filter((b) => r >= b.r0 && r < b.r1 && rel(b, i) < b.c1 - b.c0).length > 1) throw new Error('trunkTemplate: two of her face\'s blocks share a quad');
     const H: number[][] = [[], ring];
     for (let j = 2; j <= HD.rings; j++) {
       const now = ring.map((_, i) => (inside(j, i) ? -1 : add(OWN_PART.head, j, i)));
@@ -282,9 +310,9 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
       ring = now; H.push(now);
     }
     crown = ring;
-    // EACH EYE'S BLOCK, TWICE AS FINE: its loop (along its bottom ring, up its right column, back along its top ring, down its left
-    // column), a band doubling it (`joinRun`'s shape), and inside a grid of twice its quads each way (part `eyeL` / `eyeR`: the
-    // band's points ring -1, the grid's its row and column, 0 at its bottom left)
+    // EACH BLOCK, TWICE AS FINE: its loop (along its bottom ring, up its right column, back along its top ring, down its left
+    // column), a band doubling it (`joinRun`'s shape), and inside a grid of twice its quads each way (its part, `eyeL`, `eyeR`,
+    // `nose`, `lips`: the band's points ring -1, the grid's its row and column, 0 at its bottom left)
     if (blocks.length) {
       const join = (coarse: number[], fine: number[], mid: number[], p: number) => {
         const n = coarse.length;
@@ -293,14 +321,13 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
           quad(C0, A, f(1), f(0), p); quad(A, B, f(2), f(1), p); quad(B, D, f(3), f(2), p); quad(D, C2, f(4), f(3), p); quad(C0, C1, B, A, p); quad(C1, C2, D, B, p);
         }
       };
-      blocks.forEach((b, e) => {
-        const p = e === 0 ? OWN_PART.eyeL : OWN_PART.eyeR, a = b.c1 - b.c0, h = b.r1 - b.r0;
-        if (a % 2 || h % 2) throw new Error('trunkTemplate: an eye\'s block wants an even number of columns and rings');
+      blocks.forEach((b) => {
+        const p = b.part, a = b.c1 - b.c0, h = b.r1 - b.r0;
         const loop: number[] = [];
-        for (let i = b.c0; i < b.c1; i++) loop.push(H[b.r0][i]);
-        for (let r = b.r0; r < b.r1; r++) loop.push(H[r][b.c1]);
-        for (let i = b.c1; i > b.c0; i--) loop.push(H[b.r1][i]);
-        for (let r = b.r1; r > b.r0; r--) loop.push(H[r][b.c0]);
+        for (let i = b.c0; i < b.c1; i++) loop.push(H[b.r0][md(i)]);
+        for (let r = b.r0; r < b.r1; r++) loop.push(H[r][md(b.c1)]);
+        for (let i = b.c1; i > b.c0; i--) loop.push(H[b.r1][md(i)]);
+        for (let r = b.r1; r > b.r0; r--) loop.push(H[r][md(b.c0)]);
         const A2 = 2 * a, H2 = 2 * h, G2: number[][] = Array.from({ length: H2 + 1 }, (_, j) => Array.from({ length: A2 + 1 }, (_, i) => add(p, j, i)));
         const fine: number[] = [];
         for (let i = 0; i < A2; i++) fine.push(G2[0][i]);
