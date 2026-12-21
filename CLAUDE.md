@@ -3762,7 +3762,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       few points slide off the top of her helix's roll at its back). With no turn counted her skin off ours p90 0.95 mm; at 1 cm a
       radian the slivers came back. PICTURED from behind, below and in front: the streaks behind her lobe all but gone.
     - NOT RIGHT YET: a few faint streaks just under her lobe from behind (her facing off ours there 15 degrees at the most; her
-      own skin is a ragged crevice there: pictured beside ours); her tragus and antitragus softer than hers.
+      own skin is a ragged crevice there: pictured beside ours); her tragus and antitragus softer than hers -- by their look, not
+      their place: round them and her concha her skin lies p90 0.28 to 0.47 mm off ours, at most 1.27 deep in her concha's floor
+      (MEASURED 2026-12-21, her left); a normal map baked from her gives their edges back.
   - HER NOSTRILS, CUPS OF THEIR OWN (2026-12-21; `ear.ts` `NOSTRIL`, `nostrilFrame`, `HeadPlan.nostril`, `nostrilL` 27,
     `nostrilR` 28; "Keep working on the head, ears, and neck"). Her nose's own grid bridged each as a slot three columns wide (it
     dipped 3 to 4 mm into each: pictured). A block of her nose's finer grid round each (rows 1..7, columns 17..25: 1.8 to 13 mm off
