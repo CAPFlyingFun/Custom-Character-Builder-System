@@ -3761,7 +3761,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       20 degrees 20 / 20, 42 / 18 points; her ear's skin off ours p90 0.31 / 0.37, 0.35 / 0.39 mm, p99 0.78 / 1.18, 1.07 / 1.36 (a
       few points slide off the top of her helix's roll at its back). With no turn counted her skin off ours p90 0.95 mm; at 1 cm a
       radian the slivers came back. PICTURED from behind, below and in front: the streaks behind her lobe all but gone.
-    - NOT RIGHT YET: a few faint streaks just under her lobe from behind; her tragus and antitragus softer than hers.
+    - NOT RIGHT YET: a few faint streaks just under her lobe from behind (her facing off ours there 15 degrees at the most; her
+      own skin is a ragged crevice there: pictured beside ours); her tragus and antitragus softer than hers.
   - HER NOSTRILS, CUPS OF THEIR OWN (2026-12-21; `ear.ts` `NOSTRIL`, `nostrilFrame`, `HeadPlan.nostril`, `nostrilL` 27,
     `nostrilR` 28; "Keep working on the head, ears, and neck"). Her nose's own grid bridged each as a slot three columns wide (it
     dipped 3 to 4 mm into each: pictured). A block of her nose's finer grid round each (rows 1..7, columns 17..25: 1.8 to 13 mm off
@@ -3791,8 +3792,19 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     PICTURED from her front, three-quarter and below: no streaks down her lips, her mouth a clean line.
   - THE WHOLE SKIN WITH HER HEAD (no hands): 30,081 points (the template 18,228). Every pose as before (standing 1.32, her head
     turned 2.46, T-pose 3.57, seated 2.97 and 9 folds, squatting 3.42 and 20).
-  - NOT RIGHT YET: a faint line down her chin's middle and her lower lip's (her middle column, 3 degrees); her upper lip's border
-    softer than hers; the room does not wear it.
+  - HERS, NOT OURS (MEASURED 2026-12-21, each before a cure was built): (1) THE FAINT LINE DOWN HER CHIN'S MIDDLE AND HER LOWER
+    LIP'S: our points there lie on her skin (within 0.04 mm), and her skin bends more at her middle than beside it (her bend over
+    1.5 mm either side, 0.07 mm at her middle and 0.03 to 0.04 a column out; ours 0.09 to 0.15 at our middle column, 0.03 to 0.07
+    beside it); her own mesh lit by its facing as ours is draws the same line (pictured). Put on her middle exactly (x 0; ours is
+    at 0.3 mm) it changed nothing seen. (2) HER UPPER LIP'S BORDER: down her upper lip at her middle and 5, 9 and 12 mm out, her
+    skin turns no more than 17 degrees over 1.5 mm above the seam of her lips; the crisp edge seen on hers is her facets.
+  - HER THROAT'S HOLLOW (the notch at the base of her neck) is softer than hers: our points lie on her skin (0.01 mm) but its
+    walls are between our columns there (6 to 7 mm apart; the hollow 8 mm deep, its rim 10 to 11 mm either side of her middle),
+    her skin off ours p90 0.94 mm, at most 1.74. TRIED, NOT TAKEN: her neck 12 rings with its band at its first ring (112 columns
+    from there up) draws the hollow and its walls nearly as crisp as hers, but the band lies in the hollow and from below its
+    quads draw teeth across it (pictured); with the band at the third ring, a little crisper and teeth again. A normal map baked
+    from her, as the game skins have, gives the hollow back on the skin as it is.
+  - NOT RIGHT YET: the room does not wear it.
 - **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
   approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
   affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the clothing visible
