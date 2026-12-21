@@ -3728,6 +3728,21 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     no deeper than its second ring's and 0.5 mm (folds 111 and 156, the flat triangles faintly), and a toe's root's points laid out
     from its middle as its tube's are (`toeCentres` over its root: the knob rounder, pictured), and a toe's root on her skin as she is
     of that toe or none alone (by `HerToes.ownerAt`: the knob as it was, folds 147 and 173, a speck by her fourth toe).
+    THE KNOB'S CAUSE, READ OFF ITS POINTS (2026-12-21, Joshua: "Keep going with the knob then mouth"): three things meet at the top
+    of the cleft between her third and fourth toes. (1) Her fourth toe's first ring's point over its middle on that side is 5.6 mm
+    down the cleft's wall, her third toe's beside it on its top (each ring evened round by length from one way round: the deep point
+    at each small cleft is the toe on her little toe's side's), so the forefoot's quad over the cleft's top and the fourth toe's root
+    are twisted, three corners up and one deep. (2) Her third toe's first ring meets that cleft 6 mm further along it than her
+    fourth toe's (`slant` holds her third toe's plane; her other clefts' two sides meet at one place, MEASURED). (3) Where her toes
+    are cut apart at that web her closing is crumpled -- her third toe's closing curls over the top of the cut and its triangles
+    face every way (pictured, `cutpic.mts` in the scratch work): our first rows either side of the web ring were taken to one spot
+    of it, 0.01 mm apart (aspect 341). TRIED AND TAKEN OUT, each laid and pictured: its points round it evened (Taubin; folds 113
+    and 164, the same to the eye); evened and taken to her toe as cut (the same); the two sides at each cleft met at the further of
+    the two (the pocket gone, a sharp lip across the fourth toe's root, folds 174 and 188); its top points taken to the cleft's lip
+    (its root a narrow stem, shelves at the cleft tops); the web ring's own fine points laid from its toe's middle as its tube's
+    are, with her folded triangles left out of what is laid on (96 of 30,006: the slivers 0.1 mm at the least, aspect 20; folds 111
+    and 165; to the eye the same knob). The cure is at (1) to (3) together: her toes' rings meeting each cleft at one place and
+    as deep either side, and her closing clean where the cut begins -- not begun.
   - ITS BONES (`toeBones.ts`): each toe two of its own after her rig's (68): its ROOT, `root` of her foot's length (276 mm,
     MEASURED) from its tip back along its line (0.22, 0.19, 0.17, 0.15, 0.125), a child of her toe bone (Bone_011 / Bone_006), and
     its MIDDLE JOINT `middle` of the way from its tip (0.43, then 0.46), never further from its tip than `free` (0.6) of its length
@@ -3746,7 +3761,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     side and below (`toes-cleanup-before-after.png`): the line across each toe's root gone, her right little toe round.
     A LAY WITH OWN_ANCHORS_ONLY=1 IS NOT TURNED (`layOnHer` turns each part the way her skin faces): pictured smooth-shaded as it is,
     her forefoot drew as a dome over her toes. Its places are the full lay's to 0.01 mm; turn its quads before picturing it.
-  - NOT RIGHT YET: a flap at the top of the cleft between her fourth and little toes, both feet; a crease down the inner side of
+  - NOT RIGHT YET: a knob at the top of the cleft between her third and fourth toes, at her fourth toe's root, both feet (its
+    cause above); a crease down the inner side of
     each small toe from its root (its first ring's points over its middle on the cleft's wall, 3 to 6 mm under her skin as she
     is); a sliver under her little toe's root by her fourth toe; under her fourth toe's root, a notch
     along her deep crease there; curled, crumpling where the small toes' clefts close; our foot shows less of her tendons than hers
