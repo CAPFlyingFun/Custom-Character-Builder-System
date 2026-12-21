@@ -59,8 +59,11 @@ export const OWN_WEIGHTS = Object.freeze({
   bend: Object.freeze({ elbow: 0.035, wrist: 0.02, knee: 0.05, ankle: 0.03 }),
   /** her hands' joints (metres either side of each joint's plane): a finger's knuckle, its middle and last joints; her thumb's
    *  root (in her palm), its knuckle and last joint; and her palm's share of her thumb's root bone, all of it within `thumbNear`
-   *  of that bone, none past `thumbFar`. GAME TUNING (2026-12-21). */
-  hand: Object.freeze({ knuckle: 0.012, middle: 0.008, last: 0.006, thumbRoot: 0.015, thumbKnuckle: 0.01, thumbLast: 0.007, thumbNear: 0.012, thumbFar: 0.03 }),
+   *  of that bone, none past `thumbFar`. GAME TUNING (2026-12-21). ON A HAND CUT FINER (`template.ts` `HandFine`) her palm's share
+   *  of it is by how far along our skin a point is from her thumb (all of it within `thumbSkinNear`, none past `thumbSkinFar`),
+   *  and only her thumb's own points are wholly hers: a point is her thumb's or her palm's by its labels, its coarse quad's
+   *  nearest corner, and in a fist an edge of 2.4 mm by her thumb's root was drawn out 4.3 times (MEASURED 2026-12-21). */
+  hand: Object.freeze({ knuckle: 0.012, middle: 0.008, last: 0.006, thumbRoot: 0.015, thumbKnuckle: 0.01, thumbLast: 0.007, thumbNear: 0.012, thumbFar: 0.03, thumbSkinNear: 0.006, thumbSkinFar: 0.025 }),
   /** her neck's rings: her chest's share and her head's, by a ring's share of the way up her neck (0 the trunk's neck ring, 1
    *  where it meets her head), straight between these. GAME TUNING (2026-12-21): with half her head's where her neck meets her
    *  head and all of it on the next, 2 mm on, her head turned 40 degrees drew those 2 mm out to 2.4 cm at her nape (MEASURED,
@@ -217,11 +220,15 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     return [1 - s1, s1 * (1 - s2), s1 * s2 * (1 - s3), s1 * s2 * s3];
   };
   let give: (bone: number, w: number) => void = () => {};
+  // (a hand cut finer: how far along our skin each point is from her thumb's own points, its tube and tip)
+  const fineHand = !!t.plan.hand?.fine, ownThumb = (v: number) => (t.col[v] >= 48 && t.col[v] < 54) || t.col[v] === 64;
+  const fromThumb = fineHand ? distanceFrom(t, rest, Array.from({ length: n }, (_, v) => v).filter((v) => HAND_ARM[t.part[v]] && ownThumb(v)), templateNeighbours(t)) : null;
   const handShares = (h: OwnHandBones, v: number, p: number[], w: number, handBone: number) => {
-    const f = fingerOf(t, v), th = h.thumb;
+    const th = h.thumb, f = fromThumb ? (ownThumb(v) ? -1 : t.col[v] < 12 ? Math.floor(t.col[v] / 3) : t.col[v] < 24 ? 3 - Math.floor((t.col[v] - 12) / 3) : fingerOf(t, v)) : fingerOf(t, v);
     // (her thumb's root bone's share of her palm by how near that bone: the segment from its root to its knuckle)
     let thumb = 1;
-    if (f >= 0) {
+    if (f >= 0 && fromThumb) thumb = 1 - smooth(HW.thumbSkinNear, HW.thumbSkinFar, fromThumb[v]);
+    else if (f >= 0) {
       const a = th.at[0], ab = sub3(th.at[1], a), q = Math.min(1, Math.max(0, dot3(sub3(p, a), ab) / Math.max(1e-12, dot3(ab, ab))));
       thumb = 1 - smooth(HW.thumbNear, HW.thumbFar, Math.hypot(...sub3(p, [a[0] + ab[0] * q, a[1] + ab[1] * q, a[2] + ab[2] * q])));
     }

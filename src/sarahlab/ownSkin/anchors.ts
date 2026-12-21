@@ -96,7 +96,12 @@ export const OWN_FOOT = Object.freeze({ bend: 0.08, ahead: -0.008, heel: 0.06 })
  * but where MEASURED (her left hand at rest: wrist (0.282, 0.913, -0.037), knuckles 0.827 to 0.833 m up, her index finger's
  * front z 0.003 to her little finger's -0.050; her fingers come free 13 to 16 mm past her knuckles).
  */
-export const OWN_HAND = Object.freeze({ web: 0.012, tipGap: 0.6, round: 16, free: 0.022, outline: 360, thumbClear: 0.0015, thumbBefore: 0.5 });
+export const OWN_HAND = Object.freeze({
+  web: 0.012, tipGap: 0.6, round: 16, free: 0.022, outline: 360, thumbClear: 0.0015, thumbBefore: 0.5,
+  /** its finer grid's laying (`template.ts` `HandFine`): how far from a quad's bilinear mix her hand is looked for, facing within
+   *  `gate` (a cosine) of its quad's way; how many rounds it is evened along her and how far each. GAME TUNING. */
+  fine: Object.freeze({ reach: 0.012, gate: 0.2, rounds: 8, step: 0.5, phong: 0.75, smooth: 10, slack: 0.0015 }),
+});
 /** Over how many rings past a limb's held ring its columns come even round it (`trunkAnchors`' `down`). GAME TUNING. */
 export const OWN_LIMB_EVEN = 16;
 /**
@@ -239,6 +244,140 @@ export function trianglesWhere(skin: HerSkin, keep: (x: number, y: number, z: nu
     if (keep(x, y, z, l)) out.push(t);
   }
   return Uint32Array.from(out);
+}
+
+/**
+ * A HAND'S FINER GRID (`template.ts` `HandFine`), laid between its coarse points as they were put (`at`): each fine point of the
+ * hand `part` at its coarse quad's bilinear mix, taken to the nearest of her hand (`on`'s triangles `tris`) facing the quad's way
+ * within `OWN_HAND.fine.reach`, then evened along her skin `fine.rounds` times (each toward the middle of its neighbours on its
+ * quads, square to her facing, `fine.step` of the way) and taken to her again. Her surface is read SMOOTH between her points
+ * (`fine.phong`: her facing at her three points mixed, Phong's way): taken to her flat triangles, our quads, finer than hers,
+ * crossed the edges between them and drew her facets in a sawtooth (pictured 2026-12-21, flat-shaded).
+ */
+export function layHandFine(template: OwnTemplate, part: number, at: (v: number) => V3, on: HerSkin, tris: ArrayLike<number>, hand?: HerHand, tune: Partial<typeof OWN_HAND.fine> = {}): Map<number, V3> {
+  const R = template.refined!, F = { ...OWN_HAND.fine, ...tune }, n = template.count, ours: number[] = [], out = new Map<number, V3>();
+  for (let v = 0; v < n; v++) if (R.a[v] >= 0 && template.part[v] === part) ours.push(v);
+  const sub3 = Uint32Array.from(Array.from(tris).flatMap((t) => [on.index[t * 3], on.index[t * 3 + 1], on.index[t * 3 + 2]]));
+  // her hand evened first (`fine.smooth` rounds of Taubin's, shrink-free), and its facing worked out again: where her fingers are
+  // cut apart her skin stands in spikes at the top of each cut (`herHands.mts`), and at 1 mm our skin took them (pictured)
+  // (her points at one place are one: her mesh is cut along her picture's seams, and evened apart the two sides of a seam came
+  // apart in cracks -- pictured -- as the way along her skin was cut there, below)
+  const Pn = Float64Array.from(on.pos), nv = Pn.length / 3, one = new Map<string, number>(), canon = new Int32Array(nv).fill(-1);
+  for (let k = 0; k < sub3.length; k++) { const v = sub3[k]; if (canon[v] >= 0) continue; const key = `${Math.round(on.pos[v * 3] * 1e6)},${Math.round(on.pos[v * 3 + 1] * 1e6)},${Math.round(on.pos[v * 3 + 2] * 1e6)}`; const c = one.get(key); if (c === undefined) { one.set(key, v); canon[v] = v; } else canon[v] = c; }
+  const copies: number[] = []; for (let v = 0; v < nv; v++) if (canon[v] >= 0 && canon[v] !== v) copies.push(v);
+  if (F.smooth > 0) {
+    const nbH: Set<number>[] = [];
+    for (let k = 0; k < sub3.length; k += 3) for (let s = 0; s < 3; s++) { const a = canon[sub3[k + s]], b = canon[sub3[k + ((s + 1) % 3)]]; if (a === b) continue; (nbH[a] ??= new Set()).add(b); (nbH[b] ??= new Set()).add(a); }
+    const used = nbH.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
+    for (let r = 0; r < F.smooth * 2; r++) {
+      const f = r % 2 ? -0.53 : 0.5, next = Float64Array.from(Pn);
+      for (const i of used) { let x = 0, y = 0, z = 0; for (const j of nbH[i]) { x += Pn[j * 3]; y += Pn[j * 3 + 1]; z += Pn[j * 3 + 2]; } const m = nbH[i].size; next[i * 3] += f * (x / m - Pn[i * 3]); next[i * 3 + 1] += f * (y / m - Pn[i * 3 + 1]); next[i * 3 + 2] += f * (z / m - Pn[i * 3 + 2]); }
+      Pn.set(next);
+    }
+    for (const v of copies) { const c = canon[v]; Pn[v * 3] = Pn[c * 3]; Pn[v * 3 + 1] = Pn[c * 3 + 1]; Pn[v * 3 + 2] = Pn[c * 3 + 2]; }
+  }
+  const N = new Float64Array(nv * 3);
+  for (let k = 0; k < sub3.length; k += 3) {
+    const a = canon[sub3[k]] * 3, b = canon[sub3[k + 1]] * 3, c = canon[sub3[k + 2]] * 3, u: V3 = [Pn[b] - Pn[a], Pn[b + 1] - Pn[a + 1], Pn[b + 2] - Pn[a + 2]], w: V3 = [Pn[c] - Pn[a], Pn[c + 1] - Pn[a + 1], Pn[c + 2] - Pn[a + 2]], n3 = cross(u, w);
+    for (const i of [a, b, c]) { N[i] += n3[0]; N[i + 1] += n3[1]; N[i + 2] += n3[2]; }
+  }
+  for (const v of copies) { const c = canon[v]; N[v * 3] = N[c * 3]; N[v * 3 + 1] = N[c * 3 + 1]; N[v * 3 + 2] = N[c * 3 + 2]; }
+  for (let i = 0; i < nv; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; N[i * 3] /= l; N[i * 3 + 1] /= l; N[i * 3 + 2] /= l; }
+  const surf = new SurfaceGrid(Pn, sub3);
+  // EACH FINGER'S POINTS ARE TAKEN TO HER HAND LESS HER OTHER FINGERS (and her thumb's less her fingers): her fingers lie against
+  // one another, the sides she was cut apart along a millimetre apart and facing each other, and a point beside the top of a cut
+  // went over to the next finger's side and back, ring by ring -- a flap of our finger stood out between two of hers (pictured;
+  // MEASURED, the side column of her ring finger's first ring 1.3 to 2.7 mm in and out of its neighbours). Which finger a
+  // triangle of hers is: the digit of the nearest of our coarse points to it ALONG HER SKIN (her fingers are cut apart, so the
+  // way from one finger's side to the next goes round by her web). Told by her bone lines instead, her fingers' sides, which
+  // lie off them, went to the wrong finger (pictured: her right index finger's side in folds).
+  const digitOf = (v: number): number => { const c = template.col[v]; return c === 64 || (c >= 48 && c < 54) ? 4 : c >= 60 && c < 64 ? c - 60 : c >= 24 && c < 48 ? Math.floor((c - 24) / 6) : -1; };
+  const surfFor: (SurfaceGrid | null)[] = [null, null, null, null, null];
+  if (hand) {
+    // (her points' graph over her hand, each edge its length; our coarse points the seeds, each at the nearest of her points)
+    const adj = new Map<number, Map<number, number>>(), link = (a0: number, b0: number) => {
+      const a = canon[a0], b = canon[b0]; if (a === b) return; const l = Math.hypot(Pn[a * 3] - Pn[b * 3], Pn[a * 3 + 1] - Pn[b * 3 + 1], Pn[a * 3 + 2] - Pn[b * 3 + 2]); let m = adj.get(a); if (!m) adj.set(a, (m = new Map())); m.set(b, l);
+    };
+    for (let k = 0; k < sub3.length; k += 3) for (let s = 0; s < 3; s++) { const a = sub3[k + s], b = sub3[k + ((s + 1) % 3)]; link(a, b); link(b, a); }
+    const dist = new Map<number, number>(), label = new Map<number, number>(), heap: [number, number][] = [];
+    const push = (d: number, v: number) => { heap.push([d, v]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = (): [number, number] => { const top = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    for (let v = 0; v < n; v++) {
+      if (template.part[v] !== part || R.a[v] >= 0) continue;
+      const p = at(v), h = surf.closest(p[0], p[1], p[2], F.reach); if (!h) continue;
+      const corners = [surf.index[h.tri * 3], surf.index[h.tri * 3 + 1], surf.index[h.tri * 3 + 2]], w = [h.u, h.v, h.w], seed0 = corners[w.indexOf(Math.max(...w))]; const seed = canon[seed0];
+      if (!dist.has(seed) || dist.get(seed)! > 0) { dist.set(seed, 0); label.set(seed, digitOf(v)); push(0, seed); }
+    }
+    while (heap.length) {
+      const [d, v] = pop(); if (d > dist.get(v)!) continue;
+      for (const [u, l] of adj.get(v) ?? []) { const e = d + l; if (e < (dist.get(u) ?? Infinity)) { dist.set(u, e); label.set(u, label.get(v)!); push(e, u); } }
+    }
+    for (let d = 0; d < 5; d++) {
+      const keep: number[] = [];
+      for (let k = 0; k < sub3.length; k += 3) { const ls = [label.get(canon[sub3[k]]) ?? -1, label.get(canon[sub3[k + 1]]) ?? -1, label.get(canon[sub3[k + 2]]) ?? -1]; if (ls.some((x) => x === d || x === -1)) keep.push(sub3[k], sub3[k + 1], sub3[k + 2]); }
+      surfFor[d] = new SurfaceGrid(Pn, Uint32Array.from(keep));
+    }
+  }
+  // each coarse quad's way out: its diagonals' cross, turned the way her skin faces at its middle
+  const wayOf = new Map<string, V3>();
+  const quadWay = (v: number): V3 => {
+    const k = `${R.a[v]},${R.b[v]},${R.c[v]},${R.d[v]}`, had = wayOf.get(k); if (had) return had;
+    const A = at(R.a[v]), B = at(R.b[v]), C = at(R.c[v]), D = at(R.d[v]);
+    let w = unit(cross(sub(C, A), sub(D, B)));
+    const mid: V3 = [(A[0] + B[0] + C[0] + D[0]) / 4, (A[1] + B[1] + C[1] + D[1]) / 4, (A[2] + B[2] + C[2] + D[2]) / 4], h = surf.closest(mid[0], mid[1], mid[2], F.reach);
+    if (h && dot(w, [surf.faceNormal[h.tri * 3], surf.faceNormal[h.tri * 3 + 1], surf.faceNormal[h.tri * 3 + 2]]) < 0) w = add([0, 0, 0], w, -1);
+    wayOf.set(k, w); return w;
+  };
+  const P = new Float64Array(n * 3), Nf = new Float64Array(n * 3), mine = new Uint8Array(n);
+  const toHer = (v: number, x: number, y: number, z: number, way: V3) => {
+    // (its own finger's skin unless that is further than the nearest of all of her by `fine.slack`: where her fingers were cut
+    // apart and the cut's side was not closed she has a hole, and a point there went to the far side of its own finger)
+    const d = digitOf(v), mineG = d >= 0 ? surfFor[d] : null;
+    const hAll = surf.closest(x, y, z, F.reach, way, F.gate), hOwn = mineG ? mineG.closest(x, y, z, F.reach, way, F.gate) : null;
+    let g = surf, h = hAll;
+    if (mineG && hOwn && (!hAll || Math.sqrt(hOwn.d2) <= Math.sqrt(hAll.d2) + F.slack)) { g = mineG; h = hOwn; }
+    if (!h) { g = mineG ?? surf; h = g.closest(x, y, z, F.reach); }
+    if (!h) { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; return false; }
+    const c = [g.index[h.tri * 3], g.index[h.tri * 3 + 1], g.index[h.tri * 3 + 2]], b = [h.u, h.v, h.w];
+    let px = h.x, py = h.y, pz = h.z, nx = g.faceNormal[h.tri * 3], ny = g.faceNormal[h.tri * 3 + 1], nz = g.faceNormal[h.tri * 3 + 2];
+    if (F.phong > 0) {
+      // her facing at her three points mixed, and the point taken to each one's tangent plane and those mixed (Phong)
+      let qx = 0, qy = 0, qz = 0, mx = 0, my = 0, mz = 0;
+      for (let k = 0; k < 3; k++) {
+        const i = c[k] * 3, ax = N[i], ay = N[i + 1], az = N[i + 2], d = (h.x - Pn[i]) * ax + (h.y - Pn[i + 1]) * ay + (h.z - Pn[i + 2]) * az;
+        qx += b[k] * (h.x - d * ax); qy += b[k] * (h.y - d * ay); qz += b[k] * (h.z - d * az); mx += b[k] * ax; my += b[k] * ay; mz += b[k] * az;
+      }
+      px = h.x + F.phong * (qx - h.x); py = h.y + F.phong * (qy - h.y); pz = h.z + F.phong * (qz - h.z);
+      const l = Math.hypot(mx, my, mz) || 1; if ((mx * nx + my * ny + mz * nz) / l > 0) { nx = mx / l; ny = my / l; nz = mz / l; }
+    }
+    P[v * 3] = px; P[v * 3 + 1] = py; P[v * 3 + 2] = pz; Nf[v * 3] = nx; Nf[v * 3 + 1] = ny; Nf[v * 3 + 2] = nz;
+    return true;
+  };
+  for (const v of ours) {
+    mine[v] = 1;
+    const u = R.u[v], w = R.v[v], A = at(R.a[v]), B = at(R.b[v]), C = at(R.c[v]), D = at(R.d[v]);
+    const m = [0, 1, 2].map((c) => (1 - u) * (1 - w) * A[c] + u * (1 - w) * B[c] + u * w * C[c] + (1 - u) * w * D[c]);
+    toHer(v, m[0], m[1], m[2], quadWay(v));
+  }
+  // (its neighbours over its hand's quads; a coarse neighbour is held where it was put)
+  const nb: number[][] = []; for (const v of ours) nb[v] = [];
+  for (let q = 0; q < template.quadPart.length; q++) {
+    if (template.quadPart[q] !== part) continue;
+    for (let s = 0; s < 4; s++) { const a = template.quads[q * 4 + s], b = template.quads[q * 4 + ((s + 1) % 4)]; if (mine[a] && !nb[a].includes(b)) nb[a].push(b); if (mine[b] && !nb[b].includes(a)) nb[b].push(a); }
+  }
+  const pt = (v: number): V3 => (mine[v] ? [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]] : at(v));
+  for (let round = 0; round < F.rounds; round++) {
+    const next = Float64Array.from(P);
+    for (const v of ours) {
+      const list = nb[v]; if (!list.length) continue;
+      const m = list.reduce((s, u) => add(s, pt(u), 1 / list.length), [0, 0, 0] as V3), p = pt(v), nf: V3 = [Nf[v * 3], Nf[v * 3 + 1], Nf[v * 3 + 2]];
+      const d = sub(m, p), t = sub(d, add([0, 0, 0], nf, dot(d, nf)));
+      next[v * 3] = p[0] + F.step * t[0]; next[v * 3 + 1] = p[1] + F.step * t[1]; next[v * 3 + 2] = p[2] + F.step * t[2];
+    }
+    for (const v of ours) toHer(v, next[v * 3], next[v * 3 + 1], next[v * 3 + 2], [Nf[v * 3], Nf[v * 3 + 1], Nf[v * 3 + 2]]);
+  }
+  for (const v of ours) out.set(v, [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]);
+  return out;
 }
 
 /** A limb's frame: its line, and the way round it (0 her front, +90 its outer side) as a direction. */
@@ -706,7 +845,7 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     // (checked against her palm's facing in the template, which the laying turns out of her as one part (`fit.ts`): its quad from
     // its first ring to its second at its columns 0 and 1 against her palm's at its second and third rings' columns 6 and 7, each
     // against the way out from its own middle. Laid the other way round, her thumb was inside out.)
-    const quadOf = (vs: number[]): number[] => { for (let i = 0; i < template.quads.length; i += 4) { const q = Array.from(template.quads.slice(i, i + 4)); if (vs.every((v) => q.includes(v))) return q; } return []; };
+    const coarse = template.refined?.coarse ?? template.quads, quadOf = (vs: number[]): number[] => { for (let i = 0; i < coarse.length; i += 4) { const q = Array.from(coarse.slice(i, i + 4)); if (vs.every((v) => q.includes(v))) return q; } return []; };
     const facing = (p: V3[], middle: V3): number => { const n = cross(sub(p[2], p[0]), sub(p[3], p[1])), c = p.reduce((m, x) => add(m, x, 0.25), [0, 0, 0] as V3); return Math.sign(dot(n, sub(c, middle))); };
     const palmQuad = quadOf([handPoint(part, 2, 6), handPoint(part, 2, 7), handPoint(part, 3, 6), handPoint(part, 3, 7)]);
     const palmPts = palmQuad.map(at), palmC = palmPts.reduce((m, x) => add(m, x, 0.25), [0, 0, 0] as V3);
@@ -717,6 +856,8 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     if (sense !== byHole && typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log('hand: her thumb turned against her palm by its facing');
     rings.forEach((r, j) => { for (let k = 0; k < nHole; k++) put(j === 0 ? hole[k] : handPoint(part, j, 48 + k), ray(r.o, add(add([0, 0, 0], r.D, Math.cos(wayOf(sense, k))), r.A, Math.sin(wayOf(sense, k))))); });
     put(handPoint(part, HP.thumb + 1, 64), tTip);
+    // ITS FINER GRID (`HandFine`), between the coarse points as laid (`layHandFine`)
+    if (template.refined) { const fine = layHandFine(template, part, at, on, tris, hand); for (const [v, p] of fine) put(v, p); }
   };
   const footRing = (part: number, r: number, K: number): number[] => { const out = new Array<number>(K).fill(-1); for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === r) out[template.col[v]] = v; return out; };
   // (a ray down her middle is moved off it by a hair: her mesh's seam runs there)

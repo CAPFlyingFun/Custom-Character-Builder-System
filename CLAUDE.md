@@ -3677,8 +3677,43 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     as without them (1.32 / 3.57 / 2.97 / 3.42 at the most; folds 0, 0, 9, 20); a loose fist (`posed.mts` `fist`) 2.16 at the most,
     6 folds, all on the palm's side of her left fingers' bent joints (hers 599). No point missed. PICTURED both hands from her
     back, palm, thumb's side and little finger's side beside hers at rest, her thumb's root close, and the fist.
-  - NOT RIGHT YET: her thumb's tip a little pointed; six columns a finger is coarse (asked of him); not in any garment's chart;
-    the room does not wear it.
+  - CUT FINER AT HIS SPACING (Joshua, 2026-12-21: "1mm for all 10 fingers and toes, I'd do 3mm for the hand and feet to the wrist
+    and ankle"; `template.ts` `HandFine`, `HAND_FINE`, `refineHands`; `anchors.ts` `layHandFine`). Each coarse quad of a hand cut into
+    a grid of its own -- her palm's (and the web between her fingers) 3 by 3, a finger's and her thumb's 9 round by 10 along, a tip's
+    9 by 9 -- and where a quad meets a coarser side (her wrist, where her arm is not cut; each digit's root) a band of quads takes
+    that side's edges in threes (each coarse edge's two ends and two points half a row in, four quads). A quad's sides add up to an
+    even number of edges, so a side is cut as its neighbour or in three times as many: a palm in 1 or 3, a finger round it as its
+    palm or three times it (for 1.5 mm: 3, 9, 7, 0.9 by 1.4 mm; OWN_HAND_FINE=3,9,7, or 0 for the coarse hand). Every coarse point is
+    kept, made first, with its labels and laid as before; a fine point is labelled by its coarse quad's nearest corner
+    (`OwnTemplate.refined` has its quad and place, on the template before any insert: an insert drops it). Laid between the coarse
+    points: each at its quad's bilinear mix, taken to her hand facing the quad's way, evened along her 8 rounds and taken to her
+    again, her hand read:
+    - SMOOTH (Phong's way, 0.75; flat, our quads, finer than her triangles, drew her facets in a sawtooth -- pictured), EVENED
+      FIRST (10 rounds of Taubin's), OVER HER POINTS WELDED BY PLACE (her mesh is cut along her picture's seams; evened apart, the
+      seams opened in cracks -- pictured);
+    - EACH FINGER ON ITS OWN FINGER: her triangles told by the digit of our nearest coarse point along her skin (her fingers are cut
+      apart, so the way from one to the next goes round by her web), a finger's points taken to that finger and her palm, unless
+      that is further than all of her by 1.5 mm (`fine.slack`: where a cut's side was not closed, a hole). Her fingers lie against
+      one another a millimetre apart, and a point beside a cut's top went to the next finger's side and back ring by ring (MEASURED,
+      her ring finger's first ring's side column 1.3 to 2.7 mm in and out of its neighbours; pictured, flaps). Told by her bone
+      lines instead, her index finger's side went to her middle finger's (pictured).
+    - ITS WEIGHTS: her palm's share of her thumb by how far along our skin a point is from her thumb's own points (6 mm all of it,
+      none past 25: `thumbSkinNear`, `thumbSkinFar`; GAME TUNING), not by its labels: in a fist an edge of 2.4 mm by her thumb's
+      root, one end her thumb's by its label and the other her palm's, was drawn out 4.3 times. TRIED AND TAKEN OUT: its shares
+      evened over its quads (points laid within a hair of each other on her little finger's crest came apart, 14 times out).
+    - MEASURED 2026-12-21 (her 0%, against her hands as the room draws them, `herDrawnHands`): 36,998 points in both (694 coarse),
+      18,500 a hand; the whole skin 67,079; its edges round a finger p50 0.96 mm (p5 0.64, p95 1.34), its palm p50 2.1 (p95 5.7);
+      ours on her p50 0.05 mm, p99 0.34 on her fingers; HER HANDS OFF OURS p50 0.04 mm, p90 0.40 (coarse 0.87 and 3.16); folds
+      (neighbours over 100 degrees apart) 418 of 73,752 triangles (coarse 47 of 1,336). Posed, at the most and folds (`--skip 10`):
+      standing 1.32, none; T-pose 3.57, none; seated 2.97, 9; squatting 3.42, 20 (all as coarse); her head turned 2.46, none; a fist
+      2.78 and 50 (coarse 2.16 and 6; hers 10.1 and 599): over 1.5 times 2,396 edges, most across the back of a bent joint, the
+      worst over her right ring finger's last joint. PICTURED, her left hand beside the coarse and the fine, smooth and flat, from
+      her back, palm, thumb's and little finger's sides and below; close on a fingertip, her knuckles and her curled little finger.
+  - NOT RIGHT YET: at the top of each cut between her fingers a small flap of the finger's first rows, where her own cut stands in
+    spikes; across the crest of her curled left little finger's knuckle its coarse rings 4 and 5 were laid 0.7 and 0.9 mm apart (rays
+    square to its bones meet there), and 85 of its fine edges are under 0.1 mm there (freeing those coarse points into the evening
+    changed nothing: her crest draws them back); a tip's three quads meet its tube at a corner of 180 degrees (9 folds a tip); her
+    thumb's tip a little pointed; not in any garment's chart; the room does not wear it.
 - **HER NECK AND HEAD, IN PROGRESS, OFF BY DEFAULT** (2026-12-21, the next part after her hands: "Sounds good. Keep working:)"; on
   `claude-work`, NOT ON `main`; `trunk.mts` lays them with OWN_HEAD=1, `template.ts` `HEAD_PLAN`, `anchors.ts` `OWN_HEAD`,
   `headAnchors`). Her neck `neck` (19) eight rings on from the trunk's neck ring, its last where her neck meets her head, a band

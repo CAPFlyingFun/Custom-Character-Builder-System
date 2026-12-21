@@ -42,7 +42,20 @@ export const HAND_ARM: Readonly<Record<number, number>> = Object.freeze({ 17: 2,
  * finger back to her index finger 12..23); a finger's 24 + 6 f + k (f 0 her index finger .. 3 her little finger, k round it),
  * her thumb's 48 + k; a tip's point 60 + f (64 her thumb's).
  */
-export interface HandPlan { readonly palm: number; readonly thumbRows: readonly [number, number]; readonly thumbCols: readonly [number, number]; readonly finger: number; readonly thumb: number }
+export interface HandPlan { readonly palm: number; readonly thumbRows: readonly [number, number]; readonly thumbCols: readonly [number, number]; readonly finger: number; readonly thumb: number; readonly fine?: HandFine }
+/**
+ * A HAND'S FINER GRID (Joshua, 2026-12-21: "1mm for all 10 fingers and toes, I'd do 3mm for the hand and feet to the wrist and
+ * ankle"): each of its coarse quads cut into a grid of its own -- its palm's (her palm's rings and the web between her fingers)
+ * `palm` quads a side; a finger's and her thumb's `finger` round them and `along` down them; a tip's three quads `finger` each
+ * way -- and where a quad meets a coarser side (her wrist, where her palm meets her arm, which is not cut; where each finger
+ * and her thumb leave her palm) a band of quads takes that side's edges in threes: each coarse edge's two ends and two points
+ * between them, half way to the quad's first fine row, to three fine edges, four quads. So a finer quad's side is three times
+ * its coarser neighbour's (`palm` 3 her arm's, `finger` 3 `palm`'s) or the same, and every face is a quad. Every coarse point is a corner
+ * of the grid: what `HandPlan` lays is laid as it was, and the fine points are laid between (`OwnTemplate.refined`).
+ * Measured on her (2026-12-21): her coarse palm's quads about 8 mm round her hand and 13 along it, her fingers' 8 round them and
+ * 10 along them.
+ */
+export interface HandFine { readonly palm: number; readonly finger: number; readonly along: number }
 /**
  * HER NECK AND HEAD'S PLAN (2026-12-21): `neck` rings on up from the trunk's neck ring (part `neck`, rings 1..neck, the last
  * of them round her neck where it meets her head: under her jaw, under her ears, her nape), its rings 1..neck-1 of the trunk's
@@ -165,6 +178,14 @@ export const HEAD_PLAN: HeadPlan = Object.freeze({
 /** Her hands, IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_HANDS=1. Her
  *  fingers lie on her drawn fingers; her thumb and her palm's side under her fingers are not right yet (CLAUDE.md). */
 export const HAND_PLAN: HandPlan = Object.freeze({ palm: 7, thumbRows: Object.freeze([4, 5] as const), thumbCols: Object.freeze([1, 2] as const), finger: 6, thumb: 5 });
+/**
+ * A hand's finer grid at Joshua's spacing (2026-12-21: fingers and thumb 1 mm, palm 3 mm to the wrist): her coarse palm's quads
+ * (about 8 mm round her hand by 13 along it, MEASURED) in threes each way, 2.7 by 4.3 mm; her fingers' (8 round by 10 along) in
+ * nines round them and tens along, 0.9 by 1 mm. A side is cut as the side it meets or in three times as many (a quad's sides
+ * add up to an even number of edges), so a palm is cut in 1 or 3 and a finger round it as its palm or three times it: for 1.5 mm,
+ * 3, 9, 7 (0.9 by 1.4 mm).
+ */
+export const HAND_FINE: HandFine = Object.freeze({ palm: 3, finger: 9, along: 10 });
 
 export interface OwnLoops {
   /** ring `rows - 1`, columns 0.. */
@@ -199,6 +220,11 @@ export interface OwnTemplate {
   /** each quad: its part */
   readonly quadPart: Uint8Array;
   readonly loops: OwnLoops;
+  /** each point cut into a hand's finer grid (`HandFine`), in `trunkTemplate`'s own numbering (an insert drops it): the coarse
+   *  quad it lies in (its corners `a`, `b`, `c`, `d`; `a` -1 for every other point) and where in it (`u` from a to b, `v` from a
+   *  to d, 0..1, its place the corners' bilinear mix); and the hands' coarse quads, which the fine ones replace. Its labels (ring
+   *  and column) are its nearest coarse corner's: `handPoint`-style look-ups find the coarse point, made first. */
+  readonly refined?: { readonly a: Int32Array; readonly b: Int32Array; readonly c: Int32Array; readonly d: Int32Array; readonly u: Float32Array; readonly v: Float32Array; readonly coarse: Uint32Array };
 }
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -430,16 +456,92 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
   }
   // (a loop's own points are the trunk's or the gusset's; the stubs' labels start at ring 1)
 
+  // ---- each hand's finer grid (`HandFine`)
+  const refined = HP?.fine ? refineHands(HP.fine, part, ring, col, quads, quadPart, add) : undefined;
   const u32 = (a: number[]) => Uint32Array.from(a);
   return {
     plan, count: part.length, part: Uint8Array.from(part), ring: Int16Array.from(ring), col: Int16Array.from(col),
-    quads: u32(quads), quadPart: Uint8Array.from(quadPart),
+    quads: u32(quads), quadPart: Uint8Array.from(quadPart), ...(refined ? { refined } : {}),
     loops: {
       neck: u32(T[R - 1]), armL: u32(armL), armR: u32(armR), legL: u32(legL), legR: u32(legR),
       armEndL: u32(armEndL), armEndR: u32(armEndR), legEndL: u32(legEndL), legEndR: u32(legEndR), footEndL: u32(footEndL), footEndR: u32(footEndR), front: u32(front), back: u32(back),
       ...(jaw && crown ? { jaw: u32(jaw), crown: u32(crown) } : {}),
     },
   };
+}
+
+/**
+ * Each hand's coarse quads cut into their finer grids (`HandFine`), in place: the hands' coarse quads taken out of `quads` and
+ * `quadPart` and their fine ones put after the rest, the fine points added by `add` after every coarse point (part its hand's,
+ * ring and column the coarse corner's nearest it: so a point's finger, her thumb or her palm is told by its labels as before,
+ * `weights.ts` `fingerOf`, and a coarse point, made first, is the first with its labels). A coarse quad of the hand is its palm's unless a corner is a
+ * finger's or her thumb's (column 24 and on); a tip's if a corner is a tip (60 and on).
+ */
+function refineHands(HF: HandFine, part: number[], ring: number[], col: number[], quads: number[], quadPart: number[], add: (p: number, r: number, c: number) => number) {
+  const hands = new Set<number>([OWN_PART.handL, OWN_PART.handR]);
+  // (a quad's sides, counted in edges, add up to an even number: so a side is cut as its neighbour or in three times as many)
+  if (![1, 3].includes(HF.palm) || ![HF.palm, 3 * HF.palm].includes(HF.finger) || HF.along < 1 || HF.along % 1) throw new Error(`refineHands: a palm's cut ${HF.palm} wants 1 or 3 (her arm's in threes), a finger's ${HF.finger} the palm's or three times it`);
+  const nq = quadPart.length, factors = (q: number): [number, number] => {
+    const cs = [0, 1, 2, 3].map((k) => col[quads[q * 4 + k]]);
+    return cs.some((c) => c >= 60) ? [HF.finger, HF.finger] : cs.some((c) => c >= 24) ? [HF.finger, HF.along] : [HF.palm, HF.palm];
+  };
+  // each edge's count: the least any quad it is a side of asks (a quad not a hand's asks 1: it is not cut)
+  const key = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`), want = new Map<string, number>();
+  for (let q = 0; q < nq; q++) {
+    const f = hands.has(quadPart[q]) ? factors(q) : [1, 1];
+    for (let s = 0; s < 4; s++) { const k = key(quads[q * 4 + s], quads[q * 4 + ((s + 1) % 4)]), n = f[s % 2]; want.set(k, Math.min(want.get(k) ?? Infinity, n)); }
+  }
+  const at: { a: number; b: number; c: number; d: number; u: number; v: number }[] = [];
+  const edges = new Map<string, number[]>(), kept: number[] = [], keptPart: number[] = [], fine: number[] = [], finePart: number[] = [], coarse: number[] = [];
+  const point = (p: number, C: number[], u: number, v: number) => {
+    const near = C[u < 0.5 ? (v < 0.5 ? 0 : 3) : v < 0.5 ? 1 : 2], i = add(p, ring[near], col[near]);
+    at[i] = { a: C[0], b: C[1], c: C[2], d: C[3], u, v };
+    return i;
+  };
+  for (let q = 0; q < nq; q++) {
+    const Q = [0, 1, 2, 3].map((k) => quads[q * 4 + k]);
+    if (!hands.has(quadPart[q])) { kept.push(...Q); keptPart.push(quadPart[q]); continue; }
+    coarse.push(...Q);
+    const p = quadPart[q], [fu0, fv0] = factors(q), n = [0, 1, 2, 3].map((s) => want.get(key(Q[s], Q[(s + 1) % 4]))!);
+    const full = (s: number) => (s % 2 ? fv0 : fu0), low = [0, 1, 2, 3].filter((s) => n[s] !== full(s));
+    if (low.length > 1 || low.some((s) => 3 * n[s] !== full(s))) throw new Error(`refineHands: a quad of part ${p} with sides ${n.join(', ')} against ${fu0} by ${fv0}`);
+    // turned so a coarser side is its bottom: (a, b, c, d) the coarse corners from it; (u', v') in it to (u, v) in the quad as it is
+    const s0 = low.length ? low[0] : 0, a4 = [0, 1, 2, 3].map((k) => Q[(k + s0) % 4]), fu = s0 % 2 ? fv0 : fu0, fv = s0 % 2 ? fu0 : fv0;
+    const orig = (u: number, v: number): [number, number] => (s0 === 0 ? [u, v] : s0 === 1 ? [1 - v, u] : s0 === 2 ? [1 - u, 1 - v] : [v, 1 - u]);
+    const make = (u: number, v: number) => { const [ou, ov] = orig(u, v); return point(p, Q, ou, ov); };
+    // an edge's points from x to y, `m` edges, made once and read back either way
+    const edge = (x: number, y: number, m: number, uv: (t: number) => [number, number]): number[] => {
+      const there = edges.get(`${x}>${y}`); if (there) return there;
+      const back = edges.get(`${y}>${x}`); if (back) return [...back].reverse();
+      const out = [x]; for (let k = 1; k < m; k++) out.push(make(...uv(k / m))); out.push(y);
+      edges.set(`${x}>${y}`, out); return out;
+    };
+    const [A, B, C, D] = a4, bottomN = low.length ? n[s0] : fu;
+    const left = edge(A, D, fv, (t) => [0, t]), right = edge(B, C, fv, (t) => [1, t]), top = edge(D, C, fu, (t) => [t, 1]);
+    const bottom = edge(A, B, bottomN, (t) => [t, 0]);
+    const G: number[][] = [];
+    for (let j = 0; j <= fv; j++) {
+      if (j === fv) { G.push(top); continue; }
+      if (j === 0) { G.push(low.length ? [] : bottom); continue; }
+      const row = [left[j]]; for (let i = 1; i < fu; i++) row.push(make(i / fu, j / fv)); row.push(right[j]); G.push(row);
+    }
+    const fq = (w: number, x: number, y: number, z: number) => { fine.push(w, x, y, z); finePart.push(p); };
+    if (low.length) {
+      // the band: each coarse edge (B_i, B_i+1) to its three fine ones over it, by two points between, half way to the first row
+      const R1 = G[1];
+      for (let i = 0; i < bottomN; i++) {
+        const m1 = make((3 * i + 1) / fu, 0.5 / fv), m2 = make((3 * i + 2) / fu, 0.5 / fv), b0 = bottom[i], b1 = bottom[i + 1];
+        fq(b0, b1, m2, m1); fq(b0, m1, R1[3 * i + 1], R1[3 * i]); fq(m1, m2, R1[3 * i + 2], R1[3 * i + 1]); fq(m2, b1, R1[3 * i + 3], R1[3 * i + 2]);
+      }
+    }
+    for (let j = low.length ? 1 : 0; j < fv; j++) for (let i = 0; i < fu; i++) fq(G[j][i], G[j][i + 1], G[j + 1][i + 1], G[j + 1][i]);
+  }
+  quads.length = 0; quadPart.length = 0;
+  for (const list of [kept, fine]) for (const v of list) quads.push(v);
+  for (const list of [keptPart, finePart]) for (const v of list) quadPart.push(v);
+  const count = part.length, out = { a: new Int32Array(count).fill(-1), b: new Int32Array(count).fill(-1), c: new Int32Array(count).fill(-1), d: new Int32Array(count).fill(-1), u: new Float32Array(count), v: new Float32Array(count), coarse: Uint32Array.from(coarse) };
+  at.forEach((x, i) => { if (!x) return; out.a[i] = x.a; out.b[i] = x.b; out.c[i] = x.c; out.d[i] = x.d; out.u[i] = x.u; out.v[i] = x.v; });
+  return out;
 }
 
 /** Each point's neighbours along the template's edges (its quads' sides), as offsets into one list. */

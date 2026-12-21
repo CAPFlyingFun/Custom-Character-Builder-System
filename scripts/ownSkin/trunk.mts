@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadBody, skinMesh } from '../preview/body.mjs';
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
-import { HAND_PLAN, HEAD_PLAN, TRUNK_PLAN, trunkTemplate, templateTriangles, stubChains as stubOnly, underArmChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
+import { HAND_FINE, HAND_PLAN, HEAD_PLAN, TRUNK_PLAN, trunkTemplate, templateTriangles, stubChains as stubOnly, underArmChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
 import { OWN_PATCH, OWN_PATCH_NAMES, PATCHES, cleftRows, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, blockGrid, outlineAnchors, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { OWN_RING1_SQUARE, trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
@@ -49,7 +49,9 @@ const drawn = herDrawnHands(body.rest, body.index, body.limb, body.uv, [handChai
 console.log(`her hands as drawn: ${drawn.split.cut} triangles cut, ${drawn.split.filled} closing, ${drawn.split.holes} holes (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 const handSkin = { pos: drawn.pos, index: drawn.index, normal: drawn.normal, limb: drawn.limb };
 // (her hands, in progress, with OWN_HANDS=1: `template.ts` `HAND_PLAN`; her neck and head with OWN_HEAD=1: `HEAD_PLAN`)
-const plainTrunk = () => trunkTemplate({ ...TRUNK_PLAN, ...(process.env.OWN_HANDS === '1' ? { hand: HAND_PLAN } : {}), ...(process.env.OWN_HEAD === '1' ? { head: HEAD_PLAN } : {}) });
+// (a hand's finer grid, `HAND_FINE`, unless OWN_HAND_FINE=0; or its three numbers, palm,finger,along: OWN_HAND_FINE=2,6,7)
+const fineEnv = process.env.OWN_HAND_FINE, handFine = fineEnv === '0' ? null : fineEnv ? (([palm, finger, along]) => ({ palm, finger, along }))(fineEnv.split(',').map(Number)) : HAND_FINE;
+const plainTrunk = () => trunkTemplate({ ...TRUNK_PLAN, ...(process.env.OWN_HANDS === '1' ? { hand: handFine ? { ...HAND_PLAN, fine: handFine } : HAND_PLAN } : {}), ...(process.env.OWN_HEAD === '1' ? { head: HEAD_PLAN } : {}) });
 const plain = plainTrunk();
 // each stub's columns, and the trunk's under each arm hole (`template.ts` `underArmChains`)
 const stubChains = (t: typeof plain) => (process.env.OWN_UNDERARM === '0' ? stubOnly(t) : [...stubOnly(t), ...underArmChains(t)]);

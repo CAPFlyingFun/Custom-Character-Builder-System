@@ -262,7 +262,7 @@ export function insertBands<T extends OwnTemplate>(t: T, specs: readonly BandSpe
   if (chart) { const c = new Float32Array(part.length * 2).fill(NaN); c.set(chart); extra.chart = c; }
   void added;
   return {
-    ...t, ...extra, count: part.length, part: Uint8Array.from(part), ring: Int16Array.from(ring), col: Int16Array.from(col),
+    ...t, ...extra, refined: undefined, count: part.length, part: Uint8Array.from(part), ring: Int16Array.from(ring), col: Int16Array.from(col),
     quads: Uint32Array.from(quads), quadPart: Uint8Array.from(quadPart), bands,
   };
 }

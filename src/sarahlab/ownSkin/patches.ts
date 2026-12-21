@@ -341,7 +341,7 @@ export function insertPatches(t: OwnTemplate, at: readonly PatchAt[]): PatchedTe
     });
   }
   return {
-    ...t, count: part.length, part: Uint8Array.from(part), ring: Int16Array.from(ring), col: Int16Array.from(col),
+    ...t, refined: undefined, count: part.length, part: Uint8Array.from(part), ring: Int16Array.from(ring), col: Int16Array.from(col),
     quads: Uint32Array.from(quads), quadPart: Uint8Array.from(quadPart), patches, chart: Float32Array.from(chartArr),
   };
 }
@@ -1012,7 +1012,7 @@ export function insertOpening(t: PatchedTemplate, rows: readonly [number, number
   quads = quads.map((v) => to[v]);
   const L0 = t.loops;
   return {
-    ...t, count: from.length, part: Uint8Array.from(keep(part)), ring: Int16Array.from(keep(ring)), col: Int16Array.from(keep(col)),
+    ...t, refined: undefined, count: from.length, part: Uint8Array.from(keep(part)), ring: Int16Array.from(keep(ring)), col: Int16Array.from(keep(col)),
     quads: Uint32Array.from(quads), quadPart: Uint8Array.from(quadPart), chart: Float32Array.from(chartKept),
     loops: {
       neck: re(L0.neck), armL: re(L0.armL), armR: re(L0.armR), legL: re(L0.legL), legR: re(L0.legR),
