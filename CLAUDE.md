@@ -3488,6 +3488,41 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   (FOUND, NOT FIXED: shown to him). Her left arm's second column under it is 19.4 mm from the loop to its first ring and 11.3
   on down (0.59; `tests/ownSkin.test.ts`). The tank's shoulders a little narrower, the crop tee's sleeves a little longer
   (pictured).
+- **THE TRUNK'S COLUMNS UNDER EACH ARM HOLE EVENED BY THEIR HEIGHT** (the same request -- "fix the armpit issue"; on
+  `claude-work`, NOT ON `main`; `template.ts` `underArmChains`, laid with the stubs' chains): the hole's own columns, not its
+  corners', 8 rows down from it. Relaxed alone, the trunk's ring 24 at her left armpit's front corner (columns 13 and 14) sat
+  9 mm OVER ring 25, the armscye's underside: the fold there standing. Evened with the corners' columns too, or 4 rows, her
+  T-pose drew it 5.4 to 6.2 times out. MEASURED 2026-12-20: her left armpit's fold gone (pictured from in front and below);
+  HER RIGHT'S STAYS (ring 25 column 44 against her right arm's first ring: the stub's first ring lies along her armscye there).
+- **HER SEAT'S FOLDS IN ISLANDS OF RINGS A MILLIMETRE APART** (Joshua, 2026-12-20, of rings a millimetre apart at her legs' and
+  arms' creases: "go with C, sorry… want it smoother"; on `claude-work`, NOT ON `main`). `ownSkin/bands.ts` (its header has each
+  part and why): where a leg's loop follows her crease, the loop is moved up to 24 mm onto her trunk and the stub's first ring
+  held where the plain trunk laid it (`trunkAnchors`' `bands.natural`, a second laying), and a run of the strip between them
+  (the loop's edges whose middle follows her crease 0.3 and more, never through a loop's corner) is an ISLAND: her crease a
+  line of points 16 a loop edge (0.8 mm apart), rings 1 and 2 mm either side as many, then 4, 7 and 13 mm with half, a quarter
+  and an eighth (joined 2:1, `joinRun`), the strip's own quads round it; round each end of the line a ring turns in a cap, so
+  every face is a quad. Its line and its 1 and 2 mm rings are WALKED ACROSS HER SKIN from her crease (`creases.ts` `walkOn`);
+  the rings outside them on the straight way from the 2 mm ring to the island's edge, put on her skin. Each point's place
+  between its loop (0) and its stub's first ring (1) and where her crease is between them (`band`: u, a, ac), saved with our
+  skin. ITS WEIGHTS: solved on our skin with the islands taken out, each island point its loop's and its first ring's shares
+  mixed by where it lies (`weights.ts`). A GARMENT READS ITS LIMB'S SIDE in the limb's chart from her crease, and ITS TRUNK'S
+  SIDE, the moved loop and the trunk's points within 6 cm of it in THE TRUNK'S CHART AS THE TRUNK LAY BEFORE THE ISLANDS
+  (`naturalChart`: in the trunk's chart, the high-cut bottom's leg edge went up with the trunk's rows over the moved loop, in a
+  step at each end of each island -- pictured; a triangle across the line round a cap, with no chart all three shared, read
+  "column 0, ring 0" and drew a spike of the briefs down her thigh -- pictured). GAME TUNING but where MEASURED.
+  - WHERE: under each cheek of her seat (each leg's loop edges 17 to 20, 636 points each; our skin 15,132 points). NOT AT HER
+    GROIN'S FRONT (her crease there runs into her loop's corner) and NOT AT HER ARMS: at her arms' folds the stub's first ring
+    lies 13 to 16 mm ALONG the armscye, and an island in that strip was sheared flat (21 to 29 of its 1,328 triangles facing into
+    her; walked straight across, her arm's first rings crossed the hollow of her armpit 25 to 49 mm off her). A sleeve's first
+    rings are to be laid square to her armscye first (`OWN_RING1_SQUARE`, off, kept for it).
+  - MEASURED 2026-12-20 on her at 0% (`tests/ownSkinBands.test.ts`): its line 65 points a seat, 0.82 to 0.84 mm apart, 52 and 54
+    mm long; its 1 and 2 mm rings 0.96 to 0.97 and 1.89 to 1.94 mm off the line (p50); every quad convex in its own chart; 4
+    of its 2,560 triangles facing into her (by its ends). Posed, an edge's length over its own at most and folds (`--skip 10`,
+    her opening left out): standing 1.32, 1 fold (her right armpit's; 1.25, 2 before); T-pose 3.57, none (3.58); seated 3.02,
+    5 (2.96, 6); squatting 3.49, 8 (3.42, 8). PICTURED: the islands' wires from behind, before and after; the briefs, the
+    high-cut bottom and the bike shorts at her seat standing, seated and squatting, as before.
+  - NOT RIGHT YET: at each island's ends our trunk's rows over the moved loop are drawn close together, and its shading shows
+    them in a few soft streaks over the briefs from behind.
 - LAID (`ownSkin/fit.ts` `layOnHer`): a membrane between the anchors, laid on the nearest of her skin, each part turned the
   way her skin faces, relaxed along her skin facing its way (60 rounds), and A STUB'S COLUMNS EVENED BY THEIR HEIGHT down
   the stub (`stubChains`, `OWN_FIT.evenBy`: from its loop's middle to its end ring's): relaxed alone, under her arm the loop
@@ -3695,7 +3730,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
-- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`,
+- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`,
   `tests/ownSkinOpening.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures, and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.

@@ -1019,6 +1019,8 @@ export function insertOpening(t: PatchedTemplate, rows: readonly [number, number
       armEndL: re(L0.armEndL), armEndR: re(L0.armEndR), legEndL: re(L0.legEndL), legEndR: re(L0.legEndR), front: re(L0.front), back: re(L0.back),
     },
     patches: t.patches.map((p) => ({ ...p, loop: re(p.loop), rings: p.rings.map(re), joins: p.joins.map(re), core: re(p.core), points: re(p.points) })),
+    // the islands of rings at her limbs' creases (`bands.ts`), if set in first
+    ...((t as { bands?: readonly { block: ArrayLike<number>; points: ArrayLike<number> }[] }).bands ? { bands: (t as unknown as { bands: readonly { block: ArrayLike<number>; points: ArrayLike<number> }[] }).bands.map((b) => ({ ...b, block: re(b.block), points: re(b.points) })) } : {}),
     opening: {
       part: OWN_OPENING_PART, kind: 'opening', loop: re(loop), loopChart: Float32Array.from(loopIM.flat()), rings: rings.map(re), points: re(pts),
       slot: Uint16Array.from(slot), fraction: Float32Array.from(fraction),

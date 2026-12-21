@@ -217,6 +217,23 @@ export function stubChains(t: OwnTemplate): number[][] {
 }
 
 /**
+ * The trunk's columns under each arm hole, from the hole's bottom ring (its armscye's side under her arm) down `rows` rings:
+ * evened as a stub's columns are (`fit.ts`), so the trunk's rows under her arm follow her armscye's side down into the top of
+ * her armpit. Laid as a membrane, at the middle of that side her armscye dips 45 mm from its front corner and the trunk's next
+ * ring did not: it lay level with it and above it there (MEASURED 2026-12-20, her left: ring 24 at columns 13 and 14 9 mm over
+ * ring 25), its quads turned over -- the fold at the front corner of her armpit, standing and seated.
+ */
+export function underArmChains(t: OwnTemplate, rows = Number(process.env.OWN_UNDERARM_ROWS ?? 8), corners = process.env.OWN_UNDERARM_CORNERS === '1'): number[][] {
+  const N = t.plan.columns, [ra0] = t.plan.armRows, dc = t.plan.armColumns, out: number[][] = [];
+  const T = new Map<string, number>(); for (let v = 0; v < t.count; v++) if (t.part[v] === OWN_PART.trunk) T.set(`${t.ring[v]}:${t.col[v]}`, v);
+  for (const side of [N / 4, (3 * N) / 4]) for (let c = side - dc / 2 + (corners ? 0 : 1); c <= side + dc / 2 - (corners ? 0 : 1); c++) {
+    const chain: number[] = []; for (let r = ra0; r >= Math.max(0, ra0 - rows); r--) { const v = T.get(`${r}:${c}`); if (v === undefined) break; chain.push(v); }
+    if (chain.length > 2) out.push(chain);
+  }
+  return out;
+}
+
+/**
  * THE TEMPLATE'S LINES: every ring and column as a curve of points, for evening them as curves (`fit.ts` `fairLines`)
  * and for measuring how even they lie. The trunk's rings (closed, or open runs either side of the arm holes, joined round
  * her back), its columns from ring 0 to the neck (cut by the arm holes; through her crotch a column of her front goes

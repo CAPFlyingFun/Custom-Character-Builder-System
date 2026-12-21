@@ -151,3 +151,33 @@ export function creaseAcross(surface: HerSurface, line: readonly V3[], side: (p:
   }
   return { base: Float64Array.from(base.flat()), across: Float64Array.from(across.flat()), off, at, bend: b0, weight, share: Float64Array.from(share) };
 }
+
+/** A place on her and how it lies: its point, its triangle and its weights on that triangle's corners. */
+export interface OnHer { readonly x: number; readonly y: number; readonly z: number; readonly tri: number; readonly u: number; readonly v: number; readonly w: number }
+
+/**
+ * From a place on her skin, `dist` metres along her skin (signed: negative the other way), the way `across` and kept square to
+ * `along` (the line it is walked across), a millimetre at a time -- each step on along her skin's plane there and put back on her
+ * skin facing her way, as `creaseAcross` walks. Where her skin runs out (no skin within 4 mm facing her way) it stops there.
+ */
+export function walkOn(surface: HerSurface, g: SurfaceGrid, start: V3, across: V3, along: V3, dist: number, step = 0.001): OnHer {
+  const h0 = g.closest(start[0], start[1], start[2], 0.05);
+  if (!h0) return { x: start[0], y: start[1], z: start[2], tri: -1, u: 0, v: 0, w: 0 };
+  let p: V3 = [h0.x, h0.y, h0.z], pn = facingAt(surface, h0), last: OnHer = { x: h0.x, y: h0.y, z: h0.z, tri: h0.tri, u: h0.u, v: h0.v, w: h0.w };
+  const t = unit(along), sgn = dist < 0 ? -1 : 1;
+  let dir: V3 = [across[0] * sgn, across[1] * sgn, across[2] * sgn], left = Math.abs(dist);
+  while (left > 1e-7) {
+    const s = Math.min(step, left);
+    let d = sub(dir, [pn[0] * dot(dir, pn), pn[1] * dot(dir, pn), pn[2] * dot(dir, pn)]);
+    d = unit(sub(d, [t[0] * dot(d, t), t[1] * dot(d, t), t[2] * dot(d, t)]));
+    const q: V3 = [p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s];
+    const h = g.closest(q[0], q[1], q[2], 0.004, pn, 0.2);
+    if (!h) break;
+    const np: V3 = [h.x, h.y, h.z], moved = Math.hypot(...sub(np, p));
+    if (moved < s * 0.2) break;
+    dir = unit(sub(np, p)); p = np; pn = facingAt(surface, h);
+    last = { x: h.x, y: h.y, z: h.z, tri: h.tri, u: h.u, v: h.v, w: h.w };
+    left -= s;
+  }
+  return last;
+}

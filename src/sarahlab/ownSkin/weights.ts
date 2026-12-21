@@ -12,6 +12,7 @@
  *    4.7 cm; by distance they move together and the stretch is spread over the skin as it is long.
  * Pure.
  */
+import { BAND_LIMB_PART, isBandPart, stubRing, type BandLimb } from './bands';
 import { OWN_PART, templateNeighbours, type OwnTemplate } from './template';
 
 /** GAME TUNING (2026-12-20, the test piece). Heights in metres about the joint, from / to; distances along her skin, metres. */
@@ -53,8 +54,8 @@ export interface OwnBones {
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** How far along the template's edges (metres, at `rest`) each point is from a loop. */
-export function distanceFrom(t: OwnTemplate, rest: ArrayLike<number>, loop: ArrayLike<number>, nb = templateNeighbours(t)): Float64Array {
+/** How far along the template's edges (metres, at `rest`) each point is from a loop (`init`: each loop point's own start). */
+export function distanceFrom(t: OwnTemplate, rest: ArrayLike<number>, loop: ArrayLike<number>, nb = templateNeighbours(t), init?: ArrayLike<number>): Float64Array {
   const d = new Float64Array(t.count).fill(Infinity), done = new Uint8Array(t.count);
   // a binary heap of [distance, point]
   const heap: number[] = [];
@@ -64,7 +65,7 @@ export function distanceFrom(t: OwnTemplate, rest: ArrayLike<number>, loop: Arra
     if (heap.length) { heap[0] = lastD; heap[1] = lastV; let i = 0; const n = heap.length / 2; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < n && heap[l * 2] < heap[m * 2]) m = l; if (r < n && heap[r * 2] < heap[m * 2]) m = r; if (m === i) break; [heap[m * 2], heap[i * 2]] = [heap[i * 2], heap[m * 2]]; [heap[m * 2 + 1], heap[i * 2 + 1]] = [heap[i * 2 + 1], heap[m * 2 + 1]]; i = m; } }
     return top;
   };
-  for (let k = 0; k < loop.length; k++) { d[loop[k]] = 0; push(0, loop[k]); }
+  for (let k = 0; k < loop.length; k++) { const d0 = init ? init[k] : 0; d[loop[k]] = d0; push(d0, loop[k]); }
   while (heap.length) {
     const [dist, v] = pop(); if (done[v]) continue; done[v] = 1;
     for (let j = nb.start[v]; j < nb.start[v + 1]; j++) {
@@ -79,12 +80,31 @@ const LIMBS = new Set<number>([OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_
 
 /** Four bones and weights a point. `rest`: the template's points on her at rest (metres). */
 export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones, tune: Partial<{ [K in keyof typeof OWN_WEIGHTS]: (typeof OWN_WEIGHTS)[K] extends number ? number : Partial<(typeof OWN_WEIGHTS)[K]> }> = {}): { joints: Uint16Array; weights: Float32Array } {
-  const n = t.count, nb = templateNeighbours(t), L = t.loops;
+  const n = t.count, L = t.loops;
+  // HER CREASES' ISLANDS OF RINGS (`bands.ts`): the shares are solved on the template as it was without them -- each limb's
+  // strip of quads from its loop to its stub's first ring whole again -- and an island's point takes its loop's and its first
+  // ring's shares where it lies between them, by length across (`band`: u, a, ac a point). Solved over them, a band of
+  // rings a millimetre apart drew a limb's share across them in a few millimetres (the solve goes by edges, not lengths).
+  const band = (t as { band?: Float32Array }).band, banded = !!band && Array.from(t.part).some(isBandPart);
+  const ring1: Partial<Record<BandLimb, number[]>> = {};
+  let solveOn: OwnTemplate = t;
+  if (banded) {
+    const quads: number[] = [], seen = new Set<string>(), key = (q: ArrayLike<number>) => Array.from(q).sort((a, b) => a - b).join(',');
+    for (let q = 0; q < t.quads.length; q += 4) { const four = t.quads.subarray(q, q + 4); if (Array.from(four).some((v) => isBandPart(t.part[v]))) continue; quads.push(...four); seen.add(key(four)); }
+    for (const limb of ['legL', 'legR', 'armL', 'armR'] as const) {
+      const loop = L[limb], r1 = stubRing(t, limb), K = loop.length; ring1[limb] = r1;
+      for (let k = 0; k < K; k++) { const q = [loop[k], loop[(k + 1) % K], r1[(k + 1) % K], r1[k]]; if (!seen.has(key(q))) quads.push(...q); }
+    }
+    solveOn = { ...t, quads: Uint32Array.from(quads) };
+  }
+  const nb = templateNeighbours(solveOn);
+  // a loop moved onto her trunk (`bands.ts` `bandShift`) is that far from where it was: her trunk's distances counted from there
+  const shiftOf = (loop: ArrayLike<number>, r1: number[] | undefined) => (banded && r1 ? Array.from(loop, (v, k) => { const ac = band![v * 3 + 2]; if (!Number.isFinite(ac)) return 0; const w = r1[k]; return ac * Math.hypot(rest[w * 3] - rest[v * 3], rest[w * 3 + 1] - rest[v * 3 + 1], rest[w * 3 + 2] - rest[v * 3 + 2]); }) : undefined);
   const W = { ...OWN_WEIGHTS, arm: { ...OWN_WEIGHTS.arm, ...tune.arm }, leg: { ...OWN_WEIGHTS.leg, ...tune.leg }, spine: { ...OWN_WEIGHTS.spine, ...tune.spine }, chest: { ...OWN_WEIGHTS.chest, ...tune.chest } };
   const limbs = [
     { loop: L.armL, part: OWN_PART.armL, bone: B.shoulderL, reach: W.arm }, { loop: L.armR, part: OWN_PART.armR, bone: B.shoulderR, reach: W.arm },
     { loop: L.legL, part: OWN_PART.legL, bone: B.hipL, reach: W.leg }, { loop: L.legR, part: OWN_PART.legR, bone: B.hipR, reach: W.leg },
-  ].map((l) => ({ ...l, d: distanceFrom(t, rest, l.loop, nb) }));
+  ].map((l) => ({ ...l, d: distanceFrom(solveOn, rest, l.loop, nb, shiftOf(l.loop, ring1[(['armL', 'armR', 'legL', 'legR'] as const)[[OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR].indexOf(l.part as 2)]])) }));
   const joints = new Uint16Array(n * 4), weights = new Float32Array(n * 4), R = t.plan.rows;
   // each limb's share by distance from its loop, then evened where it is between none and all
   const SV = { ...OWN_WEIGHTS.solve, ...(tune.solve as object | undefined) } as { armFrom: number; legFrom: number; rounds: number };
@@ -99,6 +119,7 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
         if (t.part[v] === l.part) { if (t.ring[v] >= from) { held[v] = 1; a[v] = 1; } }
         else if (LIMBS.has(t.part[v]) || l.d[v] >= l.reach.in) { held[v] = 1; a[v] = 0; }
       }
+      for (let v = 0; v < n; v++) if (isBandPart(t.part[v])) held[v] = 1;
       for (let v = 0; v < n; v++) if (!held[v]) a[v] = t.part[v] === l.part ? 0.75 : 0.25;
       for (let r = 0; r < SV.rounds; r++) for (let v = 0; v < n; v++) {
         if (held[v]) continue;
@@ -110,6 +131,14 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     for (let r = 0; r < (tune.even as number | undefined ?? OWN_WEIGHTS.even); r++) {
       const was = Float64Array.from(a);
       for (const v of free) { let s = 0; const e = nb.start[v + 1]; for (let j = nb.start[v]; j < e; j++) s += was[nb.list[j]]; a[v] += 0.5 * (s / (e - nb.start[v]) - was[v]); }
+    }
+    // an island's points, between their loop's and their stub's first ring's
+    if (banded) for (let v = 0; v < n; v++) {
+      if (!isBandPart(t.part[v])) continue;
+      const limb = (['legL', 'legR', 'armL', 'armR'] as const)[[OWN_PART.legL, OWN_PART.legR, OWN_PART.armL, OWN_PART.armR].indexOf(BAND_LIMB_PART[t.part[v]] as 4)];
+      const loop = L[limb], r1 = ring1[limb]!, K = loop.length, u = band![v * 3], f = band![v * 3 + 1], k0 = Math.floor(u) % K, k1 = (k0 + 1) % K, g = u - Math.floor(u);
+      const lo = a[loop[k0]] + g * (a[loop[k1]] - a[loop[k0]]), hi = a[r1[k0]] + g * (a[r1[k1]] - a[r1[k0]]);
+      a[v] = lo + Math.min(1, Math.max(0, f)) * (hi - lo);
     }
     return a;
   });

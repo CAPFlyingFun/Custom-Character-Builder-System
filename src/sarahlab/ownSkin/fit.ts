@@ -158,10 +158,13 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
       const ax = stubOf[chain[1]] >= 0 ? axes[stubOf[chain[1]]] : null;
       if (ax) for (let i = 1; i < at.length; i++) len.push(Math.max(len[i - 1], (at[i][0] - ax.o[0]) * ax.d[0] + (at[i][1] - ax.o[1]) * ax.d[1] + (at[i][2] - ax.o[2]) * ax.d[2] - ((at[0][0] - ax.o[0]) * ax.d[0] + (at[0][1] - ax.o[1]) * ax.d[1] + (at[0][2] - ax.o[2]) * ax.d[2])));
       else for (let i = 1; i < at.length; i++) len.push(len[i - 1] + Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1], at[i][2] - at[i - 1][2]));
-      const total = len[len.length - 1];
-      for (let i = 1, j = 0; i < chain.length - 1; i++) {
+      // (between each two of its fixed points -- its loop, its end, and a ring held between them, as a crease band's limb side
+      // holds its stub's first ring: `bands.ts` -- even shares of that run; with none held between, the whole column's)
+      const held = [0]; for (let i = 1; i < chain.length - 1; i++) if (fixed[chain[i]]) held.push(i); held.push(chain.length - 1);
+      for (let i = 1, j = 0, h = 0; i < chain.length - 1; i++) {
         const v = chain[i]; if (fixed[v]) continue;
-        const want = (total * i) / (chain.length - 1);
+        while (held[h + 1] < i) h++;
+        const a = held[h], b = held[h + 1], want = len[a] + ((len[b] - len[a]) * (i - a)) / (b - a);
         while (j < len.length - 2 && len[j + 1] < want) j++;
         const f = (want - len[j]) / Math.max(1e-12, len[j + 1] - len[j]);
         for (let c = 0; c < 3; c++) pos[v * 3 + c] = at[j][c] + f * (at[j + 1][c] - at[j][c]);

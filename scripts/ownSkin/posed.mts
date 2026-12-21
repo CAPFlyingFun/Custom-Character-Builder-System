@@ -34,7 +34,9 @@ const fmt = (x: ReturnType<typeof strain>) => `p1 ${x.p1.toFixed(2)} p50 ${x.p50
 function measure(id: string, spec: PoseSpec, bump: number) {
   const x = posedBoth(spec, bump), herAt = shaped(her, bump), ownAt = ownAtSize(bump);
   // her rest at this bump, placed as the pose places her: strain is a ratio, so the place does not matter
-  const ours = strain(ownAt, x.own, tris, () => true), hers = strain(herAt, x.her, her.index, herCoveredTri);
+  // (`--skip 10`: leave out the triangles any of whose corners is of those parts -- her opening's, 10, is laid on her bridged)
+  const skip = new Set(option('skip', '').split(',').filter(Boolean).map(Number));
+  const ours = strain(ownAt, x.own, tris, (t) => ![0, 1, 2].some((k) => skip.has(template.part[tris[t * 3 + k]]))), hers = strain(herAt, x.her, her.index, herCoveredTri);
   // ours against her posed skin, and the ends where ours meets her (neck, the stubs' ends)
   const g = new SurfaceGrid(x.her, her.index), d: number[] = [];
   for (let v = 0; v < template.count; v++) { const h = g.closest(x.own[v * 3], x.own[v * 3 + 1], x.own[v * 3 + 2], 0.2); d.push(h ? Math.sqrt(h.d2) : 0.2); }
@@ -51,6 +53,7 @@ function measure(id: string, spec: PoseSpec, bump: number) {
     worst.sort((p, q) => q[0] - p[0]);
     console.log(`${id} ${bump}%`); for (const w of worst.slice(0, 12)) console.log('  ' + w[1]);
     console.log('  folds at: ' + ours.foldAt.map((v) => `${template.part[v]}/r${template.ring[v]}/c${template.col[v]} (${[0, 1, 2].map((c) => ownAt[v * 3 + c].toFixed(2)).join(',')})`).join('  '));
+    if (ours.foldEdge) console.log('  fold edges: ' + ours.foldEdge.map(([a, b]) => `${template.part[a]}/r${template.ring[a]}/c${template.col[a]}-${template.part[b]}/r${template.ring[b]}/c${template.col[b]}`).join('  '));
   }
   table.push(`${id.padEnd(7)} ${String(bump).padStart(3)}%  OURS ${fmt(ours)}\n             HERS ${fmt(hers)}\n             ours off her skin p50 ${(sorted[sorted.length >> 1] * 1000).toFixed(1)} p95 ${(sorted[Math.floor(sorted.length * 0.95)] * 1000).toFixed(1)} max ${(sorted[sorted.length - 1] * 1000).toFixed(1)} mm; where ours meets her ${(endMax * 1000).toFixed(1)} mm at the most`);
 }

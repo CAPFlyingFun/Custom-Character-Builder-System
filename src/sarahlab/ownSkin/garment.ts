@@ -24,6 +24,7 @@
 import { OWN_PART, type OwnTemplate } from './template';
 import { autoKeep, autoVulva, detailMaterial } from '../detailMaterials';
 import { OWN_PATCH } from './patches';
+import { BAND_LIMB_PART } from './bands';
 
 export interface EdgeHandle {
   /** the way round her: 0 her front's middle, 90 her left side, 180 her back's middle (her right is mirrored) */
@@ -156,12 +157,25 @@ export function garmentCover(g: OwnGarment, t: OwnTemplate): (p: GridPlace) => b
     }
     return false;
   };
+  const trunkAt = (deg: number, ring: number) => ring >= bottom(deg) && ring <= top(deg) && !inOpening(deg, ring);
+  // each limb's loop: each point's place on her trunk (its column's way round and its ring) or in the gusset (null)
+  const loopPlaces: Record<number, ([number, number] | null)[]> = {};
+  for (const [part, loop] of [[OWN_PART.armL, t.loops.armL], [OWN_PART.armR, t.loops.armR], [OWN_PART.legL, t.loops.legL], [OWN_PART.legR, t.loops.legR]] as const)
+    loopPlaces[part] = Array.from(loop, (v) => (t.part[v] === OWN_PART.trunk ? [t.col[v] * colDeg, t.ring[v]] as [number, number] : null));
+  /** a stub's place at its loop (along 0; an island's line of her crease, `bands.ts`): as her trunk is covered at its loop there */
+  const atLoop = (part: number, around: number): boolean => {
+    const P = loopPlaces[part], K = P.length, k0 = ((Math.floor(around) % K) + K) % K, k1 = (k0 + 1) % K, f = around - Math.floor(around);
+    const a = P[k0], b = P[k1];
+    if (!a || !b) { const near = f < 0.5 ? a : b; return near ? trunkAt(near[0], near[1]) : crotch; }
+    let db = b[0] - a[0]; if (db > 180) db -= 360; if (db < -180) db += 360;
+    return trunkAt((((a[0] + f * db) % 360) + 360) % 360, a[1] + f * (b[1] - a[1]));
+  };
   return (p: GridPlace) => {
     switch (p.part) {
-      case OWN_PART.trunk: return p.along >= bottom(p.around) && p.along <= top(p.around) && !inOpening(p.around, p.along);
+      case OWN_PART.trunk: return trunkAt(p.around, p.along);
       case OWN_PART.crotch: return crotch;
-      case OWN_PART.armL: case OWN_PART.armR: return sleeve > 0 && p.along <= sleeve;
-      case OWN_PART.legL: case OWN_PART.legR: return crotch && leg > 0 && p.along <= leg;
+      case OWN_PART.armL: case OWN_PART.armR: return p.along <= 0 ? atLoop(p.part, p.around) : sleeve > 0 && p.along <= sleeve;
+      case OWN_PART.legL: case OWN_PART.legR: return p.along <= 0 ? atLoop(p.part, p.around) : crotch && leg > 0 && p.along <= leg;
       default: return false;
     }
   };
@@ -174,30 +188,43 @@ export function garmentCover(g: OwnGarment, t: OwnTemplate): (p: GridPlace) => b
  * and a stub's where its loop closes, its corners are read on one side of it.
  */
 export function gridPlaces(t: OwnTemplate, tris: ArrayLike<number>): { part: Uint8Array; around: Float32Array; along: Float32Array } {
-  const N = t.plan.columns, M = t.plan.bridgeRows, colDeg = 360 / N;
+  const N = t.plan.columns, M = t.plan.bridgeRows, colDeg = 360 / N, band = (t as { band?: Float32Array }).band;
   // each point's places by chart
   const charts: Map<number, [number, number]>[] = [];
   for (let v = 0; v < t.count; v++) {
     const m = new Map<number, [number, number]>();
     const p = t.part[v], chart = (t as { chart?: Float32Array }).chart, gusset = (t as { gusset?: Float32Array }).gusset;
-    if (p === OWN_PART.trunk) m.set(OWN_PART.trunk, [t.col[v] * colDeg, t.ring[v]]);
+    const inChart = chart && Number.isFinite(chart[v * 2]);
+    // a trunk's point beside an island is read where it lay before the islands moved its loop (`bands.ts` `naturalChart`)
+    if (p === OWN_PART.trunk) m.set(OWN_PART.trunk, inChart ? [chart[v * 2] * colDeg, chart[v * 2 + 1]] : [t.col[v] * colDeg, t.ring[v]]);
+    // an island of rings at a limb's crease (`bands.ts`): its limb's side read in its limb's chart, 0 at her crease, 1 at
+    // the stub's first ring (each place by its length across: `band` u, a, ac); her trunk's side in the trunk's chart, where
+    // it lay before the islands; her crease's line in both
+    else if (BAND_LIMB_PART[p] && band && Number.isFinite(band[v * 3])) {
+      m.set(BAND_LIMB_PART[p], [band[v * 3], (band[v * 3 + 1] - band[v * 3 + 2]) / (1 - band[v * 3 + 2])]);
+      if (inChart) m.set(OWN_PART.trunk, [chart[v * 2] * colDeg, chart[v * 2 + 1]]);
+    }
     // a patch set into the trunk (her navel, a nipple: `patches.ts`) is read in the trunk's chart, where its point lies in it
-    else if (chart && Number.isFinite(chart[v * 2])) m.set(OWN_PART.trunk, [chart[v * 2] * colDeg, chart[v * 2 + 1]]);
+    else if (inChart) m.set(OWN_PART.trunk, [chart[v * 2] * colDeg, chart[v * 2 + 1]]);
     // her opening, set into the gusset (`patches.ts` `insertOpening`): read in the gusset's chart
     else if (gusset && Number.isFinite(gusset[v * 2])) m.set(OWN_PART.crotch, [gusset[v * 2], gusset[v * 2 + 1]]);
     else m.set(p, [t.col[v], t.ring[v]]);
     charts.push(m);
   }
+  // a loop's point: ring 0 of its stub's chart, or (moved onto her trunk where it follows her crease) as far from her crease
   const onLoop = (loop: ArrayLike<number>, part: number) => { for (let k = 0; k < loop.length; k++) charts[loop[k]].set(part, [k, 0]); };
   onLoop(t.loops.armL, OWN_PART.armL); onLoop(t.loops.armR, OWN_PART.armR); onLoop(t.loops.legL, OWN_PART.legL); onLoop(t.loops.legR, OWN_PART.legR);
   for (let i = 0; i < t.loops.front.length; i++) charts[t.loops.front[i]].set(OWN_PART.crotch, [i, 0]);
   for (let i = 0; i < t.loops.back.length; i++) charts[t.loops.back[i]].set(OWN_PART.crotch, [i, M]);
   const loopLength: Record<number, number> = { [OWN_PART.armL]: t.loops.armL.length, [OWN_PART.armR]: t.loops.armR.length, [OWN_PART.legL]: t.loops.legL.length, [OWN_PART.legR]: t.loops.legR.length };
   const nt = tris.length / 3, part = new Uint8Array(nt), around = new Float32Array(nt * 3), along = new Float32Array(nt * 3);
-  const prefer = [OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR, OWN_PART.crotch, OWN_PART.trunk];
+  const LIMBS = [OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR], prefer = [...LIMBS, OWN_PART.crotch, OWN_PART.trunk];
   for (let f = 0; f < nt; f++) {
     const c = [tris[f * 3], tris[f * 3 + 1], tris[f * 3 + 2]];
-    const chart = prefer.find((p) => c.every((v) => charts[v].has(p))) ?? OWN_PART.trunk;
+    // in the trunk's chart where all three are on her trunk's side of every crease (an island's points there are in both);
+    // else a stub's, the gusset's, the trunk's (a triangle across an island's line, round its caps: its limb's)
+    const trunkSide = c.every((v) => charts[v].has(OWN_PART.trunk) && LIMBS.every((lp) => !((charts[v].get(lp)?.[1] ?? 0) > 1e-6)));
+    const chart = trunkSide ? OWN_PART.trunk : prefer.find((p) => c.every((v) => charts[v].has(p))) ?? OWN_PART.trunk;
     part[f] = chart;
     const at = c.map((v) => charts[v].get(chart) ?? [0, 0]);
     // read across a wrap on the side of the first corner

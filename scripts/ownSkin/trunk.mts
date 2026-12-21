@@ -11,10 +11,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadBody, skinMesh } from '../preview/body.mjs';
 import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
-import { trunkTemplate as plainTrunk, templateTriangles, stubChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
+import { trunkTemplate as plainTrunk, templateTriangles, stubChains as stubOnly, underArmChains, OWN_PART } from '../../src/sarahlab/ownSkin/template';
 import { OWN_PATCH, OWN_PATCH_NAMES, PATCHES, cleftRows, findMiddles, herCleft, insertOpening, insertPatches, layOpening, layPatch, blockGrid, outlineAnchors, underCloth, weldedEdges, OPENING, type PatchAt } from '../../src/sarahlab/ownSkin/patches';
 import { trunkAnchors, type HerJoints } from '../../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../../src/sarahlab/ownSkin/fit';
+import { bandRuns, insertBands, layBand, loopShifts, naturalChart, stubRing } from '../../src/sarahlab/ownSkin/bands';
+import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
 
@@ -34,10 +36,17 @@ const herN = vertexNormals(her0, body.index), laidN = vertexNormals(herLaid, bod
 const J = Object.fromEntries((['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR'] as const).map((k) => [k, body.joint(({ hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019' })[k])])) as unknown as HerJoints;
 
 const plain = plainTrunk();
+// each stub's columns, and the trunk's under each arm hole (`template.ts` `underArmChains`)
+const stubChains = (t: typeof plain) => (process.env.OWN_UNDERARM === '0' ? stubOnly(t) : [...stubOnly(t), ...underArmChains(t)]);
 const skin = { pos: herLaid, index: body.index, normal: laidN, limb: body.limb };
 // her leg loops and armscyes onto her creases, read on her skin as it is (`anchors.ts` `OWN_ON_CREASE`)
-const { anchors, soft, missed } = trunkAnchors(plain, skin, J, { pos: her0, index: body.index, normal: herN });
-console.log(`template ${plain.count} points, ${plain.quads.length / 4} quads; anchors missed ${missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+const creaseSkin = { pos: her0, index: body.index, normal: herN };
+const first = trunkAnchors(plain, skin, J, creaseSkin);
+console.log(`template ${plain.count} points, ${plain.quads.length / 4} quads; anchors missed ${first.missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+// her limbs' creases in islands of rings (`bands.ts`): laid once without them, for where each stub's first ring lies; then
+// each loop moved onto her trunk where it follows her crease and its first ring held there
+const natural = layOnHer(plain, first.anchors, skin, {}, first.soft, stubChains(plain)).pos;
+const { anchors, soft, creases: limbCreases = [] } = process.env.OWN_BANDS === '0' ? first : trunkAnchors(plain, skin, J, creaseSkin, { natural });
 const laidPlain = layOnHer(plain, anchors, skin, {}, soft, stubChains(plain));
 
 // ---- her navel and nipples, patches of their own set into the trunk (`patches.ts`)
@@ -51,11 +60,59 @@ const welded = weldedEdges(herLaid, body.index);
 // each breast's loop held on her breast's own outline, and the trunk laid again about them (`patches.ts` `outlineAnchors`)
 const laid0 = layOnHer(plain, outlineAnchors(patched, anchors, laidPlain, skin, middles, welded), skin, {}, soft, stubChains(plain));
 console.log(`laid again about her breasts' outlines (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
-const n0 = patched.count, pos0 = new Float64Array(n0 * 3), tri0 = new Int32Array(n0).fill(-1), bary0 = new Float64Array(n0 * 3), flat0 = new Float64Array(n0 * 3);
+// ---- her legs' and arms' creases: islands of rings a millimetre apart (`bands.ts`)
+const bandSpecs = limbCreases.flatMap((c) => bandRuns(c));
+const banded = insertBands(patched, bandSpecs);
+const n0 = banded.count, pos0 = new Float64Array(n0 * 3), tri0 = new Int32Array(n0).fill(-1), bary0 = new Float64Array(n0 * 3), flat0 = new Float64Array(n0 * 3);
+const band0 = new Float32Array(n0 * 3).fill(NaN);
 // her navel's in and out: the room's navel piece's two shapes read at each of the patch's points (`patches.ts` `navelMove`)
 const navelData = parseZeroRefine(new Uint8Array(readFileSync(`public/${ZERO_REFINE_PATH}`)).buffer).navel, UNITS = 1.11142;
 const navelOut0 = new Float64Array(n0), navelBowl0 = new Float64Array(n0), navelNormal: number[] = [0, 0, 1];
 pos0.set(laid0.pos); tri0.set(laid0.tri); bary0.set(laid0.bary); flat0.set(laid0.pos);
+{
+  const laidSurface = { pos: herLaid, index: body.index, normal: laidN }, laidGrid = new SurfaceGrid(herLaid, body.index);
+  for (const c of limbCreases) {
+    // each loop point and its stub's first ring: where her crease is between them (`ac`, by length across)
+    const shifts = loopShifts(c, bandSpecs, laidSurface, laidGrid), loop = plain.loops[c.limb], r1 = stubRing(plain, c.limb);
+    for (let k = 0; k < loop.length; k++) {
+      const ac = shifts[k] / (shifts[k] + c.reach[k]);
+      band0.set([k, 0, ac], loop[k] * 3); band0.set([k, 1, ac], r1[k] * 3);
+    }
+  }
+  for (const b of banded.bands) {
+    const c = limbCreases.find((x) => x.limb === b.spec.limb)!, o = layBand(b, c, laidSurface, laidGrid, (v) => [laid0.pos[v * 3], laid0.pos[v * 3 + 1], laid0.pos[v * 3 + 2]], plain);
+    b.points.forEach((v, i) => {
+      pos0.set(o.pos.subarray(i * 3, i * 3 + 3), v * 3); flat0.set(o.pos.subarray(i * 3, i * 3 + 3), v * 3); tri0[v] = o.tri[i]; bary0.set(o.bary.subarray(i * 3, i * 3 + 3), v * 3);
+      band0.set([o.u[i], o.a[i], o.ac[i]], v * 3);
+    });
+    console.log(`${b.spec.limb} island: loop edges ${b.spec.j0}..${b.spec.j0 + b.spec.n - 1} (${b.spec.n}), ${b.points.length} points (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  }
+  // where her trunk's chart is as the trunk lay before the islands (`bands.ts` `naturalChart`), for a garment's edge set by
+  // the trunk's rings to stay where it was on her: each island point on her trunk's side of her crease (and her crease's
+  // line), each loop point moved, and her trunk's points about them (all of it within 3 cm of a moved loop point, none past 6)
+  const NEAR = [0.03, 0.06], moved: number[] = [], ask: number[] = [], share: number[] = [];
+  for (const c of limbCreases) for (const v of plain.loops[c.limb]) if (band0[v * 3 + 2] > 0) moved.push(v);
+  if (moved.length) {
+    for (let v = 0; v < n0; v++) {
+      const a = band0[v * 3 + 1], ac = band0[v * 3 + 2];
+      if (v >= plain.count) { if (a <= ac + 1e-4) { ask.push(v); share.push(1); } continue; }
+      if (banded.part[v] !== OWN_PART.trunk) continue;
+      if (ac > 0 && moved.includes(v)) { ask.push(v); share.push(1); continue; }
+      let d = Infinity;
+      for (const m of moved) d = Math.min(d, Math.hypot(pos0[v * 3] - pos0[m * 3], pos0[v * 3 + 1] - pos0[m * 3 + 1], pos0[v * 3 + 2] - pos0[m * 3 + 2]));
+      if (d < NEAR[1]) { const x = Math.min(1, Math.max(0, (NEAR[1] - d) / (NEAR[1] - NEAR[0]))); ask.push(v); share.push(x * x * (3 - 2 * x)); }
+    }
+    const q = new Float64Array(ask.length * 3); ask.forEach((v, i) => q.set(pos0.subarray(v * 3, v * 3 + 3), i * 3));
+    const nat = naturalChart(plain, natural, q), N = plain.plan.columns;
+    ask.forEach((v, i) => {
+      const w = share[i];
+      if (w >= 1 || v >= plain.count) { banded.chart[v * 2] = nat[i * 2]; banded.chart[v * 2 + 1] = nat[i * 2 + 1]; return; }
+      let c = nat[i * 2]; const c0 = banded.col[v]; while (c - c0 > N / 2) c -= N; while (c0 - c > N / 2) c += N;
+      banded.chart[v * 2] = (((c0 + w * (c - c0)) % N) + N) % N; banded.chart[v * 2 + 1] = banded.ring[v] + w * (nat[i * 2 + 1] - banded.ring[v]);
+    });
+    console.log(`her trunk's chart as it lay before the islands: ${ask.length} points (${moved.length} loop points moved)`);
+  }
+}
 const creases: Record<string, unknown> = {};
 for (const patch of patched.patches) {
   const L = patch.loop.length, lp = new Float64Array(L * 3), lt = new Int32Array(L), lb = new Float64Array(L * 3);
@@ -68,7 +125,8 @@ for (const patch of patched.patches) {
     pos0.set(p.pos.subarray(i * 3, i * 3 + 3), v * 3); tri0[v] = p.tri[i]; bary0.set(p.bary.subarray(i * 3, i * 3 + 3), v * 3);
     flat0.set(under.subarray(i * 3, i * 3 + 3), v * 3);
   });
-  const ch = p.chart; patch.points.forEach((v, i) => { patched.chart[v * 2] = ch[i * 2]; patched.chart[v * 2 + 1] = ch[i * 2 + 1]; });
+  // (into the islands' template, which took its copy of the chart before the patches' were read: the patches' points are the same there)
+  const ch = p.chart; patch.points.forEach((v, i) => { banded.chart[v * 2] = ch[i * 2]; banded.chart[v * 2 + 1] = ch[i * 2 + 1]; });
   if (patch.kind === 'navel') {
     // (her body file's geometry units: her rest metres times 1.11142, as the piece's grid is)
     patch.points.forEach((v, i) => {
@@ -91,15 +149,17 @@ const cleft = herCleft(herLaid, body.index);
 const W = plain.plan.bridgeWidth;
 // the split's ends in the gusset's chart: where each lies along the gusset's middle column as the trunk laid it (its row)
 const ends = cleftRows(plain, laid0.pos, cleft);
-const template = insertOpening(patched);
+const template = insertOpening(banded);
 const n = template.count, pos = new Float64Array(n * 3), tri = new Int32Array(n).fill(-1), bary = new Float64Array(n * 3), flat = new Float64Array(n * 3);
-const navelOut = new Float64Array(n), navelBowl = new Float64Array(n);
+const navelOut = new Float64Array(n), navelBowl = new Float64Array(n), bandArr = new Float32Array(n * 3).fill(NaN);
 for (let v = 0; v < n; v++) {
   const o = template.from[v]; if (o < 0) continue;
-  navelOut[v] = navelOut0[o]; navelBowl[v] = navelBowl0[o];
+  navelOut[v] = navelOut0[o] ?? 0; navelBowl[v] = navelBowl0[o] ?? 0;
   pos.set(pos0.subarray(o * 3, o * 3 + 3), v * 3); tri[v] = tri0[o]; bary.set(bary0.subarray(o * 3, o * 3 + 3), v * 3); flat.set(flat0.subarray(o * 3, o * 3 + 3), v * 3);
-  template.chart[v * 2] = patched.chart[o * 2]; template.chart[v * 2 + 1] = patched.chart[o * 2 + 1];
+  template.chart[v * 2] = banded.chart[o * 2]; template.chart[v * 2 + 1] = banded.chart[o * 2 + 1];
+  bandArr.set(band0.subarray(o * 3, o * 3 + 3), v * 3);
 }
+(template as { band?: Float32Array }).band = bandArr;
 {
   const op = template.opening, L = op.loop.length, lt = new Int32Array(L), lb = new Float64Array(L * 3);
   for (let j = 0; j < L; j++) { const v = op.loop[j]; lt[j] = tri[v]; lb.set(bary.subarray(v * 3, v * 3 + 3), j * 3); }
@@ -123,7 +183,7 @@ const q = (p: number) => (lens[Math.floor(p * (lens.length - 1))] * 100).toFixed
 console.log(`edges cm: p1 ${q(0.01)} p50 ${q(0.5)} p99 ${q(0.99)} max ${q(1)}`);
 
 writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({
-  plan: template.plan, patches: patchAt, opening: { rows: OPENING.rows }, creases,
+  plan: template.plan, patches: patchAt, bands: bandSpecs, band: Array.from(bandArr, (x) => (Number.isFinite(x) ? +x.toFixed(5) : null)), opening: { rows: OPENING.rows }, creases,
   navel: { normal: navelNormal.map((x) => +x.toFixed(5)), out: Array.from(navelOut, (x) => +x.toFixed(5)), bowl: Array.from(navelBowl, (x) => +x.toFixed(5)) }, gusset: Array.from(template.gusset, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), chart: Array.from(template.chart, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), flat: Array.from(flat, (x) => +x.toFixed(5)), count: template.count, pos: Array.from(laid.pos, (x) => +x.toFixed(5)), quads: Array.from(laid.quads),
   part: Array.from(template.part), ring: Array.from(template.ring), col: Array.from(template.col), tri: Array.from(laid.tri), bary: Array.from(laid.bary, (x) => +x.toFixed(5)),
   loops: Object.fromEntries(Object.entries(template.loops).map(([k, v]) => [k, Array.from(v as Uint32Array)])),
@@ -131,7 +191,7 @@ writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({
 
 // ---- pictures: her beside our trunk over her
 const ownPos = Float32Array.from(laid.pos), ownN = vertexNormals(ownPos, tris);
-const COLOUR: Record<number, [number, number, number]> = { 10: [0.95, 0.5, 0.35], [OWN_PATCH.navel]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleL]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleR]: [0.95, 0.5, 0.35], [OWN_PART.trunk]: [0.55, 0.72, 0.9], [OWN_PART.armL]: [0.6, 0.85, 0.6], [OWN_PART.armR]: [0.6, 0.85, 0.6], [OWN_PART.legL]: [0.9, 0.75, 0.5], [OWN_PART.legR]: [0.9, 0.75, 0.5], [OWN_PART.crotch]: [0.85, 0.55, 0.75] };
+const COLOUR: Record<number, [number, number, number]> = { 11: [0.95, 0.85, 0.3], 12: [0.95, 0.85, 0.3], 13: [0.75, 0.95, 0.4], 14: [0.75, 0.95, 0.4], 10: [0.95, 0.5, 0.35], [OWN_PATCH.navel]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleL]: [0.95, 0.5, 0.35], [OWN_PATCH.nippleR]: [0.95, 0.5, 0.35], [OWN_PART.trunk]: [0.55, 0.72, 0.9], [OWN_PART.armL]: [0.6, 0.85, 0.6], [OWN_PART.armR]: [0.6, 0.85, 0.6], [OWN_PART.legL]: [0.9, 0.75, 0.5], [OWN_PART.legR]: [0.9, 0.75, 0.5], [OWN_PART.crotch]: [0.85, 0.55, 0.75] };
 // each triangle: which of its edges is a quad's diagonal (the edge opposite this corner)
 const diag = new Int8Array(tris.length / 3);
 for (let t = 0; t < tris.length / 3; t += 2) {

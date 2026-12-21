@@ -32,6 +32,8 @@ export interface Strain {
   readonly over15: number; readonly under6: number;
   /** folds made by the pose, and a point of each */
   readonly folds: number; readonly foldAt: readonly number[];
+  /** each fold's edge */
+  readonly foldEdge?: readonly (readonly [number, number])[];
 }
 
 const facing = (P: ArrayLike<number>, I: ArrayLike<number>, t: number): [number, number, number] => {
@@ -51,7 +53,7 @@ export function skinStrain(rest: ArrayLike<number>, now: ArrayLike<number>, inde
       const list = edges.get(key); if (list) list.push(t); else edges.set(key, [t]);
     }
   }
-  const ratios: number[] = [], foldAt: number[] = [];
+  const ratios: number[] = [], foldAt: number[] = [], foldEdge: [number, number][] = [];
   for (const [key, ts] of edges) {
     const a = Math.floor(key / n), b = key - a * n;
     const L0 = Math.hypot(rest[a * 3] - rest[b * 3], rest[a * 3 + 1] - rest[b * 3 + 1], rest[a * 3 + 2] - rest[b * 3 + 2]);
@@ -59,13 +61,13 @@ export function skinStrain(rest: ArrayLike<number>, now: ArrayLike<number>, inde
     if (L0 > 1e-6) ratios.push(L / L0);
     if (ts.length === 2) {
       const n0 = facing(now, index, ts[0]), n1 = facing(now, index, ts[1]), r0 = facing(rest, index, ts[0]), r1 = facing(rest, index, ts[1]);
-      if (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2] < -0.5 && r0[0] * r1[0] + r0[1] * r1[1] + r0[2] * r1[2] > -0.5) foldAt.push(a);
+      if (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2] < -0.5 && r0[0] * r1[0] + r0[1] * r1[1] + r0[2] * r1[2] > -0.5) { foldAt.push(a); foldEdge.push([a, b]); }
     }
   }
   ratios.sort((x, y) => x - y);
   const q = (f: number) => ratios[Math.min(ratios.length - 1, Math.floor(f * ratios.length))] ?? 1;
   return {
     edges: ratios.length, p1: q(0.01), p50: q(0.5), p99: q(0.99), max: ratios[ratios.length - 1] ?? 1,
-    over15: ratios.filter((r) => r > 1.5).length, under6: ratios.filter((r) => r < 0.6).length, folds: foldAt.length, foldAt,
+    over15: ratios.filter((r) => r > 1.5).length, under6: ratios.filter((r) => r < 0.6).length, folds: foldAt.length, foldAt, foldEdge,
   };
 }

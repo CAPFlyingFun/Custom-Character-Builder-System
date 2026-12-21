@@ -76,7 +76,8 @@ if (process.argv.includes('--chart')) {
 }
 if (process.argv.includes('--close')) {
   // close on her back's middle and on edges: the tank from behind, the sports bra and the swimsuit from her front
-  const shots: { g: string; pose: string; yaw: number; pitch: number; centre: V; span: number }[] = [
+  // CLOSE_SHOTS (JSON, the same fields) pictures others in their place
+  const shots: { g: string; pose: string; yaw: number; pitch: number; centre: V; span: number }[] = process.env.CLOSE_SHOTS ? JSON.parse(process.env.CLOSE_SHOTS) : [
     { g: 'tank top', pose: 'stand', yaw: 180, pitch: 5, centre: [0, 1.2, 0], span: 0.45 },
     { g: 'sports bra', pose: 'stand', yaw: 20, pitch: 5, centre: [0, 1.27, 0], span: 0.4 },
     { g: 'swimsuit', pose: 'stand', yaw: 40, pitch: -10, centre: [0, 0.95, 0], span: 0.45 },
