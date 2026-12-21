@@ -8,7 +8,7 @@ import { loadBody } from '../scripts/preview/body.mjs';
 import { herDrawnToes } from '../scripts/ownSkin/herToes.mjs';
 import { findToes, toeFrame, type HerToes, type V3 } from '../src/sarahlab/ownSkin/toes';
 import { OWN_TOE_BONES, ownToeBones, toeJoints } from '../src/sarahlab/ownSkin/toeBones';
-import { toeDigit } from '../src/sarahlab/ownSkin/anchors';
+import { OWN_TOES, toeBand, toeDigit } from '../src/sarahlab/ownSkin/anchors';
 import { FOOT_FINE, OWN_PART, TOE_PLAN, TRUNK_PLAN, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 
 describe('our own skin: her toes', async () => {
@@ -76,6 +76,19 @@ describe('our own skin: her toes in the template', () => {
   });
   it('cuts her little toe in threes along it, every other toe as before', () => {
     expect(TOE_PLAN.fine?.little).toBe(3);
+  });
+  it('gives each point of a toe\'s root (between her forefoot\'s last ring and the web ring) its share of the way to the web ring', () => {
+    // (laid on her skin as she is toward her forefoot and as her toes are cut toward the web ring: `layFine`'s `band`)
+    expect(OWN_TOES.band).toBe(true);
+    const band = toeBand(t, TOE_PLAN.web); let n = 0; const byDigit = new Map<number, number>();
+    for (let v = 0; v < t.count; v++) {
+      const s = band(v); if (t.part[v] === OWN_PART.toesR) continue; if (t.part[v] !== OWN_PART.toesL || R.a[v] < 0) { expect(s).toBe(-1); continue; }
+      const rs = [R.a[v], R.b[v], R.c[v], R.d[v]].map((c) => t.ring[c]);
+      if (!(rs.includes(TOE_PLAN.web) && rs.includes(TOE_PLAN.web - 1))) { expect(s).toBe(-1); continue; }
+      expect(s).toBeGreaterThanOrEqual(0); expect(s).toBeLessThanOrEqual(1); n++; byDigit.set(dg(v), (byDigit.get(dg(v)) ?? 0) + 1);
+    }
+    // every toe's root and the forefoot's quads over each cleft's top
+    expect(n).toBeGreaterThan(1000); for (const d of [-1, 0, 1, 2, 3, 4]) expect(byDigit.get(d) ?? 0, `digit ${d}`).toBeGreaterThan(0);
   });
   it('cuts the ring of her forefoot up to the web ring as her toes are round them: no band of threes at her toes\' roots', () => {
     // each fine point on the web ring (its coarse quad's corners all on it, or on its edge) -- the web ring as her toes cut it

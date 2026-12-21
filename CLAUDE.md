@@ -3700,6 +3700,21 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     its quad's corners stand (`toeCentres`: at a quad's bilinear mix, a quarter of the way round a small toe, a point stood a third
     of the way in and went to the far side or the closing -- her small toes crumpled); the forefoot's, and the forefoot quad over a
     cleft's top, on her skin as it is, not evened (`free`); a web quad (-2) its bilinear sheet, evened.
+  - A TOE'S ROOT, BETWEEN HER FOREFOOT'S LAST RING AND THE WEB RING (`toeBand`, `layFine`'s `band`; `OWN_TOES.band`; 2026-12-21,
+    "keep working" on the notch at each cleft's top): each fine point laid on her skin as she is and on her toe as cut (its toe's
+    own) or where it was put (the forefoot's quad over a cleft's top), mixed by a smoothstep of its share of the way to the web
+    ring. Her toes are cut apart from each two's web on, a few millimetres behind our first ring, and a small toe's first ring
+    stands on its side in the cleft, its points there 3 to 6 mm under her skin as she is (MEASURED, `ringw.mts`): laid all on
+    her toes as cut, a toe's root went down into the cleft behind its first ring while the quad over the cleft's top stayed on her
+    groove -- a pocket at the cleft's top, the notch (MEASURED in sections square to her foot through the first cleft's top: her
+    toes' roots 1 to 1.3 mm under her groove for 4 mm behind it, the quad over it turned down at its ends); laid all on her skin as
+    she is, a step across each small toe's root where it met its first ring (pictured). MEASURED after (her 0%; folds counted on
+    each quad's facing against its neighbours', quads turned as `layOnHer` turns them): folds at rest 202 and 177 a foot (259 and
+    230 before); standing 1.32, none; curled 3.97, 97 (99); turned up 3.38, 104 (3.13, 132). PICTURED, the cleft tops of both feet
+    from above (`toe-cleft-tops-before-after.png`): the first two clefts of each foot a groove deepening into the gap.
+    TRIED AND TAKEN OUT: a small toe's first ring laid at its second ring's ways round (its four points, evened by length along the
+    cleft's wall, stand a quarter turn from its second ring's): folds at rest 127 on her left, and a line across each small toe's
+    root (pictured).
   - ITS BONES (`toeBones.ts`): each toe two of its own after her rig's (68): its ROOT, `root` of her foot's length (276 mm,
     MEASURED) from its tip back along its line (0.22, 0.19, 0.17, 0.15, 0.125), a child of her toe bone (Bone_011 / Bone_006), and
     its MIDDLE JOINT `middle` of the way from its tip (0.43, then 0.46), never further from its tip than `free` (0.6) of its length
@@ -3718,7 +3733,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     side and below (`toes-cleanup-before-after.png`): the line across each toe's root gone, her right little toe round.
     A LAY WITH OWN_ANCHORS_ONLY=1 IS NOT TURNED (`layOnHer` turns each part the way her skin faces): pictured smooth-shaded as it is,
     her forefoot drew as a dome over her toes. Its places are the full lay's to 0.01 mm; turn its quads before picturing it.
-  - NOT RIGHT YET: a small notch at the top of each cleft, where the web quad meets her groove; under her fourth toe's root, a notch
+  - NOT RIGHT YET: a flap at the top of the cleft between her fourth and little toes, both feet; a crease down the inner side of
+    each small toe from its root (its first ring's points on the cleft's wall); under her fourth toe's root, a notch
     along her deep crease there; curled, crumpling where the small toes' clefts close; our foot shows less of her tendons than hers
     (3 mm); the room does not wear it.
 - **HER HANDS, IN PROGRESS, OFF BY DEFAULT** (the same night; on `claude-work`, NOT ON `main`; `scripts/ownSkin/trunk.mts` lays them

@@ -93,7 +93,7 @@ export const OWN_FOOT = Object.freeze({ bend: 0.08, ahead: -0.008, heel: 0.06 })
  *  ring) and its point is the nearest of her toe to where that reach puts it. A small toe's rings evenly along its skin (`arc`:
  *  its middle followed `arcStep` at a time, `arcRounds` rounds of its rays' mean a step, to where its reach is under `arcEnd`; see
  *  `layToes`); her little toe's outer side `outerBack` behind its web. GAME TUNING. */
-export const OWN_TOES = Object.freeze({ past: 0.002, slant: 0.008, endGirth: 0.75, endGirthSmall: 0.55, round: 24, far: 1.8, saddle: false, arc: true, arcStep: 0.00025, arcEnd: 0.0008, arcRounds: 4, outerBack: 0.006 });
+export const OWN_TOES = Object.freeze({ past: 0.002, slant: 0.008, endGirth: 0.75, endGirthSmall: 0.55, round: 24, far: 1.8, saddle: false, arc: true, arcStep: 0.00025, arcEnd: 0.0008, arcRounds: 4, outerBack: 0.006, band: true });
 /**
  * HER HANDS (2026-12-21; the template's `HandPlan`): her arm's wrist ring turned over her forearm so its column 0 is on her thumb's
  * side (`down`'s `endWay`); her web ring where each finger comes free of the next (every ray round it within `free`, and `web`
@@ -309,6 +309,20 @@ export function toeCentres(foot: HerToes, template: OwnTemplate, web: number): (
   };
 }
 
+/** A toe's fine point between her forefoot's last ring and her toes' web ring (`layFine`'s `band`): its share of the way to the
+ *  web ring (its coarse quad's corners on that ring, weighed as its bilinear mix weighs them); -1 for any other point.
+ *  `OWN_TOES.band`. */
+export const toeBand = (template: OwnTemplate, web: number) => {
+  const R = template.refined, on = OWN_TOES.band && !(typeof process !== 'undefined' && process.env?.OWN_TOE_BAND === '0');
+  return (v: number): number => {
+    if (!on || !R || R.a[v] < 0 || (template.part[v] !== OWN_PART.toesL && template.part[v] !== OWN_PART.toesR)) return -1;
+    const cs = [R.a[v], R.b[v], R.c[v], R.d[v]], rs = cs.map((c) => template.ring[c]);
+    if (!rs.includes(web) || !rs.includes(web - 1) || rs.some((r) => r !== web && r !== web - 1)) return -1;
+    const u = R.u[v], w = R.v[v], ws = [(1 - u) * (1 - w), u * (1 - w), u * w, (1 - u) * w];
+    return rs.reduce((acc, r, k) => acc + (r === web ? ws[k] : 0), 0);
+  };
+};
+
 /**
  * A PART'S FINER GRID (`template.ts` `HandFine`, `ToePlan.fine`), laid between its coarse points as they were put (`at`): each fine
  * point of the part `part` (a hand, a foot, her toes) at its coarse quad's bilinear mix, taken to the nearest of her hand (`on`'s triangles `tris`) facing the quad's way
@@ -317,7 +331,7 @@ export function toeCentres(foot: HerToes, template: OwnTemplate, web: number): (
  * (`fine.phong`: her facing at her three points mixed, Phong's way): taken to her flat triangles, our quads, finer than hers,
  * crossed the edges between them and drew her facets in a sawtooth (pictured 2026-12-21, flat-shaded).
  */
-export function layFine(template: OwnTemplate, parts: number | readonly number[], at: (v: number) => V3, on: HerSkin, tris: ArrayLike<number>, digits?: { readonly of: (v: number) => number; readonly count: number; readonly centre?: (v: number, d: number, p: V3) => V3 | null }, tune: Partial<typeof OWN_HAND.fine> = {}, free?: { readonly on: HerSkin; readonly tris: ArrayLike<number> }): Map<number, V3> {
+export function layFine(template: OwnTemplate, parts: number | readonly number[], at: (v: number) => V3, on: HerSkin, tris: ArrayLike<number>, digits?: { readonly of: (v: number) => number; readonly count: number; readonly centre?: (v: number, d: number, p: V3) => V3 | null; readonly band?: (v: number) => number }, tune: Partial<typeof OWN_HAND.fine> = {}, free?: { readonly on: HerSkin; readonly tris: ArrayLike<number> }): Map<number, V3> {
   const partSet = new Set<number>(typeof parts === 'number' ? [parts] : parts);
   const R = template.refined!, F = { ...OWN_HAND.fine, ...tune }, n = template.count, ours: number[] = [], out = new Map<number, V3>();
   for (let v = 0; v < n; v++) if (R.a[v] >= 0 && partSet.has(template.part[v])) ours.push(v);
@@ -401,10 +415,28 @@ export function layFine(template: OwnTemplate, parts: number | readonly number[]
     wayOf.set(k, w); return w;
   };
   const P = new Float64Array(n * 3), Nf = new Float64Array(n * 3), mine = new Uint8Array(n);
-  const toHer = (v: number, x: number, y: number, z: number, way: V3) => {
+  // A TOE'S ROOT BEHIND ITS FIRST RING (`digits.band`: its share of the way from her forefoot's last ring, 0, to the web ring, 1):
+  // laid on her skin as she is toward her forefoot and as her toe is cut (a toe's own point) or where it was put (the forefoot's
+  // quad over a cleft's top) toward its toe, the two mixed (a smoothstep of the share). Her toes are cut apart from each two's web
+  // on, a few millimetres behind our first ring, and each toe's first ring at a cleft stands on its side in the cleft, 1 to 6 mm
+  // under her skin as she is there (MEASURED 2026-12-21): laid all on her toes as cut, a toe's root went down into the cleft
+  // behind its first ring and the quad over the cleft's top stayed on her groove, a pocket at each cleft's top -- the notch;
+  // laid all on her skin as she is, a step across the root of each small toe where it met its first ring (both pictured).
+  const toHer = (v: number, x: number, y: number, z: number, way: V3): boolean => {
+    const s = digits?.band ? digits.band(v) : -1;
+    if (s < 0 || !S1) return toHerAs(v, x, y, z, way, digitOf(v));
+    const t = s * s * (3 - 2 * s), d0 = digitOf(v);
+    if (!toHerAs(v, x, y, z, way, -1)) return toHerAs(v, x, y, z, way, d0 >= 0 ? d0 : -2);
+    const a: V3 = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], na: V3 = [Nf[v * 3], Nf[v * 3 + 1], Nf[v * 3 + 2]];
+    if (!toHerAs(v, x, y, z, way, d0 >= 0 ? d0 : -2)) { P.set(a, v * 3); Nf.set(na, v * 3); return true; }
+    for (let k = 0; k < 3; k++) { P[v * 3 + k] = a[k] + t * (P[v * 3 + k] - a[k]); Nf[v * 3 + k] = na[k] + t * (Nf[v * 3 + k] - na[k]); }
+    const l = Math.hypot(Nf[v * 3], Nf[v * 3 + 1], Nf[v * 3 + 2]) || 1; for (let k = 0; k < 3; k++) Nf[v * 3 + k] /= l;
+    return true;
+  };
+  function toHerAs(v: number, x: number, y: number, z: number, way: V3, d: number): boolean {
     // (its own finger's skin unless that is further than the nearest of all of her by `fine.slack`: where her fingers were cut
     // apart and the cut's side was not closed she has a hole, and a point there went to the far side of its own finger)
-    const d = digitOf(v), mineG = d >= 0 ? surfFor[d] : null;
+    const mineG = d >= 0 ? surfFor[d] : null;
     // (a point of two digits -- a toes' web -- on no skin of hers: where it was put, facing its quad's way)
     if (d === -2) { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; Nf[v * 3] = way[0]; Nf[v * 3 + 1] = way[1]; Nf[v * 3 + 2] = way[2]; return true; }
     // (a point of no digit on her skin as it is, where that is given: `free`)
@@ -811,7 +843,7 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
       const laid = (v: number): V3 => [anchors[v * 3], anchors[v * 3 + 1], anchors[v * 3 + 2]];
       const freeTris = herToes ? trianglesWhere(skin, (x, y, _z, l) => l < 0.5 && y < 0.22 && x * outward > 0.02) : undefined;
       const toeMid = herToes ? toeCentres(herToes.feet[limb === 'legL' ? 0 : 1], template, plan.toes!.web) : undefined;
-      for (const [v, q] of layFine(template, plan.toes?.fine ? [part, limb === 'legL' ? OWN_PART.toesL : OWN_PART.toesR] : part, laid, on, footTris, plan.toes?.fine ? { of: toeDigit(template, plan.toes!.web), count: 5, centre: toeMid } : undefined, typeof process !== 'undefined' && process.env?.OWN_FOOT_TUNE ? JSON.parse(process.env.OWN_FOOT_TUNE) : {}, freeTris ? { on: skin, tris: freeTris } : undefined)) put(v, q);
+      for (const [v, q] of layFine(template, plan.toes?.fine ? [part, limb === 'legL' ? OWN_PART.toesL : OWN_PART.toesR] : part, laid, on, footTris, plan.toes?.fine ? { of: toeDigit(template, plan.toes!.web), count: 5, centre: toeMid, band: toeBand(template, plan.toes!.web) } : undefined, typeof process !== 'undefined' && process.env?.OWN_FOOT_TUNE ? JSON.parse(process.env.OWN_FOOT_TUNE) : {}, freeTris ? { on: skin, tris: freeTris } : undefined)) put(v, q);
     }
   };
   // HER TOES (`template.ts` `ToePlan`, `toes.ts`), each a tube of its own on her toes as cut apart: each toe's rings round its
