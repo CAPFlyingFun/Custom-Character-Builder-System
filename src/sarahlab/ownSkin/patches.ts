@@ -1189,5 +1189,26 @@ export function layOpening(op: OwnOpening, loop: { tri: ArrayLike<number>; bary:
     const g = loopC[j], [gx, gy] = fromElliptic(g.mu * f, g.nu, ends[0], ends[1]);
     gusset[i * 2] = gx + width / 2; gusset[i * 2 + 1] = gy;
   }
+  // THE SPLIT'S TWO SIDES AT ONE PLACE, point for point: each side's points are its loop points' ways round, which are not the
+  // same on its two sides, and lifted each onto her own triangle by its own side of her cleft; the two sides were two lines
+  // along it a few tenths of a millimetre apart, and a hairline of light showed through down the middle of every garment's
+  // crotch (pictured 2026-12-21; its points 1.7 mm apart along her cleft at the most, MEASURED). Its two ends kept, the points
+  // of each side, in order along it, are paired, and each pair laid at one place: half way along between them, lifted once.
+  {
+    const split: { i: number; y: number; side: number }[] = [];
+    for (let i = 0; i < count; i++) if (op.fraction[i] === 0) { const e = loopMN[op.slot[i]]; split.push({ i, y: fromElliptic(0, e.nu, 0, Ls)[1], side: Math.sign(e.nu) }); }
+    split.sort((a, b) => a.y - b.y);
+    const mid = split.slice(1, -1), A = mid.filter((x) => x.side > 0), B = mid.filter((x) => x.side <= 0);
+    if (A.length === B.length) for (let m = 0; m < A.length; m++) {
+      const a = A[m].i, b = B[m].i, Y = (A[m].y + B[m].y) / 2, w = ease(0);
+      const near: V3 = [0, 1, 2].map((k) => (flat[a * 3 + k] + flat[b * 3 + k]) / 2) as V3, h = lift(0, Y, near);
+      const gy = (gusset[a * 2 + 1] + gusset[b * 2 + 1]) / 2;
+      for (const i of [a, b]) {
+        tri[i] = h.tri; bary.set(h.bary, i * 3);
+        for (let k = 0; k < 3; k++) { const fl = at(P, h.tri, h.bary, k), own = at(her, h.tri, h.bary, k); flat[i * 3 + k] = fl; pos[i * 3 + k] = fl + w * (own - fl); }
+        gusset[i * 2] = width / 2; gusset[i * 2 + 1] = gy;
+      }
+    }
+  }
   return { pos, flat, tri, bary, gusset };
 }

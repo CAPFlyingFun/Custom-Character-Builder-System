@@ -53,12 +53,13 @@ export const isBandPart = (p: number) => p >= 11 && p <= 14;
  * of its length at the most).
  */
 export const OWN_BANDS = Object.freeze({
-  /** the limbs whose creases get islands. NOT HER ARMS YET: at her arms' folds the stub's first ring lies 13 to 16 mm ALONG
-   *  her armscye from its own point for 16 to 22 mm in all (5.6 mm across at the least, MEASURED 2026-12-20), and an island
-   *  laid in that strip was sheared flat, 21 to 29 of its 1,328 triangles facing into her; walked straight across instead, her
-   *  arm's first rings crossed the hollow of her armpit (25 to 49 mm off her). The sleeve's first rings are to be laid square
-   *  to her armscye first. */
-  limbs: Object.freeze((process.env.OWN_BAND_LIMBS ?? 'legL,legR').split(',').filter(Boolean) as BandLimb[]),
+  /** the limbs whose creases get islands. NOT HER ARMS: at her arms' folds the stub's first ring lay 13 to 16 mm ALONG her
+   *  armscye (MEASURED 2026-12-20), and an island laid in that strip was sheared flat, 21 to 29 of its 1,328 triangles facing
+   *  into her. Since the sleeve's first rings are walked square (`squareRings`, 2026-12-21) it fits -- 11 and 10 facing into her,
+   *  posed no worse -- but at each island's two ends the tank's armhole drew a step and the crop tee a dent in her T-pose
+   *  (pictured); with its rings 4, 3, 2.5 mm onto her trunk as her seat's, 14 and 10, a fold in her T-pose and one more
+   *  squatting. Its islands are two loop edges long, beside the armscye's corners. */
+  limbs: Object.freeze(['legL', 'legR'] as BandLimb[]),
   /** a loop's edges in an island: their middle follows her crease this much and more (`follow`) */
   from: 0.3,
   /** how far from a run held where it was laid (her crotch's, under her arm) the follow comes in (metres) */

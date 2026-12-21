@@ -3512,7 +3512,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     front of her armpit 12 to 24 across (7 to 18 before), 5 to 12 along (14 to 18); an arm's triangles facing into her 3 and 1
     (7 and 7); posed, an edge's length over its own at most and folds, at 0 / 100 / 200%: standing 1.32 and 0, 0, 0 (1, 1,
     1); T-pose 3.57 and none; seated 3.02 and 4, 7, 6 (5, 8, 7); squatting 3.49 and 8, 12, 10 (8, 13, 11). PICTURED: both
-    armpits from in front and below, standing and in her T-pose. NOT RIGHT YET: at the front corner of her armpit the second
+    armpits from in front and below, standing and in her T-pose. NOT HER THIGHS (`OWN_RING1_SQUARE`'s comment: by her groin's
+    front a thigh's first ring lies 14 to 19 mm along its loop, and walked square there her squat folded more). NOT RIGHT YET:
+    at the front corner of her armpit the second
     and third rings are still sheared (2 to 3 mm across, 10 to 15 along: the stub below them runs along the loop as laid).
 - **HER SEAT'S FOLDS IN ISLANDS OF RINGS A MILLIMETRE APART** (Joshua, 2026-12-20, of rings a millimetre apart at her legs' and
   arms' creases: "go with C, sorry… want it smoother"; on `claude-work`, NOT ON `main`). `ownSkin/bands.ts` (its header has each
@@ -3708,6 +3710,12 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     last the split itself, open, its two sides at one place. Its shape is her body file's at her cleft, eased in toward the split
     -- MEASURED 0.4 mm at the most from her crotch bridged: her body file's cleft is shallow there. The room draws her opening's
     area as a mesh of its own (`vulvaMesh.ts`): NOT CARRIED ONTO OURS YET.
+    ITS SPLIT'S TWO SIDES POINT FOR POINT AT ONE PLACE, WITH ONE SHARE OF HER THIGHS (a fault found 2026-12-21, fixed): a
+    hairline of light down the middle of the crotch of the briefs, the high-cut bottom and the swimsuit (pictured). Each side's
+    points were its loop points' ways round, not the same on the two sides (MEASURED 1.7 mm apart along her cleft at the most),
+    and posed, the solve had given each side its own share of her thighs. Now, its two ends kept, each side's points in order
+    along it are paired and laid at one place (`layOpening`), and points at one place take one share (`weights.ts`). PICTURED
+    after: the hairline gone, a speck at its ends.
   - MEASURED 2026-12-20: 3,279 points plain; the navel 153 more, each breast 399 more (1,351 since his spacing, 5,202 since
     her crease, above), the opening 160 in place of 15: 4,296 in all (6,200 with his spacing, 13,860 now), of the 7,000 to
     10,000 he set for her whole body.

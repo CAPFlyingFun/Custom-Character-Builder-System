@@ -142,6 +142,14 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     }
     return a;
   });
+  // POINTS AT ONE PLACE TAKE ONE SHARE: her opening's split is two sides laid point for point at one place (`patches.ts`
+  // `layOpening`) and not joined, so the solve gave each side its own share of her thighs, and posed the two sides came apart
+  // -- a hairline of light down the middle of every garment's crotch (pictured 2026-12-21)
+  {
+    const at = new Map<string, number[]>();
+    for (let v = 0; v < n; v++) { const key = `${Math.round(rest[v * 3] * 1e6)},${Math.round(rest[v * 3 + 1] * 1e6)},${Math.round(rest[v * 3 + 2] * 1e6)}`; const g = at.get(key); if (g) g.push(v); else at.set(key, [v]); }
+    for (const g of at.values()) if (g.length > 1) for (const a of shares) { const m = g.reduce((s, v) => s + a[v], 0) / g.length; for (const v of g) a[v] = m; }
+  }
   for (let v = 0; v < n; v++) {
     const share = new Map<number, number>();
     const give = (bone: number, w: number) => { if (w > 1e-6) share.set(bone, (share.get(bone) ?? 0) + w); };

@@ -82,7 +82,10 @@ export const OWN_ON_CREASE = Object.freeze({ legs: true, arms: true, ease: 0.015
 
 /**
  * THE LIMBS WHOSE FIRST RINGS ARE LAID SQUARE ACROSS FROM THEIR LOOP (`bands.ts` `squareRings`, `squareShare`), held there as
- * the trunk is laid again: her arms (her groin's front, NOT YET). GAME TUNING but where MEASURED (`OWN_SQUARE`).
+ * the trunk is laid again: her arms. NOT HER THIGHS: by her groin's front corner a thigh's first ring lies 14 to 19 mm along its
+ * loop (MEASURED 2026-12-21), and walked square there (all of it at the loop's points 1, 2, 27 to 29, half at the corner) her
+ * squat drew 15 folds for 8, half of it 12; half of it at those four points alone none fewer and none more (seated 4, squatting
+ * 8). Held where they were laid, every ring of them: the same. GAME TUNING but where MEASURED (`OWN_SQUARE`).
  */
 export const OWN_RING1_SQUARE = Object.freeze({ limbs: Object.freeze(['armL', 'armR']) as readonly BandLimb[], rings: OWN_SQUARE.rings });
 

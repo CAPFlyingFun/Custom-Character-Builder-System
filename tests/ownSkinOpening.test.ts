@@ -95,6 +95,13 @@ describe('our own skin on her: her opening laid', () => {
     let paired = 0;
     for (let j = 0; j < K; j++) for (let k = j + 1; k < K; k++) if (Math.hypot(pos[split[j] * 3] - pos[split[k] * 3], pos[split[j] * 3 + 1] - pos[split[k] * 3 + 1], pos[split[j] * 3 + 2] - pos[split[k] * 3 + 2]) < 0.0005) paired++;
     expect(paired).toBeGreaterThanOrEqual(K / 2 - 2);
+    // and point for point at one place, but its two ends (MEASURED 2026-12-21: 1.7 mm apart along her cleft, before; a hairline
+    // of light down every garment's crotch), on and under cloth alike
+    for (const arr of [pos, flat]) {
+      let exact = 0;
+      for (let j = 0; j < K; j++) for (let k = j + 1; k < K; k++) if (Math.hypot(arr[split[j] * 3] - arr[split[k] * 3], arr[split[j] * 3 + 1] - arr[split[k] * 3 + 1], arr[split[j] * 3 + 2] - arr[split[k] * 3 + 2]) < 1e-9) exact++;
+      expect(exact).toBeGreaterThanOrEqual(K / 2 - 1);
+    }
   });
 
   it('lies on her crotch bridged under cloth, and meets the gusset at its loop as laid', () => {
