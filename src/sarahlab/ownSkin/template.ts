@@ -25,9 +25,9 @@
  */
 
 /** What of her a point is. */
-export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24 } as const);
+export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24, earL: 25, earR: 26 } as const);
 export type OwnPart = (typeof OWN_PART)[keyof typeof OWN_PART];
-export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips' });
+export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips', 25: 'earL', 26: 'earR' });
 /** A foot's part's leg (her feet are her legs' for her weights: `weights.ts`). */
 export const FOOT_LEG: Readonly<Record<number, number>> = Object.freeze({ 15: 4, 16: 5 });
 /** A hand's part's arm. */
@@ -61,11 +61,17 @@ export interface HeadPlan {
   /** blocks down her face's middle made twice as fine each way as an eye's is (her nose, `nose`; her lips, `lips`): its rings,
    *  from..to, and `half` its columns either side of her front's middle (each an even number of quads) */
   readonly middle?: readonly { readonly part: 'nose' | 'lips'; readonly rings: readonly [number, number]; readonly half: number }[];
+  /** her left ear's block of the head's grid (its rings and columns, from..to, each a multiple of 4 quads; her right's mirrored):
+   *  taken out and closed by rings drawn in on her ear (`ear.ts`): `outer` rings of its loop's points, a band halving them,
+   *  `half` rings of half (the band's coarser ring the first), a band halving them again, `quarter` rings of a quarter, and a
+   *  grid a quarter of the block's quads each way over the floor of her concha (`earL`, `earR`: a ring's points ring k col i,
+   *  the bands' points rings -1 and -2, the grid's inner points ring 100 + its row, col its column) */
+  readonly ear?: { readonly rings: readonly [number, number]; readonly cols: readonly [number, number]; readonly outer: number; readonly half: number; readonly quarter: number };
 }
 
 /** A block of her head's grid made twice as fine each way: its part, its columns c0..c1 (c0 below 0 round past her front's middle,
  *  column F + c0) and its rings r0..r1. Two blocks may share an edge, never a quad. */
-export interface HeadBlock { readonly part: number; readonly c0: number; readonly c1: number; readonly r0: number; readonly r1: number }
+export interface HeadBlock { readonly part: number; readonly c0: number; readonly c1: number; readonly r0: number; readonly r1: number; readonly ear?: boolean }
 /** Her head's finer blocks (`HeadPlan.eye`, her left eye's and her right's mirrored; `HeadPlan.middle`), on a head of F columns. */
 export function headBlocks(head: HeadPlan, F: number): HeadBlock[] {
   const out: HeadBlock[] = [];
@@ -74,7 +80,12 @@ export function headBlocks(head: HeadPlan, F: number): HeadBlock[] {
     out.push({ part: OWN_PART.eyeL, c0, c1, r0, r1 }, { part: OWN_PART.eyeR, c0: F - c1, c1: F - c0, r0, r1 });
   }
   for (const m of head.middle ?? []) out.push({ part: OWN_PART[m.part], c0: -m.half, c1: m.half, r0: m.rings[0], r1: m.rings[1] });
+  if (head.ear) {
+    const { rings: [r0, r1], cols: [c0, c1] } = head.ear;
+    out.push({ part: OWN_PART.earL, c0, c1, r0, r1, ear: true }, { part: OWN_PART.earR, c0: F - c1, c1: F - c0, r0, r1, ear: true });
+  }
   for (const b of out) if ((b.c1 - b.c0) % 2 || (b.r1 - b.r0) % 2) throw new Error('headBlocks: a block wants an even number of columns and rings');
+  for (const b of out) if (b.ear && ((b.c1 - b.c0) % 4 || (b.r1 - b.r0) % 4)) throw new Error('headBlocks: an ear\'s block wants a multiple of 4 columns and rings');
   return out;
 }
 
@@ -128,6 +139,10 @@ export const HEAD_PLAN: HeadPlan = Object.freeze({
     Object.freeze({ part: 'nose' as const, rings: Object.freeze([15, 21] as const), half: 8 }),
     Object.freeze({ part: 'lips' as const, rings: Object.freeze([7, 15] as const), half: 10 }),
   ]),
+  // her ear's block: her ear (MEASURED from her side: y 1.545 to 1.597, z -0.113 to -0.078) and 1 to 2.5 cm round it (on our head
+  // as laid, her ear's front 2.4 cm behind column 28, her helix's back 1.3 cm before column 44, her lobe 1.8 cm over ring 3); its
+  // rings and bands as many as keep its quads about as long round as across (`ear.ts`: GAME TUNING)
+  ear: Object.freeze({ rings: Object.freeze([3, 27] as const), cols: Object.freeze([28, 44] as const), outer: 14, half: 6, quarter: 2 }),
 });
 /** Her hands, IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_HANDS=1. Her
  *  fingers lie on her drawn fingers; her thumb and her palm's side under her fingers are not right yet (CLAUDE.md). */
@@ -328,6 +343,30 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
         for (let r = b.r0; r < b.r1; r++) loop.push(H[r][md(b.c1)]);
         for (let i = b.c1; i > b.c0; i--) loop.push(H[b.r1][md(i)]);
         for (let r = b.r1; r > b.r0; r--) loop.push(H[r][md(b.c0)]);
+        if (b.ear && HD.ear) {
+          // HER EAR (`ear.ts`): rings of the loop's points drawn in, two bands halving them, a grid over her concha's floor
+          const E2 = HD.ear, M = loop.length, ring = (k: number, m: number) => Array.from({ length: m }, (_, i) => add(p, k, i));
+          const band = (outer: number[], inner: number[]) => { for (let j = 0; j < outer.length; j++) quad(outer[j], outer[(j + 1) % outer.length], inner[(j + 1) % inner.length], inner[j], p); };
+          const halve = (fine: number[], coarse: number[], mid: number[]) => {
+            const n = coarse.length;
+            for (let q = 0; q < n / 2; q++) {
+              const C0 = coarse[2 * q], C1 = coarse[2 * q + 1], C2 = coarse[(2 * q + 2) % n], f = (k: number) => fine[(4 * q + k) % (2 * n)], A = mid[3 * q], B = mid[3 * q + 1], D = mid[3 * q + 2];
+              quad(f(0), f(1), A, C0, p); quad(f(1), f(2), B, A, p); quad(f(2), f(3), D, B, p); quad(f(3), f(4), C2, D, p); quad(A, B, C1, C0, p); quad(B, D, C2, C1, p);
+            }
+          };
+          let outer = loop, k = 0;
+          for (let j = 0; j < E2.outer; j++) { const now = ring(++k, M); band(outer, now); outer = now; }
+          { const now = ring(++k, M / 2); halve(outer, now, Array.from({ length: (3 * M) / 4 }, (_, i) => add(p, -1, i))); outer = now; }
+          for (let j = 1; j < E2.half; j++) { const now = ring(++k, M / 2); band(outer, now); outer = now; }
+          { const now = ring(++k, M / 4); halve(outer, now, Array.from({ length: (3 * M) / 8 }, (_, i) => add(p, -2, i))); outer = now; }
+          for (let j = 1; j < E2.quarter; j++) { const now = ring(++k, M / 4); band(outer, now); outer = now; }
+          const ca = a / 4, ch = h / 4, Gc: number[][] = Array.from({ length: ch + 1 }, (_, j) => Array.from({ length: ca + 1 }, (_, i) => (j > 0 && j < ch && i > 0 && i < ca ? add(p, 100 + j, i) : -1)));
+          const walk: [number, number][] = [];
+          for (let i = 0; i < ca; i++) walk.push([0, i]); for (let j = 0; j < ch; j++) walk.push([j, ca]); for (let i = ca; i > 0; i--) walk.push([ch, i]); for (let j = ch; j > 0; j--) walk.push([j, 0]);
+          walk.forEach(([j, i], q) => { Gc[j][i] = outer[q]; });
+          for (let j = 0; j < ch; j++) for (let i = 0; i < ca; i++) quad(Gc[j][i], Gc[j][i + 1], Gc[j + 1][i + 1], Gc[j + 1][i], p);
+          return;
+        }
         const A2 = 2 * a, H2 = 2 * h, G2: number[][] = Array.from({ length: H2 + 1 }, (_, j) => Array.from({ length: A2 + 1 }, (_, i) => add(p, j, i)));
         const fine: number[] = [];
         for (let i = 0; i < A2; i++) fine.push(G2[0][i]);

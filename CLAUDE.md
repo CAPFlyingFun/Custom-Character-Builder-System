@@ -3708,7 +3708,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     middle of its neighbours round her, at her chin: 3.3 mm at the most before, 1.1 after.
   - HER EARS PASSED OVER (`ear`, an ellipse from her side MEASURED on her points): a ray's hit on one is skipped and the column goes
     straight across under it, as the side of her head is there. The first rays met her ears' roots and our skin wrapped up into them in
-    jagged flaps (pictured 2026-12-21). Her ears are parts of their own, to come (in the sketches hers are hidden: within 2 cm of ours).
+    jagged flaps (pictured 2026-12-21). Her ears are parts of their own (below).
   - ITS WEIGHTS (`weights.ts`): her head and eyes all her head's bone (`OwnBones.head`: the one her poses turn her head by, Bone_015,
     her measure's `head`); her neck's rings her neck's bone's, her chest's 0.3 and 0.1 on its first two, her head's 1, 0.75, 0.5, 0.25,
     0.08 down from where it meets her head (`OWN_WEIGHTS.head`). With half her head's on that ring and all of it 2 mm on, her head
@@ -3720,7 +3720,32 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     nostrils). Posed, at the most and folds (`--skip 10`): standing 1.32, none; T-pose 3.57, none; seated 2.97, 9; squatting 3.42,
     20 (all as before); her head turned 2.46, none. PICTURED: her head from her front, three-quarter, side, back, above and below
     beside hers; an eye close; her head turned; her nose and lips from her front, three-quarter, side and below, before and after.
-  - NOT RIGHT YET: her ears; her nostrils bridged a little shallow (our rays from inside her head do not reach into them); faint
+  - HER EARS, PARTS OF THEIR OWN (2026-12-21; `ear.ts` `layEar`, `HeadPlan.ear`, `earL` 25, `earR` 26): her head's block round each
+    ear (rings 3..27, columns 28..44, mirrored: her ear and 1 to 2.5 cm round it) taken out, its loop of 80 of her head's points
+    closed by rings drawn in to the floor of her concha (`OWN_EAR.centre`, MEASURED from her side: the deepest of her ear's cup) --
+    14 rings of 80, a band halving them, 6 of 40, a band halving them again, 2 of 20, and a 4 x 6 grid over the floor of her concha;
+    every face a quad. 1,505 points an ear (1,160 more than the head's grid there), 17,280 in the plain template. LAID FLAT FIRST:
+    her skin inside the loop (seen from her side) laid in a disk, its edge on a circle by its length, every other point the
+    mean-value average of its neighbours (no triangle turned over); a column the straight line in that flat from a loop point to
+    her concha's floor, carried back onto her (two such never cross); a ring a share of each column's length on her, weighed up
+    where her skin turns (`gamma`, 3 mm a radian); each ring's points evened along it on her 0.7 of the way (`beta`), eased in over
+    the outer rings; the bands' points half way in the flat; the grid's inner points averaged in the flat. All on her triangles.
+    - WRONG TURNS, EACH PICTURED AND TAKEN OUT: rays straight in from her side (they pass under her helix's roll); streamlines of a
+      field solved on her ear (6 of 80 stuck in its valleys, spikes and tears in the pocket behind her ear); rings not evened
+      (her ear's skin off ours p99 1.09 mm, 35 triangles facing against hers, thin quads fanned into the notch under her tragus).
+    - A HANDLE IN HER RIGHT EAR'S SKIN IS CUT (`shortestHandle`, `largestPiece`): her right helix is joined to her ear under its
+      roll at two places, a tunnel between (her skin inside the loop of genus 1, Euler characteristic -1; laid flat as it was, 85
+      triangles turned over and our right ear folded at its helix's top, pictured). The shortest loop round it (Erickson and
+      Har-Peled: from each point a tree of shortest ways; a loop must cross a line of the other generators an odd number of times)
+      and the triangles on it taken out, 8 points at (-0.073, 1.591, -0.099); a loop round a hole is no handle. The first try, the
+      shortest of the loops two spanning trees close, was 36.6 mm round her helix's roll and tore it (pictured).
+    - ITS WEIGHTS her head's bone's, as her face's.
+    - MEASURED 2026-12-21 (her 0%; `ownSkinEar.test.ts` a stand-in): her ear's skin off ours, left / right, p50 0.12 / 0.13 mm,
+      p90 0.31 / 0.35, p99 0.78 / 1.07, at most 2.29 / 1.78; ours on her (0.01 at most); triangles facing against hers 6 and 6 of
+      3,088; their least angle p1 9.0 / 10.4 degrees, p10 23.4 / 22.5. The rest of her head and every pose as before. PICTURED
+      beside hers from her side, behind, in front and below. NOT RIGHT YET: fine streaks of shade behind her ear where its back
+      meets her head (thin quads where the columns gather); her tragus and antitragus softer than hers.
+  - NOT RIGHT YET: her nostrils bridged a little shallow (our rays from inside her head do not reach into them); faint
     creases left under her chin (about a millimetre); the room does not wear it.
 - **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
   approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
@@ -3898,7 +3923,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
-- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`,
+- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts`,
   `tests/ownSkinOpening.test.ts`, `tests/ownSkinHands.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures, and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.

@@ -126,7 +126,7 @@ export function distanceFrom(t: OwnTemplate, rest: ArrayLike<number>, loop: Arra
 
 const LIMBS = new Set<number>([OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR]);
 /** her head and its finer blocks: all her head bone's */
-const FACE_PARTS = new Set<number>([OWN_PART.head, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips]);
+const FACE_PARTS = new Set<number>([OWN_PART.head, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips, OWN_PART.earL, OWN_PART.earR]);
 
 /** Four bones and weights a point. `rest`: the template's points on her at rest (metres). */
 export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones, tune: Partial<{ [K in keyof typeof OWN_WEIGHTS]: (typeof OWN_WEIGHTS)[K] extends number ? number : Partial<(typeof OWN_WEIGHTS)[K]> }> = {}): { joints: Uint16Array; weights: Float32Array } {

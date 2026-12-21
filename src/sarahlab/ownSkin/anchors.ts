@@ -18,6 +18,7 @@ import { SurfaceGrid } from '../gameSkin/surfaceGrid';
 import { creaseAcross, walkOn, type HerSurface } from './creases';
 import { OWN_BANDS, OWN_SQUARE, bandRuns, creaseFrame, loopShifts, stubRing, type BandLimb, type LimbCrease } from './bands';
 import { handHole, headBlocks, OWN_PART, type OwnTemplate } from './template';
+import { layEar } from './ear';
 
 type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -896,7 +897,7 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
   // ring inside its block, the band's points half way between the grid's loop and the block's at the same share of the way round
   {
     const d = H.eyeInset;
-    headBlocks(HD, F).forEach(({ part: p, c0, c1, r0, r1 }) => {
+    headBlocks(HD, F).filter((b) => !b.ear).forEach(({ part: p, c0, c1, r0, r1 }) => {
       const a = c1 - c0, h = r1 - r0;
       const at2 = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === p) at2.set(`${template.ring[v]}:${template.col[v]}`, v);
       const gu = (i: number) => c0 + d + ((a - 2 * d) * i) / (2 * a), gv = (j: number) => r0 + d + ((h - 2 * d) * j) / (2 * h);
@@ -910,6 +911,24 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
         const c: [number, number] = [ca[0] + (cb[0] - ca[0]) * g, ca[1] + (cb[1] - ca[1]) * g];
         put(at2.get(`-1:${k}`)!, along((f[0] + c[0]) / 2, (f[1] + c[1]) / 2));
       }
+    });
+  }
+  // HER EARS (`ear.ts`): her ear's skin inside each ear's block laid flat, its rings drawn in to the floor of her concha
+  if (HD.ear) {
+    if (!skin.normal) throw new Error('headAnchors: her points\' facing is wanted to lay her ears');
+    const surface = { pos: skin.pos, index: skin.index, normal: skin.normal };
+    headBlocks(HD, F).filter((b) => b.ear).forEach(({ part: p, c0, c1, r0, r1 }) => {
+      const md = (i: number) => ((i % F) + F) % F, loopV: number[] = [];
+      for (let i = c0; i < c1; i++) loopV.push(headAt.get(`${r0}:${md(i)}`)!); for (let r = r0; r < r1; r++) loopV.push(headAt.get(`${r}:${md(c1)}`)!);
+      for (let i = c1; i > c0; i--) loopV.push(headAt.get(`${r1}:${md(i)}`)!); for (let r = r1; r > r0; r--) loopV.push(headAt.get(`${r}:${md(c0)}`)!);
+      const loop = loopV.map((v) => [anchors[v * 3], anchors[v * 3 + 1], anchors[v * 3 + 2]] as V3);
+      const at2 = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === p) at2.set(`${template.ring[v]}:${template.col[v]}`, v);
+      if (loop.some((q) => !Number.isFinite(q[0]))) { for (const v of at2.values()) put(v, null); return; }
+      const E2 = HD.ear!, laid = layEar(loop, surface, p === OWN_PART.earL ? 1 : -1, { outer: E2.outer, half: E2.half, quarter: E2.quarter, cols: (c1 - c0) / 4, rows: (r1 - r0) / 4 });
+      if (typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log(`ear ${p}: her triangles ${laid.triangles}, turned in the flat ${laid.turned}, loop points going back ${laid.backward}`);
+      laid.rings.forEach((rg, k) => rg.forEach((q, i) => put(at2.get(`${k + 1}:${i}`)!, q)));
+      laid.bands.forEach((bd, k) => bd.forEach((q, i) => put(at2.get(`${-1 - k}:${i}`)!, q)));
+      laid.core.forEach((row, j) => row.forEach((q, i) => put(at2.get(`${101 + j}:${i + 1}`)!, q)));
     });
   }
   // the cap: harmonic in the plane one metre over `high`, a ray from `high` through each of its points
