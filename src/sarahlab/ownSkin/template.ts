@@ -44,17 +44,20 @@ export const HAND_ARM: Readonly<Record<number, number>> = Object.freeze({ 17: 2,
  */
 export interface HandPlan { readonly palm: number; readonly thumbRows: readonly [number, number]; readonly thumbCols: readonly [number, number]; readonly finger: number; readonly thumb: number }
 /**
- * HER NECK AND HEAD'S PLAN (2026-12-21): `neck` rings on up from the trunk's neck ring (its columns; part `neck`, rings 1..neck,
- * the last of them round her neck where it meets her head: under her jaw, under her ears, her nape); a band of quads doubling its
- * columns (`ring` 0 of part `head`, three points between each two of the neck's last ring's edges: `patches.ts` `joinRun`'s
- * shape); her head's `rings` rings of twice the trunk's columns (rings 1..rings: column 0 her front's middle, a quarter round her
- * left side, as the trunk's); and a CAP over her crown, a grid of (2 columns / 4) quads a side whose edge is her head's last ring
+ * HER NECK AND HEAD'S PLAN (2026-12-21): `neck` rings on up from the trunk's neck ring (part `neck`, rings 1..neck, the last
+ * of them round her neck where it meets her head: under her jaw, under her ears, her nape), its rings 1..neck-1 of the trunk's
+ * columns, then a band of quads doubling them (ring -1 of part `neck`, three points between each two of the edges of the ring
+ * under it: `patches.ts` `joinRun`'s shape), so where her neck meets her head is twice the trunk's columns; her head's `rings`
+ * rings of as many (rings 1..rings: column 0 her front's middle, a quarter round her left side, as the trunk's); and a CAP over her crown, a grid of (2 columns / 4) quads a side whose edge is her head's last ring
  * (its interior points `ring` rings + i, `col` j, i and j 1.. side - 1), its sides' middles at her front, left, back and right so
  * its corners are on her crown's diagonals. Every face a quad; her face's eyes, brows and lips are painted on it as on her own skin
  * (`faceRig.ts`: no holes), her ears are parts of their own, to come.
  */
 export interface HeadPlan {
   readonly neck: number; readonly rings: number;
+  /** the neck ring (1..neck) the band doubling her neck's columns comes up to: that ring and those over it of twice the trunk's
+   *  columns (absent: `neck`, where her neck meets her head) */
+  readonly band?: number;
   /** her left eye's block of the head's grid (its rings and columns, from..to, each an even number of quads): its quads made
    *  twice as fine each way (`eyeL`; her right eye's mirrored, `eyeR`) */
   readonly eye?: { readonly rings: readonly [number, number]; readonly cols: readonly [number, number] };
@@ -129,9 +132,13 @@ export const TRUNK_PLAN: TrunkPlan = Object.freeze({
   armRings: 27, legRings: 46, armHeld: 9, legHeld: 12, footRings: 18,
 });
 /** Her neck and head, IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_HEAD=1.
- *  GAME TUNING: five rings up her neck (about 1.5 cm apart in front, 2 at her sides); 112 columns and 40 rings over her head. */
+ *  GAME TUNING: eight rings up her neck (about 9 mm apart in front, 1.2 cm at her sides), the band doubling its columns half way
+ *  up it (under ring 5); 112 columns and 40 rings over her head. PICTURED 2026-12-21: five rings 1.5 to 2 cm apart with the band
+ *  where her neck meets her head, at the corner of her throat and the underside of her jaw, its quads drew a comb of shade under
+ *  her chin; under that ring (eight rings) and with that ring 4 and 8 mm lower, fainter streaks hung under her jaw still, the
+ *  band's quads a 4-column pattern of facings; half way up her neck (ring 5) and low (ring 2) none, her throat smooth. */
 export const HEAD_PLAN: HeadPlan = Object.freeze({
-  neck: 5, rings: 40, eye: Object.freeze({ rings: Object.freeze([21, 29] as const), cols: Object.freeze([3, 19] as const) }),
+  neck: 8, band: 5, rings: 40, eye: Object.freeze({ rings: Object.freeze([21, 29] as const), cols: Object.freeze([3, 19] as const) }),
   // MEASURED on our head as laid (2026-12-21, the ring and column nearest each of her landmarks): her nose's tip ring 19, the foot
   // of her nose (subnasale) ring 15, its wings ring 17 column 6, where it leaves her cheek ring 21 column 4; her lips' corners
   // ring 13 column 8, her lower lip's foot ring 8, her chin ring 7. Each block two columns past what it holds (GAME TUNING).
@@ -298,21 +305,30 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
   if (HD) {
     if (N % 2) throw new Error('trunkTemplate: a head wants an even number of columns');
     let prev = T[R - 1];
-    for (let j = 1; j <= HD.neck; j++) {
+    const K0 = HD.band ?? HD.neck, F = 2 * N;
+    for (let j = 1; j < K0; j++) {
       const now = prev.map((_, c) => add(OWN_PART.neck, j, c));
       for (let c = 0; c < N; c++) quad(prev[c], prev[(c + 1) % N], now[(c + 1) % N], now[c], OWN_PART.neck);
       prev = now;
     }
-    jaw = prev;
-    const F = 2 * N, mid = Array.from({ length: (3 * N) / 2 }, (_, k) => add(OWN_PART.head, 0, k));
-    let ring = Array.from({ length: F }, (_, i) => add(OWN_PART.head, 1, i));
-    // the band doubling her neck's columns: for each two of its last ring's edges, three points between and six quads (its
-    // column 2c over the neck's column c)
+    // the band doubling her neck's columns, ON HER NECK: for each two of the edges of the ring under it, three points between
+    // (ring -1 of part `neck`) and six quads; ring `band` and those over it twice her neck's columns (its column 2c over the
+    // neck's column c), where her neck meets her head (ring `neck`) and on up her head
+    const mid = Array.from({ length: (3 * N) / 2 }, (_, k) => add(OWN_PART.neck, -1, k));
+    let up = Array.from({ length: F }, (_, i) => add(OWN_PART.neck, K0, i));
     for (let p = 0; p < N / 2; p++) {
-      const C0 = jaw[2 * p], C1 = jaw[2 * p + 1], C2 = jaw[(2 * p + 2) % N], f = (k: number) => ring[(4 * p + k) % F], A = mid[3 * p], B = mid[3 * p + 1], D = mid[3 * p + 2];
-      quad(C0, A, f(1), f(0), OWN_PART.head); quad(A, B, f(2), f(1), OWN_PART.head); quad(B, D, f(3), f(2), OWN_PART.head); quad(D, C2, f(4), f(3), OWN_PART.head);
-      quad(C0, C1, B, A, OWN_PART.head); quad(C1, C2, D, B, OWN_PART.head);
+      const C0 = prev[2 * p], C1 = prev[2 * p + 1], C2 = prev[(2 * p + 2) % N], f = (k: number) => up[(4 * p + k) % F], A = mid[3 * p], B = mid[3 * p + 1], D = mid[3 * p + 2];
+      quad(C0, A, f(1), f(0), OWN_PART.neck); quad(A, B, f(2), f(1), OWN_PART.neck); quad(B, D, f(3), f(2), OWN_PART.neck); quad(D, C2, f(4), f(3), OWN_PART.neck);
+      quad(C0, C1, B, A, OWN_PART.neck); quad(C1, C2, D, B, OWN_PART.neck);
     }
+    for (let j = K0 + 1; j <= HD.neck; j++) {
+      const now = up.map((_, c) => add(OWN_PART.neck, j, c));
+      for (let c = 0; c < F; c++) quad(up[c], up[(c + 1) % F], now[(c + 1) % F], now[c], OWN_PART.neck);
+      up = now;
+    }
+    jaw = up;
+    let ring = Array.from({ length: F }, (_, i) => add(OWN_PART.head, 1, i));
+    for (let i = 0; i < F; i++) quad(jaw[i], jaw[(i + 1) % F], ring[(i + 1) % F], ring[i], OWN_PART.head);
     // her face's finer blocks (`headBlocks`: her eyes', her nose's, her lips'): no point inside, no quad
     const blocks = headBlocks(HD, F), md = (i: number) => ((i % F) + F) % F, rel = (b: HeadBlock, i: number) => md(i - b.c0);
     const inside = (r: number, i: number) => blocks.some((b) => r > b.r0 && r < b.r1 && rel(b, i) > 0 && rel(b, i) < b.c1 - b.c0);

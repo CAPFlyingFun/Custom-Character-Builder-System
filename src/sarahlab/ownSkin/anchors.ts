@@ -820,13 +820,13 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
 
 /** Her neck's and head's anchors (`OWN_HEAD`; the template's `HeadPlan`), from the trunk's neck ring as laid (`neck`, its columns'
  *  places): three numbers a point, NaN where it is not her neck's or her head's. */
-export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly (V3 | null)[]): { anchors: Float64Array; missed: number } {
+export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly (V3 | null)[], tune: Partial<typeof OWN_HEAD> = {}): { anchors: Float64Array; missed: number } {
   const HD = template.plan.head, L = template.loops, N = template.plan.columns, anchors = new Float64Array(template.count * 3).fill(NaN);
   let missed = 0;
   if (!HD || !L.jaw || !L.crown) return { anchors, missed };
   const put = (v: number, p: V3 | null) => { if (!p) { missed++; if (typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log('missed', template.part[v], template.ring[v], template.col[v]); return; } anchors[v * 3] = p[0]; anchors[v * 3 + 1] = p[1]; anchors[v * 3 + 2] = p[2]; };
   const off = (p: V3): V3 => [Math.abs(p[0]) < 1e-4 ? 3e-4 : p[0], p[1], p[2]];
-  const H = OWN_HEAD, F = 2 * N, n0 = OWN_NECK.centre as unknown as V3, n1 = H.neckTop as unknown as V3;
+  const H = { ...OWN_HEAD, ...tune }, F = 2 * N, n0 = OWN_NECK.centre as unknown as V3, n1 = H.neckTop as unknown as V3;
   const headTris = trianglesWhere(skin, (_x, y, _z, l) => l < 0.5 && y > 1.36 && y < 1.75);
   const axisAt = (y: number): V3 => { const f = (y - n0[1]) / (n1[1] - n0[1]); return [n0[0] + (n1[0] - n0[0]) * f, y, n0[2] + (n1[2] - n0[2]) * f]; };
   // where her neck meets her head: heights round her (mirrored on her right), a smooth curve through them, a level ray out
@@ -835,18 +835,24 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
   const jawY = fourier(js, 4);
   const jawAt = (t: number) => firstHit(skin, headTris, off(axisAt(jawY(t))), [Math.sin(t), 0, Math.cos(t)]);
   const jawRun = evenRun(jawAt, 0, 2 * Math.PI, F), start = jawRun.p.slice(0, F);
-  for (let c = 0; c < N; c++) put(L.jaw[c], start[2 * c]);
-  // her neck's rings, straight between the trunk's neck ring and that line, out from her neck's middle line
-  const neckRing = (j: number) => Array.from({ length: N }, (_, c) => template.part.findIndex((p, i) => p === OWN_PART.neck && template.ring[i] === j && template.col[i] === c));
+  for (let c = 0; c < F; c++) put(L.jaw[c], start[c]);
+  // her neck's rings, straight between the trunk's neck ring and that line, out from her neck's middle line (over the band, of
+  // the jaw line's columns: the trunk's ring under them at half a column); the band's points (ring -1) half a ring under the
+  // band's ring, over its columns 4q+1..4q+3
+  const K0 = HD.band ?? HD.neck;
+  const neckPlace = (m: number, f: number): V3 | null => {
+    const c0 = Math.floor(m / 2) % N, c1 = (c0 + 1) % N, g = m / 2 - Math.floor(m / 2), a0 = neck[c0], a1 = neck[c1], b = start[((m % F) + F) % F];
+    if (!a0 || !a1 || !b) return null;
+    const a = add(a0, sub(a1, a0), g), p = add(a, sub(b, a), f), o = axisAt(p[1]), d = unit([p[0] - o[0], 0, p[2] - o[2]]);
+    return firstHit(skin, headTris, off(o), d);
+  };
+  const neckAt = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === OWN_PART.neck) neckAt.set(`${template.ring[v]}:${template.col[v]}`, v);
   for (let j = 1; j < HD.neck; j++) {
-    const ring = neckRing(j), f = j / HD.neck;
-    for (let c = 0; c < N; c++) {
-      const a = neck[c], b = start[2 * c];
-      if (!a || !b) { put(ring[c], null); continue; }
-      const p = add(a, sub(b, a), f), o = axisAt(p[1]), d = unit([p[0] - o[0], 0, p[2] - o[2]]);
-      put(ring[c], firstHit(skin, headTris, off(o), d));
-    }
+    const f = j / HD.neck;
+    if (j < K0) for (let c = 0; c < N; c++) put(neckAt.get(`${j}:${c}`)!, neckPlace(2 * c, f));
+    else for (let c = 0; c < F; c++) put(neckAt.get(`${j}:${c}`)!, neckPlace(c, f));
   }
+  for (let k = 0; k < (3 * N) / 2; k++) put(neckAt.get(`-1:${k}`)!, neckPlace(4 * Math.floor(k / 3) + 1 + (k % 3), (K0 - 0.5) / HD.neck));
   // her head's columns
   const lo = H.low as unknown as V3, hi = H.high as unknown as V3, K = HD.rings, S = F / 4;
   const ease = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -891,7 +897,6 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
     const f = len[j] > len[j - 1] ? Math.min(1, Math.max(0, (want - len[j - 1]) / (len[j] - len[j - 1]))) : 0, a = pts[j - 1], b = pts[j];
     return add(a, sub(b, a), f);
   };
-  for (let k = 0; k < (3 * N) / 2; k++) put(headAt.get(`0:${k}`)!, along(4 * Math.floor(k / 3) + 1 + (k % 3), 0.5));
   for (let r = 1; r <= K; r++) for (let i = 0; i < F; i++) { const v = headAt.get(`${r}:${i}`); const p = along(i, r); if (v !== undefined) put(v, p); if (r === K) crown[i] = p; }
   // HER FACE'S FINER GRIDS (`headBlocks`: her eyes', her nose's, her lips'): the grid inset `OWN_HEAD.eyeInset` of a column and a
   // ring inside its block, the band's points half way between the grid's loop and the block's at the same share of the way round

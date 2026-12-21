@@ -5,8 +5,8 @@
  * no column going back -- and a handle found in a patch of skin with one, none in a sheet.
  */
 import { describe, expect, it } from 'vitest';
-import { layEar, OWN_EAR, shortestHandle } from '../src/sarahlab/ownSkin/ear';
-import { HEAD_PLAN } from '../src/sarahlab/ownSkin/template';
+import { earGrid, layEar, OWN_EAR, shortestHandle } from '../src/sarahlab/ownSkin/ear';
+import { HEAD_PLAN, OWN_PART, TRUNK_PLAN, headBlocks, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 import { vertexNormals } from '../src/sarahlab/gameSkin/link';
 
 type V3 = [number, number, number];
@@ -57,5 +57,26 @@ describe('our own skin: her ears', () => {
     expect(cyc!.length).toBeGreaterThan(3);
     const s = sheet(20);
     expect(shortestHandle(Array.from(s.index), s.pos)).toBeNull();
+  });
+
+  it('numbers an ear\'s points and quads as the template has them (`earGrid`, which its evening walks)', () => {
+    const E = HEAD_PLAN.ear!, t = trunkTemplate({ ...TRUNK_PLAN, head: HEAD_PLAN }), F = t.plan.columns * 2;
+    for (const b of headBlocks(HEAD_PLAN, F).filter((x) => x.ear)) {
+      const a = b.c1 - b.c0, h = b.r1 - b.r0, loop: string[] = [], md = (i: number) => ((i % F) + F) % F;
+      for (let i = b.c0; i < b.c1; i++) loop.push(`${b.r0}:${md(i)}`); for (let r = b.r0; r < b.r1; r++) loop.push(`${r}:${md(b.c1)}`);
+      for (let i = b.c1; i > b.c0; i--) loop.push(`${b.r1}:${md(i)}`); for (let r = b.r1; r > b.r0; r--) loop.push(`${r}:${md(b.c0)}`);
+      const M = loop.length, g = earGrid(M, { outer: E.outer, half: E.half, quarter: E.quarter, cols: a / 4, rows: h / 4 });
+      const local = (v: number) => {
+        if (t.part[v] === OWN_PART.head) { const i = loop.indexOf(`${t.ring[v]}:${t.col[v]}`); if (i < 0) throw new Error('not on the loop'); return i; }
+        const k = t.ring[v], i = t.col[v];
+        return k > 100 ? g.core[k - 101][i - 1] : k < 0 ? g.mids[-1 - k][i] : g.rings[k - 1][i];
+      };
+      const canon = (q: number[]) => { const m = q.indexOf(Math.min(...q)); return q.slice(m).concat(q.slice(0, m)).join(','); };
+      const fromTemplate: string[] = [];
+      for (let q = 0; q < t.quads.length / 4; q++) { const f = Array.from(t.quads.subarray(q * 4, q * 4 + 4)); if (f.some((v) => t.part[v] === b.part)) fromTemplate.push(canon(f.map(local))); }
+      const fromGrid: string[] = []; for (let q = 0; q < g.quads.length; q += 4) fromGrid.push(canon(g.quads.slice(q, q + 4)));
+      expect(fromGrid.sort()).toEqual(fromTemplate.sort());
+      expect(g.count - M).toBe(t.part.filter((p) => p === b.part).length);
+    }
   });
 });

@@ -18,13 +18,21 @@
  *  - each ring's points are then evened along it on her by `beta` of the way (eased in over the rings of the loop's count), so
  *    they do not crowd where many columns come into the notch under her tragus (MEASURED, below);
  *  - a band's middle points half way in the flat between its finer ring's point and its coarser ring's place at that share round;
- *  - the grid over her concha's floor, its inner points the average of their neighbours in the flat.
+ *  - the grid over her concha's floor, its inner points the average of their neighbours in the flat;
+ *  - then every point but the loop's EVENED along her skin (`relax`): moved toward the middle of its neighbours on her, along her
+ *    skin, with her facing's turn counted as length (`relaxTurn`) so it keeps to her ridges, the move made in the flat. Laid by
+ *    shares of each column alone, a ring stepped from one column to the next where one column went round her lobe and the next did
+ *    not: behind her lobe and her helix the rings ran in zigzags, their quads slivers, drawn as streaks of shade (pictured).
  * Every point is then where its flat place lies on her (on her triangles: never off her).
  *
  * MEASURED 2026-12-21 on her left ear at her 0% (the block rings 3..27, columns 28..44: 80 loop points): her ear's skin inside the
  * loop off ours p50 0.13 mm, p90 0.34, p99 0.70, at most 2.3 (with the rings not evened: p90 0.41, p99 1.09); 12 of its 3,088
- * triangles facing against hers (35 not evened); their least angle p1 6.1 degrees, p10 14.6 (3.6 and 13.8). GAME TUNING but
- * where MEASURED.
+ * triangles facing against hers (35 not evened); their least angle p1 6.1 degrees, p10 14.6 (3.6 and 13.8). EVENED ALONG HER SKIN
+ * (2026-12-21, both ears, before / after): quads longer than four times their width 131 / 37 (left), 156 / 40 (right); facing
+ * against hers 6 / 2, 11 / 2; least angle p1 9.1 / 14.8, 10.5 / 13.8 degrees; our facing off hers at our points (the shade) p90
+ * 8.3 / 7.7, 10.3 / 7.6 degrees, over 20 degrees 20 / 20, 42 / 18 points; her skin off ours p90 0.32 / 0.36, 0.35 / 0.37 mm, p99
+ * 0.78 / 1.20, 1.03 / 1.40 (her helix's top at its back: a few points slide off its roll). Evened with no turn counted, her skin
+ * off ours p90 0.95 mm; with 1 cm a radian, its quads turned to slivers again. GAME TUNING but where MEASURED.
  */
 import { weldedEdges } from './patches';
 
@@ -44,6 +52,11 @@ export const OWN_EAR = Object.freeze({
   stop: 0.003,
   /** the grid over her concha's floor takes this many rings' worth of each column's length */
   coreDepth: 2,
+  /** rounds of EVENING every point along her skin toward the middle of its neighbours (`relax`; moved in the flat, so never off
+   *  her skin nor across a fold of it), how far of the way a round (`step`), with a radian of her facing's turn counted
+   *  `relaxTurn` metres (so points keep to her ridges), on the rings to `relaxRings[0]` and eased off by `relaxRings[1]`. MEASURED
+   *  2026-12-21 on her ears at her 0%: the header */
+  relax: 40, step: 0.5, relaxTurn: 0.003, relaxRings: Object.freeze([99, 100] as const),
   /** samples a column, in the flat */
   samples: 300,
   /** the flat's rounds at most, and how still it must be to stop */
@@ -149,7 +162,7 @@ export function layEar(loop: readonly V3[], skin: { pos: ArrayLike<number>; inde
     const xs = [X[LT[t * 3]], X[LT[t * 3 + 1]], X[LT[t * 3 + 2]]], ys = [Y[LT[t * 3]], Y[LT[t * 3 + 1]], Y[LT[t * 3 + 2]]];
     for (let i = cell(Math.min(...xs)); i <= cell(Math.max(...xs)); i++) for (let j = cell(Math.min(...ys)); j <= cell(Math.max(...ys)); j++) cells[i * G + j].push(t);
   }
-  const onHer = (x: number, y: number): { p: V3; nrm: V3 } => {
+  const findTri = (x: number, y: number): { bt: number; w3: [number, number, number] } => {
     let bt = -1, bOut = Infinity, b1 = 0, b2 = 0, b3 = 0;
     const cx0 = cell(x), cy0 = cell(y); let list = cells[cx0 * G + cy0];
     for (let r = 1; list.length === 0 && r < G; r++) { list = []; for (let i = Math.max(0, cx0 - r); i <= Math.min(G - 1, cx0 + r); i++) for (let j = Math.max(0, cy0 - r); j <= Math.min(G - 1, cy0 + r); j++) list = list.concat(cells[i * G + j]); }
@@ -162,10 +175,30 @@ export function layEar(loop: readonly V3[], skin: { pos: ArrayLike<number>; inde
       if (out === 0) break;
     }
     if (bt < 0) throw new Error('layEar: a flat place lies on none of her triangles');
-    const s = b1 + b2 + b3, g3 = [glob[LT[bt * 3]], glob[LT[bt * 3 + 1]], glob[LT[bt * 3 + 2]]], w3 = [b1 / s, b2 / s, b3 / s];
+    const s = b1 + b2 + b3; return { bt, w3: [b1 / s, b2 / s, b3 / s] };
+  };
+  const onHer = (x: number, y: number): { p: V3; nrm: V3; bt: number } => {
+    const { bt, w3 } = findTri(x, y), g3 = [glob[LT[bt * 3]], glob[LT[bt * 3 + 1]], glob[LT[bt * 3 + 2]]];
     const p: V3 = [0, 0, 0], nrm: V3 = [0, 0, 0];
     for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) { p[k] += w3[q] * P[g3[q] * 3 + k]; nrm[k] += w3[q] * skin.normal[g3[q] * 3 + k]; }
-    const l = Math.hypot(...nrm) || 1; return { p, nrm: [nrm[0] / l, nrm[1] / l, nrm[2] / l] };
+    const l = Math.hypot(...nrm) || 1; return { p, nrm: [nrm[0] / l, nrm[1] / l, nrm[2] / l], bt };
+  };
+  // a move on her (in her triangle `bt`, along her skin) as a move in the flat: the triangle's flat-to-her map, least squares
+  // a move on her (in her triangle `bt`), and of her facing there weighed by `g` (a radian counted g metres), as a move in the
+  // flat: the triangle's flat-to-her map (and flat-to-her-facing, `g` of it), least squares
+  const flatMove = (bt: number, d: V3, dn: V3 = [0, 0, 0], g = 0): [number, number] => {
+    const a = LT[bt * 3], b = LT[bt * 3 + 1], c = LT[bt * 3 + 2], A = p3(a), Bp = p3(b), C = p3(c);
+    const nA = [0, 1, 2].map((k) => skin.normal[glob[a] * 3 + k]), nB = [0, 1, 2].map((k) => skin.normal[glob[b] * 3 + k]), nC = [0, 1, 2].map((k) => skin.normal[glob[c] * 3 + k]);
+    const m11 = X[b] - X[a], m21 = Y[b] - Y[a], m12 = X[c] - X[a], m22 = Y[c] - Y[a], det = m11 * m22 - m12 * m21 || 1e-18;
+    const i11 = m22 / det, i12 = -m12 / det, i21 = -m21 / det, i22 = m11 / det;
+    // J = [B-A, C-A] M^-1 (3 x 2), and its facing's g [nB-nA, nC-nA] M^-1: six rows
+    const j1: number[] = [], j2: number[] = [], r: number[] = [];
+    for (let k = 0; k < 3; k++) { const e1 = Bp[k] - A[k], e2 = C[k] - A[k]; j1.push(e1 * i11 + e2 * i21); j2.push(e1 * i12 + e2 * i22); r.push(d[k]); }
+    if (g > 0) for (let k = 0; k < 3; k++) { const e1 = g * (nB[k] - nA[k]), e2 = g * (nC[k] - nA[k]); j1.push(e1 * i11 + e2 * i21); j2.push(e1 * i12 + e2 * i22); r.push(g * dn[k]); }
+    let g11 = 0, g12 = 0, g22 = 0, r1 = 0, r2 = 0;
+    for (let k = 0; k < j1.length; k++) { g11 += j1[k] * j1[k]; g12 += j1[k] * j2[k]; g22 += j2[k] * j2[k]; r1 += j1[k] * r[k]; r2 += j2[k] * r[k]; }
+    const gd = g11 * g22 - g12 * g12 || 1e-30;
+    return [(g22 * r1 - g12 * r2) / gd, (g11 * r2 - g12 * r1) / gd];
   };
   // where a place on her (or near her) lies in the flat: on the nearest of her triangles inside the loop
   const flatOf = (q: V3): [number, number] => {
@@ -223,21 +256,21 @@ export function layEar(loop: readonly V3[], skin: { pos: ArrayLike<number>; inde
   };
   const KT = plan.outer + plan.half + plan.quarter + E.coreDepth;
   const ringXY = (pos: number, every: number) => { const xy: [number, number][] = []; for (let j = 0; j < M; j += every) xy.push(flatAt(j, pos / KT)); return evenRing(xy, E.beta * ease(pos / plan.outer)); };
-  const rings: V3[][] = [], ringFlat: [number, number][][] = [], bands: V3[][] = [];
+  const ringFlat: [number, number][][] = [], bandFlat: [number, number][][] = [];
   const mids = (fine: [number, number][], coarse: [number, number][]) => {
-    const out: V3[] = [], m = coarse.length;
+    const out: [number, number][] = [], m = coarse.length;
     for (let q = 0; q < m / 2; q++) for (const o of [1, 2, 3]) {
       const fi = fine[(4 * q + o) % (2 * m)], cu = (4 * q + o) / 2, ca = coarse[Math.floor(cu) % m], cb = coarse[(Math.floor(cu) + 1) % m], g = cu - Math.floor(cu);
-      out.push(onHer((fi[0] + ca[0] + g * (cb[0] - ca[0])) / 2, (fi[1] + ca[1] + g * (cb[1] - ca[1])) / 2).p);
+      out.push([(fi[0] + ca[0] + g * (cb[0] - ca[0])) / 2, (fi[1] + ca[1] + g * (cb[1] - ca[1])) / 2]);
     }
     return out;
   };
   let pos = 0, last: [number, number][] = starts;
-  const ring = (every: number) => { pos++; const xy = ringXY(pos, every); rings.push(xy.map(([x, y]) => onHer(x, y).p)); ringFlat.push(xy); return xy; };
+  const ring = (every: number) => { pos++; const xy = ringXY(pos, every); ringFlat.push(xy); return xy; };
   for (let k = 0; k < plan.outer; k++) last = ring(1);
-  { const fine = last; last = ring(2); bands.push(mids(fine, last)); }
+  { const fine = last; last = ring(2); bandFlat.push(mids(fine, last)); }
   for (let k = 1; k < plan.half; k++) last = ring(2);
-  { const fine = last; last = ring(4); bands.push(mids(fine, last)); }
+  { const fine = last; last = ring(4); bandFlat.push(mids(fine, last)); }
   for (let k = 1; k < plan.quarter; k++) last = ring(4);
   // ---- the grid over her concha's floor: its edge the last ring (the template's walk), its inner points averaged in the flat
   const ca = plan.cols, ch = plan.rows;
@@ -250,9 +283,72 @@ export function layEar(loop: readonly V3[], skin: { pos: ArrayLike<number>; inde
     const ns = [GX[j - 1][i], GX[j + 1][i], GX[j][i - 1], GX[j][i + 1]];
     GX[j][i] = [(ns[0][0] + ns[1][0] + ns[2][0] + ns[3][0]) / 4, (ns[0][1] + ns[1][1] + ns[2][1] + ns[3][1]) / 4];
   }
-  const core: V3[][] = [];
-  for (let j = 1; j < ch; j++) { const row: V3[] = []; for (let i = 1; i < ca; i++) row.push(onHer(GX[j][i][0], GX[j][i][1]).p); core.push(row); }
+  // ---- every point in the flat, numbered as `earGrid` numbers them; RELAXED along her skin (`relax`), moved in the flat
+  const grid = earGrid(M, plan), F: [number, number][] = new Array(grid.count);
+  starts.forEach((q, i) => { F[i] = q; });
+  grid.rings.forEach((r, k) => r.forEach((v, i) => { F[v] = ringFlat[k][i]; }));
+  grid.mids.forEach((r, k) => r.forEach((v, i) => { F[v] = bandFlat[k][i]; }));
+  grid.core.forEach((r, j) => r.forEach((v, i) => { F[v] = GX[j + 1][i + 1]; }));
+  const at3: V3[] = F.map((f, v) => (v < M ? loop[v] : onHer(f[0], f[1]).p));
+  if (E.relax > 0) {
+    const nb: number[][] = Array.from({ length: grid.count }, () => []);
+    for (let q = 0; q < grid.quads.length; q += 4) for (let k = 0; k < 4; k++) {
+      const a = grid.quads[q + k], b = grid.quads[q + ((k + 1) % 4)];
+      if (!nb[a].includes(b)) nb[a].push(b); if (!nb[b].includes(a)) nb[b].push(a);
+    }
+    const nrm3: V3[] = F.map((f, v) => (v < M ? onHer(...flatOf(loop[v])).nrm : onHer(f[0], f[1]).nrm));
+    // how much of a round each point takes, by its ring (a band's middle points, the ring between its two; the grid, the last)
+    const share = new Float64Array(grid.count), [ra, rb] = E.relaxRings, byRing = (k: number) => (k <= ra ? 1 : k >= rb ? 0 : 1 - ease((k - ra) / (rb - ra)));
+    grid.rings.forEach((r, k) => r.forEach((v) => { share[v] = byRing(k + 1); }));
+    grid.mids.forEach((r, k) => { const kk = k === 0 ? plan.outer + 0.5 : plan.outer + plan.half + 0.5; r.forEach((v) => { share[v] = byRing(kk); }); });
+    grid.core.forEach((r) => r.forEach((v) => { share[v] = byRing(grid.rings.length + 1); }));
+    for (let round = 0; round < E.relax; round++) for (let v = M; v < grid.count; v++) {
+      if (share[v] <= 0) continue;
+      const h = onHer(F[v][0], F[v][1]), t: V3 = [0, 0, 0], tn: V3 = [0, 0, 0];
+      for (const u of nb[v]) for (let k = 0; k < 3; k++) { t[k] += at3[u][k] / nb[v].length; tn[k] += nrm3[u][k] / nb[v].length; }
+      const d: V3 = [t[0] - h.p[0], t[1] - h.p[1], t[2] - h.p[2]], dn = d[0] * h.nrm[0] + d[1] * h.nrm[1] + d[2] * h.nrm[2];
+      const st = E.step * share[v];
+      for (let k = 0; k < 3; k++) d[k] = st * (d[k] - dn * h.nrm[k]);
+      const [mx, my] = flatMove(h.bt, d, [st * (tn[0] - h.nrm[0]), st * (tn[1] - h.nrm[1]), st * (tn[2] - h.nrm[2])], E.relaxTurn);
+      F[v] = [Math.max(-1, Math.min(1, F[v][0] + mx)), Math.max(-1, Math.min(1, F[v][1] + my))];
+      const h2 = onHer(F[v][0], F[v][1]); at3[v] = h2.p; nrm3[v] = h2.nrm;
+    }
+  }
+  const rings = grid.rings.map((r) => r.map((v) => at3[v])), bands = grid.mids.map((r) => r.map((v) => at3[v])), core = grid.core.map((r) => r.map((v) => at3[v]));
   return { rings, bands, core, backward, triangles: NT, turned, handles };
+}
+
+/**
+ * An ear's points and quads, numbered on their own: its loop 0..M-1 (held), its rings, its bands' middle points, the grid over
+ * its concha's floor (its inner points, row by row) -- the template's ear block (`template.ts`) point for point and quad for quad.
+ */
+export function earGrid(M: number, plan: EarPlan): { count: number; rings: number[][]; mids: number[][]; core: number[][]; quads: number[] } {
+  let n = M; const take = (m: number) => Array.from({ length: m }, () => n++);
+  const loop = Array.from({ length: M }, (_, i) => i), rings: number[][] = [], mids: number[][] = [], quads: number[] = [];
+  const counts = [...new Array(plan.outer).fill(M), ...new Array(plan.half).fill(M / 2), ...new Array(plan.quarter).fill(M / 4)];
+  for (const m of counts) rings.push(take(m));
+  mids.push(take((3 * M) / 4), take((3 * M) / 8));
+  const core = Array.from({ length: plan.rows - 1 }, () => take(plan.cols - 1));
+  const band = (o: number[], i: number[]) => { for (let j = 0; j < o.length; j++) quads.push(o[j], o[(j + 1) % o.length], i[(j + 1) % i.length], i[j]); };
+  const halve = (fine: number[], coarse: number[], mid: number[]) => {
+    const m = coarse.length;
+    for (let q = 0; q < m / 2; q++) {
+      const C0 = coarse[2 * q], C1 = coarse[2 * q + 1], C2 = coarse[(2 * q + 2) % m], f = (k: number) => fine[(4 * q + k) % (2 * m)], A = mid[3 * q], B = mid[3 * q + 1], D = mid[3 * q + 2];
+      quads.push(f(0), f(1), A, C0, f(1), f(2), B, A, f(2), f(3), D, B, f(3), f(4), C2, D, A, B, C1, C0, B, D, C2, C1);
+    }
+  };
+  let outer = loop, k = 0;
+  for (let j = 0; j < plan.outer; j++) { band(outer, rings[k]); outer = rings[k++]; }
+  halve(outer, rings[k], mids[0]); outer = rings[k++];
+  for (let j = 1; j < plan.half; j++) { band(outer, rings[k]); outer = rings[k++]; }
+  halve(outer, rings[k], mids[1]); outer = rings[k++];
+  for (let j = 1; j < plan.quarter; j++) { band(outer, rings[k]); outer = rings[k++]; }
+  const ca = plan.cols, ch = plan.rows, G: number[][] = Array.from({ length: ch + 1 }, (_, j) => Array.from({ length: ca + 1 }, (_, i) => (j > 0 && j < ch && i > 0 && i < ca ? core[j - 1][i - 1] : -1)));
+  const walk: [number, number][] = [];
+  for (let i = 0; i < ca; i++) walk.push([0, i]); for (let j = 0; j < ch; j++) walk.push([j, ca]); for (let i = ca; i > 0; i--) walk.push([ch, i]); for (let j = ch; j > 0; j--) walk.push([j, 0]);
+  walk.forEach(([j, i], q) => { G[j][i] = outer[q]; });
+  for (let j = 0; j < ch; j++) for (let i = 0; i < ca; i++) quads.push(G[j][i], G[j][i + 1], G[j + 1][i + 1], G[j + 1][i]);
+  return { count: n, rings, mids, core, quads };
 }
 
 /** Keep, of a patch of triangles, the piece with the most of them (pieces joined by edges). */

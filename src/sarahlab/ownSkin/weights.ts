@@ -61,11 +61,16 @@ export const OWN_WEIGHTS = Object.freeze({
    *  root (in her palm), its knuckle and last joint; and her palm's share of her thumb's root bone, all of it within `thumbNear`
    *  of that bone, none past `thumbFar`. GAME TUNING (2026-12-21). */
   hand: Object.freeze({ knuckle: 0.012, middle: 0.008, last: 0.006, thumbRoot: 0.015, thumbKnuckle: 0.01, thumbLast: 0.007, thumbNear: 0.012, thumbFar: 0.03 }),
-  /** her neck's rings: her chest's share of its first rings up from the trunk's neck ring (which is 0.45 her neck's), her head's
-   *  of its rings down from where it meets her head (that ring first). GAME TUNING (2026-12-21): with half her head's at that
-   *  ring and all of it on the next, 2 mm on, her head turned 40 degrees drew those 2 mm out to 2.4 cm at her nape (MEASURED,
-   *  `posed.mts --pose look`); her head's share is spread down her neck, as her neck twists along its length. */
-  head: Object.freeze({ chest: Object.freeze([0.3, 0.1] as const), head: Object.freeze([1, 0.75, 0.5, 0.25, 0.08] as const) }),
+  /** her neck's rings: her chest's share and her head's, by a ring's share of the way up her neck (0 the trunk's neck ring, 1
+   *  where it meets her head), straight between these. GAME TUNING (2026-12-21): with half her head's where her neck meets her
+   *  head and all of it on the next, 2 mm on, her head turned 40 degrees drew those 2 mm out to 2.4 cm at her nape (MEASURED,
+   *  `posed.mts --pose look`); her head's share is spread down her neck, as her neck twists along its length. (Tuned on five
+   *  rings, its chest's 0.3 and 0.1 on the first two and its head's 1, 0.75, 0.5, 0.25, 0.08 down from the top: the same shares
+   *  at the same heights, read for any number of rings.) */
+  head: Object.freeze({
+    chest: Object.freeze([[0, 0.45], [0.2, 0.3], [0.4, 0.1], [0.6, 0]] as const),
+    head: Object.freeze([[0, 0], [0.2, 0.08], [0.4, 0.25], [0.6, 0.5], [0.8, 0.75], [1, 1]] as const),
+  }),
 });
 
 /** A finger's or her thumb's bones, from its root, and where its joints are: its three joints and its end (metres). */
@@ -249,7 +254,9 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     // bone's taken on up it to all of it where it meets her head; her head her head bone's, all of it (`OWN_WEIGHTS.head`)
     if (FACE_PARTS.has(t.part[v])) { give(B.head ?? B.neck, trunk); trunk = 0; }
     else if (t.part[v] === OWN_PART.neck) {
-      const j = t.ring[v], NK = t.plan.head?.neck ?? 1, chest = W.head.chest[j - 1] ?? 0, head = W.head.head[NK - j] ?? 0;
+      const NK = t.plan.head?.neck ?? 1, up = (t.ring[v] < 0 ? (t.plan.head?.band ?? NK) - 0.5 : t.ring[v]) / NK;
+      const at = (line: readonly (readonly number[])[]) => { for (let k = 1; k < line.length; k++) if (up <= line[k][0]) { const [x0, y0] = line[k - 1], [x1, y1] = line[k]; return y0 + ((y1 - y0) * Math.max(0, up - x0)) / (x1 - x0); } return line[line.length - 1][1]; };
+      const chest = at(W.head.chest), head = at(W.head.head);
       give(B.chest, trunk * chest); give(B.head ?? B.neck, trunk * head); give(B.neck, trunk * (1 - chest - head)); trunk = 0;
     }
     if (t.part[v] === OWN_PART.trunk) {

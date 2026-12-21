@@ -26,7 +26,9 @@ describe('our own skin: her neck and head (in progress)', () => {
       if (ear) return E.outer * M + (E.half * M) / 2 + (E.quarter * M) / 4 + (3 * M) / 4 + (3 * M) / 8 + (a / 4 - 1) * (h / 4 - 1) - (a - 1) * (h - 1);
       return (2 * a + 1) * (2 * h + 1) + 3 * (a + h) - (a - 1) * (h - 1);
     };
-    expect(t.count - plain.count).toBe(HEAD_PLAN.neck * N + (3 * N) / 2 + HEAD_PLAN.rings * F + (S - 1) ** 2 + blocks.reduce((s, b) => s + block(b), 0));
+    // (her neck's rings under its band of the trunk's columns, those over it twice them, the band's points between)
+    const B = HEAD_PLAN.band ?? HEAD_PLAN.neck;
+    expect(t.count - plain.count).toBe((B - 1) * N + (HEAD_PLAN.neck - B + 1) * F + (3 * N) / 2 + HEAD_PLAN.rings * F + (S - 1) ** 2 + blocks.reduce((s, b) => s + block(b), 0));
     for (const b of blocks) expect(t.part.filter((p) => p === b.part).length).toBe(block(b) + (b.c1 - b.c0 - 1) * (b.r1 - b.r0 - 1));
     for (let v = 0; v < plain.count; v++) expect([t.part[v], t.ring[v], t.col[v]]).toEqual([plain.part[v], plain.ring[v], plain.col[v]]);
   });
@@ -47,7 +49,7 @@ describe('our own skin: her neck and head (in progress)', () => {
     expect(edges).toBeGreaterThan(0);
     // no open end at her neck: her wrists and the roots of her toes are
     expect(openEnds(t).length).toBe(4);
-    expect(t.loops.jaw!.length).toBe(TRUNK_PLAN.columns);
+    expect(t.loops.jaw!.length).toBe(2 * TRUNK_PLAN.columns);
     expect(t.loops.crown!.length).toBe(2 * TRUNK_PLAN.columns);
   });
 
@@ -62,6 +64,8 @@ describe('our own skin: her neck and head (in progress)', () => {
       if (HEADS.has(t.part[v]) && t.part[v] !== OWN_PART.neck) expect(share(v, 9)).toBeCloseTo(1, 5);
       if (t.part[v] === OWN_PART.neck && t.ring[v] === HEAD_PLAN.neck) expect(share(v, 9)).toBeCloseTo(1, 5);
       if (t.part[v] === OWN_PART.neck && t.ring[v] === 1) { expect(share(v, 3)).toBeGreaterThan(share(v, 2)); expect(share(v, 2)).toBeGreaterThan(share(v, 9)); }
+      // the band's points, half a ring under the band's ring: between that ring's head share and the one under it
+      if (t.part[v] === OWN_PART.neck && t.ring[v] === -1) { expect(share(v, 9)).toBeGreaterThan(0.25); expect(share(v, 9)).toBeLessThan(0.75); }
     }
   });
 });
