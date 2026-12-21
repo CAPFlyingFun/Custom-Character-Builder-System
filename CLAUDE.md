@@ -3715,6 +3715,15 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     TRIED AND TAKEN OUT: a small toe's first ring laid at its second ring's ways round (its four points, evened by length along the
     cleft's wall, stand a quarter turn from its second ring's): folds at rest 127 on her left, and a line across each small toe's
     root (pictured).
+  - A SMALL TOE'S FIRST RING OUT OF ITS CLEFTS UNDER IT (`OWN_TOES.lift`, in `layToes`): a point of it under its middle more than
+    `deep` (0.5 mm) under her skin as she is -- on a cleft's wall -- taken round its ring the least way (1 degree a step, to 70) to
+    where it is within that of her skin, the foot of the wall. Under her fourth toe's root the quads of her forefoot, on her skin as
+    she is, went down to its first ring's point on the wall 6 mm under her (MEASURED) in a star of slivers. MEASURED after (her
+    0%): her small toes' first rings' points under them 0.0 to 0.5 mm off her skin as she is (2.6 to 6.0 before); folds at rest
+    125 and 168 a foot (202 and 177 with the root alone); standing 1.32, none; curled 4.00, 81 folds (97); turned up 2.79, 90
+    (104). PICTURED from below (`toe-roots-from-below-before-after.png`): the star under her left fourth toe's root gone.
+    TRIED AND TAKEN OUT: its points over its middle as well, to her skin, to 2 mm and to 3.5 mm under it -- the web across each small
+    toe's cleft stood at the cleft's top as a flat triangle seen from above (pictured, all three).
   - ITS BONES (`toeBones.ts`): each toe two of its own after her rig's (68): its ROOT, `root` of her foot's length (276 mm,
     MEASURED) from its tip back along its line (0.22, 0.19, 0.17, 0.15, 0.125), a child of her toe bone (Bone_011 / Bone_006), and
     its MIDDLE JOINT `middle` of the way from its tip (0.43, then 0.46), never further from its tip than `free` (0.6) of its length
@@ -3734,7 +3743,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     A LAY WITH OWN_ANCHORS_ONLY=1 IS NOT TURNED (`layOnHer` turns each part the way her skin faces): pictured smooth-shaded as it is,
     her forefoot drew as a dome over her toes. Its places are the full lay's to 0.01 mm; turn its quads before picturing it.
   - NOT RIGHT YET: a flap at the top of the cleft between her fourth and little toes, both feet; a crease down the inner side of
-    each small toe from its root (its first ring's points on the cleft's wall); under her fourth toe's root, a notch
+    each small toe from its root (its first ring's points over its middle on the cleft's wall, 3 to 6 mm under her skin as she
+    is); a sliver under her little toe's root by her fourth toe; under her fourth toe's root, a notch
     along her deep crease there; curled, crumpling where the small toes' clefts close; our foot shows less of her tendons than hers
     (3 mm); the room does not wear it.
 - **HER HANDS, IN PROGRESS, OFF BY DEFAULT** (the same night; on `claude-work`, NOT ON `main`; `scripts/ownSkin/trunk.mts` lays them

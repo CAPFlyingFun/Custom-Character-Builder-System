@@ -93,7 +93,7 @@ export const OWN_FOOT = Object.freeze({ bend: 0.08, ahead: -0.008, heel: 0.06 })
  *  ring) and its point is the nearest of her toe to where that reach puts it. A small toe's rings evenly along its skin (`arc`:
  *  its middle followed `arcStep` at a time, `arcRounds` rounds of its rays' mean a step, to where its reach is under `arcEnd`; see
  *  `layToes`); her little toe's outer side `outerBack` behind its web. GAME TUNING. */
-export const OWN_TOES = Object.freeze({ past: 0.002, slant: 0.008, endGirth: 0.75, endGirthSmall: 0.55, round: 24, far: 1.8, saddle: false, arc: true, arcStep: 0.00025, arcEnd: 0.0008, arcRounds: 4, outerBack: 0.006, band: true });
+export const OWN_TOES = Object.freeze({ past: 0.002, slant: 0.008, endGirth: 0.75, endGirthSmall: 0.55, round: 24, far: 1.8, saddle: false, arc: true, arcStep: 0.00025, arcEnd: 0.0008, arcRounds: 4, outerBack: 0.006, band: true, lift: { on: true, deep: 0.0005, step: 1, most: 70 } });
 /**
  * HER HANDS (2026-12-21; the template's `HandPlan`): her arm's wrist ring turned over her forearm so its column 0 is on her thumb's
  * side (`down`'s `endWay`); her web ring where each finger comes free of the next (every ray round it within `free`, and `web`
@@ -980,6 +980,24 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
           const g = add(cc, dd, reach), near = toeGrid[s].closest(g[0], g[1], g[2], 0.02); return near ? [near.x, near.y, near.z] : null;
         };
         const phi0 = -Math.PI / 2 + Math.PI / n, even = evenRun(hit, phi0, phi0 + 2 * Math.PI, n).s.slice(0, n);
+        // A SMALL TOE'S FIRST RING OUT OF ITS CLEFTS UNDER IT (`OWN_TOES.lift`): a point of it under its middle on the wall of a
+        // cleft, deeper than `lift.deep` under her skin as she is, is taken round its ring the least way to where it is within that of
+        // her skin -- the foot of the cleft's wall. Evened round by length, its points at a cleft stood on her cleft's wall 3 to 6 mm
+        // under her skin as she is (MEASURED 2026-12-21, `ringw.mts`), and the quads of her forefoot behind them, on her skin as she
+        // is, went down to them in a pinch: a star of slivers under her fourth toe's root (pictured from below). Its points over its
+        // middle are left on the wall: taken to her skin, or to 2 and 3.5 mm under it, the web across each small toe's cleft stood
+        // at the cleft's top as a flat triangle seen from above (pictured, all three).
+        if (j === 0 && n === 4 && TS.lift.on && !(typeof process !== 'undefined' && process.env?.OWN_TOE_LIFT === '0')) {
+          const depth = (q: V3 | null) => { if (!q) return Infinity; const h = grid.closest(q[0], q[1], q[2], 0.02); return h ? Math.sqrt(h.d2) : Infinity; };
+          for (let k = 0; k < n; k++) {
+            const q0 = hit(even[k]), deep = TS.lift.deep; if (!q0 || q0[1] > c[1] || depth(q0) <= deep) continue;
+            const step = (Math.PI / 180) * TS.lift.step;
+            for (let a = step; a <= (Math.PI / 180) * TS.lift.most; a += step) {
+              const up = depth(hit(even[k] + a)) <= deep, down = depth(hit(even[k] - a)) <= deep;
+              if (up || down) { even[k] += up ? a : -a; break; }
+            }
+          }
+        }
         const ring = even.map((phi) => hit(phi) ?? add(c, dirAt(phi), reach));
         if (typeof process !== 'undefined' && process.env?.OWN_DEBUG_TOES) console.log(`  toe ${first0 + s} ring ${j}: x ${(x * 1000).toFixed(1)} reach ${(reach * 1000).toFixed(1)} c ${c.map((q) => (q * 1000).toFixed(1)).join(',')} o ${o.map((q) => (q * 1000).toFixed(1)).join(',')} ring ${ring.map((q) => q.map((w) => (w * 1000).toFixed(0)).join(',')).join(' | ')}`);
         ring.forEach((q, k) => put(j === 0 ? pt(W, cols[s][k]) : pt(W + j, first[s] + k), q));
