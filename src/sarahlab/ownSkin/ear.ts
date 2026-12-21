@@ -63,7 +63,32 @@ export const OWN_EAR = Object.freeze({
   rounds: 20000, still: 1e-12,
 });
 
+/** An ear's rings: `outer` of its loop's count, a band halving them, `half` of half, (with `quarter` over 0) a band halving them
+ *  again and `quarter` of a quarter; a grid `cols` by `rows` over its floor (its edge the last ring: 2 (cols + rows) points). */
+/**
+ * HER NOSTRILS (2026-12-21; `template.ts` `HeadPlan.nostril`, the parts `nostrilL`, `nostrilR`): a block of her nose's finer grid
+ * round each taken out and closed as an ear's is, seen along her nostril's pit (`across`), her skin between `low` and `high` and off
+ * her middle by `middle`, its rings drawn in to the ceiling of her nostril (`centre`, MEASURED 2026-12-21 on her points: the
+ * highest of her skin facing down in each, (0.0058, 1.5470, 0.0111) and (-0.0056, 1.5473, 0.0131); her right's mirrored), its
+ * columns ending `lay.stop` short of it. Her nose's own grid bridged each as a slot 3 columns wide (pictured).
+ */
+export const NOSTRIL = Object.freeze({
+  centre: Object.freeze([0.0057, 1.547, 0.012] as const), low: 1.528, high: 1.556, middle: 0.0005,
+  /** seen along her nostril's pit, up and back (MEASURED: from its opening, (6.5, 1540, 17) mm, to its ceiling, (5.8, 1547, 11)
+   *  mm, 40 degrees back from straight up): across it her x and this. Seen from straight under her nose, the back of her pit (z
+   *  9.2 to 10, behind the sill of her nostril) lay outside the loop and the cup's floor was a flat lid across her nostril. */
+  across: Object.freeze([0, 0.651, 0.759] as const),
+  lay: Object.freeze({ ...OWN_EAR, stop: 0.001 }) as EarSettings,
+});
+export const nostrilFrame = (side: 1 | -1): CupFrame => ({
+  plane: [[1, 0, 0], NOSTRIL.across], centre: [side * NOSTRIL.centre[0], NOSTRIL.centre[1], NOSTRIL.centre[2]],
+  keep: (x, y) => side * x > NOSTRIL.middle && y > NOSTRIL.low && y < NOSTRIL.high,
+});
+
 export interface EarPlan { readonly outer: number; readonly half: number; readonly quarter: number; readonly cols: number; readonly rows: number }
+/** A cup laid as an ear is (her nostrils: `NOSTRIL`): her skin inside the loop seen across `plane` (two of x, y, z -- an ear's is
+ *  y and z, seen from her side -- or two ways across), the points of her `keep` keeps, its rings drawn in to `centre`. */
+export interface CupFrame { readonly plane: readonly [number, number] | readonly [readonly [number, number, number], readonly [number, number, number]]; readonly keep: (x: number, y: number, z: number) => boolean; readonly centre: readonly [number, number, number] }
 
 export interface EarLaid {
   /** rings, outermost first: `outer` of the loop's count, `half` of half, `quarter` of a quarter */
@@ -88,14 +113,21 @@ const ease = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * 
  * Lay an ear inside `loop` (its points on her head, round her ear, in the template's walk: along the block's bottom ring, up its
  * back column, back along its top ring, down its front column), `side` 1 her left, -1 her right.
  */
-export function layEar(loop: readonly V3[], skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, side: 1 | -1, plan: EarPlan, E = OWN_EAR): EarLaid {
+export type EarSettings = { readonly [K in keyof typeof OWN_EAR]: (typeof OWN_EAR)[K] extends number ? number : (typeof OWN_EAR)[K] extends readonly [number, number] ? readonly [number, number] : readonly [number, number, number] };
+export function layEar(loop: readonly V3[], skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, side: 1 | -1, plan: EarPlan, E: EarSettings = OWN_EAR, frame?: CupFrame): EarLaid {
   const P = skin.pos, I = skin.index, n = P.length / 3, M = loop.length;
-  const centre: V3 = [side * E.centre[0], E.centre[1], E.centre[2]];
-  // ---- her skin inside the loop (seen from her side), its triangles with any corner inside
-  const root = weldedEdges(P, I).root;
-  const inPoly = (y: number, z: number) => { let ins = false; for (let i = 0, j = M - 1; i < M; j = i++) { const yi = loop[i][1], zi = loop[i][2], yj = loop[j][1], zj = loop[j][2]; if ((yi > y) !== (yj > y) && z < ((zj - zi) * (y - yi)) / (yj - yi) + zi) ins = !ins; } return ins; };
+  const centre: V3 = frame ? [...frame.centre] as V3 : [side * E.centre[0], E.centre[1], E.centre[2]];
+  // ---- her skin inside the loop (seen from her side: `frame`'s plane), its triangles with any corner inside
+  const root = weldedEdges(P, I).root, plane = frame?.plane ?? [1, 2];
+  const across = (x: number, y: number, z: number): [number, number] => {
+    if (typeof plane[0] === 'number') { const q = [x, y, z]; return [q[plane[0] as number], q[plane[1] as number]]; }
+    const [u, w] = plane as readonly [readonly number[], readonly number[]]; return [x * u[0] + y * u[1] + z * u[2], x * w[0] + y * w[1] + z * w[2]];
+  };
+  const L2 = loop.map((q) => across(q[0], q[1], q[2]));
+  const inPoly = (y: number, z: number) => { let ins = false; for (let i = 0, j = M - 1; i < M; j = i++) { const yi = L2[i][0], zi = L2[i][1], yj = L2[j][0], zj = L2[j][1]; if ((yi > y) !== (yj > y) && z < ((zj - zi) * (y - yi)) / (yj - yi) + zi) ins = !ins; } return ins; };
+  const keep = frame?.keep ?? ((x: number) => side * x > E.side);
   const inside = new Uint8Array(n);
-  for (let v = 0; v < n; v++) if (root[v] === v && side * P[v * 3] > E.side && inPoly(P[v * 3 + 1], P[v * 3 + 2])) inside[v] = 1;
+  for (let v = 0; v < n; v++) if (root[v] === v && keep(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]) && inPoly(...across(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]))) inside[v] = 1;
   const T: number[] = [];
   for (let t = 0; t < I.length / 3; t++) { const a = root[I[t * 3]], b = root[I[t * 3 + 1]], c = root[I[t * 3 + 2]]; if (a !== b && b !== c && a !== c && (inside[a] || inside[b] || inside[c])) T.push(a, b, c); }
   // A HANDLE IN HER SKIN IS CUT (her right ear's helix is joined to her ear under its roll at two places, a tunnel between:
@@ -270,7 +302,7 @@ export function layEar(loop: readonly V3[], skin: { pos: ArrayLike<number>; inde
   for (let k = 0; k < plan.outer; k++) last = ring(1);
   { const fine = last; last = ring(2); bandFlat.push(mids(fine, last)); }
   for (let k = 1; k < plan.half; k++) last = ring(2);
-  { const fine = last; last = ring(4); bandFlat.push(mids(fine, last)); }
+  if (plan.quarter > 0) { const fine = last; last = ring(4); bandFlat.push(mids(fine, last)); }
   for (let k = 1; k < plan.quarter; k++) last = ring(4);
   // ---- the grid over her concha's floor: its edge the last ring (the template's walk), its inner points averaged in the flat
   const ca = plan.cols, ch = plan.rows;
@@ -327,7 +359,7 @@ export function earGrid(M: number, plan: EarPlan): { count: number; rings: numbe
   const loop = Array.from({ length: M }, (_, i) => i), rings: number[][] = [], mids: number[][] = [], quads: number[] = [];
   const counts = [...new Array(plan.outer).fill(M), ...new Array(plan.half).fill(M / 2), ...new Array(plan.quarter).fill(M / 4)];
   for (const m of counts) rings.push(take(m));
-  mids.push(take((3 * M) / 4), take((3 * M) / 8));
+  mids.push(take((3 * M) / 4)); if (plan.quarter > 0) mids.push(take((3 * M) / 8));
   const core = Array.from({ length: plan.rows - 1 }, () => take(plan.cols - 1));
   const band = (o: number[], i: number[]) => { for (let j = 0; j < o.length; j++) quads.push(o[j], o[(j + 1) % o.length], i[(j + 1) % i.length], i[j]); };
   const halve = (fine: number[], coarse: number[], mid: number[]) => {
@@ -341,7 +373,7 @@ export function earGrid(M: number, plan: EarPlan): { count: number; rings: numbe
   for (let j = 0; j < plan.outer; j++) { band(outer, rings[k]); outer = rings[k++]; }
   halve(outer, rings[k], mids[0]); outer = rings[k++];
   for (let j = 1; j < plan.half; j++) { band(outer, rings[k]); outer = rings[k++]; }
-  halve(outer, rings[k], mids[1]); outer = rings[k++];
+  if (plan.quarter > 0) { halve(outer, rings[k], mids[1]); outer = rings[k++]; }
   for (let j = 1; j < plan.quarter; j++) { band(outer, rings[k]); outer = rings[k++]; }
   const ca = plan.cols, ch = plan.rows, G: number[][] = Array.from({ length: ch + 1 }, (_, j) => Array.from({ length: ca + 1 }, (_, i) => (j > 0 && j < ch && i > 0 && i < ca ? core[j - 1][i - 1] : -1)));
   const walk: [number, number][] = [];

@@ -10,7 +10,7 @@ import { HEAD_PLAN, OWN_PART, TRUNK_PLAN, headBlocks, openEnds, trunkTemplate } 
 import { ownWeights } from '../src/sarahlab/ownSkin/weights';
 
 const plain = trunkTemplate(), t = trunkTemplate({ ...TRUNK_PLAN, head: HEAD_PLAN });
-const HEADS = new Set<number>([OWN_PART.neck, OWN_PART.head, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips, OWN_PART.earL, OWN_PART.earR]);
+const HEADS = new Set<number>([OWN_PART.neck, OWN_PART.head, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips, OWN_PART.earL, OWN_PART.earR, OWN_PART.nostrilL, OWN_PART.nostrilR]);
 const isHead = (v: number) => HEADS.has(t.part[v]);
 
 describe('our own skin: her neck and head (in progress)', () => {
@@ -27,9 +27,16 @@ describe('our own skin: her neck and head (in progress)', () => {
       return (2 * a + 1) * (2 * h + 1) + 3 * (a + h) - (a - 1) * (h - 1);
     };
     // (her neck's rings under its band of the trunk's columns, those over it twice them, the band's points between)
+    // (her nostrils' blocks in her nose's finer grid: their inside taken out, a cup of their own each, numbered as an ear's)
+    const NS = HEAD_PLAN.nostril, cupOf = (a: number, h: number, c: { outer: number; half: number; quarter: number }) => {
+      const M = 2 * (a + h), q = c.quarter > 0 ? 4 : 2;
+      return c.outer * M + (c.half * M) / 2 + (c.quarter * M) / 4 + (3 * M) / 4 + (c.quarter > 0 ? (3 * M) / 8 : 0) + (a / q - 1) * (h / q - 1);
+    };
+    const nostril = NS ? { hole: (NS.cols[1] - NS.cols[0] - 1) * (NS.rows[1] - NS.rows[0] - 1), cup: cupOf(NS.cols[1] - NS.cols[0], NS.rows[1] - NS.rows[0], NS) } : { hole: 0, cup: 0 };
     const B = HEAD_PLAN.band ?? HEAD_PLAN.neck;
-    expect(t.count - plain.count).toBe((B - 1) * N + (HEAD_PLAN.neck - B + 1) * F + (3 * N) / 2 + HEAD_PLAN.rings * F + (S - 1) ** 2 + blocks.reduce((s, b) => s + block(b), 0));
-    for (const b of blocks) expect(t.part.filter((p) => p === b.part).length).toBe(block(b) + (b.c1 - b.c0 - 1) * (b.r1 - b.r0 - 1));
+    expect(t.count - plain.count).toBe((B - 1) * N + (HEAD_PLAN.neck - B + 1) * F + (3 * N) / 2 + HEAD_PLAN.rings * F + (S - 1) ** 2 + blocks.reduce((s, b) => s + block(b), 0) + 2 * (nostril.cup - nostril.hole));
+    for (const b of blocks) expect(t.part.filter((p) => p === b.part).length).toBe(block(b) + (b.c1 - b.c0 - 1) * (b.r1 - b.r0 - 1) - (b.part === OWN_PART.nose ? 2 * nostril.hole : 0));
+    for (const p of [OWN_PART.nostrilL, OWN_PART.nostrilR]) expect(t.part.filter((q) => q === p).length).toBe(nostril.cup);
     for (let v = 0; v < plain.count; v++) expect([t.part[v], t.ring[v], t.col[v]]).toEqual([plain.part[v], plain.ring[v], plain.col[v]]);
   });
 
@@ -53,7 +60,7 @@ describe('our own skin: her neck and head (in progress)', () => {
     expect(t.loops.crown!.length).toBe(2 * TRUNK_PLAN.columns);
   });
 
-  it('weights her head, eyes and ears to her head bone, and her neck from her neck bone toward it', () => {
+  it('weights her head, eyes, ears and nostrils to her head bone, and her neck from her neck bone toward it', () => {
     const rest = new Float64Array(t.count * 3);
     // (her neck and head a metre over the trunk, so no limb's share by distance reaches them)
     for (let v = 0; v < t.count; v++) rest[v * 3 + 1] = 1 + t.ring[v] * 0.01 + (isHead(v) ? 1 : 0);

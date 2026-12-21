@@ -3685,7 +3685,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   doubling its 56 columns to 112 half way up it (under ring 5: `HeadPlan.band`); her head `head` (20) 40 rings of 112; a cap over her crown, a 28 x 28 grid whose edge is her head's last ring
   (its corners on her crown's diagonals); each eye's block (rings 21..29, columns 3..19, mirrored) twice as fine each way (`eyeL`,
   `eyeR`, 21 and 22: a band doubling the block's loop, `joinRun`'s shape, and a grid inside); and down her face's middle her NOSE's
-  block (rings 15..21, 8 columns either side, `nose` 23) and her LIPS' (rings 7..15, 10 either side, `lips` 24), the same
+  block (rings 15..21, 8 columns either side, `nose` 23) and her LIPS' (rings 3..15 since 2026-12-21, 10 either side, `lips` 24), the same
   (`HeadPlan.middle`, `headBlocks`; MEASURED, the ring and column nearest her landmarks: her nose's tip ring 19, its foot ring 15,
   its wings ring 17 column 6; her lips' corners ring 13 column 8, her lower lip's foot ring 8, her chin ring 7; each block two
   columns past them, GAME TUNING). Two blocks may share an edge (her nose's and her lips' at ring 15, her nose's top and each eye's
@@ -3762,9 +3762,26 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       few points slide off the top of her helix's roll at its back). With no turn counted her skin off ours p90 0.95 mm; at 1 cm a
       radian the slivers came back. PICTURED from behind, below and in front: the streaks behind her lobe all but gone.
     - NOT RIGHT YET: a few faint streaks just under her lobe from behind; her tragus and antitragus softer than hers.
-  - NOT RIGHT YET: her nostrils bridged as slots (our nose's grid dips 3 to 4 mm into each over three columns; her pits go up and
-    back from openings about 3 mm across, at z 16 to 18 mm, x 5 to 8 mm: MEASURED from under her nose); faint diagonal creases on
-    her chin where the lips' block's band turns its corners; the room does not wear it.
+  - HER NOSTRILS, CUPS OF THEIR OWN (2026-12-21; `ear.ts` `NOSTRIL`, `nostrilFrame`, `HeadPlan.nostril`, `nostrilL` 27,
+    `nostrilR` 28; "Keep working on the head, ears, and neck"). Her nose's own grid bridged each as a slot three columns wide (it
+    dipped 3 to 4 mm into each: pictured). A block of her nose's finer grid round each (rows 1..7, columns 17..25: 1.8 to 13 mm off
+    her middle, from her nose's foot to under its tip; her right's mirrored) taken out and closed as an ear is (`layEar`, made
+    general: a `CupFrame`, and a cup halved once, `quarter` 0): her skin inside the loop seen ALONG HER NOSTRIL'S PIT (up and back
+    40 degrees: MEASURED from its opening to its ceiling; seen from straight under her nose the back of her pit, behind the sill of
+    her nostril at z 9 to 10 mm, lay outside the loop and the cup's floor was a flat lid across her nostril: pictured), between
+    1.528 and 1.556 m, its rings drawn in to her nostril's ceiling (MEASURED: the highest of her skin facing down in each, (0.0058,
+    1.547, 0.0111) and (-0.0056, 1.5473, 0.0131)) -- 4 rings of 28, a band halving them, 3 of 14, a 4 x 3 grid; 181 points a
+    nostril, 70 of her nose's grid's taken out. MEASURED (the full lay, her 0%): her nose's skin off ours p90 0.72 -> 0.20 mm, at
+    most 2.35 -> 1.16; her skin round her nostrils p90 1.04 -> 0.24, p99 1.99 -> 0.74; our nose's and nostrils' triangles facing
+    against hers 3 -> 2; her head p99 1.33 -> 0.61 mm. PICTURED from under her nose and her three-quarter beside hers: her oval
+    openings and their pits. `tests/ownSkinEar.test.ts` (a nostril numbered as the template has it).
+  - HER LIPS' BLOCK DOWN OVER HER CHIN (rings 3..15, it was 7..15: `HEAD_PLAN.middle`). Ended at her chin, where its band turned its
+    corners our facing was 13 degrees off hers at the head's ring under it (MEASURED), drawn as a V of creases across her chin from
+    her front (pictured); its band under her chin now, none (pictured). +264 points.
+  - THE WHOLE SKIN WITH HER HEAD (no hands): 30,081 points (the template 18,228). Every pose as before (standing 1.32, her head
+    turned 2.46, T-pose 3.57, seated 2.97 and 9 folds, squatting 3.42 and 20).
+  - NOT RIGHT YET: the seam of her lips (our facing up to 37 degrees off hers along it); a faint line down her chin's middle (her
+    middle column, 3 degrees); the room does not wear it.
 - **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
   approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
   affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the clothing visible
@@ -3941,7 +3958,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
-- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts`,
+- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils),
   `tests/ownSkinOpening.test.ts`, `tests/ownSkinHands.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures, and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.

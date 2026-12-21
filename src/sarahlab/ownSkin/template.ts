@@ -25,9 +25,9 @@
  */
 
 /** What of her a point is. */
-export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24, earL: 25, earR: 26 } as const);
+export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24, earL: 25, earR: 26, nostrilL: 27, nostrilR: 28 } as const);
 export type OwnPart = (typeof OWN_PART)[keyof typeof OWN_PART];
-export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips', 25: 'earL', 26: 'earR' });
+export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips', 25: 'earL', 26: 'earR', 27: 'nostrilL', 28: 'nostrilR' });
 /** A foot's part's leg (her feet are her legs' for her weights: `weights.ts`). */
 export const FOOT_LEG: Readonly<Record<number, number>> = Object.freeze({ 15: 4, 16: 5 });
 /** A hand's part's arm. */
@@ -70,6 +70,11 @@ export interface HeadPlan {
    *  grid a quarter of the block's quads each way over the floor of her concha (`earL`, `earR`: a ring's points ring k col i,
    *  the bands' points rings -1 and -2, the grid's inner points ring 100 + its row, col its column) */
   readonly ear?: { readonly rings: readonly [number, number]; readonly cols: readonly [number, number]; readonly outer: number; readonly half: number; readonly quarter: number };
+  /** her left nostril's block of her nose's finer grid (its rows and columns there, from..to; her right's mirrored about her
+   *  middle), taken out and closed as an ear's is (`ear.ts`, `NOSTRIL`): `outer` rings of its loop's points, a band halving them,
+   *  `half` rings of half, (with `quarter` over 0) a band halving them again and `quarter` of a quarter, and a grid over its floor
+   *  (`nostrilL`, `nostrilR`, numbered as an ear's) */
+  readonly nostril?: { readonly rows: readonly [number, number]; readonly cols: readonly [number, number]; readonly outer: number; readonly half: number; readonly quarter: number };
 }
 
 /** A block of her head's grid made twice as fine each way: its part, its columns c0..c1 (c0 below 0 round past her front's middle,
@@ -141,15 +146,21 @@ export const HEAD_PLAN: HeadPlan = Object.freeze({
   neck: 8, band: 5, rings: 40, eye: Object.freeze({ rings: Object.freeze([21, 29] as const), cols: Object.freeze([3, 19] as const) }),
   // MEASURED on our head as laid (2026-12-21, the ring and column nearest each of her landmarks): her nose's tip ring 19, the foot
   // of her nose (subnasale) ring 15, its wings ring 17 column 6, where it leaves her cheek ring 21 column 4; her lips' corners
-  // ring 13 column 8, her lower lip's foot ring 8, her chin ring 7. Each block two columns past what it holds (GAME TUNING).
+  // ring 13 column 8, her lower lip's foot ring 8, her chin ring 7. Each block two columns past what it holds (GAME TUNING). Her
+  // lips' block down over her chin to its underside (ring 3; it ended at her chin, ring 7, and where its band turned its corners
+  // there our facing was 13 degrees off hers, drawn as a V of creases across her chin: MEASURED and pictured 2026-12-21).
   middle: Object.freeze([
     Object.freeze({ part: 'nose' as const, rings: Object.freeze([15, 21] as const), half: 8 }),
-    Object.freeze({ part: 'lips' as const, rings: Object.freeze([7, 15] as const), half: 10 }),
+    Object.freeze({ part: 'lips' as const, rings: Object.freeze([3, 15] as const), half: 10 }),
   ]),
   // her ear's block: her ear (MEASURED from her side: y 1.545 to 1.597, z -0.113 to -0.078) and 1 to 2.5 cm round it (on our head
   // as laid, her ear's front 2.4 cm behind column 28, her helix's back 1.3 cm before column 44, her lobe 1.8 cm over ring 3); its
   // rings and bands as many as keep its quads about as long round as across (`ear.ts`: GAME TUNING)
   ear: Object.freeze({ rings: Object.freeze([3, 27] as const), cols: Object.freeze([28, 44] as const), outer: 14, half: 6, quarter: 2 }),
+  // her nostril's block of her nose's finer grid: rows 1..7 (from her nose's foot forward to under its tip), columns 17..25 (1.8 to
+  // 13 mm off her middle) -- MEASURED 2026-12-21, her nostril's pit seen from under her nose (where a ray straight up meets her over
+  // 1.5435 m) at x 5 to 8 mm, z 16 to 18 mm, and our nose's grid dipping into it at columns 19..21, rows 3..6; GAME TUNING
+  nostril: Object.freeze({ rows: Object.freeze([1, 7] as const), cols: Object.freeze([17, 25] as const), outer: 4, half: 3, quarter: 0 }),
 });
 /** Her hands, IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_HANDS=1. Her
  *  fingers lie on her drawn fingers; her thumb and her palm's side under her fingers are not right yet (CLAUDE.md). */
@@ -352,6 +363,31 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
           quad(C0, A, f(1), f(0), p); quad(A, B, f(2), f(1), p); quad(B, D, f(3), f(2), p); quad(D, C2, f(4), f(3), p); quad(C0, C1, B, A, p); quad(C1, C2, D, B, p);
         }
       };
+      // A CUP (`ear.ts`): rings of the loop's points drawn in, a band halving them, rings of half, (with `quarter` over 0) a band
+      // halving them again and rings of a quarter, a grid `ca` by `ch` over its floor -- her ears, her nostrils
+      const cup = (loop: number[], p: number, E2: { outer: number; half: number; quarter: number }, ca: number, ch: number) => {
+        const M = loop.length, ring = (k: number, m: number) => Array.from({ length: m }, (_, i) => add(p, k, i));
+        const band = (outer: number[], inner: number[]) => { for (let j = 0; j < outer.length; j++) quad(outer[j], outer[(j + 1) % outer.length], inner[(j + 1) % inner.length], inner[j], p); };
+        const halve = (fine: number[], coarse: number[], mid: number[]) => {
+          const n = coarse.length;
+          for (let q = 0; q < n / 2; q++) {
+            const C0 = coarse[2 * q], C1 = coarse[2 * q + 1], C2 = coarse[(2 * q + 2) % n], f = (k: number) => fine[(4 * q + k) % (2 * n)], A = mid[3 * q], B = mid[3 * q + 1], D = mid[3 * q + 2];
+            quad(f(0), f(1), A, C0, p); quad(f(1), f(2), B, A, p); quad(f(2), f(3), D, B, p); quad(f(3), f(4), C2, D, p); quad(A, B, C1, C0, p); quad(B, D, C2, C1, p);
+          }
+        };
+        let outer = loop, k = 0;
+        for (let j = 0; j < E2.outer; j++) { const now = ring(++k, M); band(outer, now); outer = now; }
+        { const now = ring(++k, M / 2); halve(outer, now, Array.from({ length: (3 * M) / 4 }, (_, i) => add(p, -1, i))); outer = now; }
+        for (let j = 1; j < E2.half; j++) { const now = ring(++k, M / 2); band(outer, now); outer = now; }
+        if (E2.quarter > 0) { const now = ring(++k, M / 4); halve(outer, now, Array.from({ length: (3 * M) / 8 }, (_, i) => add(p, -2, i))); outer = now; }
+        for (let j = 1; j < E2.quarter; j++) { const now = ring(++k, M / 4); band(outer, now); outer = now; }
+        if (2 * (ca + ch) !== outer.length) throw new Error(`trunkTemplate: a cup's grid ${ca} by ${ch} on a ring of ${outer.length}`);
+        const Gc: number[][] = Array.from({ length: ch + 1 }, (_, j) => Array.from({ length: ca + 1 }, (_, i) => (j > 0 && j < ch && i > 0 && i < ca ? add(p, 100 + j, i) : -1)));
+        const walk: [number, number][] = [];
+        for (let i = 0; i < ca; i++) walk.push([0, i]); for (let j = 0; j < ch; j++) walk.push([j, ca]); for (let i = ca; i > 0; i--) walk.push([ch, i]); for (let j = ch; j > 0; j--) walk.push([j, 0]);
+        walk.forEach(([j, i], q) => { Gc[j][i] = outer[q]; });
+        for (let j = 0; j < ch; j++) for (let i = 0; i < ca; i++) quad(Gc[j][i], Gc[j][i + 1], Gc[j + 1][i + 1], Gc[j + 1][i], p);
+      };
       blocks.forEach((b) => {
         const p = b.part, a = b.c1 - b.c0, h = b.r1 - b.r0;
         const loop: number[] = [];
@@ -359,38 +395,28 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
         for (let r = b.r0; r < b.r1; r++) loop.push(H[r][md(b.c1)]);
         for (let i = b.c1; i > b.c0; i--) loop.push(H[b.r1][md(i)]);
         for (let r = b.r1; r > b.r0; r--) loop.push(H[r][md(b.c0)]);
-        if (b.ear && HD.ear) {
-          // HER EAR (`ear.ts`): rings of the loop's points drawn in, two bands halving them, a grid over her concha's floor
-          const E2 = HD.ear, M = loop.length, ring = (k: number, m: number) => Array.from({ length: m }, (_, i) => add(p, k, i));
-          const band = (outer: number[], inner: number[]) => { for (let j = 0; j < outer.length; j++) quad(outer[j], outer[(j + 1) % outer.length], inner[(j + 1) % inner.length], inner[j], p); };
-          const halve = (fine: number[], coarse: number[], mid: number[]) => {
-            const n = coarse.length;
-            for (let q = 0; q < n / 2; q++) {
-              const C0 = coarse[2 * q], C1 = coarse[2 * q + 1], C2 = coarse[(2 * q + 2) % n], f = (k: number) => fine[(4 * q + k) % (2 * n)], A = mid[3 * q], B = mid[3 * q + 1], D = mid[3 * q + 2];
-              quad(f(0), f(1), A, C0, p); quad(f(1), f(2), B, A, p); quad(f(2), f(3), D, B, p); quad(f(3), f(4), C2, D, p); quad(A, B, C1, C0, p); quad(B, D, C2, C1, p);
-            }
-          };
-          let outer = loop, k = 0;
-          for (let j = 0; j < E2.outer; j++) { const now = ring(++k, M); band(outer, now); outer = now; }
-          { const now = ring(++k, M / 2); halve(outer, now, Array.from({ length: (3 * M) / 4 }, (_, i) => add(p, -1, i))); outer = now; }
-          for (let j = 1; j < E2.half; j++) { const now = ring(++k, M / 2); band(outer, now); outer = now; }
-          { const now = ring(++k, M / 4); halve(outer, now, Array.from({ length: (3 * M) / 8 }, (_, i) => add(p, -2, i))); outer = now; }
-          for (let j = 1; j < E2.quarter; j++) { const now = ring(++k, M / 4); band(outer, now); outer = now; }
-          const ca = a / 4, ch = h / 4, Gc: number[][] = Array.from({ length: ch + 1 }, (_, j) => Array.from({ length: ca + 1 }, (_, i) => (j > 0 && j < ch && i > 0 && i < ca ? add(p, 100 + j, i) : -1)));
-          const walk: [number, number][] = [];
-          for (let i = 0; i < ca; i++) walk.push([0, i]); for (let j = 0; j < ch; j++) walk.push([j, ca]); for (let i = ca; i > 0; i--) walk.push([ch, i]); for (let j = ch; j > 0; j--) walk.push([j, 0]);
-          walk.forEach(([j, i], q) => { Gc[j][i] = outer[q]; });
-          for (let j = 0; j < ch; j++) for (let i = 0; i < ca; i++) quad(Gc[j][i], Gc[j][i + 1], Gc[j + 1][i + 1], Gc[j + 1][i], p);
-          return;
-        }
-        const A2 = 2 * a, H2 = 2 * h, G2: number[][] = Array.from({ length: H2 + 1 }, (_, j) => Array.from({ length: A2 + 1 }, (_, i) => add(p, j, i)));
+        if (b.ear && HD.ear) { cup(loop, p, HD.ear, a / 4, h / 4); return; }
+        const A2 = 2 * a, H2 = 2 * h;
+        // her nostrils' blocks in her nose's finer grid (`HeadPlan.nostril`; her right's mirrored about her middle): no point
+        // inside, no quad
+        const NS = p === OWN_PART.nose && HD.nostril ? HD.nostril : undefined;
+        const holes = NS ? [{ part: OWN_PART.nostrilL, i0: NS.cols[0], i1: NS.cols[1] }, { part: OWN_PART.nostrilR, i0: A2 - NS.cols[1], i1: A2 - NS.cols[0] }].map((o) => ({ ...o, j0: NS.rows[0], j1: NS.rows[1] })) : [];
+        const inHole = (j: number, i: number) => holes.some((o) => j > o.j0 && j < o.j1 && i > o.i0 && i < o.i1);
+        const quadInHole = (j: number, i: number) => holes.some((o) => j >= o.j0 && j < o.j1 && i >= o.i0 && i < o.i1);
+        const G2: number[][] = Array.from({ length: H2 + 1 }, (_, j) => Array.from({ length: A2 + 1 }, (_, i) => (inHole(j, i) ? -1 : add(p, j, i))));
         const fine: number[] = [];
         for (let i = 0; i < A2; i++) fine.push(G2[0][i]);
         for (let j = 0; j < H2; j++) fine.push(G2[j][A2]);
         for (let i = A2; i > 0; i--) fine.push(G2[H2][i]);
         for (let j = H2; j > 0; j--) fine.push(G2[j][0]);
         join(loop, fine, Array.from({ length: (3 * loop.length) / 2 }, (_, k) => add(p, -1, k)), p);
-        for (let j = 0; j < H2; j++) for (let i = 0; i < A2; i++) quad(G2[j][i], G2[j][i + 1], G2[j + 1][i + 1], G2[j + 1][i], p);
+        for (let j = 0; j < H2; j++) for (let i = 0; i < A2; i++) if (!quadInHole(j, i)) quad(G2[j][i], G2[j][i + 1], G2[j + 1][i + 1], G2[j + 1][i], p);
+        for (const o of holes) {
+          const lp: number[] = [], a3 = o.i1 - o.i0, h3 = o.j1 - o.j0, q = NS!.quarter > 0 ? 4 : 2;
+          for (let i = o.i0; i < o.i1; i++) lp.push(G2[o.j0][i]); for (let j = o.j0; j < o.j1; j++) lp.push(G2[j][o.i1]);
+          for (let i = o.i1; i > o.i0; i--) lp.push(G2[o.j1][i]); for (let j = o.j1; j > o.j0; j--) lp.push(G2[j][o.i0]);
+          cup(lp, o.part, NS!, a3 / q, h3 / q);
+        }
       });
     }
     // the cap: a grid S quads a side, its edge walked along its top row, down its right column, back along its bottom row and up

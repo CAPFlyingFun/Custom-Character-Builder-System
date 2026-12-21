@@ -79,4 +79,25 @@ describe('our own skin: her ears', () => {
       expect(g.count - M).toBe(t.part.filter((p) => p === b.part).length);
     }
   });
+
+  it('numbers a nostril\'s points and quads as the template has them (a cup halved once)', () => {
+    const NS = HEAD_PLAN.nostril!, t = trunkTemplate({ ...TRUNK_PLAN, head: HEAD_PLAN }), nose = headBlocks(HEAD_PLAN, t.plan.columns * 2).find((b) => b.part === OWN_PART.nose)!;
+    const A2 = 2 * (nose.c1 - nose.c0), [j0, j1] = NS.rows;
+    for (const [part, i0, i1] of [[OWN_PART.nostrilL, NS.cols[0], NS.cols[1]], [OWN_PART.nostrilR, A2 - NS.cols[1], A2 - NS.cols[0]]] as const) {
+      const loop: string[] = [];
+      for (let i = i0; i < i1; i++) loop.push(`${j0}:${i}`); for (let j = j0; j < j1; j++) loop.push(`${j}:${i1}`);
+      for (let i = i1; i > i0; i--) loop.push(`${j1}:${i}`); for (let j = j1; j > j0; j--) loop.push(`${j}:${i0}`);
+      const M = loop.length, g = earGrid(M, { outer: NS.outer, half: NS.half, quarter: NS.quarter, cols: (i1 - i0) / 2, rows: (j1 - j0) / 2 });
+      const local = (v: number) => {
+        if (t.part[v] === OWN_PART.nose) { const i = loop.indexOf(`${t.ring[v]}:${t.col[v]}`); if (i < 0) throw new Error('not on the loop'); return i; }
+        const k = t.ring[v], i = t.col[v];
+        return k > 100 ? g.core[k - 101][i - 1] : k < 0 ? g.mids[-1 - k][i] : g.rings[k - 1][i];
+      };
+      const canon = (q: number[]) => { const m = q.indexOf(Math.min(...q)); return q.slice(m).concat(q.slice(0, m)).join(','); };
+      const fromTemplate: string[] = [];
+      for (let q = 0; q < t.quads.length / 4; q++) { const f = Array.from(t.quads.subarray(q * 4, q * 4 + 4)); if (f.some((v) => t.part[v] === part)) fromTemplate.push(canon(f.map(local))); }
+      const fromGrid: string[] = []; for (let q = 0; q < g.quads.length; q += 4) fromGrid.push(canon(g.quads.slice(q, q + 4)));
+      expect(fromGrid.sort()).toEqual(fromTemplate.sort());
+    }
+  });
 });

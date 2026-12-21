@@ -18,7 +18,7 @@ import { SurfaceGrid } from '../gameSkin/surfaceGrid';
 import { creaseAcross, walkOn, type HerSurface } from './creases';
 import { OWN_BANDS, OWN_SQUARE, bandRuns, creaseFrame, loopShifts, stubRing, type BandLimb, type LimbCrease } from './bands';
 import { handHole, headBlocks, OWN_PART, type OwnTemplate } from './template';
-import { layEar } from './ear';
+import { layEar, NOSTRIL, nostrilFrame } from './ear';
 
 type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -906,7 +906,7 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
       const a = c1 - c0, h = r1 - r0;
       const at2 = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === p) at2.set(`${template.ring[v]}:${template.col[v]}`, v);
       const gu = (i: number) => c0 + d + ((a - 2 * d) * i) / (2 * a), gv = (j: number) => r0 + d + ((h - 2 * d) * j) / (2 * h);
-      for (let j = 0; j <= 2 * h; j++) for (let i = 0; i <= 2 * a; i++) put(at2.get(`${j}:${i}`)!, along(gu(i), gv(j)));
+      for (let j = 0; j <= 2 * h; j++) for (let i = 0; i <= 2 * a; i++) { const v = at2.get(`${j}:${i}`); if (v !== undefined) put(v, along(gu(i), gv(j))); }
       const coarse: [number, number][] = [], fine: [number, number][] = [];
       for (let i = c0; i < c1; i++) coarse.push([i, r0]); for (let r = r0; r < r1; r++) coarse.push([c1, r]); for (let i = c1; i > c0; i--) coarse.push([i, r1]); for (let r = r1; r > r0; r--) coarse.push([c0, r]);
       for (let i = 0; i < 2 * a; i++) fine.push([gu(i), gv(0)]); for (let j = 0; j < 2 * h; j++) fine.push([gu(2 * a), gv(j)]); for (let i = 2 * a; i > 0; i--) fine.push([gu(i), gv(2 * h)]); for (let j = 2 * h; j > 0; j--) fine.push([gu(0), gv(j)]);
@@ -917,6 +917,29 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
         put(at2.get(`-1:${k}`)!, along((f[0] + c[0]) / 2, (f[1] + c[1]) / 2));
       }
     });
+  }
+  // HER NOSTRILS (`ear.ts` `NOSTRIL`): her skin inside each nostril's block of her nose's finer grid laid flat, seen from under her
+  // nose, its rings drawn in to her nostril's ceiling
+  if (HD.nostril && skin.normal) {
+    const NS = HD.nostril, nose = headBlocks(HD, F).find((b) => b.part === OWN_PART.nose);
+    if (nose) {
+      const A2 = 2 * (nose.c1 - nose.c0), noseAt = new Map<string, number>();
+      for (let v = 0; v < template.count; v++) if (template.part[v] === OWN_PART.nose) noseAt.set(`${template.ring[v]}:${template.col[v]}`, v);
+      const surface = { pos: skin.pos, index: skin.index, normal: skin.normal }, q = NS.quarter > 0 ? 4 : 2;
+      for (const [p, side, i0, i1] of [[OWN_PART.nostrilL, 1, NS.cols[0], NS.cols[1]], [OWN_PART.nostrilR, -1, A2 - NS.cols[1], A2 - NS.cols[0]]] as const) {
+        const [j0, j1] = NS.rows, lv: (number | undefined)[] = [];
+        for (let i = i0; i < i1; i++) lv.push(noseAt.get(`${j0}:${i}`)); for (let j = j0; j < j1; j++) lv.push(noseAt.get(`${j}:${i1}`));
+        for (let i = i1; i > i0; i--) lv.push(noseAt.get(`${j1}:${i}`)); for (let j = j1; j > j0; j--) lv.push(noseAt.get(`${j}:${i0}`));
+        const at3 = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === p) at3.set(`${template.ring[v]}:${template.col[v]}`, v);
+        const loop = lv.map((v) => (v === undefined ? null : ([anchors[v * 3], anchors[v * 3 + 1], anchors[v * 3 + 2]] as V3)));
+        if (loop.some((x) => !x || !Number.isFinite(x[0]))) { for (const v of at3.values()) put(v, null); continue; }
+        const laid = layEar(loop as V3[], surface, side, { outer: NS.outer, half: NS.half, quarter: NS.quarter, cols: (i1 - i0) / q, rows: (j1 - j0) / q }, NOSTRIL.lay, nostrilFrame(side));
+        if (typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log(`nostril ${p}: her triangles ${laid.triangles}, turned in the flat ${laid.turned}, loop points going back ${laid.backward}, handles ${laid.handles}`);
+        laid.rings.forEach((rg, k) => rg.forEach((x, i) => put(at3.get(`${k + 1}:${i}`)!, x)));
+        laid.bands.forEach((bd, k) => bd.forEach((x, i) => put(at3.get(`${-1 - k}:${i}`)!, x)));
+        laid.core.forEach((row, j) => row.forEach((x, i) => put(at3.get(`${101 + j}:${i + 1}`)!, x)));
+      }
+    }
   }
   // HER EARS (`ear.ts`): her ear's skin inside each ear's block laid flat, its rings drawn in to the floor of her concha
   if (HD.ear) {
