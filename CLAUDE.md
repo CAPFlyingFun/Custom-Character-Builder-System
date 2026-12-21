@@ -3778,10 +3778,21 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - HER LIPS' BLOCK DOWN OVER HER CHIN (rings 3..15, it was 7..15: `HEAD_PLAN.middle`). Ended at her chin, where its band turned its
     corners our facing was 13 degrees off hers at the head's ring under it (MEASURED), drawn as a V of creases across her chin from
     her front (pictured); its band under her chin now, none (pictured). +264 points.
+  - THE SEAM OF HER LIPS, AND HER LIPS' ROWS EVENED (`OWN_HEAD.lipSeam`, `rowEven`; `lipSeamRows`, `evenedRows`). Her lips' rows,
+    laid by each column's own length, crossed the seam of her lips at a slant (our facing up to 37 degrees off hers along it) and
+    stood 0.3 to 0.8 mm higher or lower on one column than the next (each column's length its own: her nostrils, her philtrum),
+    drawn as vertical streaks down her lips (MEASURED and pictured). Now on each column the deepest hollow between rings 9 and 14
+    (her skin further out on both sides of it) is her seam there, a row laid on it (the row nearest it at her middle) and the rows
+    either side 1 mm along her skin from it, the rows over and under spread between, eased to nothing where her seam is shallow
+    (her mouth's corners) and over the block's last 4 columns; then each inner row's heights evened along it ([1 2 1] / 4, 3
+    rounds) and each point moved along its column to its evened height. Her columns' paths pass over her nostrils' pits as over
+    her ears (`OWN_HEAD.nostrils`, a box each side). MEASURED (her lips, our facing off hers): over 10 degrees 35 -> 19 points,
+    over 20 degrees 11 -> 5, p99 26 -> 17.5 degrees; the rows' heights across her lips within 0.1 to 0.2 mm of the next column's.
+    PICTURED from her front, three-quarter and below: no streaks down her lips, her mouth a clean line.
   - THE WHOLE SKIN WITH HER HEAD (no hands): 30,081 points (the template 18,228). Every pose as before (standing 1.32, her head
     turned 2.46, T-pose 3.57, seated 2.97 and 9 folds, squatting 3.42 and 20).
-  - NOT RIGHT YET: the seam of her lips (our facing up to 37 degrees off hers along it); a faint line down her chin's middle (her
-    middle column, 3 degrees); the room does not wear it.
+  - NOT RIGHT YET: a faint line down her chin's middle and her lower lip's (her middle column, 3 degrees); her upper lip's border
+    softer than hers; the room does not wear it.
 - **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
   approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
   affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the clothing visible

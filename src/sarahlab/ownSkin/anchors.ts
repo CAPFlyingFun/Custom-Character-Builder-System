@@ -131,6 +131,11 @@ export const OWN_HEAD = Object.freeze({
   /** her ears, seen from her side: an ellipse round each (MEASURED 2026-12-21 on her points: z -0.113 to -0.078, y 1.545 to
    *  1.597) and a little more, past `x` out from her middle */
   ear: Object.freeze({ y: 1.571, z: -0.095, ry: 0.032, rz: 0.023, x: 0.055 }),
+  /** her nostrils' pits, passed over as her ears are (a box each side, metres: off her middle, up, forward): a column into one was
+   *  a few millimetres longer than its neighbours, and every row of it under her nose a few tenths lower than theirs -- streaks
+   *  down her lips (MEASURED 2026-12-21: her lips' rows 0.4 to 0.8 mm lower on the columns 4 to 8 mm off her middle; her pits x
+   *  3.8 to 8.6 mm, y over 1.5445 m, z 9.2 to 16.7 mm, their walls from 1.5405 m). Her nostrils are cups of their own (`ear.ts`). */
+  nostrils: Object.freeze({ x: Object.freeze([0.003, 0.0095] as const), y: Object.freeze([0.04155, 0.051] as const), z: Object.freeze([0.0085, 0.0185] as const), y0: 1.5 }),
   /** her face's finer grids (`HeadPlan.eye`, `.middle`) inset this much of a column and a ring inside their blocks */
   eyeInset: 0.5,
   steps: 400,
@@ -141,6 +146,17 @@ export const OWN_HEAD = Object.freeze({
    *  its neighbours', and every ring under her nose stood 2 to 4 mm higher on it than on them (her chin and lips in vertical
    *  ridges, pictured) and every ring over it lower. */
   jump: 0.002,
+  /** THE SEAM OF HER LIPS (her lips' finer grid, `HeadPlan.middle`'s `lips`): on each of its columns, the most inward of her skin
+   *  between rings `from` and `to` (along the column's way out from her head's middle line) with her skin `depth` further out on
+   *  both sides of it is her seam there; a row of the grid laid on it (the row nearest it at her middle) and the rows either side
+   *  `wall` along her skin from it, the rows over and under spread evenly between, eased to nothing where her seam is shallow and
+   *  over the grid's last `edge` columns. Its rows laid by the column's length alone crossed her seam at a slant (our facing 37
+   *  degrees off hers along it: MEASURED 2026-12-21, her seam y 1.5185 to 1.5195 m from her middle to 12 mm out, 1.5170 at 18;
+   *  shallow by 22). GAME TUNING but where MEASURED. */
+  lipSeam: Object.freeze({ from: 9, to: 14, depth: 0.0008, wall: 0.001, edge: 4, even: 2 }),
+  /** her lips' rows evened across their columns (`evenedRows`): rounds of [1 2 1] / 4 on each row's heights, and how far (rings)
+   *  a point may go along its column to its height. GAME TUNING. */
+  rowEven: Object.freeze({ rounds: 3, reach: 0.6 }),
 });
 /**
  * THE LOOPS ON HER CREASES (Joshua, 2026-12-20: "the hardest areas are the breast, navel, crouch, and any creases like under
@@ -863,6 +879,7 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
   headTris.forEach((tr, k) => { let x = 0, z = 0; for (let q = 0; q < 3; q++) { const v = skin.index[tr * 3 + q]; x += skin.pos[v * 3] / 3; z += skin.pos[v * 3 + 2] / 3; } triWay[k] = Math.atan2(x, z - lo[2]); triFar[k] = Math.hypot(x, z - lo[2]); });
   // (her ears: a ray's hit on one is passed over, and the column goes straight across under it, as her head's side is there)
   const inEar = (p: V3) => Math.abs(p[0]) > H.ear.x && ((p[1] - H.ear.y) / H.ear.ry) ** 2 + ((p[2] - H.ear.z) / H.ear.rz) ** 2 < 1;
+  const NB = H.nostrils, inNostril = (p: V3) => !!NB && Math.abs(p[0]) > NB.x[0] && Math.abs(p[0]) < NB.x[1] && p[1] - NB.y0 > NB.y[0] && p[1] - NB.y0 < NB.y[1] && p[2] > NB.z[0] && p[2] < NB.z[1];
   const face = H.face, band = (y: number) => ease((y - face.from + face.ease) / (2 * face.ease)) * (1 - ease((y - face.to + face.ease) / (2 * face.ease)));
   const crown: (V3 | null)[] = new Array(F).fill(null), paths = new Map<number, { pts: V3[]; len: number[] }>();
   // a column's path for a column u (a fraction between two columns for her eyes' finer grids: its start straight between theirs)
@@ -881,7 +898,7 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
       const s = k / H.steps, o = add(lo, sub(hi, lo), ease(s / H.highFrom));
       const a = a0 + (W - a0) * ease(s / H.faceFrom) + (U - W) * ease((s - H.evenFrom) / (1 - H.evenFrom)), e = e0 + (H.cap * deg - e0) * s;
       const p = k === 0 ? p0 : firstHit(skin, near, off(o), [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]);
-      if (!p || inEar(p)) { passed = true; continue; }
+      if (!p || inEar(p) || inNostril(p)) { passed = true; continue; }
       if (pts.length) {
         const q = pts[pts.length - 1], w = 1 + (face.times - 1) * ((1 + Math.cos(W)) / 2) ** face.wide * band((p[1] + q[1]) / 2), step = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
         sum += w * (passed ? step : Math.min(step, H.jump));
@@ -898,6 +915,65 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
     return add(a, sub(b, a), f);
   };
   for (let r = 1; r <= K; r++) for (let i = 0; i < F; i++) { const v = headAt.get(`${r}:${i}`); const p = along(i, r); if (v !== undefined) put(v, p); if (r === K) crown[i] = p; }
+  // THE SEAM OF HER LIPS (`OWN_HEAD.lipSeam`): each column's ring parameters for a block's rows, its seam row on her seam
+  const lipSeamRows = (gu: (i: number) => number, gv: (j: number) => number, A2: number, H2: number) => {
+    const S = H.lipSeam, seam = new Float64Array(A2 + 1).fill(NaN), below = new Float64Array(A2 + 1), above = new Float64Array(A2 + 1), wt = new Float64Array(A2 + 1);
+    for (let i = 0; i <= A2; i++) {
+      const u = gu(i), { pts, len } = pathFor(u); if (pts.length < 3) continue;
+      const L = len[len.length - 1], vOf = (k: number) => (len[k] / L) * K, tt = (2 * Math.PI * u) / F, W = tt - H.front * Math.sin(tt);
+      const outward = (q: V3) => (q[0] - lo[0]) * Math.sin(W) + (q[2] - lo[2]) * Math.cos(W);
+      // (of the hollows in the window, the deepest: her skin further out than it on both sides within the window -- the lowest
+      // of her skin in the window is the hollow over her chin, under her lower lip)
+      const ks: number[] = []; for (let k = 0; k < pts.length; k++) { const v = vOf(k); if (v >= S.from && v <= S.to) ks.push(k); }
+      if (ks.length < 3) continue;
+      const o = ks.map((k) => outward(pts[k])), lowB = o.map((_, q) => Math.max(...o.slice(0, q + 1))), highA = o.map((_, q) => Math.max(...o.slice(q)));
+      let bq = -1, depth = 0;
+      for (let q = 1; q < o.length - 1; q++) { const dq = Math.min(lowB[q], highA[q]) - o[q]; if (dq > depth) { depth = dq; bq = q; } }
+      if (bq < 0) continue;
+      const best = ks[bq];
+      // the rows either side: `wall` along her skin from the seam
+      const walk = (dir: 1 | -1) => { let s2 = 0, k = best; while (k + dir >= 0 && k + dir < pts.length && s2 < S.wall) { s2 += Math.hypot(pts[k + dir][0] - pts[k][0], pts[k + dir][1] - pts[k][1], pts[k + dir][2] - pts[k][2]); k += dir; } return vOf(k); };
+      seam[i] = vOf(best); below[i] = walk(-1); above[i] = walk(1); wt[i] = Math.min(1, depth / S.depth);
+    }
+    // evened along the grid's row (a seam's place, weighed by how deep it is there), eased over its last columns
+    for (let r = 0; r < S.even; r++) for (const arr of [seam, below, above]) {
+      const prev = Float64Array.from(arr);
+      for (let i = 0; i <= A2; i++) { let sw = 0, sv = 0; for (const k of [i - 1, i, i + 1]) if (k >= 0 && k <= A2 && Number.isFinite(prev[k])) { const w = (k === i ? 2 : 1) * Math.max(0.05, wt[k]); sw += w; sv += w * prev[k]; } if (sw > 0) arr[i] = sv / sw; }
+    }
+    const mid = Math.round(A2 / 2), js = Number.isFinite(seam[mid]) ? Math.max(2, Math.min(H2 - 2, Math.round(((seam[mid] - gv(0)) / (gv(H2) - gv(0))) * H2))) : -1;
+    if (typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log('lip seam: row', js, 'at', Array.from(seam, (x, i) => `${i}:${x.toFixed(2)}/${wt[i].toFixed(2)}`).join(' '));
+    const at = (i: number, j: number): number => {
+      if (js < 0 || !Number.isFinite(seam[i])) return gv(j);
+      const w = wt[i] * Math.min(1, i / S.edge, (A2 - i) / S.edge); if (w <= 0) return gv(j);
+      const lo1 = gv(js - 1) + w * (below[i] - gv(js - 1)), at = gv(js) + w * (seam[i] - gv(js)), hi1 = gv(js + 1) + w * (above[i] - gv(js + 1));
+      if (j === js) return at; if (j === js - 1) return lo1; if (j === js + 1) return hi1;
+      return j < js ? gv(0) + ((lo1 - gv(0)) * j) / (js - 1) : hi1 + ((gv(H2) - hi1) * (j - js - 1)) / (H2 - js - 1);
+    };
+    return { at, keep: (_j: number) => false };
+  };
+  // A BLOCK'S ROWS EVENED ACROSS ITS COLUMNS (`OWN_HEAD.rowEven`): each inner row's heights smoothed along it, then each of its
+  // points moved along its column to its smoothed height. A row laid by each column's own length stood 0.3 to 0.8 mm higher or
+  // lower on one column than on the next (each column's length its own: her nostrils, her philtrum), drawn as streaks down her
+  // lips (MEASURED and pictured 2026-12-21). Not the rows `keep` keeps, nor its edges. (Her lips' seam row too: found a sample of
+  // her column at a time, a millimetre apart, it stood 0.8 mm higher on one column than the next.)
+  const evenedRows = (gu: (i: number) => number, vAt: (i: number, j: number) => number, A2: number, H2: number, keep: (j: number) => boolean) => {
+    const E2 = H.rowEven, V = Array.from({ length: H2 + 1 }, (_, j) => Array.from({ length: A2 + 1 }, (_, i) => vAt(i, j)));
+    const yAt = (i: number, v: number) => { const q = along(gu(i), v); return q ? q[1] : NaN; };
+    for (let j = 1; j < H2; j++) {
+      if (keep(j)) continue;
+      const y0 = V[j].map((v, i) => yAt(i, v)); if (y0.some((y) => !Number.isFinite(y))) continue;
+      let y = y0.slice();
+      for (let r = 0; r < E2.rounds; r++) { const prev = y.slice(); for (let i = 1; i < A2; i++) y[i] = 0.25 * prev[i - 1] + 0.5 * prev[i] + 0.25 * prev[i + 1]; }
+      for (let i = 1; i < A2; i++) {
+        // along its column to that height: by bisection within `reach` rings either side (her lips' rows run up their columns)
+        let lo = V[j][i] - E2.reach, hi = V[j][i] + E2.reach, ylo = yAt(i, lo), yhi = yAt(i, hi);
+        if (!(ylo < y[i] && y[i] < yhi)) continue;
+        for (let it = 0; it < 24; it++) { const m = (lo + hi) / 2, ym = yAt(i, m); if (ym < y[i]) { lo = m; ylo = ym; } else { hi = m; yhi = ym; } }
+        V[j][i] = (lo + hi) / 2;
+      }
+    }
+    return (i: number, j: number) => V[j][i];
+  };
   // HER FACE'S FINER GRIDS (`headBlocks`: her eyes', her nose's, her lips'): the grid inset `OWN_HEAD.eyeInset` of a column and a
   // ring inside its block, the band's points half way between the grid's loop and the block's at the same share of the way round
   {
@@ -906,7 +982,9 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
       const a = c1 - c0, h = r1 - r0;
       const at2 = new Map<string, number>(); for (let v = 0; v < template.count; v++) if (template.part[v] === p) at2.set(`${template.ring[v]}:${template.col[v]}`, v);
       const gu = (i: number) => c0 + d + ((a - 2 * d) * i) / (2 * a), gv = (j: number) => r0 + d + ((h - 2 * d) * j) / (2 * h);
-      for (let j = 0; j <= 2 * h; j++) for (let i = 0; i <= 2 * a; i++) { const v = at2.get(`${j}:${i}`); if (v !== undefined) put(v, along(gu(i), gv(j))); }
+      const seamRows = p === OWN_PART.lips && H.lipSeam ? lipSeamRows(gu, gv, 2 * a, 2 * h) : null;
+      const rowAt = seamRows ? evenedRows(gu, seamRows.at, 2 * a, 2 * h, seamRows.keep) : (_i: number, j: number) => gv(j);
+      for (let j = 0; j <= 2 * h; j++) for (let i = 0; i <= 2 * a; i++) { const v = at2.get(`${j}:${i}`); if (v !== undefined) put(v, along(gu(i), rowAt(i, j))); }
       const coarse: [number, number][] = [], fine: [number, number][] = [];
       for (let i = c0; i < c1; i++) coarse.push([i, r0]); for (let r = r0; r < r1; r++) coarse.push([c1, r]); for (let i = c1; i > c0; i--) coarse.push([i, r1]); for (let r = r1; r > r0; r--) coarse.push([c0, r]);
       for (let i = 0; i < 2 * a; i++) fine.push([gu(i), gv(0)]); for (let j = 0; j < 2 * h; j++) fine.push([gu(2 * a), gv(j)]); for (let i = 2 * a; i > 0; i--) fine.push([gu(i), gv(2 * h)]); for (let j = 2 * h; j > 0; j--) fine.push([gu(0), gv(j)]);
