@@ -14,10 +14,15 @@
  *    given from its upper bone to its lower (her forearm, her shin) across a band about the plane through her elbow or knee
  *    that halves the angle between the two bones, and from the lower bone to her hand or foot across a band about her wrist
  *    or ankle square to the lower bone.
+ *  - HER HANDS (with `OwnBones.hand`): her hand's bone's share given on to her fingers' and her thumb's bones, each across a
+ *    band about its joint (`OWN_WEIGHTS.hand`): a finger's points, and her palm's by their columns (`fingerOf`), from her hand's
+ *    bone to the finger's first bone about her knuckle, on about its middle and last joints; her thumb's (its tube and the hole
+ *    it starts from) from her hand's bone to her thumb's root bone about its root, on about its knuckle and last joint, and her
+ *    palm's points near her thumb's root bone a share of it by how near (`thumbNear`, `thumbFar`).
  * Pure.
  */
 import { BAND_LIMB_PART, isBandPart, stubRing, type BandLimb } from './bands';
-import { FOOT_LEG, OWN_PART, templateNeighbours, type OwnTemplate } from './template';
+import { FOOT_LEG, HAND_ARM, OWN_PART, templateNeighbours, type OwnTemplate } from './template';
 
 /** GAME TUNING (2026-12-20, the test piece). Heights in metres about the joint, from / to; distances along her skin, metres. */
 export const OWN_WEIGHTS = Object.freeze({
@@ -50,7 +55,27 @@ export const OWN_WEIGHTS = Object.freeze({
   /** a limb's joints down it (metres either side of each joint's plane, the lower bone's side +): her elbow, her wrist (her
    *  arm's end ring is at her wrist joint: half her hand's), her knee, her ankle. GAME TUNING (2026-12-21). */
   bend: Object.freeze({ elbow: 0.035, wrist: 0.02, knee: 0.05, ankle: 0.03 }),
+  /** her hands' joints (metres either side of each joint's plane): a finger's knuckle, its middle and last joints; her thumb's
+   *  root (in her palm), its knuckle and last joint; and her palm's share of her thumb's root bone, all of it within `thumbNear`
+   *  of that bone, none past `thumbFar`. GAME TUNING (2026-12-21). */
+  hand: Object.freeze({ knuckle: 0.012, middle: 0.008, last: 0.006, thumbRoot: 0.015, thumbKnuckle: 0.01, thumbLast: 0.007, thumbNear: 0.012, thumbFar: 0.03 }),
 });
+
+/** A finger's or her thumb's bones, from its root, and where its joints are: its three joints and its end (metres). */
+export interface OwnDigit { readonly bones: readonly [number, number, number]; readonly at: readonly (readonly number[])[] }
+/** A hand's: her thumb's and her fingers' from her index finger. */
+export interface OwnHandBones { readonly thumb: OwnDigit; readonly fingers: readonly OwnDigit[] }
+
+/** Which finger a point of a hand is (0 her index finger .. 3 her little finger), or -1 her thumb: a finger's tube and tip by its
+ *  columns, her thumb's and the hole it starts from, and her palm's points by their columns (the template's `HandPlan`). */
+export function fingerOf(t: OwnTemplate, v: number): number {
+  const c = t.col[v], r = t.ring[v], HP = t.plan.hand;
+  if ((c >= 48 && c < 54) || c === 64) return -1;
+  if (c >= 24 && c < 48) return Math.floor((c - 24) / 6);
+  if (c >= 60 && c < 64) return c - 60;
+  if (HP && r >= HP.thumbRows[0] && r <= HP.thumbRows[1] && (c - HP.thumbCols[0] + 24) % 24 <= HP.thumbCols[1]) return -1;
+  return c < 12 ? Math.floor(c / 3) : 3 - Math.floor((c - 12) / 3);
+}
 
 export interface OwnBones {
   readonly pelvis: number; readonly spine: number; readonly chest: number; readonly neck: number;
@@ -60,6 +85,8 @@ export interface OwnBones {
   /** each limb's bones down it, past its upper bone (the `shoulder`/`hip` above): its lower bone and its end's (her forearm and
    *  hand, her shin and foot), and where its three joints are (metres). Absent: the limb is its upper bone's all the way down. */
   readonly bend?: Readonly<Record<'armL' | 'armR' | 'legL' | 'legR', { readonly lower: number; readonly end: number; readonly at: readonly [readonly number[], readonly number[], readonly number[]] }>>;
+  /** each hand's fingers' and thumb's bones. Absent: a hand is its arm's end bone's. */
+  readonly hand?: Readonly<Record<'armL' | 'armR', OwnHandBones>>;
 }
 
 const unit3 = (a: number[]) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -117,19 +144,19 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     { loop: L.legL, part: OWN_PART.legL, bone: B.hipL, reach: W.leg }, { loop: L.legR, part: OWN_PART.legR, bone: B.hipR, reach: W.leg },
   ].map((l) => ({ ...l, d: distanceFrom(solveOn, rest, l.loop, nb, shiftOf(l.loop, ring1[(['armL', 'armR', 'legL', 'legR'] as const)[[OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR].indexOf(l.part as 2)]])) }));
   const joints = new Uint16Array(n * 4), weights = new Float32Array(n * 4), R = t.plan.rows;
-  const limbOf = (v: number) => FOOT_LEG[t.part[v]] ?? t.part[v];
+  const limbOf = (v: number) => FOOT_LEG[t.part[v]] ?? HAND_ARM[t.part[v]] ?? t.part[v];
   // each limb's share by distance from its loop, then evened where it is between none and all
   const SV = { ...OWN_WEIGHTS.solve, ...(tune.solve as object | undefined) } as { armFrom: number; legFrom: number; rounds: number };
   const shares = limbs.map((l) => {
     const a = new Float64Array(n);
-    // (her feet are her legs': `FOOT_LEG`)
+    // (her feet are her legs': `FOOT_LEG`; her hands her arms': `HAND_ARM`)
     for (let v = 0; v < n; v++) a[v] = limbOf(v) === l.part ? smooth(-l.reach.in, l.reach.out, l.d[v]) : LIMBS.has(limbOf(v)) ? 0 : smooth(-l.reach.in, l.reach.out, -l.d[v]);
     const from = l.part === OWN_PART.armL || l.part === OWN_PART.armR ? SV.armFrom : SV.legFrom;
     if (from > 0) {
       // held: all of it from the limb's ring `from` out, none on another limb or past `in` on her trunk; solved between
       const held = new Uint8Array(n);
       for (let v = 0; v < n; v++) {
-        if (limbOf(v) === l.part) { if (t.ring[v] >= from || FOOT_LEG[t.part[v]]) { held[v] = 1; a[v] = 1; } }
+        if (limbOf(v) === l.part) { if (t.ring[v] >= from || FOOT_LEG[t.part[v]] || HAND_ARM[t.part[v]]) { held[v] = 1; a[v] = 1; } }
         else if (LIMBS.has(limbOf(v)) || l.d[v] >= l.reach.in) { held[v] = 1; a[v] = 0; }
       }
       for (let v = 0; v < n; v++) if (isBandPart(t.part[v])) held[v] = 1;
@@ -163,9 +190,33 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     for (let v = 0; v < n; v++) { const key = `${Math.round(rest[v * 3] * 1e6)},${Math.round(rest[v * 3 + 1] * 1e6)},${Math.round(rest[v * 3 + 2] * 1e6)}`; const g = at.get(key); if (g) g.push(v); else at.set(key, [v]); }
     for (const g of at.values()) if (g.length > 1) for (const a of shares) { const m = g.reduce((s, v) => s + a[v], 0) / g.length; for (const v of g) a[v] = m; }
   }
+  const HW = { ...OWN_WEIGHTS.hand, ...(tune.hand as object | undefined) } as typeof OWN_WEIGHTS.hand;
+  const sub3 = (a: readonly number[], b: readonly number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot3 = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  /** a digit's three bones' shares past its root (none before its root's band), each joint's plane halving its two bones */
+  const digitShares = (d: OwnDigit, p: number[], widths: readonly [number, number, number]): [number, number, number, number] => {
+    const u = [0, 1, 2].map((i) => unit3(sub3(d.at[i + 1], d.at[i])));
+    const half = (a: number[], b: number[]) => unit3([a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
+    const s1 = smooth(-widths[0], widths[0], dot3(sub3(p, d.at[0]), u[0])), s2 = smooth(-widths[1], widths[1], dot3(sub3(p, d.at[1]), half(u[0], u[1]))), s3 = smooth(-widths[2], widths[2], dot3(sub3(p, d.at[2]), half(u[1], u[2])));
+    return [1 - s1, s1 * (1 - s2), s1 * s2 * (1 - s3), s1 * s2 * s3];
+  };
+  let give: (bone: number, w: number) => void = () => {};
+  const handShares = (h: OwnHandBones, v: number, p: number[], w: number, handBone: number) => {
+    const f = fingerOf(t, v), th = h.thumb;
+    // (her thumb's root bone's share of her palm by how near that bone: the segment from its root to its knuckle)
+    let thumb = 1;
+    if (f >= 0) {
+      const a = th.at[0], ab = sub3(th.at[1], a), q = Math.min(1, Math.max(0, dot3(sub3(p, a), ab) / Math.max(1e-12, dot3(ab, ab))));
+      thumb = 1 - smooth(HW.thumbNear, HW.thumbFar, Math.hypot(...sub3(p, [a[0] + ab[0] * q, a[1] + ab[1] * q, a[2] + ab[2] * q])));
+    }
+    const ts = digitShares(th, p, [HW.thumbRoot, HW.thumbKnuckle, HW.thumbLast]);
+    give(handBone, w * thumb * ts[0]); th.bones.forEach((b, i) => give(b, w * thumb * ts[i + 1]));
+    if (f < 0 || thumb >= 1) return;
+    const fs = digitShares(h.fingers[f], p, [HW.knuckle, HW.middle, HW.last]);
+    give(handBone, w * (1 - thumb) * fs[0]); h.fingers[f].bones.forEach((b, i) => give(b, w * (1 - thumb) * fs[i + 1]));
+  };
   for (let v = 0; v < n; v++) {
     const share = new Map<number, number>();
-    const give = (bone: number, w: number) => { if (w > 1e-6) share.set(bone, (share.get(bone) ?? 0) + w); };
+    give = (bone: number, w: number) => { if (w > 1e-6) share.set(bone, (share.get(bone) ?? 0) + w); };
     const asked = shares.map((a) => a[v]);
     const total = asked.reduce((s, a) => s + a, 0), scale = total > 1 ? 1 / total : 1;
     limbs.forEach((l, k) => {
@@ -177,7 +228,9 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
       const wMid = arm ? BW.elbow : BW.knee, wEnd = arm ? BW.wrist : BW.ankle;
       const lower = smooth(-wMid, wMid, (p[0] - a1[0]) * half[0] + (p[1] - a1[1]) * half[1] + (p[2] - a1[2]) * half[2]);
       const end = smooth(-wEnd, wEnd, (p[0] - a2[0]) * u2[0] + (p[1] - a2[1]) * u2[1] + (p[2] - a2[2]) * u2[2]);
-      give(l.bone, w * (1 - lower)); give(b.lower, w * lower * (1 - end)); give(b.end, w * lower * end);
+      give(l.bone, w * (1 - lower)); give(b.lower, w * lower * (1 - end));
+      const hand = arm && HAND_ARM[t.part[v]] ? B.hand?.[k === 0 ? 'armL' : 'armR'] : undefined;
+      if (hand) handShares(hand, v, p, w * lower * end, b.end); else give(b.end, w * lower * end);
     });
     let trunk = Math.max(0, 1 - total * scale);
     if (t.part[v] === OWN_PART.trunk) {

@@ -3642,20 +3642,43 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - NOT RIGHT YET, AND NAMED: from her side her heel's corner a little sharper than hers (its column there 19 mm a ring); her toes.
 - **HER HANDS, IN PROGRESS, OFF BY DEFAULT** (the same night; on `claude-work`, NOT ON `main`; `scripts/ownSkin/trunk.mts` lays them
   with OWN_HANDS=1, `template.ts` `HAND_PLAN`, not in `TRUNK_PLAN`). Each hand its own part (`OWN_PART.handL`, `handR`; `HAND_ARM`):
-  its palm 7 rings on from its arm's wrist ring (24 points: each finger three over its back and three under it, the last ring the
-  WEB RING at her fingers' roots), a six-point hole for her thumb in the palm's rings 3 to 5 between columns 23 and 0 (her index
-  finger's outer side), each finger and her thumb a tube of six columns closed at its tip by three quads round a point (`HandPlan`,
-  its comment has the columns). 347 points a hand. Laid by rays (`anchors.ts` `layHand`, `OWN_HAND`), all held: her wrist ring
-  turned over her forearm so column 0 is on her thumb's side (`down`'s `endWay`); her web ring and each finger's rings square to
-  its bones from its knuckle on; her palm's rings from her hand's line, each column's way from her wrist's to the web ring's.
+  its palm 7 rings on from its arm's wrist ring (24 points: each finger three on her palm's side and three on its back, the last
+  ring the WEB RING at her fingers' roots), a six-point hole for her thumb on her palm by her index finger (`thumbRows` 4 to 5,
+  `thumbCols` 1 to 3: `handHole`), each finger and her thumb a tube of six columns closed at its tip by three quads round a point.
+  347 points a hand; 7,957 in all plain. Laid by rays (`anchors.ts` `layHand`, `OWN_HAND`), all held, on her hands as the room
+  draws them (below). GAME TUNING but where MEASURED:
+  - HER WRIST RING turned over her forearm so its column 0 is on her thumb's side (`down`'s `endWay`).
+  - EACH FINGER round the middle of its cross-section (`centred`: her bones lie off it, her thumb's 3 mm from its pad's skin and
+    16 from its back), to its real tip (a ray on along its last bone: her last bones end 7 to 14 mm short of her tips, and her
+    right ring finger's, curled, 2.5 mm past it -- MEASURED; rings laid to the bone's end missed her there).
+  - ITS WEB RING WHERE THE FINGER COMES FREE of the next (every ray round it within `free`, 22 mm): 13 to 16 mm past her
+    knuckles (MEASURED). At 12 mm her fingers are one, and a ray sideways from one met her two fingers on: her palm's side under
+    her fingers was drawn in shards (pictured).
+  - HER PALM'S COLUMNS AT THEIR SHARE OF THE WAY ROUND, by length, from her wrist ring's to her web ring's, laid along her palm's
+    own outline (`outline` 360 rays). By their way round about her hand's line, her flat palm's columns crossed one another under
+    her fingers (a finger's middle point is further round than its side's, seen from there). HER OUTLINE IS COUNTED OFF HER THUMB
+    (`onThumb`): where her thumb is joined to her palm her palm's outline went round it, and her palm's columns 4 to 6 were laid
+    on it -- and in the hole's own rings the hole's columns take none of her outline, so the columns either side of the hole lie
+    either side of her thumb (laid by their shares alone they were carried 8 mm toward her little finger: a fan of slivers from
+    her thumb's root across her palm, pictured).
+  - HER THUMB round its middle from WHERE IT COMES FREE of her palm to its tip; ITS FIRST RING IS THE HOLE, its points turned so
+    the hole's bottom ring is toward her palm and its last column toward her little finger, then the way round that faces as her
+    palm does in the template. Laid round its root bone from a hole at her palm's edge (the first try), her thumb was a flat
+    sliver off her palm's side; by the hole alone, inside out (pictured).
   - ON HER HANDS AS THE ROOM DRAWS THEM (`scripts/ownSkin/herHands.mts` `herDrawnHands`, the game skin's `herDrawnSkin`: her
     fingers cut apart and closed, 581 cut, 18 holes, on her body file's rest and facing -- on her 0% points with their facing
     worked out afresh, 122 edges were left open). Her file's fingers are joined one to the next along their length: laid on it,
     each finger was flat at its sides and fused to the next (pictured).
-  - NOT RIGHT YET (pictured beside hers at rest): HER THUMB, a short six-sided cone off the side of her palm -- her thumb's root runs
-    down the palm's edge in our palm's columns, and the hole's strip to its first ring crosses 2 cm; HER PALM'S SIDE under her
-    fingers in dark slots where the web ring meets the palm's last rings; four points of her right ring finger's end missed; no
-    weights of her fingers' own bones yet (they ride her hand's). Six columns a finger is coarse (asked of him).
+  - ITS WEIGHTS (`weights.ts` `fingerOf`, `OWN_WEIGHTS.hand`, `OwnBones.hand`; the sketches' `herHandBones`): her hand's bone's
+    share given on to each finger's three bones across a band about its knuckle (12 mm), its middle (8) and last joints (6), her
+    palm's points by their columns; her thumb's (its tube and the hole) to its root bone about its root (15 mm), its knuckle (10)
+    and last joint (7); her palm's points near her thumb's root bone a share of it, all within 12 mm, none past 30.
+  - MEASURED 2026-12-21 (her 0%, `posed.mts --measure --skip 10`): standing, T-pose, seated and squatting the same with her hands
+    as without them (1.32 / 3.57 / 2.97 / 3.42 at the most; folds 0, 0, 9, 20); a loose fist (`posed.mts` `fist`) 2.16 at the most,
+    6 folds, all on the palm's side of her left fingers' bent joints (hers 599). No point missed. PICTURED both hands from her
+    back, palm, thumb's side and little finger's side beside hers at rest, her thumb's root close, and the fist.
+  - NOT RIGHT YET: her thumb's tip a little pointed; six columns a finger is coarse (asked of him); not in any garment's chart;
+    the room does not wear it.
 - **HER NAVEL, HER NIPPLES AND HER OPENING, PATCHES OF THEIR OWN** (Joshua, 2026-12-20, of the test piece: "missing the
   approved bellybutton and nipples, but can be added later with the opening"; then "work on the remaining body parts as it will
   affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the clothing visible
@@ -3833,7 +3856,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`,
-  `tests/ownSkinOpening.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures, and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinHands.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures, and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 

@@ -39,6 +39,17 @@ export const flat0 = Float32Array.from(saved.flat ?? saved.pos);
 export const laid: Laid = { pos: Float64Array.from(saved.pos), quads: Uint32Array.from(saved.quads), tri: Int32Array.from(saved.tri), bary: Float64Array.from(saved.bary), off: new Float64Array(template.count) };
 export const own = { ...template, quads: laid.quads };
 export const tris = templateTriangles(own, laid.pos);
+/** Her hands' bones by name (her rig: each digit's three joints and its end, her thumb's then her fingers' from her index
+ *  finger; Bone_051.. her left thumb, Bone_031.. her right), as `weights.ts` takes them. */
+export function herHandBones(bind: readonly { name: string; x: number; y: number; z: number }[]) {
+  const at = (name: string) => { const j = bind.findIndex((b) => b.name === name); if (j < 0) throw new Error(`herHandBones: no ${name}`); return j; };
+  const digit = (names: string[]) => ({ bones: names.slice(0, 3).map(at) as [number, number, number], at: names.map((n) => { const b = bind[at(n)]; return [b.x, b.y, b.z]; }) });
+  const hand = (thumb: string[], fingers: string[][]) => ({ thumb: digit(thumb), fingers: fingers.map(digit) });
+  return {
+    armL: hand(['Bone_051', 'Bone_050', 'Bone_049', 'Bone_048'], [['Bone_063', 'Bone_062', 'Bone_061', 'Bone_060'], ['Bone_067', 'Bone_066', 'Bone_065', 'Bone_064'], ['Bone_059', 'Bone_058', 'Bone_057', 'Bone_056'], ['Bone_055', 'Bone_054', 'Bone_053', 'Bone_052']]),
+    armR: hand(['Bone_031', 'Bone_030', 'Bone_029', 'Bone_028'], [['Bone_043', 'Bone_042', 'Bone_041', 'Bone_040'], ['Bone_047', 'Bone_046', 'Bone_045', 'Bone_044'], ['Bone_039', 'Bone_038', 'Bone_037', 'Bone_036'], ['Bone_035', 'Bone_034', 'Bone_033', 'Bone_032']]),
+  };
+}
 const J = her.measure.joints;
 export const { joints: oJ, weights: oW } = ownWeights(own, laid.pos, {
   pelvis: J.pelvis, spine: J.spine, chest: J.chest, neck: J.neck, shoulderL: J.shoulderL, shoulderR: J.shoulderR, hipL: J.hipL, hipR: J.hipR,
@@ -48,6 +59,8 @@ export const { joints: oJ, weights: oW } = ownWeights(own, laid.pos, {
     return [[`arm${s}`, { lower: J[`elbow${s}`], end: J[`wrist${s}`], at: [at(J[`shoulder${s}`]), at(J[`elbow${s}`]), at(J[`wrist${s}`])] }],
       [`leg${s}`, { lower: J[`knee${s}`], end: J[`ankle${s}`], at: [at(J[`hip${s}`]), at(J[`knee${s}`]), at(J[`ankle${s}`])] }]];
   })) as never,
+  // her hands' fingers' and thumb's bones (`weights.ts` `OwnHandBones`), where the template has hands
+  ...(saved.plan.hand ? { hand: herHandBones(her.bind) } : {}),
 }, JSON.parse(process.env.OWN_TUNE ?? '{}'));
 
 /**
@@ -194,5 +207,7 @@ export const SPECS: { id: string; spec: PoseSpec; views: [number, number][] }[] 
   { id: 'stand', spec: POSES.find((p) => p.id === 'core-01-neutral')!, views: [[0, 5], [90, 5], [180, 5]] },
   { id: 'tpose', spec: { id: 'own-tpose', name: 'T-pose', sheet: 'own', ref: '', tags: [], support: 'feet', angles: { armL: { raise: 90, toward: 0 }, armR: { raise: 90, toward: 0 } }, contacts: [] } as PoseSpec, views: [[0, 5], [35, 5], [180, 5]] },
   { id: 'seated', spec: { id: 'own-seated', name: 'Seated', sheet: 'own', ref: '', tags: [], support: 'seat', seat: 0.5, angles: { armL: { raise: 15, toward: -12, elbow: 20 }, armR: { raise: 15, toward: -12, elbow: 20 }, legL: { flex: 88, abduct: 6, knee: 88 }, legR: { flex: 88, abduct: 6, knee: 88 } }, contacts: [] } as PoseSpec, views: [[30, 10], [90, 5], [180, 15]] },
+  // (her hands closed to a loose fist, her arms a little out: for her fingers' and thumb's bones, `weights.ts` `hand`)
+  { id: 'fist', spec: { id: 'own-fist', name: 'Fist', sheet: 'own', ref: '', tags: [], support: 'feet', angles: { armL: { raise: 12, toward: 0, fingers: 1 }, armR: { raise: 12, toward: 0, fingers: 1 } }, contacts: [] } as PoseSpec, views: [[0, 5], [90, 5], [180, 5]] },
   { id: 'squat', spec: { id: 'own-squat', name: 'Squat', sheet: 'own', ref: '', tags: [], support: 'floor', angles: { back: { flex: 20 }, armL: { raise: 30, toward: 20, elbow: 40 }, armR: { raise: 30, toward: 20, elbow: 40 }, legL: { flex: 110, abduct: 28, twist: -15, knee: 125, ankle: 25 }, legR: { flex: 110, abduct: 28, twist: -15, knee: 125, ankle: 25 } }, contacts: [] } as PoseSpec, views: [[0, 15], [90, 5], [180, 15]] },
 ];

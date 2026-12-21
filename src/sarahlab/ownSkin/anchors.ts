@@ -17,7 +17,7 @@ import { ACCENT_ARMSCYE } from '../accentShapes';
 import { SurfaceGrid } from '../gameSkin/surfaceGrid';
 import { creaseAcross, walkOn, type HerSurface } from './creases';
 import { OWN_BANDS, OWN_SQUARE, bandRuns, creaseFrame, loopShifts, stubRing, type BandLimb, type LimbCrease } from './bands';
-import { OWN_PART, type OwnTemplate } from './template';
+import { handHole, OWN_PART, type OwnTemplate } from './template';
 
 type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -85,14 +85,17 @@ export const OWN_LIMB_END = Object.freeze({ arm: 1, leg: 0.95 });
 export const OWN_FOOT = Object.freeze({ bend: 0.08, ahead: -0.008, heel: 0.06 });
 /**
  * HER HANDS (2026-12-21; the template's `HandPlan`): her arm's wrist ring turned over her forearm so its column 0 is on her thumb's
- * side (`down`'s `endWay`); her palm's rings by rays from her hand's line (her wrist joint to the middle of her fingers' roots),
- * each column's way round it from her wrist's to her web ring's; her web ring by rays from each finger's line `web` metres past its
- * knuckle, three over its back and three under it (60 degrees apart); each finger's and her thumb's rings by rays square to its
- * bones, its tip by a ray on along its last bone; her thumb's rings from round the hole in her palm (its first ring past the
- * hole's furthest point along her thumb's root bone, `thumbStart` of the rest's share) coming even round it. All held. GAME TUNING but where MEASURED (her left hand at rest: wrist (0.282,
- * 0.913, -0.037), knuckles 0.827 to 0.833 m up, her index finger's front z 0.003 to her little finger's -0.050).
+ * side (`down`'s `endWay`); her web ring where each finger comes free of the next (every ray round it within `free`, and `web`
+ * past her knuckle at the least), three points over each finger's palm side and three over its back; her palm's columns at their
+ * share of the way round, by length, from her wrist ring's to her web ring's, laid along her palm's own outline at each ring
+ * (`outline` rays round her hand's line), her outline counted off her thumb (within its reach and `thumbClear` of its middle, from
+ * `thumbBefore` of its first ring's step before it); each finger's and her thumb's rings by rays square to its bones round the
+ * middle of its cross-section (`round` rays), to its tip, a ray on along its last bone (its last ring `tipGap` of a ring's step
+ * short of it); her thumb's so from where it comes free of her palm, its first ring the hole in her palm. All held. GAME TUNING
+ * but where MEASURED (her left hand at rest: wrist (0.282, 0.913, -0.037), knuckles 0.827 to 0.833 m up, her index finger's
+ * front z 0.003 to her little finger's -0.050; her fingers come free 13 to 16 mm past her knuckles).
  */
-export const OWN_HAND = Object.freeze({ web: 0.012, thumbStart: 0.15 });
+export const OWN_HAND = Object.freeze({ web: 0.012, tipGap: 0.6, round: 16, free: 0.022, outline: 360, thumbClear: 0.0015, thumbBefore: 0.5 });
 /** Over how many rings past a limb's held ring its columns come even round it (`trunkAnchors`' `down`). GAME TUNING. */
 export const OWN_LIMB_EVEN = 16;
 /**
@@ -510,7 +513,7 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
   // A HAND (`OWN_HAND`, the template's `HandPlan`)
   const handPoint = (part: number, ring: number, col: number): number => { for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === ring && template.col[v] === col) return v; throw new Error(`no hand point ${part}/${ring}/${col}`); };
   const layHand = (limb: BandLimb, end: ArrayLike<number>, hand: HerHand, outward: number) => {
-    const HP = plan.hand!, part = limb === 'armL' ? OWN_PART.handL : OWN_PART.handR, K = end.length, P = HP.palm, [t0, t1] = HP.thumbRows;
+    const HP = plan.hand!, part = limb === 'armL' ? OWN_PART.handL : OWN_PART.handR, K = end.length, P = HP.palm;
     // (on her hand as the room draws it, her fingers cut apart and closed, where it is given: `hands`)
     const on = hands ?? skin, tris = trianglesWhere(on, (x, y, _z, l) => l >= 0.5 && y < 0.97 && x * outward > 0.12);
     const ray = (o: V3, d: V3) => firstHit(on, tris, o, unit(d));
@@ -526,54 +529,134 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
     const T = add([0, 0, 0], back, faceSign);
     const six = (D: V3, A: V3): V3[] => [add(add([0, 0, 0], D, 0.5), A, -0.866), D, add(add([0, 0, 0], D, 0.5), A, 0.866), add(add([0, 0, 0], D, -0.5), A, 0.866), add([0, 0, 0], D, -1), add(add([0, 0, 0], D, -0.5), A, -0.866)];
     const frameOn = (u: V3, D0: V3): [V3, V3] => { const D = unit(sub(D0, add([0, 0, 0], u, dot(D0, u)))); let A = unit(cross(u, D)); if (dot(A, across) < 0) A = add([0, 0, 0], A, -1); return [D, A]; };
+    // a finger's tip: a ray on along its last bone from its last knuckle (the bone's own end where it misses)
+    const tipOf = (c: readonly V3[]): V3 => ray(c[2], unit(sub(c[3], c[2]))) ?? c[3];
+    // the middle of her finger's cross-section square to `u` round `o` (her bones lie off it: her thumb's 3 mm from its pad's
+    // skin and 16 from its back -- MEASURED), from `OWN_HAND.round` rays round it; `o` where they miss
+    const centred = (o: V3, u: V3, D: V3, A: V3, most = Infinity): V3 => {
+      let m: V3 = [0, 0, 0], n = 0;
+      for (let k = 0; k < OWN_HAND.round; k++) { const a = (2 * Math.PI * k) / OWN_HAND.round, h = ray(o, add(add([0, 0, 0], D, Math.cos(a)), A, Math.sin(a))); if (!h || Math.hypot(...sub(h, o)) > most) return o; m = add(m, h, 1); n++; }
+      m = add([0, 0, 0], m, 1 / n); return add(m, u, -dot(sub(m, o), u));
+    };
     // her web ring, and each finger's rings and tip
     const under = (f: number) => 12 + 3 * (3 - f), webCentre: V3[] = [];
     hand.fingers.forEach((chain, f) => {
-      const u0 = unit(sub(chain[1], chain[0])), C = add(chain[0], u0, OWN_HAND.web); webCentre.push(C);
-      let [D, A] = frameOn(u0, T);
+      // (her web ring where her finger comes free of the next, every ray round it within `free`, and `web` past her knuckle at
+      // the least: 12 mm past it her fingers are one, a ray sideways from one met her two fingers on -- MEASURED, 13 to 16 mm past
+      // her knuckles they come free)
+      const u0 = unit(sub(chain[1], chain[0]));
+      let [D, A] = frameOn(u0, T), w = OWN_HAND.web;
+      for (let o = add(chain[0], u0, w); w < 0.04 && centred(o, u0, D, A, OWN_HAND.free) === o; o = add(chain[0], u0, w)) w += 0.001;
+      const C = centred(add(chain[0], u0, w), u0, D, A); webCentre.push(C);
       const cols = [3 * f, 3 * f + 1, 3 * f + 2, under(f), under(f) + 1, under(f) + 2], web = cols.map((c) => handPoint(part, P, c));
       six(D, A).forEach((d, k) => put(web[k], ray(C, d)));
-      const line = [C, chain[1], chain[2], chain[3]], len = [0]; for (let i = 1; i < 4; i++) len.push(len[i - 1] + Math.hypot(...sub(line[i], line[i - 1])));
+      // (to her fingertip itself, a ray on from her last knuckle: her last bone ends 7 to 14 mm short of it, and on her right
+      // ring finger, curled, 2.5 mm past it -- MEASURED; rings from there missed her)
+      const tip = tipOf(chain), line = [C, chain[1], chain[2], tip], len = [0]; for (let i = 1; i < 4; i++) len.push(len[i - 1] + Math.hypot(...sub(line[i], line[i - 1])));
       for (let j = 1; j <= HP.finger; j++) {
-        const want = (len[3] * j) / HP.finger; let i = 0; while (i < 2 && len[i + 1] < want) i++;
+        const want = (len[3] * j) / (HP.finger + OWN_HAND.tipGap); let i = 0; while (i < 2 && len[i + 1] < want) i++;
         const u = unit(sub(line[i + 1], line[i])), o = add(line[i], u, want - len[i]);
         [D, A] = frameOn(u, D);
-        six(D, A).forEach((d, k) => put(handPoint(part, j, 24 + 6 * f + k), ray(o, d)));
+        six(D, A).forEach((d, k) => put(handPoint(part, j, 24 + 6 * f + k), ray(centred(o, u, D, A), d)));
       }
-      const uEnd = unit(sub(chain[3], chain[2])); put(handPoint(part, HP.finger + 1, 60 + f), ray(chain[3], uEnd));
+      put(handPoint(part, HP.finger + 1, 60 + f), tip);
     });
+    // her thumb: round the middle of her thumb, its first ring (the hole in her palm, `handHole`) where it comes free of her palm
+    // (`OWN_HAND.free`), its rings on from there to its tip. Its root bone lies in her palm, 7 mm under her thenar's skin and 70 to
+    // 80 from her palm's other side (MEASURED): rings laid round it drew a flat sliver off the side of her palm; and her palm's rays
+    // at its columns 1 to 3 met her thumb's skin where it joins her palm, which the hole is laid on now.
+    const hole = handHole(Array.from({ length: P + 1 }, (_, r) => Array.from({ length: K }, (_, c) => (r === 0 ? end[c] : handPoint(part, r, c)))), HP, K);
+    const th = hand.thumb, tTip = tipOf(th), tline = [th[0], th[1], th[2], tTip], tl = [0];
+    for (let i = 1; i < 4; i++) tl.push(tl[i - 1] + Math.hypot(...sub(tline[i], tline[i - 1])));
+    const along = (s: number): [V3, V3] => { let i = 0; while (i < 2 && tl[i + 1] < s) i++; const u = unit(sub(tline[i + 1], tline[i])); return [add(tline[i], u, s - tl[i]), u]; };
+    // (where she comes free: the first place along her thumb where every ray round it meets her within `free`)
+    let [Dt, At] = frameOn(unit(sub(th[1], th[0])), T), sFree = tl[3] * 0.5;
+    for (let s = 0; s < tl[3] * 0.8; s += 0.001) {
+      const [o, u] = along(s); [Dt, At] = frameOn(u, Dt);
+      if (centred(o, u, Dt, At, OWN_HAND.free) !== o) { sFree = s; break; }
+    }
+    const rings: { o: V3; u: V3; D: V3; A: V3; reach: number }[] = [];
+    [Dt, At] = frameOn(unit(sub(th[1], th[0])), T);
+    for (let j = 0; j <= HP.thumb; j++) {
+      const s = sFree + ((tl[3] - sFree) * j) / (HP.thumb + OWN_HAND.tipGap), [o, u] = along(s); [Dt, At] = frameOn(u, Dt);
+      // (its reach round it: the mean of its rays' and a quarter more -- by the most of them, a ray between her thumb and her
+      // palm met her palm and took it in)
+      const m = centred(o, u, Dt, At); let reach = 0, n = 0;
+      for (let k = 0; k < OWN_HAND.round; k++) { const a = (2 * Math.PI * k) / OWN_HAND.round, h = ray(m, add(add([0, 0, 0], Dt, Math.cos(a)), At, Math.sin(a))); if (h) { reach += Math.hypot(...sub(h, m)); n++; } }
+      reach = (1.25 * reach) / Math.max(1, n);
+      rings.push({ o: m, u, D: Dt, A: At, reach });
+    }
+    // (her thumb's skin, where it is free of her palm and a little before: within its reach and `thumbClear` of its middle. Her
+    // palm's outline is laid round it: her palm's outline under her thumb met her thumb, and laid on it her palm's columns 4 and 5
+    // ran over her thumb -- MEASURED.)
+    const onThumb = (p: V3): boolean => {
+      for (let j = 0; j < rings.length; j++) {
+        const a = rings[j].o, b = j + 1 < rings.length ? rings[j + 1].o : tTip, ab = sub(b, a), t = dot(sub(p, a), ab) / Math.max(1e-12, dot(ab, ab));
+        if ((j === 0 && t < -OWN_HAND.thumbBefore) || (j > 0 && t < 0) || t > 1) continue;
+        const reach = rings[j].reach + (j + 1 < rings.length ? rings[j + 1].reach - rings[j].reach : 0) * Math.max(0, t);
+        if (Math.hypot(...sub(p, add(a, ab, t))) < reach + OWN_HAND.thumbClear) return true;
+      }
+      return false;
+    };
     // her palm's rings: each column's way round her hand's line from her wrist's to her web ring's
     const webMid = webCentre.reduce((m, p) => add(m, p, 1 / webCentre.length), [0, 0, 0] as V3), palmAxis = unit(sub(webMid, wrist));
     const [Dp, Ap] = frameOn(palmAxis, T), angOf = (p: V3, o: V3) => { const d = sub(p, o); return Math.atan2(dot(d, Ap), dot(d, Dp)); };
+    // (each column at its share of the way round: the share it has round her wrist's ring, by length, moving to its share round
+    // her web ring, laid along her palm's own outline at that ring -- `OWN_HAND.outline` rays round her hand's line -- from where
+    // its column 0's way round is. By its way round alone, her flat palm's columns crossed one another under her fingers: seen
+    // from her hand's line, a finger's middle point on her palm's side is further round than its side's (MEASURED, quads turned
+    // into her between each two fingers' columns).)
     const webRing = Array.from({ length: K }, (_, c) => handPoint(part, P, c));
+    const shares = (pts: V3[]): number[] => { const cum = [0]; for (let k = 1; k <= K; k++) cum.push(cum[k - 1] + Math.hypot(...sub(pts[k % K], pts[k - 1]))); return cum.slice(0, K).map((x) => x / cum[K]); };
+    const shareW = shares(Array.from(end, at)), shareP = shares(webRing.map(at));
+    const wrap = (d: number) => { while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+    let turn = 0; for (let k = 0; k < K; k++) turn += wrap(angOf(at(end[(k + 1) % K]), wrist) - angOf(at(end[k]), wrist));
+    const way = Math.sign(turn) || 1, N = OWN_HAND.outline, dirP = (a: number): V3 => add(add([0, 0, 0], Dp, Math.cos(a)), Ap, Math.sin(a));
     for (let r = 1; r < P; r++) {
       const sh = r / P, o = add(wrist, sub(webMid, wrist), sh);
+      // (her palm's outline there: a ray each 360 / N degrees, from the way column 0 lies, `way` round)
+      const aw0 = angOf(at(end[0]), wrist), a0 = aw0 + wrap(angOf(at(webRing[0]), webMid) - aw0) * sh;
+      const hits: V3[] = [];
+      for (let i = 0; i < N; i++) { const h = ray(o, dirP(a0 + (way * 2 * Math.PI * i) / N)); if (h) hits.push(h); else hits.push(hits.length ? hits[hits.length - 1] : o); }
+      // (her outline's length counted off her thumb alone, so no column of her palm is laid on it)
+      const thumbHit = hits.map(onThumb), cum = [0];
+      for (let i = 1; i <= N; i++) cum.push(cum[i - 1] + (thumbHit[i % N] || thumbHit[i - 1] ? 0 : Math.hypot(...sub(hits[i % N], hits[i - 1]))));
+      // (where her thumb is in it, the hole's columns take none of it, and the columns either side of the hole lie either side of
+      // her thumb: laid on by their shares alone, her palm's columns past the hole were carried 8 mm toward her little finger from
+      // the rings above and below -- MEASURED)
+      const S = Array.from({ length: K }, (_, c) => shareW[c] + (shareP[c] - shareW[c]) * sh), [hc0, hcn] = HP.thumbCols;
+      const inHoleRows = r >= HP.thumbRows[0] && r <= HP.thumbRows[1];
+      const span = inHoleRows && thumbHit.some((x) => x) && hc0 + hcn < K ? S[hc0 + hcn] - S[hc0] : 0;
       for (let c = 0; c < K; c++) {
-        const aw = angOf(at(end[c]), wrist), ap = angOf(at(webRing[c]), webMid); let d = ap - aw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-        const a = aw + d * sh; put(handPoint(part, r, c), ray(o, add(add([0, 0, 0], Dp, Math.cos(a)), Ap, Math.sin(a))));
+        const sc = !span || c < hc0 ? S[c] : c > hc0 + hcn ? S[c] - span : S[hc0];
+        const want = (sc / (1 - span)) * cum[N]; let i = 0; while (i < N - 1 && cum[i + 1] < want) i++;
+        const u = (want - cum[i]) / Math.max(1e-12, cum[i + 1] - cum[i]);
+        put(handPoint(part, r, c), ray(o, dirP(a0 + (way * 2 * Math.PI * (i + u)) / N)));
       }
     }
-    // her thumb: from round the hole in her palm, its rings coming even round it, its tip
-    const hole: number[] = [handPoint(part, t0, K - 1), handPoint(part, t0, 0)];
-    for (let r = t0 + 1; r <= t1; r++) hole.push(handPoint(part, r, 0));
-    hole.push(handPoint(part, t1, K - 1));
-    for (let r = t1 - 1; r > t0; r--) hole.push(handPoint(part, r, K - 1));
-    const th = hand.thumb, tl = [0]; for (let i = 1; i < th.length; i++) tl.push(tl[i - 1] + Math.hypot(...sub(th[i], th[i - 1])));
-    const tu0 = unit(sub(th[1], th[0]));
-    let [Dt, At] = frameOn(tu0, T);
-    // (each of the hole's points' way round her thumb's root bone, from the nearest of that bone)
-    const phi = hole.map((v) => { const p = at(v), w = Math.max(0, Math.min(tl[1], dot(sub(p, th[0]), tu0))), d = sub(p, add(th[0], tu0, w)); return Math.atan2(dot(d, At), dot(d, Dt)); });
-    const un = [phi[0]]; for (let k = 1; k < phi.length; k++) { let d = phi[k] - phi[k - 1]; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; un.push(un[k - 1] + d); }
-    // (its first ring past the hole's furthest point along her thumb, by `thumbStart` of what is left of it)
-    const past = Math.max(...hole.map((v) => dot(sub(at(v), th[0]), tu0)));
-    const sense = Math.sign(un[un.length - 1] - un[0]) || 1, s0 = Math.min(tl[3] * 0.8, past + (tl[3] - past) * OWN_HAND.thumbStart / (1 + OWN_HAND.thumbStart));
-    for (let j = 1; j <= HP.thumb; j++) {
-      const want = s0 + ((tl[3] - s0) * j) / HP.thumb; let i = 0; while (i < 2 && tl[i + 1] < want) i++;
-      const u = unit(sub(th[i + 1], th[i])), o = add(th[i], u, want - tl[i]); [Dt, At] = frameOn(u, Dt);
-      const e = j / HP.thumb;
-      for (let k = 0; k < 6; k++) { const a = un[k] + e * (un[0] + (sense * k * Math.PI) / 3 - un[k]); put(handPoint(part, j, 48 + k), ray(o, add(add([0, 0, 0], Dt, Math.cos(a)), At, Math.sin(a)))); }
-    }
-    put(handPoint(part, HP.thumb + 1, 64), ray(th[3], unit(sub(th[3], th[2]))));
+    // (its columns turned so the hole's bottom ring is under her thumb, toward her palm, and run the way round that brings the
+    // hole's last column toward her little finger -- each from her palm's ring under the hole, as laid)
+    const r0 = rings[0], inPlane = (d: V3) => sub(d, add([0, 0, 0], r0.u, dot(d, r0.u))), angle = (d: V3) => Math.atan2(dot(d, r0.A), dot(d, r0.D));
+    const [c0, cn] = HP.thumbCols, below = (i: number) => at(handPoint(part, HP.thumbRows[1] + 1, (c0 + i) % K));
+    const towardPalm = angle(inPlane(sub(below(cn / 2), r0.o))), pinkyward = inPlane(sub(below(cn), below(0)));
+    const nHole = hole.length, kPalm = cn + 1 + (HP.thumbRows[1] - HP.thumbRows[0]) + cn / 2 - 1; // the bottom ring's middle point
+    const wayOf = (sense: number, k: number) => towardPalm + (sense * (k - kPalm) * 2 * Math.PI) / nHole;
+    const dirAt = (a: number): V3 => add(add([0, 0, 0], r0.D, Math.cos(a)), r0.A, Math.sin(a));
+    const byHole = dot(dirAt(wayOf(1, kPalm - 1)), pinkyward) > dot(dirAt(wayOf(1, kPalm + 1)), pinkyward) ? 1 : -1;
+    // (checked against her palm's facing in the template, which the laying turns out of her as one part (`fit.ts`): its quad from
+    // its first ring to its second at its columns 0 and 1 against her palm's at its second and third rings' columns 6 and 7, each
+    // against the way out from its own middle. Laid the other way round, her thumb was inside out.)
+    const quadOf = (vs: number[]): number[] => { for (let i = 0; i < template.quads.length; i += 4) { const q = Array.from(template.quads.slice(i, i + 4)); if (vs.every((v) => q.includes(v))) return q; } return []; };
+    const facing = (p: V3[], middle: V3): number => { const n = cross(sub(p[2], p[0]), sub(p[3], p[1])), c = p.reduce((m, x) => add(m, x, 0.25), [0, 0, 0] as V3); return Math.sign(dot(n, sub(c, middle))); };
+    const palmQuad = quadOf([handPoint(part, 2, 6), handPoint(part, 2, 7), handPoint(part, 3, 6), handPoint(part, 3, 7)]);
+    const palmPts = palmQuad.map(at), palmC = palmPts.reduce((m, x) => add(m, x, 0.25), [0, 0, 0] as V3);
+    const palmSign = facing(palmPts, add(wrist, palmAxis, dot(sub(palmC, wrist), palmAxis)));
+    const thumbQuad = quadOf([handPoint(part, 1, 48), handPoint(part, 1, 49), handPoint(part, 2, 48), handPoint(part, 2, 49)]);
+    const placed = (sense: number) => (v: number): V3 => { const r = rings[template.ring[v]]; return add(r.o, dirAt(wayOf(sense, template.col[v] - 48)), 0.01); };
+    const sense = facing(thumbQuad.map(placed(byHole)), add(add([0, 0, 0], rings[1].o, 0.5), rings[2].o, 0.5)) === palmSign ? byHole : -byHole;
+    if (sense !== byHole && typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log('hand: her thumb turned against her palm by its facing');
+    rings.forEach((r, j) => { for (let k = 0; k < nHole; k++) put(j === 0 ? hole[k] : handPoint(part, j, 48 + k), ray(r.o, add(add([0, 0, 0], r.D, Math.cos(wayOf(sense, k))), r.A, Math.sin(wayOf(sense, k))))); });
+    put(handPoint(part, HP.thumb + 1, 64), tTip);
   };
   const footRing = (part: number, r: number, K: number): number[] => { const out = new Array<number>(K).fill(-1); for (let v = 0; v < template.count; v++) if (template.part[v] === part && template.ring[v] === r) out[template.col[v]] = v; return out; };
   // (a ray down her middle is moved off it by a hair: her mesh's seam runs there)

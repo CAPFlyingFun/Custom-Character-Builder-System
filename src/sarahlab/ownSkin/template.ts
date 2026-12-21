@@ -34,15 +34,15 @@ export const FOOT_LEG: Readonly<Record<number, number>> = Object.freeze({ 15: 4,
 export const HAND_ARM: Readonly<Record<number, number>> = Object.freeze({ 17: 2, 18: 3 });
 /**
  * A HAND'S PLAN (2026-12-21): its palm `palm` rings on from its arm's end ring at her wrist (24 points: each of her four fingers
- * three of them over its back and three under it, its last ring the WEB RING at the root of her fingers); a hole for her thumb in
- * the palm's rings `thumbRows` between its columns 23 and 0 (her index finger's outer side: six points round it); each finger
- * and her thumb a tube of six columns, `finger` / `thumb` rings, closed at its tip by three quads round a point. Its columns:
- * the palm's the arm's 0..23 (her index finger's back 0..2, her middle finger's 3..5, her ring finger's 6..8, her little
- * finger's 9..11, then under them from her little finger back to her index finger 12..23); a finger's 24 + 6 f + k (f 0 her
- * index finger .. 3 her little finger, k round it from its back on her index finger's side), her thumb's 48 + k; a tip's point
- * 60 + f (64 her thumb's).
+ * three of them on her palm's side and three on its back, its last ring the WEB RING at the root of her fingers); a hole for her
+ * thumb in the palm's rings `thumbRows` over its columns `thumbCols` (`handHole`: six points round it, on her palm's side by her
+ * index finger, where her thumb's root joins it); each finger and her thumb a tube of six columns, `finger` / `thumb` rings,
+ * closed at its tip by three quads round a point. Its columns: the palm's the arm's 0..23 (on her palm's side her index
+ * finger's 0..2, her middle finger's 3..5, her ring finger's 6..8, her little finger's 9..11, then on its back from her little
+ * finger back to her index finger 12..23); a finger's 24 + 6 f + k (f 0 her index finger .. 3 her little finger, k round it),
+ * her thumb's 48 + k; a tip's point 60 + f (64 her thumb's).
  */
-export interface HandPlan { readonly palm: number; readonly thumbRows: readonly [number, number]; readonly finger: number; readonly thumb: number }
+export interface HandPlan { readonly palm: number; readonly thumbRows: readonly [number, number]; readonly thumbCols: readonly [number, number]; readonly finger: number; readonly thumb: number }
 
 export interface TrunkPlan {
   /** points round her trunk a ring (a multiple of 4: her front, left, back and right each on a column) */
@@ -83,7 +83,7 @@ export const TRUNK_PLAN: TrunkPlan = Object.freeze({
 });
 /** Her hands, IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_HANDS=1. Her
  *  fingers lie on her drawn fingers; her thumb and her palm's side under her fingers are not right yet (CLAUDE.md). */
-export const HAND_PLAN: HandPlan = Object.freeze({ palm: 7, thumbRows: Object.freeze([3, 5] as const), finger: 6, thumb: 5 });
+export const HAND_PLAN: HandPlan = Object.freeze({ palm: 7, thumbRows: Object.freeze([4, 5] as const), thumbCols: Object.freeze([1, 2] as const), finger: 6, thumb: 5 });
 
 export interface OwnLoops {
   /** ring `rows - 1`, columns 0.. */
@@ -213,22 +213,18 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
   };
   const hand = (end: number[], p: number) => {
     if (!HP) return;
-    const K = end.length, [t0, t1] = HP.thumbRows;
+    const K = end.length, [t0, t1] = HP.thumbRows, [c0, cn] = HP.thumbCols, inHole = (k: number) => (k - c0 + K) % K < cn;
     if (K !== 24) throw new Error('trunkTemplate: a hand wants an arm of 24 columns');
     const rings = [end];
     for (let r = 1; r <= HP.palm; r++) {
       const now = end.map((_, k) => add(p, r, k)), prev = rings[r - 1];
-      for (let k = 0; k < K; k++) if (!(k === K - 1 && r > t0 && r <= t1)) quad(prev[k], prev[(k + 1) % K], now[(k + 1) % K], now[k], p);
+      for (let k = 0; k < K; k++) if (!(inHole(k) && r > t0 && r <= t1)) quad(prev[k], prev[(k + 1) % K], now[(k + 1) % K], now[k], p);
       rings.push(now);
     }
     const web = rings[HP.palm], under = (f: number) => 12 + 3 * (3 - f);
     for (let f = 0; f < 4; f++) tube([3 * f, 3 * f + 1, 3 * f + 2, under(f), under(f) + 1, under(f) + 2].map((i) => web[i]), HP.finger, p, 24 + 6 * f, 60 + f);
     for (let f = 0; f < 3; f++) quad(web[3 * f + 2], web[3 * f + 3], web[under(f + 1) + 2], web[under(f)], p);
-    const thumbLoop = [rings[t0][K - 1], rings[t0][0]];
-    for (let r = t0 + 1; r <= t1; r++) thumbLoop.push(rings[r][0]);
-    thumbLoop.push(rings[t1][K - 1]);
-    for (let r = t1 - 1; r > t0; r--) thumbLoop.push(rings[r][K - 1]);
-    tube(thumbLoop, HP.thumb, p, 48, 64);
+    tube(handHole(rings, HP, K), HP.thumb, p, 48, 64);
   };
   hand(armEndL, OWN_PART.handL); hand(armEndR, OWN_PART.handR);
   // (a loop's own points are the trunk's or the gusset's; the stubs' labels start at ring 1)
@@ -259,6 +255,18 @@ export function templateNeighbours(t: OwnTemplate): { start: Uint32Array; list: 
 }
 
 /** Triangles of the template's quads, each quad by its shorter diagonal where places are given, else (a, b, c), (a, c, d). */
+/** The hole in a palm her thumb's tube starts from, its loop in order: along its top ring (`thumbRows[0]`) from its first column
+ *  (`thumbCols[0]`) over `thumbCols[1]` columns, down its last column, back along its bottom ring, up its first column. `rings[r][c]`
+ *  is the hand's point of ring r and column c (its ring 0 its arm's end ring). */
+export function handHole<T>(rings: readonly (readonly T[])[], HP: HandPlan, K: number): T[] {
+  const [t0, t1] = HP.thumbRows, [c0, cn] = HP.thumbCols, c = (i: number) => (c0 + i) % K, out: T[] = [];
+  for (let i = 0; i <= cn; i++) out.push(rings[t0][c(i)]);
+  for (let r = t0 + 1; r <= t1; r++) out.push(rings[r][c(cn)]);
+  for (let i = cn - 1; i >= 0; i--) out.push(rings[t1][c(i)]);
+  for (let r = t1 - 1; r > t0; r--) out.push(rings[r][c(0)]);
+  return out;
+}
+
 export function templateTriangles(t: OwnTemplate, pos?: ArrayLike<number>): Uint32Array {
   const out = new Uint32Array((t.quads.length / 4) * 6);
   const d2 = (a: number, b: number) => (pos ? (pos[a * 3] - pos[b * 3]) ** 2 + (pos[a * 3 + 1] - pos[b * 3 + 1]) ** 2 + (pos[a * 3 + 2] - pos[b * 3 + 2]) ** 2 : 0);
