@@ -85,6 +85,16 @@ const CLOSE: Record<string, { at: () => number[]; yaw: number; pitch: number; sp
     { at: () => Array.from(template.loops.armR), yaw: -40, pitch: -35, span: 0.22 },
     { at: () => Array.from(template.loops.armL), yaw: 40, pitch: -35, span: 0.22 },
   ],
+  // (CLOSE=armcorner: the front corner of each armpit, where the armscye turns from down her front to under her arm)
+  armcorner: [
+    { at: () => [template.loops.armR[0]], yaw: -60, pitch: -45, span: 0.16 },
+    { at: () => [template.loops.armL[0]], yaw: 60, pitch: -45, span: 0.16 },
+  ],
+  // (CLOSE=seathem: the fold under each cheek of her seat, where a leg's loop is in islands, from behind)
+  seathem: [
+    { at: () => Array.from(template.loops.legL).slice(15, 23), yaw: 180, pitch: -15, span: 0.12 },
+    { at: () => Array.from(template.loops.legR).slice(15, 23), yaw: 180, pitch: -15, span: 0.12 },
+  ],
   stand: [
     { at: () => [...template.loops.legL, ...template.loops.legR], yaw: 0, pitch: -20, span: 0.36 },
     { at: () => Array.from(template.loops.armL), yaw: 60, pitch: -20, span: 0.3 },
