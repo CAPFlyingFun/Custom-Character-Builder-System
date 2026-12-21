@@ -38,10 +38,13 @@ export const BAND_LIMB_PART: Readonly<Record<number, number>> = Object.freeze({ 
 export const isBandPart = (p: number) => p >= 11 && p <= 14;
 
 /**
- * GAME TUNING but where MEASURED. Metres. `G`: the loop moved onto her trunk where it follows her crease (her legs': the
- * rings 13, 7, 4 mm onto it need room; her arms': the fold where her arm meets her chest is 2 cm from her breast's outline,
- * MEASURED 2026-12-20 -- moved 12 mm, the trunk's column between them was drawn to 1.9 mm and her T-pose drew it out 4.2
- * times); `A` / `B`: each ring's offset onto her trunk and down the limb, outermost first. The stub's first ring stays where the
+ * GAME TUNING but where MEASURED. Metres. `G`: the loop moved onto her trunk where it follows her crease (her legs': 8 mm
+ * since 2026-12-21, its rings onto her trunk 4, 3, 2.5 mm -- moved 24 mm for rings 13, 7, 4 mm, its moved loop's ends turned
+ * sharply into the trunk's rows beside them and the briefs and the bike shorts were shaded in facets there, pictured; at 12 mm
+ * fewer, at 8 fewer still and seated and squatting no worse, MEASURED; at 8 with rings 6, 4, 3 mm the first of them was 2 mm
+ * inside the edge and two quads of its chart by the island's ends were not convex; her arms': the fold where her arm meets her chest is
+ * 2 cm from her breast's outline, MEASURED 2026-12-20 -- moved 12 mm, the trunk's column between them was drawn to 1.9 mm and
+ * her T-pose drew it out 4.2 times); `A` / `B`: each ring's offset onto her trunk and down the limb, outermost first. The stub's first ring stays where the
  * trunk laid it without the islands (`LimbCrease.reach`: 15 to 23 mm from her crease on her legs, 16 to 22 at her arms' folds,
  * MEASURED): held 24 mm down, as first tried, it stood level with the next ring of the column beside it at her arm's front
  * fold (1.8 mm from it; 4.85 times out in her T-pose) and sheared against the free ring beside it by her groin (folds
@@ -55,7 +58,7 @@ export const OWN_BANDS = Object.freeze({
    *  laid in that strip was sheared flat, 21 to 29 of its 1,328 triangles facing into her; walked straight across instead, her
    *  arm's first rings crossed the hollow of her armpit (25 to 49 mm off her). The sleeve's first rings are to be laid square
    *  to her armscye first. */
-  limbs: Object.freeze(['legL', 'legR'] as BandLimb[]),
+  limbs: Object.freeze((process.env.OWN_BAND_LIMBS ?? 'legL,legR').split(',').filter(Boolean) as BandLimb[]),
   /** a loop's edges in an island: their middle follows her crease this much and more (`follow`) */
   from: 0.3,
   /** how far from a run held where it was laid (her crotch's, under her arm) the follow comes in (metres) */
@@ -66,7 +69,7 @@ export const OWN_BANDS = Object.freeze({
   /** the rings a millimetre apart: offsets at and under this are kept as they are on the limb's side */
   core: 0.002,
   Enom: 0.024,
-  leg: Object.freeze({ G: 0.024, A: Object.freeze([0.013, 0.007, 0.004, 0.002, 0.001]), B: Object.freeze([0.013, 0.007, 0.004, 0.002, 0.001]) }),
+  leg: Object.freeze({ G: 0.008, A: Object.freeze([0.004, 0.003, 0.0025, 0.002, 0.001]), B: Object.freeze([0.013, 0.007, 0.004, 0.002, 0.001]) }),
   arm: Object.freeze({ G: 0.008, A: Object.freeze([0.006, 0.004, 0.003, 0.002, 0.001]), B: Object.freeze([0.013, 0.007, 0.004, 0.002, 0.001]) }),
   /** each ring's place, from the island's edge (0) to its own lens (1): the edge, then the rings outermost first, the line */
   toward: Object.freeze([0, 0.45, 0.75, 0.9, 1, 1, 1]),

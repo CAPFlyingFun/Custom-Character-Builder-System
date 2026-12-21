@@ -3516,7 +3516,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     and third rings are still sheared (2 to 3 mm across, 10 to 15 along: the stub below them runs along the loop as laid).
 - **HER SEAT'S FOLDS IN ISLANDS OF RINGS A MILLIMETRE APART** (Joshua, 2026-12-20, of rings a millimetre apart at her legs' and
   arms' creases: "go with C, sorry… want it smoother"; on `claude-work`, NOT ON `main`). `ownSkin/bands.ts` (its header has each
-  part and why): where a leg's loop follows her crease, the loop is moved up to 24 mm onto her trunk and the stub's first ring
+  part and why): where a leg's loop follows her crease, the loop is moved up to 8 mm onto her trunk and the stub's first ring
   held where the plain trunk laid it (`trunkAnchors`' `bands.natural`, a second laying), and a run of the strip between them
   (the loop's edges whose middle follows her crease 0.3 and more, never through a loop's corner) is an ISLAND: her crease a
   line of points 16 a loop edge (0.8 mm apart), rings 1 and 2 mm either side as many, then 4, 7 and 13 mm with half, a quarter
@@ -3541,8 +3541,15 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     her opening left out): standing 1.32, 1 fold (her right armpit's; 1.25, 2 before); T-pose 3.57, none (3.58); seated 3.02,
     5 (2.96, 6); squatting 3.49, 8 (3.42, 8). PICTURED: the islands' wires from behind, before and after; the briefs, the
     high-cut bottom and the bike shorts at her seat standing, seated and squatting, as before.
-  - NOT RIGHT YET: at each island's ends our trunk's rows over the moved loop are drawn close together, and its shading shows
-    them in a few soft streaks over the briefs from behind.
+  - ITS ENDS (Joshua, 2026-12-20: "self fix any issues you see"; 2026-12-21): the loop was moved 24 mm onto her trunk (her
+    trunk's side's rings 13, 7, 4 mm onto it), and at each island's end it turned sharply back into the trunk's rows beside it:
+    the briefs, the high-cut bottom and the bike shorts were shaded in facets there from behind (pictured). Now 8 mm, its rings
+    4, 3, 2.5, 2 and 1 mm onto her trunk (`OWN_BANDS.leg`): MEASURED 2026-12-21, its loop points moved 7.9 mm; 1 and 0 of the
+    islands' 1,280 triangles facing into her (2 and 2); seated and squatting 2.97 and 3.42 at the most (3.02, 3.49), its folds
+    as before. PICTURED, the briefs, the bike shorts and the high-cut bottom from behind: the facets mostly gone (a small one
+    stays at the briefs' hem by her crotch). TRIED AND TAKEN OUT: the move eased off past the island's ends (the briefs' edge
+    drew a tooth there: the strips beside it moved and the garment read them in the trunk's chart as it lay before); 12 mm (a
+    few more facets); 8 mm with rings 6, 4, 3 mm (two quads of the island's chart by its ends not convex).
 - LAID (`ownSkin/fit.ts` `layOnHer`): a membrane between the anchors, laid on the nearest of her skin, each part turned the
   way her skin faces, relaxed along her skin facing its way (60 rounds), and A STUB'S COLUMNS EVENED BY THEIR HEIGHT down
   the stub (`stubChains`, `OWN_FIT.evenBy`: from its loop's middle to its end ring's): relaxed alone, under her arm the loop

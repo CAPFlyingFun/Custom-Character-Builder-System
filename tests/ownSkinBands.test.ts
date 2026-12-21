@@ -50,9 +50,10 @@ describe('our own skin: an island of rings at a crease', () => {
   });
 
   it('draws every quad of it convex in its own chart, its rings nested, the edge\'s steep first and last sides too', () => {
-    // her seat's island as laid (MEASURED: the loop moved 21 to 23 mm onto her trunk inside it, the first ring 16 to 35 mm down)
+    // her seat's island as laid (MEASURED 2026-12-21: the loop moved 7.9 mm onto her trunk inside it -- 21 to 23 mm until then,
+    // `OWN_BANDS.leg.G` -- the first ring 16 to 35 mm down)
     for (const [sp, X, T, E] of [
-      [spec, [0, 0.02, 0.04, 0.06, 0.08], [0, 0.021, 0.023, 0.021, 0], [0.016, 0.035, 0.035, 0.033, 0.018]],
+      [spec, [0, 0.02, 0.04, 0.06, 0.08], [0, 0.0079, 0.0079, 0.0079, 0], [0.016, 0.035, 0.035, 0.033, 0.018]],
       [{ limb: 'armL', j0: 7, n: 2 } as BandSpec, [0, 0.017, 0.034], [0, 0.0075, 0], [0.006, 0.009, 0.009]],
     ] as [BandSpec, number[], number[], number[]][]) {
       const n = sp.n, tt = insertBands(plain, [sp]), bb = tt.bands[0];
