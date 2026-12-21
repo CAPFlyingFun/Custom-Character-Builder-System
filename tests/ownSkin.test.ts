@@ -11,6 +11,7 @@ import { poseChain } from '../src/actor/bodyAngles';
 import { posePose, type PoseSpec } from '../src/actor/poseLibrary';
 import { vertexNormals } from '../src/sarahlab/gameSkin/link';
 import { fourier, trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
+import { creaseAcross, type HerSurface } from '../src/sarahlab/ownSkin/creases';
 import { bridgedNear, carried, evenedAt, layOnHer, type Laid } from '../src/sarahlab/ownSkin/fit';
 import { linearSkin, skinStrain } from '../src/sarahlab/ownSkin/strain';
 import { OWN_PART, lineWiggle, stubChains, templateLines, templateNeighbours, templateTriangles, trunkTemplate } from '../src/sarahlab/ownSkin/template';
@@ -57,7 +58,7 @@ describe('our own skin: the trunk\'s template', () => {
 });
 
 describe('our own skin on her: the trunk laid at her 0%', () => {
-  let laid: Laid, missed = 0, her: Awaited<ReturnType<typeof loadPosable>>, oJ: Uint16Array, oW: Float32Array, tris: Uint32Array;
+  let laid: Laid, missed = 0, her: Awaited<ReturnType<typeof loadPosable>>, oJ: Uint16Array, oW: Float32Array, tris: Uint32Array, crease: HerSurface;
   beforeAll(async () => {
     const body = await loadBody({ picture: false });
     const raw = readFileSync('scripts/data/sarah-v2-shaped-0.bin'), mesh0 = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
@@ -67,7 +68,8 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     const names = { hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019' } as const;
     const J = Object.fromEntries(Object.entries(names).map(([k, name]) => [k, body.joint(name)])) as unknown as HerJoints;
     const skin = { pos: herLaid, index: body.index, normal: vertexNormals(herLaid, body.index), limb: body.limb };
-    const a = trunkAnchors(template, skin, J);
+    crease = { pos: her0, index: body.index, normal: vertexNormals(her0, body.index) };
+    const a = trunkAnchors(template, skin, J, crease);
     missed = a.missed;
     laid = layOnHer(template, a.anchors, skin, {}, a.soft, stubChains(template));
     tris = templateTriangles({ ...template, quads: laid.quads }, laid.pos);
@@ -85,6 +87,36 @@ describe('our own skin on her: the trunk laid at her 0%', () => {
     expect(off[Math.floor(off.length * 0.99)]).toBeLessThan(0.002);
     expect(off[off.length - 1]).toBeLessThan(0.005);
     for (const t of laid.tri) expect(t).toBeGreaterThanOrEqual(0);
+  });
+
+  it('lays each leg\'s loop on her crease where she has one, a smooth line', () => {
+    // (Joshua, 2026-12-20, of the crotch and under the arms: "Both".) MEASURED 2026-12-20 on her at 0%: before it, her groin's
+    // crease and the fold under each cheek 12 mm off our loops at the middle (p50) where she has one, 28 at the most; on them
+    // now, 0.2 mm (p90 1.0) along the 9 cm of them its arc round her hip follows (its run by her crotch held where it was
+    // laid, and 2 cm at each corner: not counted)
+    const P = laid.pos, at = (v: number): [number, number, number] => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
+    const outer = template.plan.columns / 2 - template.plan.bridgeWidth;
+    for (const [loop, end] of [[template.loops.legL, template.loops.legEndL], [template.loops.legR, template.loops.legEndR]] as const) {
+      const c = [0, 1, 2].map((k) => Array.from(end).reduce((s, v) => s + P[v * 3 + k], 0) / end.length);
+      const pts = Array.from(loop, at), f = creaseAcross(crease, pts, (p) => [c[0] - p[0], c[1] - p[1], c[2] - p[2]]);
+      // its arc round her hip and under her seat (from her groin's corner to the corner under her seat), less 2 cm at each end
+      const L = [0]; for (let i = 1; i <= pts.length; i++) L.push(L[i - 1] + Math.hypot(...[0, 1, 2].map((k) => pts[i % pts.length][k] - pts[i - 1][k])));
+      const s1 = L[outer] / L[pts.length], e = 0.02 / L[pts.length];
+      const offs: number[] = [];
+      for (let k = 0; k < f.off.length; k++) if (f.weight[k] > 0.5 && f.share[k] > e && f.share[k] < s1 - e) offs.push(Math.abs(f.off[k]));
+      offs.sort((a, b) => a - b);
+      console.log(`leg loop: ${offs.length} steps on her crease; off it p50 ${(offs[offs.length >> 1] * 1000).toFixed(1)} mm, p90 ${(offs[Math.floor(offs.length * 0.9)] * 1000).toFixed(1)}`);
+      expect(offs.length).toBeGreaterThan(40);
+      expect(offs[offs.length >> 1]).toBeLessThan(0.002);
+      // and it turns no corner but at its two (her groin's, and under her seat)
+      for (let i = 0; i < pts.length; i++) {
+        if (i === 0 || i === outer) continue;
+        const a = pts[(i - 1 + pts.length) % pts.length], b = pts[i], d = pts[(i + 1) % pts.length];
+        const u = [0, 1, 2].map((k) => b[k] - a[k]), w = [0, 1, 2].map((k) => d[k] - b[k]);
+        const turn = (Math.acos(Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / (Math.hypot(...u) * Math.hypot(...w)))) * 180) / Math.PI;
+        expect(turn).toBeLessThan(50);
+      }
+    }
   });
 
   it('rings the base of her neck on one smooth curve, a level ray at each way round', () => {

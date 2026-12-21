@@ -15,6 +15,7 @@
  */
 import { ACCENT_ARMSCYE } from '../accentShapes';
 import { SurfaceGrid } from '../gameSkin/surfaceGrid';
+import { creaseAcross, type HerSurface } from './creases';
 import { OWN_PART, type OwnTemplate } from './template';
 
 type V3 = [number, number, number];
@@ -56,6 +57,19 @@ export const OWN_WAIST = Object.freeze({ y: 1.1, row: 12 });
 export const OWN_NECK = Object.freeze({ centre: Object.freeze([0, 1.43, -0.115] as const), tilt: 20, waves: 2 });
 /** The stubs' ends: along her arm (share of shoulder-to-wrist), along her thigh (share of hip-to-ankle). */
 export const OWN_STUB_END = Object.freeze({ arm: 0.42, leg: 0.3 });
+/**
+ * THE LOOPS ON HER CREASES (Joshua, 2026-12-20: "the hardest areas are the breast, navel, crouch, and any creases like under
+ * the arms"; shown her creases found beside our loops, red and blue: "Both, doesn't matter which order"). Each leg's loop and
+ * each armscye, laid as above, is moved onto her own crease where she has one (`creases.ts` `creaseAcross`, read on her skin
+ * as it is, not bridged: her groin's crease, the fold under each cheek, the crease beside her crotch, the crease where her arm
+ * meets her chest and her back) and left where it was laid where she has none (over the side of her hip, over the top of
+ * her shoulder). How much it is moved is evened along it over `ease` (metres either side): eased over the finder's own 4 mm,
+ * a loop 2 cm off her crease would turn a corner where it began to follow it. Never nearer her middle than `middle` across
+ * her (the gusset between the two leg loops: beside her crotch her crease runs into her vulva's). GAME TUNING but where
+ * MEASURED: before it, the leg loops lay 12 mm off her crease at the middle (p50) where she has one, 28 at the most; the
+ * armscyes 8 to 14, 28 at the most.
+ */
+export const OWN_ON_CREASE = Object.freeze({ legs: true, arms: false, ease: 0.015, middle: 0.02 });
 
 export interface HerSkin {
   /** her points (metres: her feet at y 0, facing +z, +x her left), her triangles, her points' facing */
@@ -115,7 +129,78 @@ function limbFrame(top: V3, mid: V3, end: V3, outward: number) {
       return add(mid, sub(end, mid), Math.min(1, (along - midAt) / (1 - midAt)));
     },
     way(t: number): V3 { return unit(add(add([0, 0, 0], f, Math.cos(t)), o, Math.sin(t))); },
+    /** the way round (radians) a place is from the line at `along` */
+    wayOf(p: V3, along: number): number { const d = sub(p, this.at(along)); return Math.atan2(dot(d, o), dot(d, f)); },
   };
+}
+
+/**
+ * A closed loop of points (`hits`, on her), moved onto her crease where she has one (`OWN_ON_CREASE`), its points laid again
+ * evenly along the line it now follows between each two of its `corners` (indices kept, each at its own share along it).
+ */
+function loopOnCrease(hits: V3[], corners: number[], toward: (p: V3) => V3, crease: HerSurface, creaseGrid: SurfaceGrid, onSkin: SurfaceGrid, middle: number, pinned?: readonly [number, number]): V3[] {
+  const f = creaseAcross(crease, hits, toward, {}, creaseGrid), K = f.off.length, step = Math.hypot(f.base[3] - f.base[0], f.base[4] - f.base[1], f.base[5] - f.base[2]) || 0.002;
+  const base = (k: number): V3 => [f.base[k * 3], f.base[k * 3 + 1], f.base[k * 3 + 2]];
+  // each loop point's share along the line it was laid on, and the line's length
+  const old = [0]; for (let i = 1; i <= hits.length; i++) old.push(old[i - 1] + Math.hypot(...sub(hits[i % hits.length], hits[i - 1])));
+  // a run of the loop held where it was laid (`pinned`: from one of its points to another): a leg's by her crotch, laid along
+  // the crease there over her crotch bridged (`OWN_CROTCH_PATH`) -- moved onto the creases of her crotch as she is, the two
+  // loops came together under the cleft between her cheeks and the gusset between them was torn there (pictured)
+  const held = (k: number) => { if (!pinned) return false; const sh = f.share[k], a = old[pinned[0]] / old[hits.length], b = old[pinned[1] % hits.length || hits.length] / old[hits.length]; return a <= b ? sh >= a && sh <= b : sh >= a || sh <= b; };
+  // where she has a crease (followed half and more) its place; across a stretch where she has none, the offset carried
+  // straight from the crease's place at one end to its place at the other (dropped back to the line as laid, it turned a
+  // corner where she stops having one: pictured, the front of her hip and of her armpit)
+  const strong = Array.from(f.weight, (w, k) => w >= 0.5 || held(k));
+  if (!Array.from(f.weight, (w, k) => w >= 0.5 && !held(k)).some(Boolean)) return hits;
+  const off = Float64Array.from(f.off, (x, k) => (held(k) ? 0 : x));
+  for (let k = 0; k < K; k++) {
+    if (strong[k]) continue;
+    let a = k, b = k, da = 0, db = 0;
+    while (!strong[(a - 1 + K) % K] && da < K) { a = (a - 1 + K) % K; da++; }
+    while (!strong[(b + 1) % K] && db < K) { b = (b + 1) % K; db++; }
+    const A = (a - 1 + K) % K, B = (b + 1) % K, u = (da + 1) / (da + db + 2);
+    off[k] = f.off[A] + u * (f.off[B] - f.off[A]);
+  }
+  const P: V3[] = [];
+  for (let k = 0; k < K; k++) {
+    if (held(k)) { P.push(base(k)); continue; }
+    if (strong[k]) { P.push([f.at[k * 3], f.at[k * 3 + 1], f.at[k * 3 + 2]]); continue; }
+    const b0 = base(k), q: V3 = [b0[0] + f.across[k * 3] * off[k], b0[1] + f.across[k * 3 + 1] * off[k], b0[2] + f.across[k * 3 + 2] * off[k]];
+    const h = creaseGrid.closest(q[0], q[1], q[2], 0.03);
+    P.push(h ? [h.x, h.y, h.z] : q);
+  }
+  // its move off the line as laid, evened along it (a bell over `ease` either side), so that where it starts and stops
+  // following her crease it turns no corner
+  const reach = Math.max(1, Math.round(OWN_ON_CREASE.ease / step)), Q: V3[] = [];
+  for (let k = 0; k < K; k++) {
+    const d: V3 = [0, 0, 0]; let c = 0;
+    for (let q = -reach; q <= reach; q++) {
+      const kk = (k + q + K) % K, g = Math.exp(-(((2 * q) / reach) ** 2)), b0 = base(kk);
+      for (let i = 0; i < 3; i++) d[i] += g * (P[kk][i] - b0[i]);
+      c += g;
+    }
+    const b0 = base(k);
+    let p: V3 = [b0[0] + d[0] / c, b0[1] + d[1] / c, b0[2] + d[2] / c];
+    // never nearer her middle than `middle`, where it was laid further off it
+    if (Math.abs(p[0]) < middle && Math.abs(b0[0]) >= Math.abs(p[0])) p = [Math.sign(b0[0] || 1) * Math.min(Math.abs(b0[0]), middle), p[1], p[2]];
+    Q.push(p);
+  }
+  // the new line's length
+  const cum = [0]; for (let k = 1; k <= K; k++) cum.push(cum[k - 1] + Math.hypot(...sub(Q[k % K], Q[k - 1])));
+  const atShare = (s: number): V3 => {
+    const want = (((s % 1) + 1) % 1) * cum[K]; let k = 1; while (k < K && cum[k] < want) k++;
+    const u = (want - cum[k - 1]) / Math.max(1e-12, cum[k] - cum[k - 1]), A = Q[k - 1], B = Q[k % K];
+    return [A[0] + u * (B[0] - A[0]), A[1] + u * (B[1] - A[1]), A[2] + u * (B[2] - A[2])];
+  };
+  // the corners at their own shares (the new line's share of the step the corner was at), the rest even between them
+  const shareOf = (i: number) => { const s = old[i] / old[hits.length], k = Math.min(K - 1, Math.round(s * K)); return cum[k] / cum[K]; };
+  const cs = corners.map(shareOf), out: V3[] = new Array(hits.length);
+  for (let c = 0; c < corners.length; c++) {
+    const i0 = corners[c], i1 = c + 1 < corners.length ? corners[c + 1] : corners[0] + hits.length, s0 = cs[c], s1 = c + 1 < corners.length ? cs[c + 1] : cs[0] + 1;
+    for (let i = i0; i < i1; i++) out[i % hits.length] = atShare(s0 + ((s1 - s0) * (i - i0)) / (i1 - i0));
+  }
+  // put on the skin our skin is laid on (her crotch bridged)
+  return out.map((p) => { const h = onSkin.closest(p[0], p[1], p[2], 0.05); return h ? [h.x, h.y, h.z] as V3 : p; });
 }
 
 /** The loop's way round (degrees) at each of its points: a leg's, from her groin corner round her hip to under her seat, then back by her crotch. */
@@ -201,7 +286,7 @@ export function evenRun(at: (s: number) => V3 | null, s0: number, s1: number, ed
 }
 
 /** The trunk template's anchors on her. */
-export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints): Anchored {
+export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints, crease?: HerSurface): Anchored {
   const n = template.count, anchors = new Float64Array(n * 3).fill(NaN), soft = new Uint8Array(n), plan = template.plan, L = template.loops;
   let missed = 0;
   const put = (v: number, p: V3 | null) => { if (!p) { missed++; if (typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log('missed', template.part[v], template.ring[v], template.col[v]); return; } anchors[v * 3] = p[0]; anchors[v * 3 + 1] = p[1]; anchors[v * 3 + 2] = p[2]; };
@@ -213,7 +298,7 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints)
 
   // ---- each leg's loop (its arc round her hip by rays from her thigh's bone, its arc by her crotch along the crease
   // there, each even along her skin), and each thigh stub's end at the same ways round
-  const grid = new SurfaceGrid(skin.pos, skin.index);
+  const grid = new SurfaceGrid(skin.pos, skin.index), creaseGrid = crease ? new SurfaceGrid(crease.pos, crease.index) : null;
   const outerEdges = plan.columns / 2 - plan.bridgeWidth;
   for (const [loop, end, hip, knee, ankle, outward] of [[L.legL, L.legEndL, J.hipL, J.kneeL, J.ankleL, 1], [L.legR, L.legEndR, J.hipR, J.kneeR, J.ankleR, -1]] as const) {
     const f = limbFrame(hip, knee, ankle, outward), C = OWN_LEG_CORNERS;
@@ -234,12 +319,18 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints)
       };
       innerHits = evenRun(along, 0, 1, innerEdges).p.slice(0, -1);
     }
-    const hits = [...outer.p.slice(0, -1), ...innerHits];
+    let hits = [...outer.p.slice(0, -1), ...innerHits];
+    // onto her crease where she has one (its groin corner and its corner under her seat kept as corners)
+    const moved = crease && creaseGrid && OWN_ON_CREASE.legs && hits.every((p) => p);
+    if (moved) {
+      const endC = f.at(OWN_STUB_END.leg);
+      hits = loopOnCrease(hits as V3[], [0, outerEdges], (p) => sub(endC, p), crease, creaseGrid, grid, OWN_ON_CREASE.middle, [outerEdges, hits.length]);
+    }
     hits.forEach((p, k) => put(loop[k], p));
     // the stub's end at each loop point's own way round her thigh
     hits.forEach((p, k) => {
       let t = (outer.s[Math.min(k, outer.s.length - 1)] ?? 0) * deg;
-      if (k >= outerEdges && p) { const ax = f.at(0.1), d = sub(p, ax), fw = f.way(0), ow = f.way(Math.PI / 2); t = Math.atan2(dot(d, ow), dot(d, fw)); }
+      if ((k >= outerEdges || moved) && p) t = f.wayOf(p, 0.1);
       put(end[k], firstHit(skin, legTris, f.at(OWN_STUB_END.leg), f.way(t)));
     });
   }
@@ -286,7 +377,15 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints)
     const f = limbFrame(sh, el, wr2, outward);
     const at = (w: number) => { const t = w * deg; return firstHit(skin, armTris, f.at(armAlong(t)), f.way(t)); };
     const sides = [[315, 225, dc], [225, 135, dr], [135, 45, dc], [45, -45, dr]].map(([s0, s1, e]) => evenRun(at, s0, s1, e));
-    const ways = sides.flatMap((r) => r.s.slice(0, -1)), hits = sides.flatMap((r) => r.p.slice(0, -1));
+    let ways = sides.flatMap((r) => r.s.slice(0, -1)), hits = sides.flatMap((r) => r.p.slice(0, -1));
+    // onto her crease where she has one (its four corners kept)
+    if (crease && creaseGrid && OWN_ON_CREASE.arms && hits.every((p) => p)) {
+      const endC = f.at(OWN_STUB_END.arm);
+      // (its side under her arm held where it was laid: moved down onto the crease deep in her armpit, the trunk's row under the
+      // armhole stood within a millimetre of it, and in her T-pose that quad was drawn out 19 times: MEASURED)
+      hits = loopOnCrease(hits as V3[], [0, dc, dc + dr, 2 * dc + dr], (p) => sub(endC, p), crease, creaseGrid, grid, 0, [0, dc]);
+      ways = hits.map((p) => (f.wayOf(p as V3, 0.05) * 180) / Math.PI);
+    }
     hits.forEach((p, k) => put(loop[k], p));
     ways.forEach((w, k) => { const t = w * deg; put(end[k], firstHit(skin, armTris, f.at(OWN_STUB_END.arm), f.way(t))); });
   }

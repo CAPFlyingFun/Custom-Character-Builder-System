@@ -68,7 +68,7 @@ describe('our own skin on her: her opening laid', () => {
     const names = { hipL: 'Bone_014', hipR: 'Bone_009', kneeL: 'Bone_013', kneeR: 'Bone_008', ankleL: 'Bone_012', ankleR: 'Bone_007', shoulderL: 'Bone_026', shoulderR: 'Bone_021', elbowL: 'Bone_025', elbowR: 'Bone_020', wristL: 'Bone_024', wristR: 'Bone_019' } as const;
     const J = Object.fromEntries(Object.entries(names).map(([k, name]) => [k, body.joint(name)])) as unknown as HerJoints;
     const skin = { pos: herLaid, index: body.index, normal: herN, limb: body.limb };
-    const a = trunkAnchors(plain, skin, J), laid0 = layOnHer(plain, a.anchors, skin, {}, a.soft, stubChains(plain));
+    const a = trunkAnchors(plain, skin, J, { pos: her0, index: body.index, normal: vertexNormals(her0, body.index) }), laid0 = layOnHer(plain, a.anchors, skin, {}, a.soft, stubChains(plain));
     cleft = herCleft(herLaid, body.index);
     // (no patches here: the opening is laid by the gusset's own points, which they do not touch)
     t = insertOpening(insertPatches({ ...plain, quads: laid0.quads }, []));

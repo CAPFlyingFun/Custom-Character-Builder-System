@@ -3454,6 +3454,27 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   and fell with her collarbones, the notch between them 1.2 cm higher than its sides and 6.5 mm off a smooth curve, and a crew
   neck along the next rings was drawn wavy -- Joshua, of the pictures: "a few issues with the neck collar and edgings"); each
   armscye (`ACCENT_ARMSCYE`'s loop); each stub's end.
+- **ITS LEG LOOPS ON HER CREASES** (Joshua, 2026-12-20, of the crotch and under the arms after the breasts: "Both, doesn't
+  matter which order"; shown her creases found beside our loops: "Looks good so far"; on `claude-work`, NOT ON `main`).
+  `ownSkin/creases.ts` `creaseAcross`: a line on her walked a millimetre at a time ACROSS itself on her skin, 3 cm either side,
+  at each 2 mm along it; her bend toward her facing over 3 mm either side of each millimetre (a valley bends toward her facing);
+  the one smooth line of most bend (dynamic programming, as under a breast); followed all where she bends past 10 degrees over
+  6 mm, none under 6. Read on her skin AS IT IS (not bridged). `anchors.ts` `OWN_ON_CREASE`, `loopOnCrease`: each leg's loop,
+  laid as before, moved onto her crease where she has one -- her groin's crease and the fold under each cheek -- and across a
+  stretch where she has none (the side of her hip) the offset carried straight from one end of it to the other (dropped back
+  to the line as laid, it turned a corner there: pictured), the move evened along it over 15 mm, its points evened again
+  between its two corners. ITS RUN BY HER CROTCH IS HELD WHERE IT WAS LAID (`OWN_CROTCH_PATH`): moved onto the creases of her
+  crotch as she is, the two loops came together under her cleft and the gusset between them tore there (pictured; 5 points
+  23.6 mm off her). The stubs' ends are laid at each loop point's new way round her thigh. GAME TUNING but where MEASURED.
+  MEASURED 2026-12-20 on her at 0% (`tests/ownSkin.test.ts`): before, her crease 12 mm off our loops at the middle (p50)
+  where she has one, 28 at the most; now 0.2 mm (p90 0.3 to 1.0) along the 9 cm of each loop's arc round her hip that
+  follows it (the rest of her crease is by her crotch, held); posed, an edge's length over its own at most and folds, all but
+  her opening: standing 1.22, 1 fold (2 before); T-pose 3.62, none; seated 2.96, 5 (3.25, 5); squatting 3.42, 6 (3.66, 7).
+  PICTURED: the briefs' leg openings now in her groin's crease and the fold under her seat (they dipped under her cheeks in
+  an arc), the high-cut bottom; the groin's wires seated and squatting. THE ARMSCYES NOT YET (`OWN_ON_CREASE.arms` false):
+  moved onto her armpit's crease (8 to 14 mm off it at the middle), its side under her arm stood within a millimetre of the
+  trunk's row under the armhole and her T-pose drew that quad out 19 times; held, a corner drew her arm's first ring 2.9 mm
+  from it and 5.8 times out (MEASURED). Her cleft is already on our back's middle column (2.3 mm at the middle).
 - LAID (`ownSkin/fit.ts` `layOnHer`): a membrane between the anchors, laid on the nearest of her skin, each part turned the
   way her skin faces, relaxed along her skin facing its way (60 rounds), and A STUB'S COLUMNS EVENED BY THEIR HEIGHT down
   the stub (`stubChains`, `OWN_FIT.evenBy`: from its loop's middle to its end ring's): relaxed alone, under her arm the loop

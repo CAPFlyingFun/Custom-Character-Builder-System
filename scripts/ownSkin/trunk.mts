@@ -35,7 +35,8 @@ const J = Object.fromEntries((['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankl
 
 const plain = plainTrunk();
 const skin = { pos: herLaid, index: body.index, normal: laidN, limb: body.limb };
-const { anchors, soft, missed } = trunkAnchors(plain, skin, J);
+// her leg loops and armscyes onto her creases, read on her skin as it is (`anchors.ts` `OWN_ON_CREASE`)
+const { anchors, soft, missed } = trunkAnchors(plain, skin, J, { pos: her0, index: body.index, normal: herN });
 console.log(`template ${plain.count} points, ${plain.quads.length / 4} quads; anchors missed ${missed} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 const laidPlain = layOnHer(plain, anchors, skin, {}, soft, stubChains(plain));
 
@@ -111,7 +112,7 @@ for (let v = 0; v < n; v++) {
 }
 const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) };
 const tris = templateTriangles({ ...template, quads: laid.quads }, laid.pos);
-let far = 0, most = 0; for (let v = 0; v < plain.count; v++) { most = Math.max(most, laid0.off[v]); if (laid0.off[v] > 0.002) far++; }
+let far = 0, most = 0; for (let v = 0; v < plain.count; v++) { most = Math.max(most, laid0.off[v]); if (laid0.off[v] > 0.002) { far++; if (process.env.OWN_DEBUG) console.log("  off", plain.part[v], plain.ring[v], plain.col[v], (laid0.off[v] * 1000).toFixed(1), [...laid0.pos.subarray(v * 3, v * 3 + 3)].map((x) => x.toFixed(3)).join(",")); } }
 console.log(`laid: off her more than 2 mm ${far}, at most ${(most * 1000).toFixed(1)} mm (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 
 // edge lengths
