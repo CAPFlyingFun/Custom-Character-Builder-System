@@ -38,7 +38,7 @@ if (saved.chart) saved.chart.forEach((x, i) => { template.chart[i] = x ?? NaN; }
 if (saved.gusset) saved.gusset.forEach((x, i) => { template.gusset[i] = x ?? NaN; });
 /** each point's shape under cloth at her 0%: a patch's point on her skin bridged, every other where it lies */
 export const flat0 = Float32Array.from(saved.flat ?? saved.pos);
-export const laid: Laid = { pos: Float64Array.from(saved.pos), quads: Uint32Array.from(saved.quads), tri: Int32Array.from(saved.tri), bary: Float64Array.from(saved.bary), off: new Float64Array(template.count) };
+export const laid: Laid = { pos: Float64Array.from(saved.pos), quads: Uint32Array.from(saved.quads), tri: Int32Array.from(saved.tri ?? new Array(template.count).fill(-1)), bary: Float64Array.from(saved.bary ?? new Array(template.count * 3).fill(0)), off: new Float64Array(template.count) };
 export const own = { ...template, quads: laid.quads };
 export const tris = templateTriangles(own, laid.pos);
 /** Her hands' bones by name (her rig: each digit's three joints and its end, her thumb's then her fingers' from her index

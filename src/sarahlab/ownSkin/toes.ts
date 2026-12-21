@@ -22,6 +22,12 @@
  *    going back from its thinnest, the bridge is `OWN_TOE_FIND.bridge` of the thinner toe again. MEASURED 2026-12-21 (her left
  *    foot, mm along from her toes' joint): big toe and second 35, second and third 29, third and fourth 13, fourth and fifth 3
  *    -- where the grooves on top of her foot end (her skin's sharpest folds, pictured).
+ *    THE BRIDGE AT 0.7 OF THE THINNER TOE (2026-12-21; it was 0.8): her third and fourth toes' bridge is thinnest (0.52) 23 mm
+ *    along and rises slowly behind it -- 0.72 at 12 mm, 0.79 at 6 -- the shallow groove between her foot's bones, and at 0.8 their
+ *    web was 4 mm along on her left and 8 on her right, her fourth toe cut from her foot 10 mm deeper than the groove on top of her
+ *    foot ends (pictured, from above): its first ring's inner side 4 mm inside her skin and the web between it and her third toe a
+ *    sheet 16 mm long standing in their cleft, a fin (MEASURED). At 0.7: 36, 28, 14, 10 on her left and 36, 28, 16, 14 on her
+ *    right; the other pairs' as at 0.8 (their bridges rise steeply behind their thinnest).
  *  - CUT APART (`splitToes`): her joins (triangles with corners on two toes, actor/fingerSplit.ts) taken out past each two
  *    toes' web, and each toe's hole closed along it.
  * Pure.
@@ -34,7 +40,7 @@ export type V3 = [number, number, number];
  *  two toes' starts; `step` her slices; `claim` how far from a toe's middle a slice's point may be and still be its; `bridge`
  *  a web's bridge against the thinner toe; `before` how far behind its web a toe's line starts; `reach` how far from a toe's
  *  line her skin may be its (a toe of the middle width: the others' by their width); `foot` her foot's points (out from her middle, up to). */
-export const OWN_TOE_FIND = Object.freeze({ kink: 0.0015, apart: 0.007, step: 0.002, claim: 0.03, bridge: 0.8, before: 0.008, reach: 0.02, footOut: 0.03, footUp: 0.08 });
+export const OWN_TOE_FIND = Object.freeze({ kink: 0.0015, apart: 0.007, step: 0.002, claim: 0.03, bridge: 0.7, before: 0.008, reach: 0.02, footOut: 0.03, footUp: 0.08 });
 
 export interface ToeFrame { readonly origin: V3; readonly way: V3; readonly across: V3; readonly side: number }
 export interface HerToe {
@@ -165,6 +171,7 @@ export function findToes(pos: ArrayLike<number>, index: ArrayLike<number>, frame
     const r = row.map((_, i) => { const w = row.slice(Math.max(0, i - 1), i + 2).map((x) => x.r).sort((x, y) => x - y); return w[w.length >> 1]; });
     let m = 0; for (let i = 1; i < r.length; i++) if (r[i] < r[m]) m = i;
     let i = m; while (i < r.length - 1 && r[i] < o.bridge) i++;
+    if (typeof process !== 'undefined' && process.env?.OWN_DEBUG_WEBS) console.log(`webs ${k}/${k + 1}: ${row.map((x, j) => `${(x.s * 1000).toFixed(0)}:${r[j].toFixed(2)}`).join(' ')} -> ${(row[i].s * 1000).toFixed(1)}`);
     return row[i].s;
   });
   // each toe's middle line: a bend fitted to its middles from its web (the nearer its root of its two) to 3 mm before its tip

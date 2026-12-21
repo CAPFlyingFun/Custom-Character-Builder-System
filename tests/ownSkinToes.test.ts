@@ -35,6 +35,16 @@ describe('our own skin: her toes', async () => {
     }
   });
 
+  it('finds each two toes\' web further toward her heel the nearer her big toe: her third and fourth toes\' not past the groove on top of her foot', () => {
+    // (at a bridge of 0.8 of the thinner toe their web was 4 mm along on her left and 8 on her right, behind her fourth and fifth
+    // toes' -- her fourth toe cut from her foot 10 mm deeper than the groove on top of it ends; MEASURED 2026-12-21)
+    const right = findToes(b.rest, b.index, toeFrame(joints.toesR, joints.ankleR, -1));
+    for (const f of [left, right]) {
+      for (let k = 1; k < 4; k++) expect(f.webs[k]).toBeLessThan(f.webs[k - 1]);
+      expect(f.webs[2]).toBeGreaterThan(0.012);
+    }
+  });
+
   it('cuts them apart with no edge left open, and keeps each closed side on its own side of its partings', () => {
     const d = herDrawnToes(b.rest, b.index, b.limb, joints, b.normal);
     expect(d.split.open).toBe(0); expect(d.split.cut).toBeGreaterThan(1000);
@@ -66,6 +76,22 @@ describe('our own skin: her toes in the template', () => {
   });
   it('cuts her little toe in threes along it, every other toe as before', () => {
     expect(TOE_PLAN.fine?.little).toBe(3);
+  });
+  it('cuts the ring of her forefoot up to the web ring as her toes are round them: no band of threes at her toes\' roots', () => {
+    // each fine point on the web ring (its coarse quad's corners all on it, or on its edge) -- the web ring as her toes cut it
+    // round them: 9 to each of its 30 coarse columns' edges
+    const F = TOE_PLAN.fine!; expect(F.rootAlong).toBeGreaterThan(1);
+    let onWeb = 0;
+    for (let v = 0; v < t.count; v++) {
+      if (t.part[v] !== OWN_PART.toesL || R.a[v] < 0) continue;
+      const cs = [R.a[v], R.b[v], R.c[v], R.d[v]], rs = cs.map((c) => t.ring[c]);
+      // (a point on a forefoot quad's web-ring side: its quad's rings web - 1 and web, the point at the web ring's end of it)
+      if (rs.filter((r) => r === TOE_PLAN.web).length === 2 && rs.filter((r) => r === TOE_PLAN.web - 1).length === 2 && t.ring[v] === TOE_PLAN.web) {
+        const k = [R.a[v], R.b[v], R.c[v], R.d[v]].findIndex((c) => t.ring[c] === TOE_PLAN.web - 1);
+        if (k >= 0 && ((k < 2 && R.v[v] === 1) || (k >= 2 && R.v[v] === 0))) onWeb++;
+      }
+    }
+    expect(onWeb).toBe(30 * (F.toe - 1));
   });
 });
 

@@ -3656,26 +3656,45 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   (part `toesL` 29, `toesR` 30) whose tip lay in flat lids across her toes' fronts.
   - HER TOES FOUND (`toes.ts` `findToes`): their tips by her foot's front outline (her big toe the furthest along, each next where
     the outline turns forward), each traced back slice by slice (2 mm), each two parted at the groove over and under them; each
-    pair's WEB where the bridge between them is again 0.8 of the thinner toe; a neighbour not yet begun in a slice (past its tip)
+    pair's WEB where the bridge between them is again 0.7 of the thinner toe (it was 0.8: her third and fourth toes' bridge rises
+    slowly behind its thinnest, the shallow groove between her foot's bones, and their web was 4 mm along on her left and 8 on her
+    right -- her fourth toe cut 10 mm deeper than the groove on top of her foot ends, its first ring 4 mm inside her skin and the web
+    between it and her third toe a sheet 16 mm long standing in their cleft, a fin; MEASURED); a neighbour not yet begun in a slice (past its tip)
     parts a toe at the edge of their spans and the place past it is the neighbour's (by distance alone her big toe took her
     second toe's tip end and the skin under it, a tab cut off her second toe -- pictured). `roomAt`: a toe's room across her foot
-    between its partings. MEASURED (left): tips 87, 67, 53, 37, 22 mm along her foot from her rig's toe joint; webs 36, 28, 4, 10.
+    between its partings. MEASURED (left): tips 87, 67, 53, 37, 22 mm along her foot from her rig's toe joint; webs 36, 28, 14, 10
+    (right 36, 28, 16, 14).
   - CUT APART (`scripts/ownSkin/herToes.mts` `herDrawnToes`; `fingerSplit.ts` takes `more`: each point's owner and which
     triangles to cut, past each pair's web), each cut side closed and rounded by an ellipse a slice (`toeShapes`) KEPT ON ITS OWN
     SIDE OF ITS PARTINGS (`OWN_TOE_SHAPE.gap` 0.3 mm: rounded alone, each closed side stood into the next toe and our toes went
     through one another -- pictured), and the closings with two rings of her points round them evened (`OWN_TOE_CLEFT`, 20 rounds:
-    the walls between toes stood in ridges). MEASURED: 1,688 triangles cut, 1,590 closing, 27 holes, none open; her feet at her 0%
+    the walls between toes stood in ridges). MEASURED: 1,593 triangles cut, 1,497 closing, 27 holes, none open; her feet at her 0%
     are her file's rest (0.00 mm).
   - THE TEMPLATE (`ToePlan`, `TOE_RING`, `toeColumns`): three forefoot rings of the foot's 30 columns, the last the WEB RING; from
     it each toe a tube of its own columns (her big toe 14, the others 4), 4 rings, its tip a 4 x 3 grid (her big toe) or one quad;
     between each two toes a WEB quad across their cleft where it ends. Cut finer (toe 9 round, 6 along, big toe 10, LITTLE TOE 3:
-    at 6 her short little toe's fine rings were a fifth of a millimetre apart, folded). 10,522 points a foot.
+    at 6 her short little toe's fine rings were a fifth of a millimetre apart, folded). THE FOREFOOT'S LAST RING OF QUADS, UP TO THE
+    WEB RING, AND THE WEBS CUT AS HER TOES ARE ROUND THEM (9) AND `rootAlong` (3) TIMES AS FINE ALONG (2026-12-21, "clean up the
+    areas"): cut as her foot is, 3 mm across, they lay 0.1 to 0.2 mm under her skin between their points over the round of each toe's
+    root, her toes' own 1 mm quads on it -- a line across the top of each toe like a sock's cuff (MEASURED down her second toe's
+    middle; pictured); the band of threes is now a ring behind, where her forefoot is flatter. 13,690 points a foot (10,522).
   - LAID (`anchors.ts` `layToes`, `OWN_TOES`): each toe's rings by rays square to its line from the middle of ITS OWN POINTS within
     a millimetre of each plane (its fitted line ran out of her right little toe; rays met her foot 4 cm off -- MEASURED), on its own
     skin and closing only; its first ring at its webs (slanted, `slant` 8 mm at the most); its last where its girth is still
     `endGirth` (0.75) of its first, a small toe's `endGirthSmall` (0.55); a ray past `far` (1.8) times the ring's middle reach taken
     as through a gap. TRIED AND OFF (`saddle`): each first-ring point at its own web: a small toe's top corner went onto her foot's top
     in a spike. The forefoot's rings on her skin as it is.
+    A SMALL TOE'S RINGS EVENLY ALONG ITS SKIN (`OWN_TOES.arc`, 2026-12-21): its middle followed from its first ring along her toe's
+    way (each 0.25 mm step a plane, its middle its rays' mean, again and again; rays at its own triangles within 25 mm of its line),
+    until the reach is under 0.8 mm; its rings at even shares of its skin's length (each step's way along and its reach's change,
+    not its middle's drift across), its last at 2 A / (C + 2 A) of it (A its rings' cuts along, C its tip's), so its tip's quad is
+    cut as finely as its rings. By its girth alone her little toes' four rings lay within 4 mm and its one-quad tip was the rest of
+    it (MEASURED, the left's rings 1.0 to 1.4 mm apart, its fine rings a third of a millimetre; and her right little toe's fitted line
+    runs out of it 12 mm along, where the middle of its own points within a millimetre of each plane stood 3 to 4 mm off it, at its
+    closing, its last three rings drawn in to 3 mm). Now: left 1.6 to 2.8 mm apart, right 2.0 to 2.5. HER LITTLE TOE'S OUTER SIDE
+    `outerBack` (6 mm) behind its web (it has no neighbour there; its round side runs into her foot's outer edge 5 to 8 mm behind
+    its web, where the crease under it is -- MEASURED on her; upright at its web, her foot's quads covered its back half). TRIED AND
+    NOT TAKEN: its ring planes squared to its way sooner or later (its inner side under it went backward, or stalled).
   - ITS FINE POINTS (`layFine` with `toeDigit`, `toeCentres`): a point's toe by its COARSE QUAD (not its nearest corner: points
     by a toe's web ring went to her groove and stood in fins): a toe's own quads on that toe, started out from its middle as far as
     its quad's corners stand (`toeCentres`: at a quad's bilinear mix, a quarter of the way round a small toe, a point stood a third
@@ -3690,13 +3709,18 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     nearest it, half each where as near one as the other, all the nearer's from `blend` (6 mm) nearer (each point wholly its own
     toe's by the template, a web's two sides 0.6 mm apart were drawn out 17 times curled -- MEASURED).
   - THE SKETCHES (`stage.mts` `bind`, `toeTurns`; `posed.mts` poses `toecurl` (root 30, middle 45 degrees) and `toeup` (-35, -10),
-    close views CLOSE=toes). MEASURED 2026-12-21 (her 0%, `--skip 10`): her foot's skin off ours p50 0.05 mm, our foot's off hers
-    0.05 (our toes' sides in her clefts up to 8 mm inside her uncut skin, as cut); folds in our toes at rest 85 (left) and 206
-    (right, most on her little toe) of 10,476 quads a foot (1,561 on the left before today's fixes); standing 1.32 at the most, no
-    fold; toes curled 4.28 at the most, 97 folds, 5,846 edges over 1.5 times; turned up 2.57, 63 folds. PICTURED: her foot and ours
-    at rest from her front, sides and below, the same to the eye; curled and turned up.
-  - NOT RIGHT YET: thin slivers at the top of each cleft (the web quads); curled, crumpling where the small toes' clefts close;
-    her little toes' folds; our foot shows less of her tendons than hers (3 mm); the room does not wear it.
+    close views CLOSE=toes). MEASURED 2026-12-21 (her 0%, `--skip 10`), before the cleanup: her foot's skin off ours p50 0.05 mm,
+    our foot's off hers 0.05; folds in our toes at rest 85 (left) and 206 (right, most on her little toe) of 10,476 quads a foot;
+    standing 1.32 at the most, no fold; toes curled 4.28 at the most, 97 folds; turned up 2.57, 63 folds. AFTER (the bridge, the arc,
+    the little toe's outer side and the root ring): folds at rest 126 and 152 of 13,644 quads a foot (most along the crease under
+    her fourth toe's root, now cut finer); standing 1.32, none; curled 3.97, 99; turned up 3.13, 132 (the root ring's finer quads
+    over her toes' tops); the whole lay 220 s (130: the arc's rays). PICTURED before and after, both feet at rest from her front,
+    side and below (`toes-cleanup-before-after.png`): the line across each toe's root gone, her right little toe round.
+    A LAY WITH OWN_ANCHORS_ONLY=1 IS NOT TURNED (`layOnHer` turns each part the way her skin faces): pictured smooth-shaded as it is,
+    her forefoot drew as a dome over her toes. Its places are the full lay's to 0.01 mm; turn its quads before picturing it.
+  - NOT RIGHT YET: a small notch at the top of each cleft, where the web quad meets her groove; under her fourth toe's root, a notch
+    along her deep crease there; curled, crumpling where the small toes' clefts close; our foot shows less of her tendons than hers
+    (3 mm); the room does not wear it.
 - **HER HANDS, IN PROGRESS, OFF BY DEFAULT** (the same night; on `claude-work`, NOT ON `main`; `scripts/ownSkin/trunk.mts` lays them
   with OWN_HANDS=1, `template.ts` `HAND_PLAN`, not in `TRUNK_PLAN`). Each hand its own part (`OWN_PART.handL`, `handR`; `HAND_ARM`):
   its palm 7 rings on from its arm's wrist ring (24 points: each finger three on her palm's side and three on its back, the last

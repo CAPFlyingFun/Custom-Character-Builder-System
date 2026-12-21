@@ -90,8 +90,10 @@ export const OWN_FOOT = Object.freeze({ bend: 0.08, ahead: -0.008, heel: 0.06 })
  *  middle for each ring's middle (`centred`); her big toe's tip as a fan of rays from the middle of each of its columns' ends over
  *  its top and under it; a ring's ray that meets her further than `far` times the ring's middle reach from its middle is taken as
  *  through a gap (out between her toe's skin and its closing, to her sole: MEASURED, a ring of her fourth toe's 35 mm off its
- *  ring) and its point is the nearest of her toe to where that reach puts it. GAME TUNING. */
-export const OWN_TOES = Object.freeze({ past: 0.002, slant: 0.008, endGirth: 0.75, endGirthSmall: 0.55, round: 24, far: 1.8, saddle: false });
+ *  ring) and its point is the nearest of her toe to where that reach puts it. A small toe's rings evenly along its skin (`arc`:
+ *  its middle followed `arcStep` at a time, `arcRounds` rounds of its rays' mean a step, to where its reach is under `arcEnd`; see
+ *  `layToes`); her little toe's outer side `outerBack` behind its web. GAME TUNING. */
+export const OWN_TOES = Object.freeze({ past: 0.002, slant: 0.008, endGirth: 0.75, endGirthSmall: 0.55, round: 24, far: 1.8, saddle: false, arc: true, arcStep: 0.00025, arcEnd: 0.0008, arcRounds: 4, outerBack: 0.006 });
 /**
  * HER HANDS (2026-12-21; the template's `HandPlan`): her arm's wrist ring turned over her forearm so its column 0 is on her thumb's
  * side (`down`'s `endWay`); her web ring where each finger comes free of the next (every ray round it within `free`, and `web`
@@ -851,7 +853,11 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
       // two toes is a quad across their cleft where it ends (her big toe's other side and her little toe's at its one web). At
       // the further of its two webs all round, each two toes' rings were apart by the length between their webs, and the quad
       // between them stood up in the gap as a fin (pictured).
-      const aIn0 = (s > 0 ? foot.webs[s - 1] : foot.webs[s]) + TS.past, aOut0 = (s < foot.webs.length ? foot.webs[s] : foot.webs[s - 1]) + TS.past;
+      // (her little toe's outer side `outerBack` further back than its web: it has no neighbour there, its round side runs on into her
+      // foot's outer edge from 5 to 8 mm behind its web, where the crease under it is -- MEASURED on her, both feet; its first ring
+      // upright at its web cut its round side across the middle, her foot's 3 mm quads over its back half and its own 1 mm ones
+      // crumpled into its front -- pictured)
+      const aIn0 = (s > 0 ? foot.webs[s - 1] : foot.webs[s]) + TS.past, aOut0 = s < foot.webs.length ? foot.webs[s] + TS.past : aIn0 - TS.outerBack;
       const aIn = Math.max(aIn0, aOut0 - TS.slant), aOut = Math.max(aOut0, aIn0 - TS.slant);
       const wide = Math.min(0.04, Math.max(0.008, toe.width)), h0 = unit(add(add([0, 0, 0], out, wide), way, aOut - aIn));
       let n0 = unit(cross(h0, [0, 1, 0])); if (dot(n0, way) < 0) n0 = add([0, 0, 0], n0, -1);
@@ -883,10 +889,56 @@ export function trunkAnchors(template: OwnTemplate, skin: HerSkin, J: HerJoints,
       const xIn = TS.saddle ? xAt(aIn0) : x0, xOut = TS.saddle ? xAt(aOut0) : x0;
       const mids = new Map<number, { c: V3; D: V3; A: V3 }>();
       const midAt = (x: number) => { const k = Math.round(x * 2000); let m = mids.get(k); if (!m) { const at = pointAt(k / 2000), [D, A] = frameOn(at.u); m = { c: centred(at.o, at.u, D, A, ray), D, A }; mids.set(k, m); } return m; };
+      // A SMALL TOE'S RINGS EVENLY ALONG ITS SKIN (`OWN_TOES.arc`): its middle followed from its first ring along her toe's way there,
+      // each step a plane square to that way, its middle the mean of its rays' hits (again and again, from the step before's), until
+      // the rays' reach is under `arcEnd`; its rings then at even shares of its skin's length from its first ring (each step's way
+      // along and its reach's change -- not the middle's own drift across, which is not skin -- and the last reach to its tip), its last at `arcShare` of it so its tip's quad, cut `toe` both ways,
+      // is cut as finely as the rings (its share 2 A / (C + 2 A), A its rings' cuts along, C its tip's). By its girth alone (to
+      // `endGirthSmall` of its first) her little toes' four rings were laid within 4 mm of one another and its one-quad tip was the
+      // rest of it -- MEASURED, the left's rings 1.0 to 1.4 mm apart, their fine rings a third of a millimetre apart and folded; and
+      // her right little toe's fitted line runs out of it 12 mm along, where the middle of her toe's own points within a millimetre
+      // of each plane stood 3 to 4 mm off it, at her closing, and its last three rings were drawn in to 3 mm (MEASURED 2026-12-21).
+      let ringAt: ((j: number) => { o: V3; u: V3; D: V3; A: V3 }) | null = null;
+      if (TS.arc && n === 4) {
+        const F = TP.fine, cutsAlong = s === foot.toes.length - 1 ? (F?.little ?? F?.along ?? 6) : (F?.along ?? 6), cutsTip = F?.toe ?? 9;
+        const share = (2 * R * cutsAlong) / (cutsTip + 2 * R * cutsAlong), w0 = pointAt(x0).u, [D0, A0] = frameOn(w0);
+        // (its rays cast at its own triangles within 25 mm of its line alone: some 2,000 of her foot's 11,000)
+        const near = Uint32Array.from(Array.from(ownTris[s]).filter((t) => { const i = on.index[t * 3] * 3, q: V3 = [on.pos[i], on.pos[i + 1], on.pos[i + 2]]; return line.some((l) => Math.hypot(...sub(q, l)) < 0.025); }));
+        const rayNear = (o: V3, d: V3) => firstHit(on, near, o, unit(d));
+        const middle = (from: V3): { c: V3; r: number } | null => {
+          let c = from;
+          for (let it = 0; it <= TS.arcRounds; it++) {
+            const hs: V3[] = []; for (let k = 0; k < 24; k++) { const a = (2 * Math.PI * k) / 24, h = rayNear(c, add(add([0, 0, 0], D0, Math.cos(a)), A0, Math.sin(a))); if (h && Math.hypot(...sub(h, c)) < 0.02) hs.push(h); }
+            if (hs.length < 16) return null;
+            if (it === TS.arcRounds) { const rr = hs.map((h) => Math.hypot(...sub(h, c))).sort((a, b) => a - b); return { c, r: rr[rr.length >> 1] }; }
+            let m: V3 = [0, 0, 0]; for (const h of hs) m = add(m, h, 1 / hs.length); c = add(m, w0, -dot(sub(m, c), w0));
+          }
+          return null;
+        };
+        const track: { c: V3; r: number; s: number }[] = [], first = middle(planeAt(x0, 0).o);
+        if (first) {
+          track.push({ ...first, s: 0 });
+          for (let k = 0; k < 400; k++) {
+            const prev = track[track.length - 1], next = middle(add(prev.c, w0, TS.arcStep)); if (!next) break;
+            track.push({ ...next, s: prev.s + Math.hypot(TS.arcStep, next.r - prev.r) });
+            if (next.r < TS.arcEnd) break;
+          }
+        }
+        if (track.length > 4) {
+          const last = track[track.length - 1], total = last.s + last.r;
+          ringAt = (j) => {
+            const want = (share * total * j) / R; let i = 0; while (i < track.length - 2 && track[i + 1].s < want) i++;
+            const a = track[i], b = track[i + 1], t = Math.max(0, Math.min(1, (want - a.s) / Math.max(1e-9, b.s - a.s))), o = add(a.c, sub(b.c, a.c), t);
+            const u = unit(add(add([0, 0, 0], n0, 1 - j / R), w0, j / R)), [D, A] = frameOn(u);
+            return { o, u, D, A };
+          };
+          if (typeof process !== 'undefined' && process.env?.OWN_DEBUG_TOES) console.log(`toe ${first0 + s}: followed ${track.length} steps, its skin ${(total * 1000).toFixed(1)} mm, its last ring at ${(share * total * 1000).toFixed(1)}`);
+        }
+      }
       for (let j = 0; j <= R; j++) {
         // (its first ring upright -- all of it past its webs; tilted with her toe, its lowest point was 10 mm further back, joined to
         // the next toe yet, and its rays went through into it: MEASURED -- turned to her toe's way along it)
-        const x = x0 + ((x1 - x0) * j) / R, q = planeAt(x, j / R), o = q.o, u = q.u, D = q.D, A = q.A, c = centred(o, u, D, A, ray);
+        const x = x0 + ((x1 - x0) * j) / R, q = j > 0 && ringAt ? ringAt(j) : planeAt(x, j / R), o = q.o, u = q.u, D = q.D, A = q.A, c = centred(o, u, D, A, ray);
         const dirAt = (phi: number) => add(add([0, 0, 0], D, Math.cos(phi)), A, Math.sin(phi));
         const reach = (() => { const r: number[] = []; for (let k = 0; k < 24; k++) { const h = ray(c, dirAt((2 * Math.PI * k) / 24)); if (h) r.push(Math.hypot(...sub(h, c))); } r.sort((x, y) => x - y); return r.length ? r[r.length >> 1] : 0.005; })();
         const hit = (phi: number): V3 | null => {

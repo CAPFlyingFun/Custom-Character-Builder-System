@@ -71,10 +71,11 @@ export interface HandFine { readonly palm: number; readonly finger: number; read
  * Its columns: the forefoot's and the web ring's the foot's 0..29; a toe's 30 + its first column + k round it (her big toe
  * 30..43, then 44.., 48.., 52.., 56.. her little toe's); its cap's own points 100 + k. Its rings: the forefoot's 1..`web`, a
  * toe's `web` + 1.., its cap's points one more. Its finer grid (`fine`): each toe `toe` round, `along` along (her big toe
- * `big`), its cap `toe` both ways; the forefoot and the web between toes as her foot's round (`FootFine.round`), along it
- * `web` (a side as the side it meets or in three times as many: `toe` the foot's or three times it).
+ * `big`, her little toe `little`), its cap `toe` both ways; the forefoot and the web between toes as her foot's round
+ * (`FootFine.round`), along it `web`, its last ring of quads up to the web ring `rootAlong` times that (a side as the side it
+ * meets or in three times as many: `toe` the foot's or three times it).
  */
-export interface ToePlan { readonly web: number; readonly rings: number; readonly capAcross: number; readonly capOver: number; readonly fine?: { readonly toe: number; readonly along: number; readonly big: number; readonly little?: number; readonly web: number } }
+export interface ToePlan { readonly web: number; readonly rings: number; readonly capAcross: number; readonly capOver: number; readonly fine?: { readonly toe: number; readonly along: number; readonly big: number; readonly little?: number; readonly web: number; readonly rootAlong?: number } }
 /** The web ring's columns (`ToePlan`): on a foot of 30, over her foot from her foot's inner edge (MEASURED, her laid feet's end
  *  ring: columns 25..9 lie over her foot, 10..24 under it), her big toe's `big` and each other toe's `small`. */
 export const TOE_RING = Object.freeze({ columns: 30, start: 25, big: 7, small: 2 });
@@ -227,7 +228,7 @@ export const HAND_FINE: HandFine = Object.freeze({ palm: 3, finger: 9, along: 10
 /** Her toes (`ToePlan`), IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_TOES=1.
  *  GAME TUNING: three rings over her forefoot, four along each toe, her big toe's tip a grid 4 by 3; cut finer at his spacing
  *  (each toe 9 round, her big toe 10 along and the others 6, her forefoot 3 round and 4 along: about 1 mm on her toes). */
-export const TOE_PLAN: ToePlan = Object.freeze({ web: 3, rings: 4, capAcross: 4, capOver: 3, fine: Object.freeze({ toe: 9, along: 6, big: 10, little: 3, web: 4 }) });
+export const TOE_PLAN: ToePlan = Object.freeze({ web: 3, rings: 4, capAcross: 4, capOver: 3, fine: Object.freeze({ toe: 9, along: 6, big: 10, little: 3, web: 4, rootAlong: 3 }) });
 /** Her feet cut finer at his spacing (2026-12-21, "3mm for the hand and feet to the wrist and ankle"): her foot's coarse quads
  *  (5 to 12 mm round it, 10 to 19 along it, MEASURED) in threes round and fours along, about 3 mm. GAME TUNING. */
 export const FOOT_FINE: FootFine = Object.freeze({ round: 3, along: 4 });
@@ -571,8 +572,14 @@ function cutOf(HF: HandFine | undefined, FF: FootFine | undefined, TP: ToePlan |
       // its tips (her big toe's grid, each other's quad), its tubes, the web between toes, its forefoot
       if (cs.some((c) => c >= 100) || (cs.every((c) => c >= 30 && c < 100) && rs.every((r) => r === rs[0]))) return [T.toe, T.toe];
       if (cs.some((c) => c >= 30)) return [T.toe, cs.some((c) => c >= 30 && c < 44) ? T.big : cs.some((c) => c >= 56 && c < 60) ? (T.little ?? T.along) : T.along];
-      if (rs.every((r) => r === TP.web)) return [FF.round, FF.round];
-      return [FF.round, T.web];
+      // (its last ring of quads, up to the web ring, and the web between toes, cut as her toes are round them and `rootAlong` times
+      // as fine along her foot (`ToePlan`): her toes' roots are round, and cut as her foot is, 3 mm across, they lay 0.1 to 0.2 mm
+      // under her skin between their points, her toes' own 1 mm quads on it -- a ledge across each toe's root where they met at the
+      // web ring (MEASURED down the middle of her second toe; pictured, a line across the top of each toe, like a sock's cuff). The
+      // band of threes between her foot's cut and her toes' is then at the ring behind, where her forefoot is flatter.)
+      const root = (T.rootAlong ?? 1) > 1;
+      if (rs.every((r) => r === TP.web)) return root ? [T.toe, T.toe] : [FF.round, FF.round];
+      return rs.includes(TP.web) ? [root ? T.toe : FF.round, (T.rootAlong ?? 1) * T.web] : [FF.round, T.web];
     }
     return null;
   };
