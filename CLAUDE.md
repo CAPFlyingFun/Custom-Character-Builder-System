@@ -2658,6 +2658,34 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   skin at all 189 of its points, the area within 0.011 mm of her skin behind it at all 6,191, and the copies along
   her own texture seams 0.008 mm apart).
 
+## The space between her legs (HALFWAY)
+
+- **HER INNER THIGHS STAND FURTHER APART UNDER HER CROTCH** (Joshua, 2026-12-22, of her opening never cutting into her legs:
+  "the average spacing is around 3-4""; of his mannequin, "I would make the leg to leg spacing 6cm"; of a 6 cm version and her
+  own side by side, "How about between what you did and the default?"; "Let's do halfway"; of more on top -- her legs further
+  out, or her inner thighs rolled out at her crotch: "Let's keep as is"). `src/sarahlab/legGap.ts`, its header has the how: a
+  sideways push of her inner thighs, a quarter of it at the top of the gap (a round arch), all of it 3 cm under, eased out down
+  her thigh over 30 cm and across it, her middle held, evened over her skin -- HALF of the push to a 6 cm gap. A shape field,
+  `shape:legGap`, from `public/models/sarah-v2-leg-gap.bin` (`npx tsx scripts/legGap.mts`: worked out on her as the room
+  draws her at 0%, `scripts/data/sarah-v2-shaped-0.bin`; run it again when that is measured again), fetched beside her 0%
+  shape's file and laid with it; weighed 1, but 0 in SQUAT and RECLINE, where `birthGap.ts` holds her inner thighs 7.25 cm
+  apart under her opening (measured on her body file as it was: the two would add). Hers alone. The probe's `legGap(on)`.
+- MEASURED on her room 0% (`tests/legGap.test.ts`), her gap 3 cm under its top: 4.5 cm at the front of her opening, 1.9 at 3 cm
+  behind it, 1.5 at 6 cm behind it -- now 5.3, 4.0 and 3.7; 14,785 points moved, 12.4 mm at the most, only straight out.
+- WHAT IT GIVES HER OPENING (MEASURED offline, her own weights, the room from her opening's middle to the nearest skin her legs
+  carry, each side, front / middle / back; a full opening, 10 cm, wants 5 a side): standing 2.6 / 4.0 / 5.0 (2.4 / 3.4 / 4.8
+  before); legs apart 3.5 / 4.5 / 5.4; one leg up 45 degrees out, its side 6.1 / 5.2 / 4.8 and her standing leg's 4.8 / 4.0 /
+  4.2 -- some 8 cm open cleanly; one leg straight up, its side 3.6 / 3.4 / 2.9 (the raised thigh's back swings in). TRIED AND
+  NOT TAKEN: her inner thighs rolled out 1 cm more at her crotch (+0.3 to 0.7 cm at its front, little else, and her outer lips'
+  skin spread wider); her Leg spacing +2 cm (+0.2 to 0.5 cm, and a wider stance).
+- PICTURED in the room 2026-12-22 (light skin, 1x, her 0%): bare standing from her front, below and her three-quarter, off and
+  on; her bikini, the painted swimsuit and the bike shorts from her front, below and behind, off and on (their edges ride her
+  skin: the designed bottoms' legs-apart places were NOT measured again, so each covers the skin it covered); legs apart,
+  seated and walking. No error on the page.
+- NOT DONE: our own skin is laid on her 0% without it; the game skins' files on the site are as they were (a dressed export
+  carries it in `shape:asExported`).
+- After anything changes it: `tests/legGap.test.ts`; then the room: bare from below, a bottom from below and behind, off and on.
+
 ## Her sides under her arms
 
 - Her sides hold still under her arms (Joshua, 2026-11-12: "make sure we can lock the skin from stretching especially if

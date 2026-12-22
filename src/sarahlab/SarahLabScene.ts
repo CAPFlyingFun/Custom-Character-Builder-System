@@ -185,6 +185,7 @@ import { createVulvaPatch, VULVA_OPEN, VULVA_TRY, type VulvaPatch } from './vulv
 import { BIRTH_THIGHS_FIELD, birthThighsField } from './birthThighs';
 import { BIRTH_SEAT_FIELD, birthSeatField } from './birthSeat';
 import { BIRTH_GAP_FIELD, birthGapField, birthGapInfo, birthGapUnderMask } from './birthGap';
+import { LEG_GAP_FIELD, LEG_GAP_PATH, loadLegGap } from './legGap';
 import { BIRTH_WEIGHTS, SIT_KEEP, createBirthWeights, type BirthWeights } from './birthWeights';
 import { followedWeights, skinWeightsUnder } from './modelledWeights';
 import { createAnkleWeights, type AnkleWeights } from './ankleWeights';
@@ -1749,6 +1750,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   let birthSeatSquat = 0;
   /** her thighs moved out beside her vulva in a birth pose (birthGap.ts); a probe may turn it off to compare */
   let birthGapOn = true;
+  /** the space between her legs (legGap.ts) laid: the probe's `legGap(on)` switches it */
+  let legGapOn = true;
   /** the hollows under her filled in a birth pose (birthNormals.ts `fill`), by pose; a probe may set them */
   let birthFillSquat = 0, birthFillRecline = 0;
   /** in SQUAT, how much of her lower buttocks is carried by her pelvis (a probe may set it) */
@@ -4511,6 +4514,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     birthShadeU.shade.value = birthAreaShown && !lowerCovered() ? 1 : 0;
     // her inner thighs out of the way of her birth area in a birth position (birthThighs.ts)
     out[BIRTH_THIGHS_FIELD] = isBirthPose(pose) ? 1 : 0;
+    // the space between her legs (legGap.ts), but in a birth position, where birthGap.ts holds her inner thighs 7.25 cm apart
+    out[LEG_GAP_FIELD] = legGapOn && !isBirthPose(pose) ? 1 : 0;
     // her fingers round where her mesh joined them (fingerSplit.ts) -- while her own fingers are drawn, only the ring where
     // her skin ends, smoothed (ownFingers.ts)
     const own = !!ownFingers && ownFingersOn;
@@ -11507,6 +11512,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const askForClothes = () => { if (!asked) { asked = true; for (const p of planned) void requestPart(p); } };
     // her refined 0% shape and round navel (zeroRefine.ts, Joshua 2026-10-29), fetched beside her body file
     const zeroData = entry.id === 'v2-body' && hooks.nativeOutfitPreview !== true ? loadZeroRefine(assets.assetUrl(ZERO_REFINE_PATH)) : Promise.resolve(null);
+    // (and the space between her legs, legGap.ts: Joshua, 2026-12-22, "Let's do halfway")
+    const legGapData = entry.id === 'v2-body' && hooks.nativeOutfitPreview !== true ? loadLegGap(assets.assetUrl(LEG_GAP_PATH)) : Promise.resolve(null);
     void assets.loadModel(path, () => new THREE.Object3D(), { meter, onDownloaded: askForClothes }).then(async (loadedModel) => {
       if (disposed || path !== sarahModelPath(SARAH_LAB_MODELS[modelIndex], skin)) { release(loadedModel); return; }
       if (loadedModel.userData.isPlaceholder === true) { failed = true; failLoad('the model', () => loadSarah()); refresh(); return; }
@@ -11649,11 +11656,18 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       model = loadedModel;
       // her refined 0% shape and her navel as its own piece (zeroRefine.ts), put on her approved body when the file is
       // in -- fetched beside her body file and almost always there first; it never holds up her loading
-      if (recovered) void zeroData.then((zero) => {
+      if (recovered) void Promise.all([zeroData, legGapData]).then(([zero, legGap]) => {
         const b = bodyOf(), s = b ? shaped.find((x) => x.mesh === b.mesh) : undefined;
         if (!zero || disposed || model !== loadedModel || !b || !s) return;
         const z = applyZeroRefine(s.mesh, s.fields, zero);
         if (!z) return;
+        // the space between her legs (legGap.ts): its moves in her rest metres, taken into her mesh's own units
+        if (legGap && legGap.index.length && legGap.index[legGap.index.length - 1] < z.fields.basePos.length / 3) {
+          loadedModel.updateMatrixWorld(true);
+          const fromRest = new THREE.Matrix3().setFromMatrix4(restOfMesh(b.mesh, loadedModel)).invert(), v = new THREE.Vector3(), pos = new Float32Array(legGap.move.length);
+          for (let k = 0; k < legGap.index.length; k++) { v.fromArray(legGap.move, k * 3).applyMatrix3(fromRest); v.toArray(pos, k * 3); }
+          addShapeField(z.fields, LEG_GAP_FIELD, { index: legGap.index, pos, nrm: legGap.normal });
+        }
         s.fields = z.fields; navel = { mesh: b.mesh, piece: z.navel };
         // (her navel drawn as part of her soft belly: laid in and out, blended by the shaders)
         try { navelSoft?.dispose(); navelSoft = createNavelSoft(b.mesh, z.navel); for (const m of (Array.isArray(b.mesh.material) ? b.mesh.material : [b.mesh.material])) navelSoft.patch(m); } catch (error) { console.error('[sarahlab] her navel could not be made soft; laid as it was', error); navelSoft = null; } sidesAt = sidesAnchors(z.fields); chestAt = chestAnchors(z.fields); groinAt = groinAnchors(z.fields);
@@ -12785,6 +12799,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         legSpread: () => ({ deg: +legSpread().toFixed(1), natural: +naturalNow.toFixed(3), given: +legsOpenSet.toFixed(3), drawn: vulva ? +vulva.drawnOpen.toFixed(3) : null, hand: vulva ? +vulva.open.toFixed(3) : null, line: fields[SARAH_LAB_FIELD.birthOpen]?.textContent ?? null, sliderOff: birthOpenInput?.disabled ?? null }),
         bellySettle: (on?: boolean) => { if (on !== undefined) { bellySettleOn = on; if (!on) { bellySettle = 0; applyLook(); } } return { on: bellySettleOn, settle: +bellySettle.toFixed(3), tiltDeg: +torsoTilt().toFixed(1), uprightDeg: +uprightTilt.toFixed(1), drawn: +shownBump().toFixed(1), bump }; },
         birthGap: (on: boolean) => { birthGapOn = on; applyLook(); return { on, ...birthGapInfo }; },
+        legGap: (on?: boolean) => { if (on !== undefined) { legGapOn = on; applyLook(); } const s = bodyOf() ? shaped.find((x) => x.mesh === bodyOf()!.mesh) : undefined; return { on: legGapOn, laid: !!s?.fields.fields.has(LEG_GAP_FIELD), points: s?.fields.fields.get(LEG_GAP_FIELD)?.index.length ?? 0 }; },
         birthSeat: (on: boolean, squat?: number) => { birthSeatOn = on; if (typeof squat === 'number') birthSeatSquat = squat; applyLook(); return on; },
         birthTweak: (t: Partial<BirthSpec> | null) => { birthTweak = t; applyLook(); return true; },
         sitRoom: (on?: boolean, normals?: boolean, tune?: Partial<Record<keyof typeof BIRTH_ROOM, number>>, hip?: { turn?: boolean; hold?: boolean }) => { if (tune && sitRoomMake) { sitRoom = sitRoomMake(tune); birthRoomFor = ''; } if (hip) { if (hip.turn !== undefined) sitHipOn = hip.turn; if (hip.hold !== undefined) sitHoldOn = hip.hold; birthRoomFor = ''; } if (tune || hip) applyLook(); if (normals !== undefined) { sitNormalsOn = normals; birthRoomFor = ''; applyLook(); } if (on !== undefined) { sitRoomOn = on; birthRoomFor = ''; applyLook(); } return { on: sitRoomOn, normals: sitNormalsOn, hip: { turn: sitHipOn, hold: sitHoldOn, held: sitHeldHere(), stats: hipTurn?.stats ?? null }, here: sitRoomHere(), pose, sitMoving, sitAmount, room: !!sitRoom, largestMm: sitRoom ? +(sitRoom.largest * 1000).toFixed(1) : null, partsMm: sitRoom ? Object.fromEntries(Object.entries(sitRoom.parts).map(([k2, v2]) => [k2, +(v2 * 1000).toFixed(1)])) : null }; },
