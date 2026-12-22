@@ -2707,6 +2707,49 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   her leg creases).
 - `tests/birthBulge.test.ts`, `tests/skinOpening.test.ts`; then the room: RECLINE at 0, 50 and 100%, shut and open, from a
   still camera (the probe's `clipPlane` cuts a section).
+- **ONE HILL, HER SKIN AND HER OPENING'S AREA TOGETHER** (ON `claude-work`, NOT ON `main`; Joshua, 2026-12-22: "Fix the upper
+  leg/thigh first and blend it around the opening and rest of her body"; of the area's own hill, his smooth curve drawn from
+  thigh to thigh over it: "part of her bulge isn't drawn… can the vertices be smoother and not look so wrinkly"; "the
+  opening is in the bulge, and they share the same skin, so it's two-in-one"). His reference photographs (from the web,
+  some watermarked: NOT KEPT, his to share again) MEASURED by their pixels: the bulge 2 to 2.25 times her opening's width
+  (90 / 40, 78 / 37, 44 / 21 and 100 / 60 px), reaching about an opening's height above it and two thirds of one below; her
+  thighs do not move, the creases between them and the bulge deepen.
+  - THE HILL (`birthBulge.ts` `BULGE_HILL`, `hillShares`): its height at each point of her skin by how far ALONG HER SKIN it
+    is from the skin along her split (|q| under its half-length, 8 mm across, 15 mm deep: `coreWide`, `coreDeep`; Dijkstra
+    over her points welded by place), falling to nothing (`hillShare`) by `side` 4.5 cm to her sides, `front` 6.5 toward her
+    mound, `back` 5 toward her bottom, eased between; then EVENED over her skin (`even`, 30 rounds of half way to the mean of
+    a point and its neighbours: a way found edge by edge is a few per cent long or short by how her edges lie, and 5 cm out
+    that drew the hill in wrinkles). GAME TUNING, off his pictures.
+  - HER OPENING'S AREA CARRIES IT WHERE IT COVERS HER (`vulvaMesh.ts` `setBulgeSkin`, the bulge stage's first branch): each
+    of its points lifted by the hill's share read on her skin where it lies (`curSrc`), made up to all of it within
+    `BULGE_RIM_EASE` (2.5 cm) of her rim (so opened wide, her rim, walked down the hill's side, stays at its top), less what
+    her skin under it is lifted by. HER SKIN WHOLLY UNDER THE AREA IS NOT LIFTED (`underArea`, the room's `layBirthBulge`):
+    lifted, it is what the area is laid on, and wide open the area's skin by the top of her rim went up with it as the
+    canal did not -- a grey patch inside the top of her opening. Her skin the area does not cover -- past the hill's edge,
+    her legs' skin in its holes -- is lifted by the shape field, and the area meets it there.
+  - A STRIP OF THE AREA IS LEFT OUT (`trimEdge`) ONLY WHERE THE BULGE LIFTS IT UNDER A MILLIMETRE (`TRIM_FLAT`): her skin
+    behind a strip is not lifted, and left out on the hill's side it showed as a dark crack beside her thigh's top.
+  - THE POSED-SKIN STEP DOES NOT PUSH THE AREA IN BESIDE HER RIM, NOR IN TOWARD HER OPENING'S MIDDLE, NOR LAY WHAT IS INSIDE
+    HER RIM'S OUTLINE (`AREA_POSED_SKIN.inside` 4 mm, `near` 2.5 cm past her rim's outline in its plane): wide open her posed
+    skin lies up to 7 mm under the area there (MEASURED, RECLINE), and moved onto it the area 4 to 10 mm past the top of her
+    rim came in through the canal's wall -- a grey patch inside the top of her opening at BIRTH BULGE 0 (a sliver) and 100
+    (a blob), there since the posed-skin step went in (MEASURED: gone with the step off; gone with it starting 1 cm past her
+    rim; gone with this).
+  - WRONG TURNS, EACH PICTURED: the hill the area's own by each column's foot (the first edge of the area along it, evened):
+    lopsided, 3.1 cm on one side and 4 to 4.9 on the other, cut short by its holes (his red circle); her skin under the area
+    lifted with it (the patch above); her skin turned from the way her opening faces counted longer, to keep the hill off
+    her creases' walls (cliffs where it stopped, at the top corners); her skin behind the area told as deep as the bulge
+    carried her rim (holes in the area's strips).
+  - MEASURED in the room 2026-12-22 (light skin, 1x, her 0%, RECLINE): her rim out by 4.77 cm at 100% shut and 4.76 wide
+    open; the area's triangles turned more than 90 degrees from 0 to 100% shut 116 before the evening, 40 after, more than
+    60 degrees 1,629 and 377 (most at the top of her split and the ends of its wings). PICTURED at 0, 50 and 100%, shut and
+    wide open, from her three-quarter, her front and down her split: a round hill, the same both sides, no crack, no patch.
+  - FOUND, NOT FIXED: SQUAT wide open, white patches inside her canal at its side at bulge 0, larger at 100 (not the posed-
+    skin step, not her skin behind the area); RECLINE wide open, the near side's wall ragged (as before). A probe that lays
+    the hill again (`bulgeHill`) reads her opening's frame as she is then, not as she stood when the room laid it: measure
+    from a fresh room.
+  - `tests/birthBulgeHill.test.ts`, `tests/areaPosedSkin.test.ts`, `tests/skinOpening.test.ts`; then the room, fresh: RECLINE
+    at 0, 50 and 100%, shut and wide open, from her three-quarter, her front and down her split.
 
 ## The skin round her opening, smooth as she is posed (ON `claude-work`, NOT ON `main`)
 

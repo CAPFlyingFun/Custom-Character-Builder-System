@@ -181,12 +181,12 @@ import { BIRTH_POSES, FLOOR_SIT, blendBirthSpec, poseBirth, type BirthSpec } fro
 import { AUTO_LIES, BABIES_NAME, BABY_MODEL, BABY_MODEL_LENGTH, babiesInHer, babiesPast, babySize, growSac, packBabies, type BabyFit, babyLine, babySolid, carriedShare, weekForBump, chartBump, herChart, herWeek, atHerStart, EARLY_WEEK, Cord, cordLength, cordTube, layCordTube, layPlacenta, placentaGeometry, placentaOpen, placentaSpots, curlFrame, floatDrift, floatRoom, floatTune, kickOnSkin, kickStage, KICK_FELT_M, KICK_MOST_M, KICK_WIDE_M, liningPast, kicksShare, moveEnvelope, moveLength, nextMove, poseMove, poseOnHer, poseDescent, poseAlong, poseCradle, BABY_BONES, BABY_NAVEL, BABY_STRAIGHT_MODEL, CORD_CUT, ROLL_RAD, solidDeep, type MoveKind, type CordBody, type PlacentaSpot, LIE_NAME, pushAt, sacAround, sacRadius, WOMB_WALL_M, wombFromSkin, type BabySolid, type BellyPush, type CurlFrame, type Lie, type WombShape, footOffDeg } from './baby';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { JIGGLE_ATTRIBUTE, PUBIC_PRESS, PUSH_ATTRIBUTE, pubicPressWant, setPush, jiggleAt, jiggleOf as jiggleOfMesh, legWeight, navelAfterBirth, navelPressure, restingSoftBelly, softAt, softBellyWant, stepSoftBelly, type Jiggle, type SoftBellyWant } from './softBody';
-import { AREA_POSED_SKIN, BULGE_IN_AREA, createVulvaPatch, VULVA_OPEN, VULVA_TRY, type VulvaPatch } from './vulvaMesh';
+import { AREA_POSED_SKIN, BULGE_FOOT, BULGE_IN_AREA, BULGE_RIM_EASE, createVulvaPatch, setBulgeRimEase, VULVA_OPEN, VULVA_TRY, type VulvaPatch } from './vulvaMesh';
 import { BIRTH_THIGHS_FIELD, birthThighsField } from './birthThighs';
 import { BIRTH_SEAT_FIELD, birthSeatField } from './birthSeat';
 import { BIRTH_GAP_FIELD, birthGapField, birthGapInfo, birthGapUnderMask } from './birthGap';
 import { LEG_GAP_FIELD, LEG_GAP_PATH, loadLegGap } from './legGap';
-import { BIRTH_BULGE, BIRTH_BULGE_FIELD, birthBulgeField } from './birthBulge';
+import { BIRTH_BULGE, BIRTH_BULGE_FIELD, BULGE_HILL, birthBulgeField, hillShares, underArea } from './birthBulge';
 import { BIRTH_WEIGHTS, SIT_KEEP, createBirthWeights, type BirthWeights } from './birthWeights';
 import { followedWeights, skinWeightsUnder } from './modelledWeights';
 import { createAnkleWeights, type AnkleWeights } from './ankleWeights';
@@ -9768,17 +9768,27 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * falling away smoothly; worked out in her rest metres and taken back into her mesh's own units. Weighed by what of the
    * bulge is laid (`VulvaPatch.bulgeShown`), `VULVA_OPEN.bulge` at 1.
    */
-  let bulgeLaid = 0, bulgeOnSkin = false;
+  let bulgeLaid = 0, bulgeOnSkin = false, relayBirthBulge: (() => void) | null = null;
   function layBirthBulge(mesh: THREE.SkinnedMesh, fields: ShapeFields, meshToRest: THREE.Matrix4): void {
-    // (since 2026-12-22's afternoon a hill of her opening's area itself, vulvaMesh.ts `BULGE_IN_AREA`: not on her skin)
+    // (since 2026-12-22's afternoon ONE HILL THE SAME BOTH SIDES, birthBulge.ts `hillShares`, her opening's area lifting
+    // her rim the rest of the way as she opens: vulvaMesh.ts `BULGE_IN_AREA`, `setBulgeSkin`)
     bulgeOnSkin = false;
-    if (!vulva || !BIRTH_BULGE.onSkin || BULGE_IN_AREA) return;
+    vulva?.setBulgeSkin(null);
+    if (!vulva || !BIRTH_BULGE.onSkin) return;
     const n = fields.basePos.length / 3, rest = new Float32Array(n * 3), v = new THREE.Vector3();
     for (let i = 0; i < n; i++) { v.fromArray(fields.basePos, i * 3).applyMatrix4(meshToRest); v.toArray(rest, i * 3); }
     const tris = skinTrianglesOf(mesh), f0 = vulva.restFrame();
     if (!tris) return;
-    const f = birthBulgeField(rest, tris, vulva.bake.area, f0.out.toArray() as [number, number, number], VULVA_OPEN.bulge,
-      { split: { centre: f0.centre.toArray() as [number, number, number], along: f0.along.toArray() as [number, number, number], half: f0.half } });
+    const frame0 = { centre: f0.centre.toArray() as [number, number, number], along: f0.along.toArray() as [number, number, number], out: f0.out.toArray() as [number, number, number], half: f0.half };
+    // (HER SKIN WHOLLY UNDER HER OPENING'S AREA IS NOT LIFTED: the area carries the hill there itself. Lifted, it is what the
+    // area is laid on, and wide open the area's skin by the top of her rim was carried up the hill with it as the canal was
+    // not, a grey patch of it inside the top of her opening -- pictured 2026-12-22. Her skin the area does not cover -- the
+    // hill's edge past it, her legs' skin in its holes -- is lifted, and the area meets it there)
+    const full = BULGE_IN_AREA ? hillShares(rest, tris, frame0) : undefined, shares = full ? Float64Array.from(full) : undefined;
+    if (full && shares) { const under = underArea(rest, tris, vulva.bake.area); for (let i = 0; i < under.length; i++) if (under[i]) shares[i] = 0; }
+    const f = birthBulgeField(rest, tris, vulva.bake.area, frame0.out, VULVA_OPEN.bulge,
+      { split: { centre: frame0.centre, along: frame0.along, half: frame0.half }, shares });
+    if (full && shares) vulva.setBulgeSkin(Float32Array.from(full), Float32Array.from(shares));
     const fromRest = new THREE.Matrix3().setFromMatrix4(meshToRest).invert(), pos = new Float32Array(f.move.length);
     for (let k = 0; k < f.index.length; k++) { v.fromArray(f.move, k * 3).applyMatrix3(fromRest); v.toArray(pos, k * 3); }
     addShapeField(fields, BIRTH_BULGE_FIELD, { index: f.index, pos, nrm: f.normal });
@@ -11512,7 +11522,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     thorax?.dispose(); thorax = null; abdomen?.dispose(); abdomen = null; organs?.dispose(); organs = null; v2OrganBones = null; v2Womb = null; organsGrowWomb = false; abdomenFailed = false; thoraxFailed = false;
     skeletonV2?.dispose(); skeletonV2 = null; skeletonV2Request++; relaySkeletonV2 = null;
     // (and v2's opening with her: it is laid again when a v2 body comes; kept, it stood in for her skeleton's in a birth)
-    vulva?.dispose(); vulva = null; remakeVulva = null; herSkinDetail = null; nippleRest = null; maleGroin = null; maleGroinMesh = null; armpits = null; armpitFor = ''; armpitLast = null;
+    vulva?.dispose(); vulva = null; remakeVulva = null; relayBirthBulge = null; herSkinDetail = null; nippleRest = null; maleGroin = null; maleGroinMesh = null; armpits = null; armpitFor = ''; armpitLast = null;
     bottomShell?.dispose(); bottomShell = null; bottomShellTried = false; briefTies = null;
     clothBrief?.dispose(); clothBrief = null; clothBriefTried = false; briefData = null; clothBriefPose = '';
     paintedEdge?.dispose(); paintedEdge = null;
@@ -12044,6 +12054,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
               try { layBirthBulge(bmV, fieldsV, frame.meshToRest); } catch (error) { console.error('[sarahlab] her birth bulge could not be laid; it is off', error); }
               applyOpening();
             };
+            relayBirthBulge = () => { try { layBirthBulge(bmV, fieldsV, frame.meshToRest); } catch (error) { console.error('[sarahlab] her birth bulge could not be laid; it is off', error); } };
             remakeVulva();
             try { birthNormals = createBirthNormals(bm!, babyFrame.meshToRest, herTris, measure ? [measure.joints.hipL, measure.joints.hipR] : [], (i) => birthWeights?.maskOf(i) ?? 0, undefined /* the crease planes dented her belly: off (2026-10-31) */, measure?.joints.pelvis, undefined, measure ? [measure.joints.hipL, measure.joints.hipR] : []); } catch (error) { console.error('[sarahlab] her birth-pose normals could not be made', error); birthNormals = null; }
             // each knee: where her thigh's skin hands over to her shin's (both carry it), in her rest frame
@@ -13300,6 +13311,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         birthContact: (on?: boolean) => { if (on !== undefined && on !== birthContactOn) { birthContactOn = on; birthRoomFor = ''; applyLook(); } return { on: birthContactOn, valve: +contactValve.x.toFixed(3), stats: birthContact?.stats ?? null, legMeshes: skinned.filter((m) => { const a = (m.geometry as THREE.BufferGeometry).getAttribute('jiggle'); if (!a) return false; for (let i = 0; i < a.count; i++) if (a.getY(i) < 0) return true; return false; }).length, legs: Object.fromEntries(Object.entries(legMasses).map(([k, m]) => [k, +(Math.hypot(m.x, m.y, m.z) * 1000).toFixed(2)])) }; },
         // (a probe's) the area laid on her posed skin (vulvaMesh.ts `AREA_POSED_SKIN`): switched or tuned, laid again
         areaPosedSkin: (tune?: Partial<typeof AREA_POSED_SKIN>) => { if (tune) { Object.assign(AREA_POSED_SKIN, tune); vulva?.relayOut(); } return { ...AREA_POSED_SKIN, laid: (vulva?.debug() as { posedFix?: unknown } | undefined)?.posedFix ?? null }; },
+        // (a probe's) BIRTH BULGE's hill in the area (vulvaMesh.ts `BULGE_FOOT`): tuned, laid again
+        // (a probe's) BIRTH BULGE's hill on her skin (birthBulge.ts `BULGE_HILL`) and her rim's ease (vulvaMesh.ts): tuned, laid again
+        bulgeHill: (tune?: Partial<typeof BULGE_HILL> & { rimEase?: number }) => { if (tune) { const { rimEase, ...h } = tune; Object.assign(BULGE_HILL, h); if (rimEase !== undefined) setBulgeRimEase(rimEase); if (relayBirthBulge) relayBirthBulge(); else remakeVulva?.(); applyLook(); } const fl = shaped.find((x) => x.mesh === bodyOf()?.mesh)?.fields, fb = fl?.fields.get(BIRTH_BULGE_FIELD); let most = 0; if (fb) for (let i = 0; i < fb.pos.length; i += 3) most = Math.max(most, Math.hypot(fb.pos[i], fb.pos[i + 1], fb.pos[i + 2])); return { ...BULGE_HILL, rimEase: BULGE_RIM_EASE, onSkin: bulgeOnSkin, laid: bulgeLaid, weight: fl?.laid?.get(BIRTH_BULGE_FIELD) ?? null, points: fb ? fb.index.length : 0, most }; },
+        bulgeFoot: (tune?: Partial<typeof BULGE_FOOT>) => { if (tune) { Object.assign(BULGE_FOOT, tune); vulva?.relayOut(); } return { ...BULGE_FOOT }; },
         vulvaBulge: (b: number) => { if (!vulva) return null; vulva.setBulge(b); followBulge(); return vulva.bulge; },
         // (a probe's) what BIRTH BULGE is laid from: her rest points (metres), her triangles, how far each point is on its
         // leg's side of its leg opening (birthWeights.ts; -1000 outside it), her opening's area's points, and its rest frame
