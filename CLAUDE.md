@@ -3991,12 +3991,18 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       9 rings of 12 points from its root's top (hidden in the pocket's wall, which is its gum) to its edge, both ends closed by a row
       of quads across it. Its crown by the usual tables at 0.95 for a woman (BIOLOGICAL SHAPE: width, thickness, height); its
       cross-section a rounded box widest a third of the way up from its edge, narrower at its neck and toward its tongue side, thin
-      at an incisor's edge, a canine's and premolars' edge a cusp; leaning out from its root (14 to 2 degrees).
+      at an incisor's edge, a canine's and premolars' edge a cusp; leaning out from its root (14 to 2 degrees). A CANINE'S AND A
+      PREMOLAR'S TOP A DOME (`dome` 2.2, 2.0, 1.8 mm, `domeTop` 0.55, 0.45, 0.45; their corners rounder, `boxy` 2.3): a quarter
+      ellipse in from its sides to its edge. Flat, its last two rings were nearly the same size, and from her three-quarter her far
+      lower canine and premolars read as a clump of blocks (pictured, before and after: a rounded crown).
     - ON ONE CURVE: her upper teeth's lip side at their edges 7 mm behind the seam of her lips at her middle, then 9.5 (|x| / 18)^2.75
       mm further back (her canines' tips 34 mm apart and 9.5 mm back, her second premolars' cheek sides 48 mm apart and 21 mm back:
       BIOLOGICAL SHAPE); her lower teeth's on that curve brought in 4 mm (overjet); each tooth on its share of the curve's length, and
       FLATTENED AT ITS CONTACTS: never past the upright plane across the curve where it meets each neighbour, less 0.1 mm (spaced alone,
-      round the curve its corners ran into the next tooth's -- MEASURED by the test; spaced 0.6 mm apart, gaps at every tooth).
+      round the curve its corners ran into the next tooth's -- MEASURED by the test; spaced 0.6 mm apart, gaps at every tooth). Less
+      0.05 mm since the same evening (0.1 mm apart), its incisors' corners squarer (`boxy` 3.4 and 3.0) and every tooth fuller at its
+      neck (0.86 of its widest; it was 0.72): a dark V stood between each two teeth at their necks, where her gum's papillae would be
+      (pictured from above and below, gone after).
     - SHUT, as a mouth bites: her upper incisors' edges 2.6 mm under the seam of her lips (a woman's show 2 to 4 mm under her upper
       lip with her lips apart), her lower incisors behind them and 2 mm over their edges (overbite); her premolars, which a box cannot
       fit cusp into fossa, her lower ones' tops under her upper ones' (GAME TUNING). With her lower incisors' edges under her upper
@@ -4009,8 +4015,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       skin than 8.6 mm (her upper teeth), 10.8 (her lower) and 3.6 (her tongue, open, under her chin), and none outside her but in
       the mouth's cavity. +2,352 points. PICTURED shut, half and all the way open from her front, three-quarter, above and below
       (`posed.mts`, CLOSE=mouth, MOUTH_VIEWS for others).
-    - NOT RIGHT YET: from her three-quarter her far lower canine and premolar read as a clump of blocks (seen from their tongue side);
-      a thin dark line between her central incisors; no molars (behind her cheeks); the room does not wear them.
+    - NOT RIGHT YET: no molars (behind her cheeks); no gum of its own between them (the pocket's wall); the room does not wear them.
   - THE WHOLE SKIN WITH HER HEAD (no hands): 32,900 points with her teeth and tongue (30,548 with her mouth, 30,081 before it; the
     template 21,047, 18,695, 18,228). Every pose as before (standing 1.32, her head turned 2.46, T-pose 3.57, seated 2.97 and 9
     folds, squatting 3.42 and 20).

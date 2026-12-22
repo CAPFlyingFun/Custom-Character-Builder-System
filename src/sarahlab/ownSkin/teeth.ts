@@ -45,6 +45,12 @@ interface ToothRow {
   readonly edgeThick: readonly number[];
   /** degrees its crown leans out (its edge toward her lips) from its root */
   readonly tilt: readonly number[];
+  /** its top rounded over this far down from its edge (mm; 0 a flat edge, as an incisor's): a quarter ellipse from its sides in
+   *  to `domeTop` of its edge's size at its edge, so a canine's or a premolar's top is a dome, not a table */
+  readonly dome: readonly number[];
+  readonly domeTop: readonly number[];
+  /** its cross-section's corners: 2 an ellipse, more squarer */
+  readonly boxy: readonly number[];
 }
 
 export const OWN_TEETH = Object.freeze({
@@ -55,6 +61,7 @@ export const OWN_TEETH = Object.freeze({
     // 4 mm under her upper lip with her lips apart; her canines' tips level with them, her premolars' rising back (GAME TUNING)
     edge: [-2.6, -2.0, -1.6, -1.2, -0.9], cusp: [0, 0, 1.0, 0.3, 0.2],
     edgeWide: [0.97, 0.95, 0.5, 0.8, 0.82], edgeThick: [0.2, 0.2, 0.35, 0.8, 0.8], tilt: [14, 12, 8, 4, 3],
+    dome: [0, 0, 2.2, 2.0, 1.8], domeTop: [1, 1, 0.55, 0.45, 0.45], boxy: [3.4, 3.0, 2.3, 2.3, 2.3],
   } as ToothRow),
   lower: Object.freeze({
     width: [4.75, 5.2, 6.65, 6.65, 6.65], thick: [5.7, 5.7, 7.1, 7.1, 7.6], height: [8.6, 9.0, 10.5, 8.1, 7.6],
@@ -62,6 +69,7 @@ export const OWN_TEETH = Object.freeze({
     // her upper premolars' (no cusps to fit between: GAME TUNING)
     edge: [-0.5, -0.6, -1.8, -2.7, -2.2], cusp: [0, 0, 1.0, 0.4, 0.3],
     edgeWide: [0.97, 0.97, 0.5, 0.8, 0.82], edgeThick: [0.25, 0.25, 0.35, 0.75, 0.8], tilt: [10, 8, 6, 3, 2],
+    dome: [0, 0, 2.2, 2.0, 1.8], domeTop: [1, 1, 0.55, 0.45, 0.45], boxy: [3.4, 3.0, 2.3, 2.3, 2.3],
   } as ToothRow),
   /** her upper teeth's lip side at their edges: `back` mm behind the room's seam of her lips at her middle (her lips' thickness
    *  there), then d = `depth` (|x| / `at`)^`power` further back (BIOLOGICAL SHAPE: her canines' tips about 34 mm apart and 9.5 mm
@@ -70,13 +78,13 @@ export const OWN_TEETH = Object.freeze({
   /** her lower teeth's lip side: her upper's brought in this far (mm) */
   overjet: 4.0,
   /** between two teeth where they meet (mm) */
-  gap: 0.2,
+  gap: 0.1,
   /** its root's top above its neck, as a share of its crown */
   root: 0.35,
-  /** a crown's cross-section: a rounded box (2 an ellipse, more squarer), its tongue side this much narrower than its lip side */
-  boxy: 2.8, wedge: [0.4, 0.35, 0.3, 0.15, 0.12],
+  /** a crown's tongue side this much narrower than its lip side (its corners: each row's `boxy`) */
+  wedge: [0.4, 0.35, 0.3, 0.15, 0.12],
   /** its widest this far up from its edge (a share of its crown), its neck this share of its widest */
-  widest: 0.3, neck: 0.72,
+  widest: 0.3, neck: 0.86,
 });
 
 /** Her tongue (mm): at each of its stations from its tip back, `s` behind its tip, its half-width `w`, its half-height `h` (its
@@ -196,13 +204,15 @@ export function toothPoint(row: 'upper' | 'lower', tooth: number, ring: number, 
   // how far up from its edge (a share of its crown): its root's two rings, then its crown's to its edge
   const Rn = plan.rings, t = ring === 0 ? 1 + T.root : ring === 1 ? 1 + T.root / 3 : (1 - (ring - 2) / (Rn - 3)) ** 1.5;
   const H = R.height[m] * mm, W = R.width[m] * mm, Th = R.thick[m] * mm;
-  const wide = t <= T.widest ? mix(R.edgeWide[m], 1, ss(0, T.widest, t)) : mix(1, T.neck, ss(T.widest, 1, Math.min(t, 1)));
-  const thick = mix(R.edgeThick[m], 1, ss(0, 0.8, Math.min(t, 1)));
+  // its top rounded: a quarter ellipse over `dome` mm down from its edge, to `domeTop` of its size at its edge
+  const dome = R.dome[m] > 0 ? mix(R.domeTop[m], 1, Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, (t * R.height[m]) / R.dome[m])) ** 2))) : 1;
+  const wide = dome * (t <= T.widest ? mix(R.edgeWide[m], 1, ss(0, T.widest, t)) : mix(1, T.neck, ss(T.widest, 1, Math.min(t, 1))));
+  const thick = dome * mix(R.edgeThick[m], 1, ss(0, 0.8, Math.min(t, 1)));
   // the lip side of its edge on the curve, at its edge's height; up its root's way by t of its crown
   const edge: V3 = [c.p[0], seam.y + R.edge[m] * mm, c.p[1]];
   const face: V3 = [edge[0] + root[0] * t * H, edge[1] + root[1] * t * H, edge[2] + root[2] * t * H];
   // (its points half a step round from its sides and its faces: its widest pair brought out to its width)
-  const phi = (2 * Math.PI * (col + 0.5)) / N, cs = Math.cos(phi), sn = Math.sin(phi), e = 2 / T.boxy, reach = Math.cos(Math.PI / N) ** e;
+  const phi = (2 * Math.PI * (col + 0.5)) / N, cs = Math.cos(phi), sn = Math.sin(phi), e = 2 / R.boxy[m], reach = Math.cos(Math.PI / N) ** e;
   const sx = (Math.sign(cs) * Math.abs(cs) ** e) / reach, sz = (Math.sign(sn) * Math.abs(sn) ** e) / reach;
   // narrower from its contacts (sz 0.6) to its tongue side; its cusp: its edge's middle further out of its gum (its last two rings)
   const half = (W * wide) / 2 * (1 - T.wedge[m] * ss(0.6, -1, sz)), deep = (Th * thick) / 2;
