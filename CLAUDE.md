@@ -2785,6 +2785,38 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - The probe's `areaPosedSkin({ on, from, to, reach, domeSkin })` switches and tunes it (lays it again); `vulva…debug().posedFix`
   says what it moved. `tests/areaPosedSkin.test.ts`; then the room: RECLINE at 0, 50 and 100%, shut and open, from his camera.
 
+## Her opening's skin blended into her legs, in RECLINE and SQUAT (ON `claude-work`, NOT ON `main`)
+
+- **THE FLAT FLOOR BETWEEN HER THIGHS ROUNDED INTO THEM** (Joshua, 2026-12-22, of RECLINE seen down her split: "always looks flat
+  and weird from the middle and legs… can we blend the opening skin more into the legs so it doesn't look so flat"; of the first
+  try: "A lot better, but anyway to blend that line going up at an angle?"). `birthNormals.ts` `BIRTH_BLEND`, laid with her birth
+  poses' field (`compute`'s `legBlend`, the room's `birthBlend`, ON: 1). MEASURED first, a section across her opening's middle
+  in RECLINE: her skin flat within 3 mm from 2 to 9 cm either side of her middle, her thighs rising from 10 cm.
+  - ITS ZONE: her posed skin smoothed 120 more passes, 0.7 of the way, over her groin and the tops of her inner thighs (rest
+    metres from her vulva's middle: from 2 to 5 cm in front of it to 16 cm behind, to 12 cm up, 14 down, to 17 cm out), none
+    within 3 cm of her opening's middle, all of it from 5 cm (`keepNear`, `keepFar`). Her outer lips rounder and the creases
+    beside them deeper from her front; the hill at BIRTH BULGE 100% a little narrower.
+  - ITS LINE (`BIRTH_BLEND.front`, `fillValleys`): the valley where her thigh meets her middle runs on forward of her opening
+    -- MEASURED on her posed skin in RECLINE (mean curvature, `scripts/room`-style dumps), sharpest 2 to 4 cm in front of her
+    opening's middle and 2 to 4 cm out, on to 12 cm out by her hip -- past the zone's front edge: his line from beside her
+    opening up and out. FILLED there, off her middle (none within 6 mm of it, all by 16): 240 passes, each point in the valley
+    (its neighbours' middle further out of her) going 0.7 of the way out to it, a point on a ridge only spreading 0.07 of the
+    way along her. MEASURED (RECLINE, her 0%): her crease's sharp points (over 40 a metre) 135 to 1, its p99 96 to 18 a metre;
+    her mound moved 0.01 mm at the most; the field worked out in 1.2 s on the build machine (1.06 without the fill, 0.74 with
+    no blend; a phone NOT MEASURED). GAME TUNING.
+  - TRIED, NOT TAKEN: plain steps there (as the zone) took the crease out but sank her mound's sides 2.3 mm, 6 at the most;
+    Taubin's steps left it as it was (it is her shape's own corner, not fine detail); the fill spreading 0.3 along her -- a
+    few more small folds in her opening's area at its front corner (cols 108 to 116, rings 13 to 23), a dark dash there in some
+    pictures (pictured, a fresh room); the fill's move evened after (its crease came back as its folds went).
+  - HER OPENING'S AREA FOLLOWS IT (MEASURED: her skin under the area moved 9.3 mm at the most, the area 9.1). ITS FRONT CORNER
+    ALREADY HOLDS SMALL FOLDS (9 there with the blend alone, 5 with the posed-skin step off: `AREA_POSED_SKIN`), and any change
+    of her skin there moves which: a probe's toggling reads differently from a fresh room -- picture it from a fresh room.
+  - PICTURED in the room 2026-12-22 (light skin, 1x readings, 2x pictures; a fresh room, the clock held): RECLINE down her
+    split, from her front and three-quarter at BIRTH BULGE 0 and 100%, wide open from her front and three-quarter, with the
+    fill and without; SQUAT from her side and three-quarters (the same to the eye).
+  - The probe's `birthBlend(amount, { ...zone, front: { ... } }, true)` sets it and says `computeMs`. `tests/birthBlendFill.test.ts`,
+    `tests/birthNormals.test.ts`; then the room: RECLINE down her split, from her front and three-quarter, at 0 and 100%.
+
 ## Her sides under her arms
 
 - Her sides hold still under her arms (Joshua, 2026-11-12: "make sure we can lock the skin from stretching especially if

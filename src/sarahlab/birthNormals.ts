@@ -23,7 +23,22 @@ export const BIRTH_NORMALS_FIELD = 'shape:birthNormals';
  * lips, is her opening's area's), over her groin and the tops of her inner thighs (rest metres from her vulva's middle, as
  * `zoneShare` reads them). GAME TUNING; by pose, `compute`'s `blend`.
  */
-export const BIRTH_BLEND = { passes: 120, lambda: 0.7, behindFrom: -0.05, behindFull: -0.02, behindTo: 0.16, upFull: 0.06, upTo: 0.12, downTo: -0.14, midFrom: -1, midFull: 0, sideFull: 0.12, sideTo: 0.17, keepNear: 0.03, keepFar: 0.05 };
+export const BIRTH_BLEND = {
+  passes: 120, lambda: 0.7, behindFrom: -0.05, behindFull: -0.02, behindTo: 0.16, upFull: 0.06, upTo: 0.12, downTo: -0.14, midFrom: -1, midFull: 0, sideFull: 0.12, sideTo: 0.17, keepNear: 0.03, keepFar: 0.05,
+  /**
+   * AND THE CREASE IN FRONT OF IT (Joshua, 2026-12-22, of the blend seen down her split, his line drawn from beside her
+   * opening up and out to her hip: "anyway to blend that line going up at an angle?"). The valley where her thigh meets her
+   * middle runs on forward of her opening, 2 to 12 cm in front of its middle (MEASURED on her posed skin in RECLINE, its
+   * sharpest 2 to 4 cm ahead and 2 to 4 cm out), past the zone above's front edge. FILLED there, off her middle: each pass
+   * a point in the valley (its neighbours' middle further out of her) goes `fill` of the way out to it, and a point on a
+   * ridge only spreads `even` of the way along her -- so the valley rounds and her mound is not lowered. MEASURED (RECLINE,
+   * her 0%): the crease's sharpest points (mean curvature over 40 a metre) 135 to 2, her mound moved 0.05 mm at the most.
+   * TRIED: plain steps (as the zone above) took the crease out as well but sank her mound's sides 2.3 mm, 6 at the most;
+   * Taubin's steps (a step in, a larger one back) left it as it was -- it is the shape's own corner, not its fine detail.
+   * GAME TUNING.
+   */
+  front: { passes: 240, lambda: 0.7, fill: 1, even: 0.1, keepNear: 0.03, keepFar: 0.05, behindFrom: -0.13, behindFull: -0.08, behindTo: 0.03, upFull: 0.07, upTo: 0.13, downTo: -0.05, midFrom: 0.006, midFull: 0.016, sideFull: 0.12, sideTo: 0.17 },
+};
 
 /** GAME TUNING: the band (metres from the middle of her vulva): all of it within `near`, none past `far`. */
 export const BIRTH_NORMALS = Object.freeze({
@@ -72,10 +87,42 @@ export const BIRTH_NORMALS = Object.freeze({
   creaseReach: 0.16, creaseFade: 0.24, creaseGap: 0.002,
 });
 
+/**
+ * A VALLEY FILLED, ITS RIDGES LEFT (BIRTH_BLEND.front): `passes` times, each point with a `share` takes `lambda` x share of
+ * the way to its neighbours' middle -- all of it (`fill` of it) where that middle is further OUT (its triangles' facing,
+ * `side` the way out), and only its part along the surface (`even` of it) where it is further in. `kp` holds the points
+ * (3 a point), `tri` the triangles over them (3 points a triangle; each point's own triangles all in it). In place.
+ */
+export function fillValleys(kp: Float64Array, tri: ArrayLike<number>, share: ArrayLike<number>, o: { readonly passes: number; readonly lambda: number; readonly fill: number; readonly even: number }, side = 1): void {
+  const K = kp.length / 3, zn = new Float64Array(K * 3), sum = new Float64Array(K * 3), cnt = new Float64Array(K);
+  for (let it = 0; it < o.passes; it++) {
+    zn.fill(0); sum.fill(0); cnt.fill(0);
+    for (let t = 0; t + 2 < tri.length; t += 3) {
+      const k0 = tri[t], k1 = tri[t + 1], k2 = tri[t + 2], p0 = k0 * 3, p1 = k1 * 3, p2 = k2 * 3;
+      const ux = kp[p1] - kp[p0], uy = kp[p1 + 1] - kp[p0 + 1], uz = kp[p1 + 2] - kp[p0 + 2], wx = kp[p2] - kp[p0], wy = kp[p2 + 1] - kp[p0 + 1], wz = kp[p2 + 2] - kp[p0 + 2];
+      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+      zn[p0] += nx; zn[p0 + 1] += ny; zn[p0 + 2] += nz; zn[p1] += nx; zn[p1 + 1] += ny; zn[p1 + 2] += nz; zn[p2] += nx; zn[p2 + 1] += ny; zn[p2 + 2] += nz;
+      if (share[k0] > 0) { sum[p0] += kp[p1] + kp[p2]; sum[p0 + 1] += kp[p1 + 1] + kp[p2 + 1]; sum[p0 + 2] += kp[p1 + 2] + kp[p2 + 2]; cnt[k0] += 2; }
+      if (share[k1] > 0) { sum[p1] += kp[p0] + kp[p2]; sum[p1 + 1] += kp[p0 + 1] + kp[p2 + 1]; sum[p1 + 2] += kp[p0 + 2] + kp[p2 + 2]; cnt[k1] += 2; }
+      if (share[k2] > 0) { sum[p2] += kp[p0] + kp[p1]; sum[p2 + 1] += kp[p0 + 1] + kp[p1 + 1]; sum[p2 + 2] += kp[p0 + 2] + kp[p1 + 2]; cnt[k2] += 2; }
+    }
+    for (let k = 0; k < K; k++) {
+      if (!cnt[k] || share[k] <= 0) continue;
+      const l = Math.hypot(zn[k * 3], zn[k * 3 + 1], zn[k * 3 + 2]); if (l < 1e-20) continue;
+      const nx = (zn[k * 3] * side) / l, ny = (zn[k * 3 + 1] * side) / l, nz = (zn[k * 3 + 2] * side) / l;
+      const lx = sum[k * 3] / cnt[k] - kp[k * 3], ly = sum[k * 3 + 1] / cnt[k] - kp[k * 3 + 1], lz = sum[k * 3 + 2] / cnt[k] - kp[k * 3 + 2];
+      const out = lx * nx + ly * ny + lz * nz, f = o.lambda * share[k], g = out > 0 ? f * o.fill : 0, e = f * o.even;
+      kp[k * 3] += g * out * nx + e * (lx - out * nx); kp[k * 3 + 1] += g * out * ny + e * (ly - out * ny); kp[k * 3 + 2] += g * out * nz + e * (lz - out * nz);
+    }
+  }
+}
+
 export interface BirthNormals {
   /** the field for her as posed now (her bones' world matrices current); `pos`/`nrm` her shape as drawn */
   compute(pos: ArrayLike<number>, nrm: ArrayLike<number>, fill?: number, pull?: number, legBlend?: number): { index: Uint32Array; pos: Float32Array; nrm: Float32Array };
   readonly watched: number;
+  /** how long the last `compute` took (ms) */
+  readonly ms: number;
   /** vertex pairs of the band's open edges (each an edge only one of her triangles has) */
   readonly openEdges: readonly number[];
   /** how many points the last compute had to push out of her own skin */
@@ -194,7 +241,7 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
   const mPer = new THREE.Vector3(1, 0, 0).applyMatrix3(new THREE.Matrix3().setFromMatrix4(toRest)).length();
   const halfBend: number[] = [];
   let halfOn = true;
-  let pierced = 0, blowWorst = 0, blowCount = 0, folded = 0, seamLeft = 0, seamOn = false, seamFirst = 0;
+  let lastMs = 0, pierced = 0, blowWorst = 0, blowCount = 0, folded = 0, seamLeft = 0, seamOn = false, seamFirst = 0;
   const expected: number[] = [];
   const perMetre = 1 / new THREE.Vector3(1, 0, 0).applyMatrix3(new THREE.Matrix3().setFromMatrix4(toRest)).length();
   const touchG = B.touch * perMetre, gapG = B.gap * perMetre;
@@ -208,6 +255,7 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
     watched: watched.length,
     openEdges,
     get pierced() { return pierced; },
+    get ms() { return lastMs; },
     get facing() { return { ...facingNow }; },
     get blow() { return { worst: +blowWorst.toFixed(2), over3: blowCount }; },
     get folded() { return folded; },
@@ -218,6 +266,7 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
     setSeam(on: boolean) { seamOn = on; },
     expected,
     compute(pos, nrm, fill = 0, pull = 0, legBlend = 0) {
+      const t0 = performance.now();
       const sk = mesh.skeleton;
       for (let q = 0; q < sk.bones.length; q++) S[q].multiplyMatrices(mesh.bindMatrixInverse, tmp.multiplyMatrices(sk.bones[q].matrixWorld, sk.boneInverses[q])).multiply(mesh.bindMatrix);
       // her shape as DRAWN: her morph targets on it too (2026-10-31: her model carries the full belly and the belly
@@ -513,7 +562,19 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
         }
       };
       if (!band) smoothZone(foldK, B.fold.passes, B.fold.lambda);
-      if (legBlend > 0 && !band) { const bk = zoneShare(BIRTH_BLEND); for (let k = 0; k < K; k++) bk[k] *= legBlend * smooth(BIRTH_BLEND.keepNear, BIRTH_BLEND.keepFar, Math.hypot(restK[k * 3] - mid.x, restK[k * 3 + 1] - mid.y, restK[k * 3 + 2] - mid.z)); smoothZone(bk, BIRTH_BLEND.passes, BIRTH_BLEND.lambda); }
+      if (legBlend > 0 && !band) {
+        const keep = (k: number, near: number, far: number) => legBlend * smooth(near, far, Math.hypot(restK[k * 3] - mid.x, restK[k * 3 + 1] - mid.y, restK[k * 3 + 2] - mid.z));
+        const bk = zoneShare(BIRTH_BLEND); for (let k = 0; k < K; k++) bk[k] *= keep(k, BIRTH_BLEND.keepNear, BIRTH_BLEND.keepFar); smoothZone(bk, BIRTH_BLEND.passes, BIRTH_BLEND.lambda);
+        const F = BIRTH_BLEND.front;
+        if (F.passes > 0) {
+          // (filled, as the hollows under her are: a point in the valley -- its neighbours' middle further out of her --
+          // goes out to it; one on a ridge only spreads along her, so her mound's edge is not lowered. Over the zone's own
+          // triangles alone: done over all of hers each pass it cost 0.8 s on the build machine)
+          const fk = zoneShare(F); for (let k = 0; k < K; k++) fk[k] *= keep(k, F.keepNear, F.keepFar);
+          const zt: number[] = []; for (let t = 0; t < tris.length; t += 3) { const k0 = key[tris[t]], k1 = key[tris[t + 1]], k2 = key[tris[t + 2]]; if (fk[k0] > 0 || fk[k1] > 0 || fk[k2] > 0) zt.push(k0, k1, k2); }
+          fillValleys(kp, zt, fk, F, out0);
+        }
+      }
       // (in SQUAT, the strip where her underside's curve meets the skin beside her vulva smoothed into both -- Joshua,
       // 2026-10-31: "smooth the closest section on top... fade into the underneath and vulva")
       if (pull > 0 && !band) smoothZone(topK, B.squatTop.passes, B.squatTop.lambda);
@@ -672,6 +733,7 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
         dp.push(b.x, b.y, b.z);
         expected.push(i, kp[k * 3], kp[k * 3 + 1], kp[k * 3 + 2]);
       });
+      lastMs = performance.now() - t0;
       return { index: Uint32Array.from(idx), pos: Float32Array.from(dp), nrm: Float32Array.from(dn) };
     },
   };
