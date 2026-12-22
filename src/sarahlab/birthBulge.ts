@@ -21,6 +21,10 @@
 export const BIRTH_BULGE_FIELD = 'shape:birthBulge';
 
 export const BIRTH_BULGE = Object.freeze({
+  /** laid on her body's skin round her opening's area at all: since the afternoon of 2026-12-22 not -- the bulge is a hill
+   * of the area itself (vulvaMesh.ts `BULGE_IN_AREA`): laid here, its full lift covered the whole area, crease to crease
+   * and mound to perineum (20 by 24 cm in RECLINE), and fell away over her inner thighs, 3 cm up (MEASURED) */
+  onSkin: false,
   /** round her opening's area, carried out whole (metres: his "+ 2mm all around it") */
   margin: 0.002,
   /** how far out from that her skin falls away to nothing (metres) */
@@ -38,6 +42,15 @@ export function bulgeLean(q: number, half: number, bottom: number = BIRTH_BULGE.
 }
 
 const smoother = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * u * (u * (u * 6 - 15) + 10); };
+
+/** BIRTH BULGE as a hill of her opening's area (vulvaMesh.ts `BULGE_IN_AREA`): how much of it a point of the area takes,
+ * by its way from her rim (`fromRim`, metres) against its way on to the area's nearest edge (`toEdge`): all of it at her
+ * rim, none at the edge, one smooth fall between (smootherstep: its slope nothing at both ends). */
+export function hillShare(fromRim: number, toEdge: number): number {
+  if (!Number.isFinite(toEdge)) return 0;
+  const a = Math.max(0, fromRim), b = Math.max(0, toEdge);
+  return a + b > 1e-12 ? 1 - smoother(a / (a + b)) : 1;
+}
 
 /** How much of the bulge a point of her skin takes, by how far it is from her opening's area (metres). */
 export function bulgeShare(distance: number, margin: number = BIRTH_BULGE.margin, reach: number = BIRTH_BULGE.reach): number {

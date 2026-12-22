@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { bakeVulva, edgeShare, type VulvaBake } from './vulvaPatch';
 import { JIGGLE_ATTRIBUTE, PUSH_ATTRIBUTE, SOFT_REF_ATTRIBUTE, UNITS_PER_METRE, blendLegs, patchJiggle, patchWombSoft, setPushExtra, shareLegs } from './softBody';
 import { birthAreaCentre } from './birthArea';
+import { bulgeLean, hillShare } from './birthBulge';
 import { sacRadius, type WombShape } from './baby';
 import { footAt, layBeyond, laySeatSkin, roundMove, roundOf, riseRing, sleeveTube, tubeOut, tubePlace, type SkinBeyond } from '../actor/skinSeat';
 
@@ -30,6 +31,16 @@ import { footAt, layBeyond, laySeatSkin, roundMove, roundOf, riseRing, sleeveTub
 export const OPENING_WIP: boolean = false;
 /** how much of BIRTH BULGE her canal's mouth is carried out by (her rim's lean, top and bottom, averaged: birthBulge.ts) */
 const BIRTH_BULGE_MOUTH = 0.95;
+/**
+ * BIRTH BULGE IS A HILL OF HER OPENING'S AREA (Joshua, 2026-12-22, his crowning photographs: the skin between her legs
+ * bulges, from crease to crease about twice the opening's width, further toward her mound than toward her bottom, and her
+ * thighs do not move): laid in the area as it opens, all of it at her rim and none at the area's edges (`bulgeShares`).
+ * `false` lays it on her body's skin round the area as that morning (birthBulge.ts, `BIRTH_BULGE.onSkin`).
+ */
+export const BULGE_IN_AREA = true;
+/** its foot round her rim (`bulgeShares`): the nearest edge `reach` columns either way (of the area's 164 round her rim),
+ * evened `even` times, never nearer her split than `least` metres. GAME TUNING */
+export const BULGE_FOOT = { reach: 6, even: 6, least: 0.012 };
 /**
  * THE SKIN ROUND HER OPENING, SMOOTH AS SHE IS POSED (2026-12-22, Joshua's marks on RECLINE at every BIRTH BULGE, shut and
  * open: "the skin around the opening has spikes and not smooth"). Two causes, MEASURED in RECLINE (her legs open her 20%
@@ -1389,7 +1400,8 @@ void main() {
       if (s <= 0) continue;
       // where on her rest skin it lies now: the nearest of her triangles to it, no further than `reach` from where it was read
       if (gi && nearTris) {
-        q.fromArray(at, p * 3);
+        // (looked for where it lies on her skin, under what BIRTH BULGE carried it out by)
+        q.fromArray(at, p * 3).addScaledVector(nO, -bulgeLift[p]);
         y.set(0, 0, 0); for (let k = 0; k < 3; k++) { const vi = curSrc[p * 3 + k], b = curBary[p * 3 + k]; y.x += b * BP[vi * 3]; y.y += b * BP[vi * 3 + 1]; y.z += b * BP[vi * 3 + 2]; }
         let bd = Infinity;
         const cx = Math.floor(q.x / cell), cy = Math.floor(q.y / cell), cz = Math.floor(q.z / cell);
@@ -1592,6 +1604,54 @@ void main() {
     (geom.index as THREE.BufferAttribute).needsUpdate = true;
     trimmed = dropped;
   }
+  /**
+   * BIRTH BULGE'S SHARE OF EACH POINT OF THE AREA (`BULGE_IN_AREA`): all of it at her rim, none at the area's own edges --
+   * its outer edge and the edges of her legs' skin it is kept off (`legSkin`) -- one smooth fall between (smootherstep of
+   * how far along from her rim to that edge a point is: its column's metres from her split, `m`, against its way ALONG THE
+   * AREA to the nearest of those edges, `d`). The area's layout gives way evenly along each column as she opens, so a point
+   * keeps its share at every opening and her rim is always at the top. Worked out again when her shape is read again.
+   */
+  let bulgeShareArr: Float32Array | null = null, bulgeShareAt = -1, bulgeEdgeCount = 0, bulgeFootCm: number[] = [];
+  function bulgeShares(): Float32Array {
+    if (bulgeShareArr && bulgeShareAt === posVersion) return bulgeShareArr;
+    const ix = geom.index, share = bulgeShareArr ?? new Float32Array(P);
+    // ITS POINTS WELDED BY PLACE: the area has a copy of a point for each piece of her skin's picture it is in (779 of
+    // them, MEASURED), and unwelded, the seams between those pieces read as edges of the area -- down to its second ring
+    // from her rim, where the hill then fell to nothing beside her rim and stood in crumples (pictured 2026-12-22)
+    const wkey = new Map<string, number>(), W = new Int32Array(P);
+    for (let p = 0; p < P; p++) { const k = `${Math.round(restPos[p * 3] * 1e5)},${Math.round(restPos[p * 3 + 1] * 1e5)},${Math.round(restPos[p * 3 + 2] * 1e5)}`; let w = wkey.get(k); if (w === undefined) { w = wkey.size; wkey.set(k, w); } W[p] = w; }
+    const nW = wkey.size, edgeUse = new Map<number, number>();
+    // her area's edges, each once: who is next to whom, and how far (metres, at rest); an edge one triangle has is an edge of
+    // the area -- its outer edge, and the edges of her legs' skin it is kept off -- out past its first rings (her rim is not)
+    if (ix) for (let t = 0; t + 2 < ix.count; t += 3) {
+      const tri = [W[ix.getX(t)], W[ix.getX(t + 1)], W[ix.getX(t + 2)]];
+      if (tri[0] === tri[1] || tri[1] === tri[2] || tri[0] === tri[2]) continue;
+      for (let e = 0; e < 3; e++) { const a = tri[e], b = tri[(e + 1) % 3], k = a < b ? a * nW + b : b * nW + a; edgeUse.set(k, (edgeUse.get(k) ?? 0) + 1); }
+    }
+    const firstOf = new Int32Array(nW).fill(-1); for (let p = 0; p < P; p++) if (firstOf[W[p]] < 0) firstOf[W[p]] = p;
+    // ITS FOOT, ONE SMOOTH LINE ROUND HER RIM: on each column, where the area first meets an edge of its own -- its outer
+    // edge, or the first of her legs' skin it is kept off, which is where her thighs' creases begin (Joshua's crowning
+    // photographs: the bulge is the skin between her legs, her thighs do not move) -- the nearest of it round the next
+    // columns, evened round her rim. Falling to nothing at every such edge instead, the hill was dimpled round each island
+    // of her legs' skin in the area's outer half (pictured 2026-12-22)
+    const cm = colMetres, E: number[] = [], foot = new Float64Array(M);
+    for (let j = 0; j < M; j++) foot[j] = cm ? cm[R * M + j] : 0.05;
+    for (const [k, c] of edgeUse) {
+      if (c !== 1 || !cm) continue;
+      for (const w of [Math.floor(k / nW), k % nW]) { const p = firstOf[w], r = bake.ring[p]; if (r <= 1) continue; E.push(w); const j = bake.column[p]; foot[j] = Math.min(foot[j], cm[r * M + j]); }
+    }
+    { const r = BULGE_FOOT.reach, f2 = new Float64Array(M);
+      for (let j = 0; j < M; j++) { let lo = Infinity; for (let d = -r; d <= r; d++) lo = Math.min(lo, foot[(j + d + M) % M]); f2[j] = lo; }
+      for (let pass = 0; pass < BULGE_FOOT.even; pass++) { for (let j = 0; j < M; j++) foot[j] = 0.25 * f2[(j + M - 1) % M] + 0.5 * f2[j] + 0.25 * f2[(j + 1) % M]; f2.set(foot); }
+      for (let j = 0; j < M; j++) foot[j] = Math.max(BULGE_FOOT.least, f2[j]); }
+    for (let p = 0; p < P; p++) { const m = cm ? cm[bake.ring[p] * M + bake.column[p]] : 0, f = foot[bake.column[p]]; share[p] = hillShare(m, Math.max(0, f - m)); }
+    bulgeFootCm = [+(Math.min(...foot) * 100).toFixed(1), +(Math.max(...foot) * 100).toFixed(1)];
+    bulgeEdgeCount = E.length;
+    bulgeShareArr = share; bulgeShareAt = posVersion;
+    return share;
+  }
+  /** (how far each point was carried out by BIRTH BULGE as last laid, her mesh's units along `nO`) */
+  const bulgeLift = new Float32Array(P);
   /** each point's distance (her rest units) from the area's own outer edge: its edges that one triangle has, out past its
    * first rings (the opening's edge is not it), worked out again when her shape is read again */
   let outerEdgeIdx: Int32Array | null = null, edgeDist3: Float32Array | null = null, edgeDistAt = -1;
@@ -1912,8 +1972,27 @@ void main() {
       }
       for (let j = 0; j < M; j++) if (base[j] >= 0) domeDbg.rimBefore += (pos[base[j] * 3] * out.x + pos[base[j] * 3 + 1] * out.y + pos[base[j] * 3 + 2] * out.z) / M;
     }
-    // (her canal's mouth carried out with her rim: by the dome, and by BIRTH BULGE, which her body's skin carries -- the
-    // area with it -- leaning as her skin there does: birthBulge.ts)
+    // BIRTH BULGE, A HILL OF THE AREA ITSELF (`BULGE_IN_AREA`; Joshua, 2026-12-22, his crowning photographs beside her: the
+    // bulge is the skin between her legs, her thighs do not move, "Fix the upper leg/thigh first and blend it around the
+    // opening and rest of her body"): every point carried out the way her opening faces by its share (`bulgeShares`: all of
+    // it at her rim, none at the area's edges), `BIRTH_BULGE.bottom` of it at her split's back end and all at its front
+    // (`bulgeLean`). Laid on her body's skin round the area instead (birthBulge.ts, `BIRTH_BULGE.onSkin`), the full lift
+    // covered all of the area, 20 by 24 cm, and her inner thighs rose 3 cm: MEASURED in RECLINE that day.
+    bulgeLift.fill(0);
+    if (Bh > 0 && BULGE_IN_AREA) {
+      const sh = bulgeShares(), Lh = (() => { let jb = 0, jf = 0; for (let j = 0; j < M; j++) { if (colQ[j] < colQ[jb]) jb = j; if (colQ[j] > colQ[jf]) jf = j; } const a = base[jb], b = base[jf]; return a >= 0 && b >= 0 ? Math.hypot(restPos[a * 3] - restPos[b * 3], restPos[a * 3 + 1] - restPos[b * 3 + 1], restPos[a * 3 + 2] - restPos[b * 3 + 2]) / perMetre / 2 : 0.04; })();
+      const leanAt = (p: number) => bulgeLean(((pos[p * 3] - O.x) * tA.x + (pos[p * 3 + 1] - O.y) * tA.y + (pos[p * 3 + 2] - O.z) * tA.z) / perMetre, Lh);
+      for (let p = 0; p < P; p++) {
+        const h = Bh * perMetre * sh[p] * leanAt(p);
+        if (!(h > 0)) continue;
+        pos[p * 3] += nO.x * h; pos[p * 3 + 1] += nO.y * h; pos[p * 3 + 2] += nO.z * h;
+        bulgeLift[p] = h;
+      }
+      // (her canal's mouth goes out with her rim, column by column)
+      const all = Hh + Bh * BIRTH_BULGE_MOUTH;
+      for (let j = 0; j < M; j++) { const q = base[j]; bulgeLeanW[j] = q < 0 || all <= 0 ? 1 : (Hh + Bh * sh[q] * leanAt(q)) / all; }
+    }
+    // (her canal's mouth carried out with her rim: by the dome, and by BIRTH BULGE)
     bulgeNow = Hh + Bh * BIRTH_BULGE_MOUTH;
     // THE RIM MADE ROUND AS SHE IS POSED, last of all (after the lips and the bulge: done before them, they undid it)
     roundDbg = [];
@@ -3246,7 +3325,7 @@ void main() {
         return { rMin: +Math.min(...r).toFixed(2), rMax: +Math.max(...r).toFixed(2), jump: +jump.toFixed(3), outOfPlane: +off.toFixed(2), centre: C.toArray().map((x) => +x.toFixed(3)), normal: n.toArray().map((x) => +x.toFixed(3)), gaps, points: M }; })();
       // (and the same across in her own rest metres, as her posed mesh has it: what the opening is laid to, against the world)
       const lp = (j: number) => mesh.getVertexPosition(base[j], new THREE.Vector3()), localAcrossCm = +(lp(jl).distanceTo(lp(jr)) / perMetre * 100).toFixed(2), worldPerLocal = +new THREE.Vector3().setFromMatrixScale(mesh.matrixWorld).x.toFixed(4);
-      const rimSize = { roundness, roundDbg, localAcrossCm, worldPerLocal, perMetre: +perMetre.toFixed(4), restAcross: dm(jl, jr), restAlong: dm(jb, jf), posedAcross: wd(jl, jr), posedAlong: wd(jb, jf), heldTo, splitFB: splitDbg, legNear: legNear.length, blocker, sideReachCm: colMetres && jl >= 0 && jr >= 0 ? [+(colMetres[R * M + jl] * 100).toFixed(2), +(colMetres[R * M + jr] * 100).toFixed(2)] : null, bulge: bulgeNow, domeDbg, profile: (() => { const prof = (j: number) => { const out: number[] = []; const r0 = base[j]; if (r0 < 0) return out; for (let r = 0; r <= R; r++) { const q = base[r * M + j]; if (q < 0) { out.push(NaN); continue; } const d = (pos[q * 3] - pos[r0 * 3]) * nO.x + (pos[q * 3 + 1] - pos[r0 * 3 + 1]) * nO.y + (pos[q * 3 + 2] - pos[r0 * 3 + 2]) * nO.z; const dx = pos[q * 3] - pos[r0 * 3] - d * nO.x, dy = pos[q * 3 + 1] - pos[r0 * 3 + 1] - d * nO.y, dz = pos[q * 3 + 2] - pos[r0 * 3 + 2] - d * nO.z; out.push(+(d / perMetre * 100).toFixed(2), +(Math.hypot(dx, dy, dz) / perMetre * 100).toFixed(2)); } return out; }; let jb3 = 0, jf3 = 0; for (let j = 0; j < M; j++) { if (colQ[j] < colQ[jb3]) jb3 = j; if (colQ[j] > colQ[jf3]) jf3 = j; } return { back: prof(jb3), front: prof(jf3) }; })(), rimAlongOut: (() => { let a = 0; for (let j = 0; j < M; j++) a += (pos[base[j] * 3] * nO.x + pos[base[j] * 3 + 1] * nO.y + pos[base[j] * 3 + 2] * nO.z) / M; return a; })(), lipMaxMm: +(lipMax * 1000).toFixed(1), lipCount, uScale, edgeDistMaxMm: +(Math.max(...Array.from(edgeDist).filter((x) => x < 1)) * 1000).toFixed(1) };
+      const rimSize = { roundness, roundDbg, localAcrossCm, worldPerLocal, perMetre: +perMetre.toFixed(4), restAcross: dm(jl, jr), restAlong: dm(jb, jf), posedAcross: wd(jl, jr), posedAlong: wd(jb, jf), heldTo, splitFB: splitDbg, legNear: legNear.length, blocker, sideReachCm: colMetres && jl >= 0 && jr >= 0 ? [+(colMetres[R * M + jl] * 100).toFixed(2), +(colMetres[R * M + jr] * 100).toFixed(2)] : null, bulge: bulgeNow, bulgeEdges: bulgeEdgeCount, bulgeFootCm, bulgeMostMm: +((Math.max(0, ...Array.from(bulgeLift)) / perMetre) * 1000).toFixed(1), domeDbg, profile: (() => { const prof = (j: number) => { const out: number[] = []; const r0 = base[j]; if (r0 < 0) return out; for (let r = 0; r <= R; r++) { const q = base[r * M + j]; if (q < 0) { out.push(NaN); continue; } const d = (pos[q * 3] - pos[r0 * 3]) * nO.x + (pos[q * 3 + 1] - pos[r0 * 3 + 1]) * nO.y + (pos[q * 3 + 2] - pos[r0 * 3 + 2]) * nO.z; const dx = pos[q * 3] - pos[r0 * 3] - d * nO.x, dy = pos[q * 3 + 1] - pos[r0 * 3 + 1] - d * nO.y, dz = pos[q * 3 + 2] - pos[r0 * 3 + 2] - d * nO.z; out.push(+(d / perMetre * 100).toFixed(2), +(Math.hypot(dx, dy, dz) / perMetre * 100).toFixed(2)); } return out; }; let jb3 = 0, jf3 = 0; for (let j = 0; j < M; j++) { if (colQ[j] < colQ[jb3]) jb3 = j; if (colQ[j] > colQ[jf3]) jf3 = j; } return { back: prof(jb3), front: prof(jf3) }; })(), rimAlongOut: (() => { let a = 0; for (let j = 0; j < M; j++) a += (pos[base[j] * 3] * nO.x + pos[base[j] * 3 + 1] * nO.y + pos[base[j] * 3 + 2] * nO.z) / M; return a; })(), lipMaxMm: +(lipMax * 1000).toFixed(1), lipCount, uScale, edgeDistMaxMm: +(Math.max(...Array.from(edgeDist).filter((x) => x < 1)) * 1000).toFixed(1) };
       const rimRest = new THREE.Vector3(); for (let j = 0; j < M; j++) rimRest.x += rim[j * 3] / M, rimRest.y += rim[j * 3 + 1] / M, rimRest.z += rim[j * 3 + 2] / M;
       rimRest.applyMatrix4(meshToRest);
       const lastW = new THREE.Vector3().fromArray(tubeWant, ((K - 1) * M) * 3).applyMatrix4(meshToRest), cx0 = new THREE.Vector3().fromArray(tubeWant, ((KB + KC + KX) * M) * 3).applyMatrix4(meshToRest);

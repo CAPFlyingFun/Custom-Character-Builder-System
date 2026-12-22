@@ -181,12 +181,12 @@ import { BIRTH_POSES, FLOOR_SIT, blendBirthSpec, poseBirth, type BirthSpec } fro
 import { AUTO_LIES, BABIES_NAME, BABY_MODEL, BABY_MODEL_LENGTH, babiesInHer, babiesPast, babySize, growSac, packBabies, type BabyFit, babyLine, babySolid, carriedShare, weekForBump, chartBump, herChart, herWeek, atHerStart, EARLY_WEEK, Cord, cordLength, cordTube, layCordTube, layPlacenta, placentaGeometry, placentaOpen, placentaSpots, curlFrame, floatDrift, floatRoom, floatTune, kickOnSkin, kickStage, KICK_FELT_M, KICK_MOST_M, KICK_WIDE_M, liningPast, kicksShare, moveEnvelope, moveLength, nextMove, poseMove, poseOnHer, poseDescent, poseAlong, poseCradle, BABY_BONES, BABY_NAVEL, BABY_STRAIGHT_MODEL, CORD_CUT, ROLL_RAD, solidDeep, type MoveKind, type CordBody, type PlacentaSpot, LIE_NAME, pushAt, sacAround, sacRadius, WOMB_WALL_M, wombFromSkin, type BabySolid, type BellyPush, type CurlFrame, type Lie, type WombShape, footOffDeg } from './baby';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { JIGGLE_ATTRIBUTE, PUBIC_PRESS, PUSH_ATTRIBUTE, pubicPressWant, setPush, jiggleAt, jiggleOf as jiggleOfMesh, legWeight, navelAfterBirth, navelPressure, restingSoftBelly, softAt, softBellyWant, stepSoftBelly, type Jiggle, type SoftBellyWant } from './softBody';
-import { AREA_POSED_SKIN, createVulvaPatch, VULVA_OPEN, VULVA_TRY, type VulvaPatch } from './vulvaMesh';
+import { AREA_POSED_SKIN, BULGE_IN_AREA, createVulvaPatch, VULVA_OPEN, VULVA_TRY, type VulvaPatch } from './vulvaMesh';
 import { BIRTH_THIGHS_FIELD, birthThighsField } from './birthThighs';
 import { BIRTH_SEAT_FIELD, birthSeatField } from './birthSeat';
 import { BIRTH_GAP_FIELD, birthGapField, birthGapInfo, birthGapUnderMask } from './birthGap';
 import { LEG_GAP_FIELD, LEG_GAP_PATH, loadLegGap } from './legGap';
-import { BIRTH_BULGE_FIELD, birthBulgeField } from './birthBulge';
+import { BIRTH_BULGE, BIRTH_BULGE_FIELD, birthBulgeField } from './birthBulge';
 import { BIRTH_WEIGHTS, SIT_KEEP, createBirthWeights, type BirthWeights } from './birthWeights';
 import { followedWeights, skinWeightsUnder } from './modelledWeights';
 import { createAnkleWeights, type AnkleWeights } from './ankleWeights';
@@ -9768,9 +9768,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * falling away smoothly; worked out in her rest metres and taken back into her mesh's own units. Weighed by what of the
    * bulge is laid (`VulvaPatch.bulgeShown`), `VULVA_OPEN.bulge` at 1.
    */
-  let bulgeLaid = 0;
+  let bulgeLaid = 0, bulgeOnSkin = false;
   function layBirthBulge(mesh: THREE.SkinnedMesh, fields: ShapeFields, meshToRest: THREE.Matrix4): void {
-    if (!vulva) return;
+    // (since 2026-12-22's afternoon a hill of her opening's area itself, vulvaMesh.ts `BULGE_IN_AREA`: not on her skin)
+    bulgeOnSkin = false;
+    if (!vulva || !BIRTH_BULGE.onSkin || BULGE_IN_AREA) return;
     const n = fields.basePos.length / 3, rest = new Float32Array(n * 3), v = new THREE.Vector3();
     for (let i = 0; i < n; i++) { v.fromArray(fields.basePos, i * 3).applyMatrix4(meshToRest); v.toArray(rest, i * 3); }
     const tris = skinTrianglesOf(mesh), f0 = vulva.restFrame();
@@ -9781,9 +9783,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     for (let k = 0; k < f.index.length; k++) { v.fromArray(f.move, k * 3).applyMatrix3(fromRest); v.toArray(pos, k * 3); }
     addShapeField(fields, BIRTH_BULGE_FIELD, { index: f.index, pos, nrm: f.normal });
     fields.last = '';
+    bulgeOnSkin = true;
   }
   /** what of the bulge her skin carries, laid again when it has moved (its slider, a birth, her being dressed) */
-  function followBulge(): void { if ((vulva?.bulgeShown ?? 0) !== bulgeLaid) applyLook(); }
+  function followBulge(): void { if (bulgeOnSkin && (vulva?.bulgeShown ?? 0) !== bulgeLaid) applyLook(); }
 
   /**
    * HER NIPPLES OUT OF HER BREAST (nippleShape.ts; Joshua, 2026-11-28: "make the nipples adjustable from flat to out"): a
@@ -13298,6 +13301,18 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // (a probe's) the area laid on her posed skin (vulvaMesh.ts `AREA_POSED_SKIN`): switched or tuned, laid again
         areaPosedSkin: (tune?: Partial<typeof AREA_POSED_SKIN>) => { if (tune) { Object.assign(AREA_POSED_SKIN, tune); vulva?.relayOut(); } return { ...AREA_POSED_SKIN, laid: (vulva?.debug() as { posedFix?: unknown } | undefined)?.posedFix ?? null }; },
         vulvaBulge: (b: number) => { if (!vulva) return null; vulva.setBulge(b); followBulge(); return vulva.bulge; },
+        // (a probe's) what BIRTH BULGE is laid from: her rest points (metres), her triangles, how far each point is on its
+        // leg's side of its leg opening (birthWeights.ts; -1000 outside it), her opening's area's points, and its rest frame
+        bulgeInputs: () => {
+          const mesh = herSkinned(), sb = mesh ? shaped.find((x) => x.mesh === mesh) : null;
+          if (!mesh || !sb || !vulva || !babyFrame) return null;
+          const fields = sb.fields, n = fields.basePos.length / 3, rest = new Float32Array(n * 3), v = new THREE.Vector3(), leg = new Float32Array(n);
+          for (let i = 0; i < n; i++) { v.fromArray(fields.basePos, i * 3).applyMatrix4(babyFrame.meshToRest); v.toArray(rest, i * 3); const d = birthWeights?.legDistance(i) ?? -1000; leg[i] = Number.isFinite(d) ? d : -1000; }
+          const b64 = (a: ArrayBufferView) => { const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+          const f0 = vulva.restFrame(), tris = skinTrianglesOf(mesh);
+          return { rest: b64(rest), leg: b64(leg), tris: tris ? b64(Uint32Array.from(tris)) : null, area: Array.from(new Set(Array.from(vulva.bake.area))), meshToRest: babyFrame.meshToRest.elements.slice(),
+            frame: { centre: f0.centre.toArray(), along: f0.along.toArray(), out: f0.out.toArray(), half: f0.half } };
+        },
         vulva: (on: boolean, wire = false) => { if (!vulva) return null; vulva.show(on); vulva.wire(on && wire); const sk = herSkinned(), m = vulva.mesh, c = new THREE.Vector3(), v = new THREE.Vector3(); let k = 0;
           model?.updateMatrixWorld(true);
           for (let i = 0; i < vulva.bake.count; i++) if (vulva.bake.ring[i] === 0) { m.getVertexPosition(i, v); m.localToWorld(v); c.add(v); k++; }
