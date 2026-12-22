@@ -13,6 +13,18 @@ import { birthAreaCentre, BIRTH_AREA } from './birthArea';
 
 export const BIRTH_NORMALS_FIELD = 'shape:birthNormals';
 
+/**
+ * HER OPENING'S SKIN BLENDED INTO HER LEGS (Joshua, 2026-12-22, of RECLINE seen down her split: "always looks flat and weird
+ * from the middle and legs… can we blend the opening skin more into the legs so it doesn't look so flat"). In a birth pose
+ * her inner thighs are held apart (birthGap.ts, birthThighs.ts) and the skin between them lies flat across, meeting her
+ * thighs in a corner (MEASURED, a section across her opening's middle in RECLINE: flat within 3 mm from 2 to 9 cm either
+ * side of her middle, her thighs rising from 10 cm). Her posed skin there smoothed `passes` more times, `lambda` of the way,
+ * as posed: the corner rounds into a curve, the floor rising into her thighs. Off her middle (her opening's own skin, its
+ * lips, is her opening's area's), over her groin and the tops of her inner thighs (rest metres from her vulva's middle, as
+ * `zoneShare` reads them). GAME TUNING; by pose, `compute`'s `blend`.
+ */
+export const BIRTH_BLEND = { passes: 120, lambda: 0.7, behindFrom: -0.05, behindFull: -0.02, behindTo: 0.16, upFull: 0.06, upTo: 0.12, downTo: -0.14, midFrom: -1, midFull: 0, sideFull: 0.12, sideTo: 0.17, keepNear: 0.03, keepFar: 0.05 };
+
 /** GAME TUNING: the band (metres from the middle of her vulva): all of it within `near`, none past `far`. */
 export const BIRTH_NORMALS = Object.freeze({
   near: 0.2, far: 0.3, above: 0.12,
@@ -62,7 +74,7 @@ export const BIRTH_NORMALS = Object.freeze({
 
 export interface BirthNormals {
   /** the field for her as posed now (her bones' world matrices current); `pos`/`nrm` her shape as drawn */
-  compute(pos: ArrayLike<number>, nrm: ArrayLike<number>, fill?: number, pull?: number): { index: Uint32Array; pos: Float32Array; nrm: Float32Array };
+  compute(pos: ArrayLike<number>, nrm: ArrayLike<number>, fill?: number, pull?: number, legBlend?: number): { index: Uint32Array; pos: Float32Array; nrm: Float32Array };
   readonly watched: number;
   /** vertex pairs of the band's open edges (each an edge only one of her triangles has) */
   readonly openEdges: readonly number[];
@@ -205,7 +217,7 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
     setHalf(on: boolean) { halfOn = on; },
     setSeam(on: boolean) { seamOn = on; },
     expected,
-    compute(pos, nrm, fill = 0, pull = 0) {
+    compute(pos, nrm, fill = 0, pull = 0, legBlend = 0) {
       const sk = mesh.skeleton;
       for (let q = 0; q < sk.bones.length; q++) S[q].multiplyMatrices(mesh.bindMatrixInverse, tmp.multiplyMatrices(sk.bones[q].matrixWorld, sk.boneInverses[q])).multiply(mesh.bindMatrix);
       // her shape as DRAWN: her morph targets on it too (2026-10-31: her model carries the full belly and the belly
@@ -501,6 +513,7 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
         }
       };
       if (!band) smoothZone(foldK, B.fold.passes, B.fold.lambda);
+      if (legBlend > 0 && !band) { const bk = zoneShare(BIRTH_BLEND); for (let k = 0; k < K; k++) bk[k] *= legBlend * smooth(BIRTH_BLEND.keepNear, BIRTH_BLEND.keepFar, Math.hypot(restK[k * 3] - mid.x, restK[k * 3 + 1] - mid.y, restK[k * 3 + 2] - mid.z)); smoothZone(bk, BIRTH_BLEND.passes, BIRTH_BLEND.lambda); }
       // (in SQUAT, the strip where her underside's curve meets the skin beside her vulva smoothed into both -- Joshua,
       // 2026-10-31: "smooth the closest section on top... fade into the underneath and vulva")
       if (pull > 0 && !band) smoothZone(topK, B.squatTop.passes, B.squatTop.lambda);

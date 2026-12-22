@@ -198,7 +198,7 @@ import { betterTris } from '../actor/betterTris';
 import { createOwnFingers, type OwnFingers, type OwnFingersHand } from './ownFingersMesh';
 import { createFingerFills, type FingerFills } from './fingerFills';
 import { BIRTH_ROOM, BIRTH_ROOM_FIELD, createBirthRoom, type BirthRoom } from './birthRoom';
-import { BIRTH_NORMALS_FIELD, createBirthNormals, type BirthNormals } from './birthNormals';
+import { BIRTH_BLEND, BIRTH_NORMALS_FIELD, createBirthNormals, type BirthNormals } from './birthNormals';
 import { evenAlongSkin } from './fieldEven';
 import { ARMPIT_RELAX, ARMPIT_RELAX_FIELD, createArmpitRelax, type ArmpitRelax, type ArmpitRelaxResult, type ArmpitTune } from './armpitRelax';
 import { BODY_SMOOTH, bodySmoothingSteps, scaledField, type BodySmooth } from './bodySmoothing';
@@ -1755,6 +1755,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   let legGapOn = true;
   /** the hollows under her filled in a birth pose (birthNormals.ts `fill`), by pose; a probe may set them */
   let birthFillSquat = 0, birthFillRecline = 0;
+  /** her opening's skin blended into her legs in RECLINE and SQUAT (birthNormals.ts `BIRTH_BLEND`), 0..1: OFF until Joshua has
+   * seen it (2026-12-22, tried: rounder outer lips and deeper creases from her front, little change down her split); a probe sets it */
+  let birthBlend = 0;
   /** in SQUAT, how much of her lower buttocks is carried by her pelvis (a probe may set it) */
   let squatBack = 0;
   /** in SQUAT, how far her down-facing underside goes to where her pelvis would carry it (birthNormals.ts `pull`) */
@@ -9730,7 +9733,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     }
     // (the hip's half-turn helps RECLINE; in SQUAT's deeper bend it cracked her: off there)
     if (birthNormals && halfByPose) birthNormals.setHalf(pose !== 'squat' && !hipTurnHere());
-    if (birthNormals && birthNormalsOn) map.set(BIRTH_NORMALS_FIELD, evenHis(offBump(birthNormals.compute(P, N, pose === 'squat' ? birthFillSquat : pose === 'recline' ? birthFillRecline : 0, pose === 'squat' ? squatPull : 0))));
+    if (birthNormals && birthNormalsOn) map.set(BIRTH_NORMALS_FIELD, evenHis(offBump(birthNormals.compute(P, N, pose === 'squat' ? birthFillSquat : pose === 'recline' ? birthFillRecline : 0, pose === 'squat' ? squatPull : 0, pose === 'squat' || pose === 'recline' ? birthBlend : 0))));
     // her knees turned round, on her shape with her groin's smoothing on (and her knees' smoothing worked out after, on it)
     if (kneeTurn && kneeTurnHere()) {
       sb.fields = { ...sb.fields, fields: new Map(map), last: '' };
@@ -12840,6 +12843,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         birthKnees: (on: boolean) => { birthKneesOn = on; birthRoomFor = ''; applyLook(); return birthKnees?.watched ?? null; },
         squatPull: (v: number) => { squatPull = v; birthRoomFor = ''; applyLook(); return v; },
         squatBack: (v: number) => { squatBack = v; applyLook(); birthRoomFor = ''; return v; },
+        // (a probe's) her opening's skin blended into her legs in a birth pose (birthNormals.ts `BIRTH_BLEND`): how much, tuned
+        birthBlend: (amount?: number, tune?: Partial<typeof BIRTH_BLEND>) => { if (amount !== undefined) birthBlend = amount; if (tune) Object.assign(BIRTH_BLEND, tune); if (amount !== undefined || tune) { birthRoomFor = ''; applyLook(); } return { amount: birthBlend, ...BIRTH_BLEND }; },
         birthFill: (squat: number, recline: number) => { birthFillSquat = squat; birthFillRecline = recline; birthRoomFor = ''; applyLook(); return true; },
         legSpread: () => ({ deg: +legSpread().toFixed(1), natural: +naturalNow.toFixed(3), given: +legsOpenSet.toFixed(3), drawn: vulva ? +vulva.drawnOpen.toFixed(3) : null, hand: vulva ? +vulva.open.toFixed(3) : null, line: fields[SARAH_LAB_FIELD.birthOpen]?.textContent ?? null, sliderOff: birthOpenInput?.disabled ?? null }),
         bellySettle: (on?: boolean) => { if (on !== undefined) { bellySettleOn = on; if (!on) { bellySettle = 0; applyLook(); } } return { on: bellySettleOn, settle: +bellySettle.toFixed(3), tiltDeg: +torsoTilt().toFixed(1), uprightDeg: +uprightTilt.toFixed(1), drawn: +shownBump().toFixed(1), bump }; },
