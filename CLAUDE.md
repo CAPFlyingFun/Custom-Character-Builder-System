@@ -2708,6 +2708,40 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - `tests/birthBulge.test.ts`, `tests/skinOpening.test.ts`; then the room: RECLINE at 0, 50 and 100%, shut and open, from a
   still camera (the probe's `clipPlane` cuts a section).
 
+## The skin round her opening, smooth as she is posed (ON `claude-work`, NOT ON `main`)
+
+- **NO SPIKE BESIDE THE FRONT CORNERS OF HER OPENING** (Joshua, 2026-12-22, his marks on RECLINE at every BIRTH BULGE, shut
+  and open: "the skin around the opening has spikes and not smooth… it's hard to tell if the dome is working… fix the skin
+  around the opening before I change anything"; of a cloth sim for it: "don't do the cloth 😅 and keep it fixed").
+  `vulvaMesh.ts` `AREA_POSED_SKIN` (its header has the why), `domeFallen`, `lieOnPosedSkin`, `nearestOnTriangle`. Her legs
+  open her 20% in RECLINE and SQUAT, so the area's whole layout runs there. TWO CAUSES, MEASURED (her points read against
+  her posed skin; `scripts/room/`-style dumps of `vulvaPoints`, `bodyPoints('posed')`):
+  - HER DOME REACHED UP HER GROIN'S CREASES: it fell away by how far a point is from her rim in the opening's PLANE, and her
+    groin's creases turn up out of that plane beside the front of her opening -- their skin lifted up to 7 mm and carried round
+    by her thighs, turned up 100 degrees: a spike on each thigh. Now whichever is further, the plane or HER SKIN along her
+    column from her rim (`domeSkin` 1: the same reach). PICTURED: with no dome at all, or this, no spike.
+  - THE AREA STOOD OFF HER POSED SKIN, up to 10 mm at its outer rings (p90 1.7 to 2.0 mm): its points walked along their
+    columns as she opens and evened round their rings after, a centimetre and more along her skin from where each was read,
+    still carried by the bones of where it was read; and her bones blend linearly inside her triangles. Now, where her pose
+    lays the area again (opening, BIRTH BULGE, her seat), each point from 4 mm out of her rim (all of it by 15 mm: `from`,
+    `to`) is found again on her rest skin (the nearest of her triangles within `reach`, 3 cm, of where its column read it),
+    given the weights there, and moved in her rest shape until her bones carry it onto her posed skin there, the dome and her
+    lips on top. RECLINE shut: some 4,100 points moved, 5 mm at the most; wide open 3,700, 11 mm. After: p90 0.5 mm; at most
+    8 mm, which is the dome's own lift 2 cm from her rim.
+- TRIED AND TAKEN OUT: the layout's lift carried by her pelvis instead of each point's bones (the spikes 15 mm); BIRTH BULGE
+  kept off her legs by her leg openings' line (`birthWeights.legDistance`, 1.5 cm in to 0.5 cm past): a sharp step where the
+  hill stopped, on both thighs (pictured) -- the hill still reaches onto her inner thighs, a soft shoulder on her far thigh
+  at 100%.
+- PICTURED in the room 2026-12-22 (light skin, 1x, her 0%): RECLINE from his camera at 0, 50 and 100%, shut and wide open,
+  before and after; close on each front corner; SQUAT shut and wide open, LEGS APART, on and off. Standing and walking it is
+  not laid (her opening shut, no bulge): as before.
+- NOT RIGHT YET, AND NAMED: at BIRTH BULGE 30 to 50% two dark dots on her far thigh in RECLINE (there before, in his own
+  marked picture; gone at 70%; not the bulge's move on her thigh, not her groin's smoothing -- NOT FOUND); wide open in
+  RECLINE the skin between her rim and her near thigh is a steep fold (softer than it was); a phone's time for the step NOT
+  MEASURED.
+- The probe's `areaPosedSkin({ on, from, to, reach, domeSkin })` switches and tunes it (lays it again); `vulva…debug().posedFix`
+  says what it moved. `tests/areaPosedSkin.test.ts`; then the room: RECLINE at 0, 50 and 100%, shut and open, from his camera.
+
 ## Her sides under her arms
 
 - Her sides hold still under her arms (Joshua, 2026-11-12: "make sure we can lock the skin from stretching especially if

@@ -30,6 +30,55 @@ import { footAt, layBeyond, laySeatSkin, roundMove, roundOf, riseRing, sleeveTub
 export const OPENING_WIP: boolean = false;
 /** how much of BIRTH BULGE her canal's mouth is carried out by (her rim's lean, top and bottom, averaged: birthBulge.ts) */
 const BIRTH_BULGE_MOUTH = 0.95;
+/**
+ * THE SKIN ROUND HER OPENING, SMOOTH AS SHE IS POSED (2026-12-22, Joshua's marks on RECLINE at every BIRTH BULGE, shut and
+ * open: "the skin around the opening has spikes and not smooth"). Two causes, MEASURED in RECLINE (her legs open her 20%
+ * there, so all of the layout below runs):
+ *  - HER DOME REACHED UP HER GROIN'S CREASES. It falls away by how far a point is from her rim IN THE OPENING'S PLANE, and
+ *    beside the front of her opening her groin's creases turn up out of that plane: their skin, a few centimetres from her
+ *    rim in the plane and further along her skin, was lifted up to 7 mm, and her thighs, turned up 100 degrees, carried
+ *    it round -- a spike beside each front corner of her opening, on her near thigh and her far. Now it falls away by
+ *    whichever is further, the plane or HER SKIN (`domeSkin` of its reach along her column from her rim).
+ *  - THE AREA STOOD OFF HER POSED SKIN. Its points are walked along their columns as she opens and evened round their
+ *    rings after, a centimetre and more along her skin from where each was read, and carried still by the bones of where
+ *    it was read; and her bones blend linearly, so a place inside one of her triangles whose corners turn different ways
+ *    is not carried to that place posed. Up to 10 mm off her posed skin at the area's outer rings. Now, where her pose
+ *    lays the area again with it (opening, BIRTH BULGE, her seat: `sync`), each point is found again on her rest skin
+ *    where it lies (the nearest of her triangles, within `reach` of where its column read it), given the weights there,
+ *    and moved in her rest shape until her bones carry it onto her posed skin at that place -- what the layout lifted it
+ *    out of her (her lips, the dome) on top as before. From `from` metres along her skin out of her rim, all of it by `to`:
+ *    her rim and her lips, laid round as she is posed, as they were.
+ * GAME TUNING (`on` and `domeSkin` 0: as before).
+ */
+export const AREA_POSED_SKIN = { from: 0.004, to: 0.015, on: true, reach: 0.03, domeSkin: 1 };
+/** The nearest point of triangle `a b c` to `p` (Ericson's): its shares of the three corners into `out`, and the squared
+ * distance to it. */
+export function nearestOnTriangle(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, out: number[]): number {
+  const ab = _t1.subVectors(b, a), ac = _t2.subVectors(c, a), ap = _t3.subVectors(p, a);
+  const d1 = ab.dot(ap), d2 = ac.dot(ap);
+  if (d1 <= 0 && d2 <= 0) { out[0] = 1; out[1] = 0; out[2] = 0; return p.distanceToSquared(a); }
+  const bp = _t4.subVectors(p, b), d3 = ab.dot(bp), d4 = ac.dot(bp);
+  if (d3 >= 0 && d4 <= d3) { out[0] = 0; out[1] = 1; out[2] = 0; return p.distanceToSquared(b); }
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); out[0] = 1 - v; out[1] = v; out[2] = 0; return _t5.copy(a).addScaledVector(ab, v).distanceToSquared(p); }
+  const cp = _t4.subVectors(p, c), d5 = ab.dot(cp), d6 = ac.dot(cp);
+  if (d6 >= 0 && d5 <= d6) { out[0] = 0; out[1] = 0; out[2] = 1; return p.distanceToSquared(c); }
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) { const w = d2 / (d2 - d6); out[0] = 1 - w; out[1] = 0; out[2] = w; return _t5.copy(a).addScaledVector(ac, w).distanceToSquared(p); }
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / (d4 - d3 + (d5 - d6)); out[0] = 0; out[1] = 1 - w; out[2] = w; return _t5.copy(b).addScaledVector(_t6.subVectors(c, b), w).distanceToSquared(p); }
+  const den = 1 / (va + vb + vc), v = vb * den, w = vc * den;
+  out[0] = 1 - v - w; out[1] = v; out[2] = w;
+  return _t5.copy(a).addScaledVector(ab, v).addScaledVector(ac, w).distanceToSquared(p);
+}
+const _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3(), _t3 = new THREE.Vector3(), _t4 = new THREE.Vector3(), _t5 = new THREE.Vector3(), _t6 = new THREE.Vector3();
+/** How far out her dome has fallen at a point (0 its full height .. 1 none): by its distance past her rim in the opening's
+ * plane over the dome's reach (`planeT`), or along her skin from her rim (`skinM`, metres) over `domeSkin` of that reach
+ * (`reachM`), whichever is further (`AREA_POSED_SKIN.domeSkin`; 0: the plane alone, as approved). */
+export function domeFallen(planeT: number, skinM: number, reachM: number, domeSkin: number = AREA_POSED_SKIN.domeSkin): number {
+  const tPlane = Math.min(1, Math.max(0, planeT)), tSkin = domeSkin > 0 && reachM > 0 ? Math.min(1, Math.max(0, skinM / (domeSkin * reachM))) : 0;
+  return Math.max(tPlane, tSkin);
+}
 /** GAME TUNING: her dome's reach as approved (v0.9.13), metres past her rim: what is used while `OPENING_WIP` is off. */
 const DOME_REACH_APPROVED = 0.06;
 /** a probe's tries at a few of VULVA_OPEN's numbers, before one is settled on (empty: VULVA_OPEN's own) */
@@ -776,6 +825,11 @@ void main() {
   }
   /** the opening as laid on her rest shape: the area's points, its normals, how much each moved (0..1), the tube's points */
   const want = new Float32Array(P * 3), wantNrm = new Float32Array(P * 3), moved = new Float32Array(P);
+  /** where each point of the area lies on her skin now: three of her vertices and their shares (the bake's, or where its
+   * column walked it as she opens) -- `lieOnPosedSkin` */
+  const curSrc = Uint32Array.from(bake.src), curBary = Float32Array.from(bake.bary);
+  /** how far along her skin each point is from her rim as last laid (metres) */
+  const skinFromRim = new Float32Array(P);
   // the tube: one ring of points per column, from the split inward (carried by her pelvis alone)
   // (rings: the mouth's bead, the canal, the cervix, the womb -- one closed skin)
   // (rings: her lips' inner walls and the balloon's bead inside them, the canal, the cervix, the womb -- one closed skin)
@@ -1293,6 +1347,88 @@ void main() {
     for (let c = 0; c < 4; c++) { const w = W[o + c]; if (w <= 0) continue; const bi = I[o + c]; tmpM.multiplyMatrices(sk.bones[bi].matrixWorld, sk.boneInverses[bi]); for (let e = 0; e < 16; e++) out.elements[e] += w * tmpM.elements[e]; }
     return out.premultiply(body.bindMatrixInverse).multiply(body.bindMatrix);
   };
+  // ---- THE AREA ON HER POSED SKIN (`AREA_POSED_SKIN`): each point found again on her rest skin where the layout left it
+  // (its column walked it as she opens, and its ring was evened round itself after: a centimetre and more along her skin
+  // from where it was read, carried still by the bones of where it was read), then moved in her rest shape until her
+  // bones carry it to her posed skin at that place, what the layout laid on it out of her skin carried as before
+  let posedFix = { laid: false, moved: 0, mostMm: 0, found: 0 };
+  const posedSeen = new Float32Array(n * 3), posedStamp = new Int32Array(n);
+  let posedRound = 0;
+  /** her triangles near the area (corners' rest places read as they are now), by cell */
+  let nearTris: Map<string, number[]> | null = null, nearTrisAt = -1;
+  function lieOnPosedSkin(at: Float32Array): void {
+    posedFix = { laid: false, moved: 0, mostMm: 0, found: 0 };
+    // (only where her pose lays the area again as it changes: else the move laid for one pose would stay on the next)
+    if (!AREA_POSED_SKIN.on || !patchI || !patchW || !(open > 0 || bulgeNow2() > 0 || seatOn())) return;
+    posedFix.laid = true;
+    body.skeleton.update();
+    posedRound++;
+    const BP = (g.getAttribute('position') as THREE.BufferAttribute).array as Float32Array, gi = index ? (index.array as ArrayLike<number>) : null;
+    const cell = 0.01 * perMetre, key = (x: number, y: number, z: number) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
+    const bpv = (g.getAttribute('position') as THREE.BufferAttribute).version;
+    if (gi && (!nearTris || nearTrisAt !== bpv)) {
+      nearTris = new Map(); nearTrisAt = bpv;
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], pad = 0.03 * perMetre;
+      for (let p = 0; p < P; p++) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], restPos[p * 3 + c] - pad); hi[c] = Math.max(hi[c], restPos[p * 3 + c] + pad); }
+      for (let t = 0; t + 2 < gi.length; t += 3) {
+        let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const v = gi[t + k]; x += BP[v * 3] / 3; y += BP[v * 3 + 1] / 3; z += BP[v * 3 + 2] / 3; }
+        if (x < lo[0] || y < lo[1] || z < lo[2] || x > hi[0] || y > hi[1] || z > hi[2]) continue;
+        const k2 = key(x, y, z); (nearTris.get(k2) ?? nearTris.set(k2, []).get(k2)!).push(t);
+      }
+    }
+    const mInf = body.morphTargetInfluences, mPos = geom.morphAttributes.position, rel = geom.morphTargetsRelative;
+    const S = new THREE.Matrix4(), L = new THREE.Matrix3(), X = new THREE.Vector3(), y = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Vector3();
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), bc = [0, 0, 0], best = new Float64Array(6);
+    const posedOf = (i: number, out: THREE.Vector3) => {
+      if (posedStamp[i] !== posedRound) { body.getVertexPosition(i, v); posedSeen[i * 3] = v.x; posedSeen[i * 3 + 1] = v.y; posedSeen[i * 3 + 2] = v.z; posedStamp[i] = posedRound; }
+      return out.fromArray(posedSeen, i * 3);
+    };
+    const reach2 = (AREA_POSED_SKIN.reach * perMetre) ** 2;
+    for (let p = 0; p < P; p++) {
+      const s = smooth(AREA_POSED_SKIN.from, Math.max(AREA_POSED_SKIN.from + 1e-6, AREA_POSED_SKIN.to), skinFromRim[p]);
+      if (s <= 0) continue;
+      // where on her rest skin it lies now: the nearest of her triangles to it, no further than `reach` from where it was read
+      if (gi && nearTris) {
+        q.fromArray(at, p * 3);
+        y.set(0, 0, 0); for (let k = 0; k < 3; k++) { const vi = curSrc[p * 3 + k], b = curBary[p * 3 + k]; y.x += b * BP[vi * 3]; y.y += b * BP[vi * 3 + 1]; y.z += b * BP[vi * 3 + 2]; }
+        let bd = Infinity;
+        const cx = Math.floor(q.x / cell), cy = Math.floor(q.y / cell), cz = Math.floor(q.z / cell);
+        for (let a1 = -2; a1 <= 2; a1++) for (let b1 = -2; b1 <= 2; b1++) for (let c1 = -2; c1 <= 2; c1++) {
+          const list = nearTris.get(`${cx + a1},${cy + b1},${cz + c1}`); if (!list) continue;
+          for (const t of list) {
+            const i0 = gi[t], i1 = gi[t + 1], i2 = gi[t + 2];
+            A.fromArray(BP, i0 * 3); B.fromArray(BP, i1 * 3); C.fromArray(BP, i2 * 3);
+            const d = nearestOnTriangle(q, A, B, C, bc);
+            if (d >= bd) continue;
+            // (not across to other skin: the place found within `reach` of where its column read it)
+            const px = bc[0] * A.x + bc[1] * B.x + bc[2] * C.x, py = bc[0] * A.y + bc[1] * B.y + bc[2] * C.y, pz = bc[0] * A.z + bc[1] * B.z + bc[2] * C.z;
+            if ((px - y.x) ** 2 + (py - y.y) ** 2 + (pz - y.z) ** 2 > reach2) continue;
+            bd = d; best[0] = i0; best[1] = i1; best[2] = i2; best[3] = bc[0]; best[4] = bc[1]; best[5] = bc[2];
+          }
+        }
+        if (bd < Infinity) { for (let k = 0; k < 3; k++) { curSrc[p * 3 + k] = best[k]; curBary[p * 3 + k] = best[3 + k]; } weightsAt(p, best); posedFix.found++; }
+      }
+      // her posed skin at its place, and where her bones carry the skin part of its rest place (its morphs on, as the GPU)
+      X.set(0, 0, 0); y.set(0, 0, 0);
+      for (let k = 0; k < 3; k++) {
+        const vi = curSrc[p * 3 + k], b = curBary[p * 3 + k];
+        if (b === 0) continue;
+        X.addScaledVector(posedOf(vi, v), b);
+        y.x += b * BP[vi * 3]; y.y += b * BP[vi * 3 + 1]; y.z += b * BP[vi * 3 + 2];
+      }
+      if (mInf && mPos) for (let m = 0; m < mPos.length; m++) { const w = mInf[m]; if (!w) continue; const ma = mPos[m]; if (rel) { y.x += w * ma.getX(p); y.y += w * ma.getY(p); y.z += w * ma.getZ(p); } else { y.x += w * (ma.getX(p) - at[p * 3]); y.y += w * (ma.getY(p) - at[p * 3 + 1]); y.z += w * (ma.getZ(p) - at[p * 3 + 2]); } }
+      blendT(patchI, patchW, p * 4, S);
+      y.applyMatrix4(S);
+      L.setFromMatrix4(S); if (Math.abs(L.determinant()) < 1e-12) continue;
+      // the move as posed, taken back through its own bones' turn
+      X.sub(y).multiplyScalar(s);
+      const mm = (X.length() / perMetre) * 1000;
+      X.applyMatrix3(L.invert());
+      at[p * 3] += X.x; at[p * 3 + 1] += X.y; at[p * 3 + 2] += X.z;
+      if (mm > 0.05) posedFix.moved++;
+      if (mm > posedFix.mostMm) posedFix.mostMm = +mm.toFixed(2);
+    }
+  }
   function keepTubeUnder(TI: Uint16Array, TW: Float32Array): void {
     tubePushed = 0;
     if (open <= 0 || !patchI || !patchW) return;
@@ -1487,6 +1623,7 @@ void main() {
   function layOpen(): void {
     const pos = want;
     pos.set(restPos);
+    curSrc.set(bake.src); curBary.set(bake.bary);
     // the split's frame: its middle, along it (back to front), out of her
     let jm = 0;
     for (let j = 0; j < M; j++) if (Math.abs(colQ[j]) < Math.abs(colQ[jm])) jm = j;
@@ -1627,6 +1764,8 @@ void main() {
         for (let j = 0; j < M; j++) t[j] = 0.25 * edges[(j + M - 1) % M] + 0.5 * edges[j] + 0.25 * edges[(j + 1) % M];
         for (let j = 0; j < M; j++) edges[j] = Math.min(t[j], VULVA_OPEN.room * cm[R * M + j]);
       } }
+    // (how far along her skin each point is from her rim, metres: its column's length out from where the rim now is)
+    for (let p = 0; p < P; p++) { const jc = bake.column[p], tot = cm[R * M + jc] || 1; skinFromRim[p] = Math.max(0, cm[bake.ring[p] * M + jc] * (1 - Math.min(1, edges[jc] / tot))); }
     const at = [0, 0];
     // each point carried by her bones as her skin is WHERE IT NOW LIES (so, posed, it stays on her skin: Joshua's
     // RECLINE of 2026-10-31 opens her thighs 80 degrees, and the two lips' skin is each thigh's as much as her pelvis's)
@@ -1644,6 +1783,7 @@ void main() {
       onColumn(j, e + m * (1 - e / (total || 1)), at);
       bake.sampleFlat(at[0], at[1], smp);
       weightsAt(p, smp);
+      for (let k = 0; k < 3; k++) { curSrc[p * 3 + k] = smp[k]; curBary[p * 3 + k] = smp[3 + k]; }
       // CARRIED BY HER PELVIS AS IT OPENS (2026-11-02, Joshua of LEGS APART at 100% from the side: "even your wireframe is
       // not smooth"): her skin round the opening, walked out onto skin her thighs carry, was carried by her thighs too --
       // posed with her thighs close, each side of the opening went its own way and the area crumpled. The opening is her
@@ -1751,7 +1891,11 @@ void main() {
       // (and each rim column's share of it, for her canal's mouth to be carried out as far as the skin it hangs from)
       for (let j = 0; j < M; j++) { const q = base[j]; bulgeLeanW[j] = q < 0 ? 1 : 1 - domeLean * Math.min(1, Math.max(-1, ((pos[q * 3] - Cb.x) * upB.x + (pos[q * 3 + 1] - Cb.y) * upB.y + (pos[q * 3 + 2] - Cb.z) * upB.z) / Math.max(1e-9, span))); }
       for (let p = 0; p < P; p++) {
-        const t = Math.min(1, Math.max(0, (inPlane(p) - r0) / reach)), upness = Math.min(1, Math.max(-1, ((pos[p * 3] - Cb.x) * upB.x + (pos[p * 3 + 1] - Cb.y) * upB.y + (pos[p * 3 + 2] - Cb.z) * upB.z) / Math.max(1e-9, span)));
+        // (and no further ALONG HER SKIN from her rim than `reach`: measured in the opening's plane alone, it reached the
+        // skin of her groin's creases where they turn up out of that plane beside the front of her opening -- in RECLINE
+        // her thighs carry that skin up and round, and the dome on it stood as a spike beside each front corner of her
+        // opening, 7 mm high a centimetre from the area's edge: MEASURED 2026-12-22. `AREA_POSED_SKIN.domeSkin`)
+        const t = domeFallen((inPlane(p) - r0) / reach, skinFromRim[p], dr), upness = Math.min(1, Math.max(-1, ((pos[p * 3] - Cb.x) * upB.x + (pos[p * 3 + 1] - Cb.y) * upB.y + (pos[p * 3 + 2] - Cb.z) * upB.z) / Math.max(1e-9, span)));
         const dome = Math.pow(1 - t * t, 1.5) * (1 - domeLean * upness);
         // (and FROM HER RIM TO THE AREA'S EDGE: all of it at the rim, none at the edge, eased between. Opened wide her rim
         // comes within the dome's foot of the area's edge, where the foot eased it to nothing: the skin round it rose and
@@ -2046,6 +2190,7 @@ void main() {
             for (let p2 = 0; p2 < P; p2++) { if (bake.column[p2] !== j2) continue; const r = bake.ring[p2]; if (r >= RR) continue; const f = (1 - r / RR) ** 2 * moved[p2]; pos[p2 * 3] += dv.x * f; pos[p2 * 3 + 1] += dv.y * f; pos[p2 * 3 + 2] += dv.z * f; }
           }
         } }
+    lieOnPosedSkin(pos);
     if (VULVA_OPEN.sheet && !dressed) laySheet(pos, nrm, cm);
     // the canal hangs from the lips' edge as shaped (rolled in), so the two meet
     for (let j = 0; j < M; j++) for (let c = 0; c < 3; c++) rim[j * 3 + c] = pos[base[j] * 3 + c];
@@ -3110,7 +3255,7 @@ void main() {
       const sheetDbg = { pfar: +pfar.toFixed(3), prow: Math.floor(pfarI / NS), pa: pfarI % NS, pbones: Array.from(sheetI.slice(pfarI * 4, pfarI * 4 + 4)), pw: Array.from(sheetW.slice(pfarI * 4, pfarI * 4 + 4)).map((x) => +x.toFixed(2)), from: sheetFrom[pfarI], to: sheetTo[pfarI], f: +sheetF[pfarI].toFixed(2), far: +far.toFixed(3), row: Math.floor(farI / NS), a: farI % NS, bones: Array.from(sheetI.slice(farI * 4, farI * 4 + 4)), w: Array.from(sheetW.slice(farI * 4, farI * 4 + 4)).map((x) => +x.toFixed(2)) };
       const wombDbg = { backCount, trimmed, tubePushed, lipsLifted, sheet: sheetDbg, floor: wombFloor, centre: womb?.centre.toArray().map((x) => +x.toFixed(3)), axis: womb?.axis.toArray().map((x) => +x.toFixed(3)), rimRest: rimRest.toArray().map((x) => +x.toFixed(3)), wombRing0: cx0.toArray().map((x) => +x.toFixed(3)), top: lastW.toArray().map((x) => +x.toFixed(3)), bone: wombBone };
       const ringsDbg = CANAL_RINGS.map((m) => [+(ringDown[m] * 100).toFixed(1), +(ringR[m] / perMetre * 100).toFixed(2), +ringNow[m].toFixed(2), +ringWant[m].toFixed(2)]);
-      return { passingHugged, hugDbg, ringsDbg, passing: passing ? passing.length / 3 : 0, wombDbg, rimSize, uScale, sScale, pelvisBoneGiven: pelvisBone, pelvis: body.skeleton.bones[pelvis]?.name, pelvisIndex: pelvis, restPos: bad(restPos), restNrm: bad(restNrm), rim: bad(rim), pos: bad(pos), tau: bad(tau), colQ: bad(colQ), body: bad((g.getAttribute('position') as THREE.BufferAttribute).array), O: O.toArray(), tA: tA.toArray(), nO: nO.toArray(), across: across.toArray(), perMetre, open };
+      return { posedFix, passingHugged, hugDbg, ringsDbg, passing: passing ? passing.length / 3 : 0, wombDbg, rimSize, uScale, sScale, pelvisBoneGiven: pelvisBone, pelvis: body.skeleton.bones[pelvis]?.name, pelvisIndex: pelvis, restPos: bad(restPos), restNrm: bad(restNrm), rim: bad(rim), pos: bad(pos), tau: bad(tau), colQ: bad(colQ), body: bad((g.getAttribute('position') as THREE.BufferAttribute).array), O: O.toArray(), tA: tA.toArray(), nO: nO.toArray(), across: across.toArray(), perMetre, open };
     },
     get open() { return wantOpen; },
     setOpen(o: number) {
