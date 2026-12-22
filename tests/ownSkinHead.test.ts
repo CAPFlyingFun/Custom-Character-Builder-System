@@ -10,7 +10,7 @@ import { HEAD_PLAN, OWN_PART, TRUNK_PLAN, headBlocks, openEnds, trunkTemplate } 
 import { ownWeights } from '../src/sarahlab/ownSkin/weights';
 
 const plain = trunkTemplate(), t = trunkTemplate({ ...TRUNK_PLAN, head: HEAD_PLAN });
-const HEADS = new Set<number>([OWN_PART.neck, OWN_PART.head, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips, OWN_PART.earL, OWN_PART.earR, OWN_PART.nostrilL, OWN_PART.nostrilR]);
+const HEADS = new Set<number>([OWN_PART.neck, OWN_PART.head, OWN_PART.mouth, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips, OWN_PART.earL, OWN_PART.earR, OWN_PART.nostrilL, OWN_PART.nostrilR]);
 const isHead = (v: number) => HEADS.has(t.part[v]);
 
 describe('our own skin: her neck and head (in progress)', () => {
@@ -34,7 +34,10 @@ describe('our own skin: her neck and head (in progress)', () => {
     };
     const nostril = NS ? { hole: (NS.cols[1] - NS.cols[0] - 1) * (NS.rows[1] - NS.rows[0] - 1), cup: cupOf(NS.cols[1] - NS.cols[0], NS.rows[1] - NS.rows[0], NS) } : { hole: 0, cup: 0 };
     const B = HEAD_PLAN.band ?? HEAD_PLAN.neck;
-    expect(t.count - plain.count).toBe((B - 1) * N + (HEAD_PLAN.neck - B + 1) * F + (3 * N) / 2 + HEAD_PLAN.rings * F + (S - 1) ** 2 + blocks.reduce((s, b) => s + block(b), 0) + 2 * (nostril.cup - nostril.hole));
+    // (her mouth: her lower lip's copy of the seam row between its corners, and its pocket's rings of the slit's points)
+    const MO = HEAD_PLAN.mouth, slit = MO ? MO.cols[1] - MO.cols[0] : 0, mouth = MO ? slit - 1 + MO.rings * 2 * slit : 0;
+    expect(t.part.filter((p) => p === OWN_PART.mouth).length).toBe(mouth);
+    expect(t.count - plain.count).toBe((B - 1) * N + (HEAD_PLAN.neck - B + 1) * F + (3 * N) / 2 + HEAD_PLAN.rings * F + (S - 1) ** 2 + blocks.reduce((s, b) => s + block(b), 0) + 2 * (nostril.cup - nostril.hole) + mouth);
     for (const b of blocks) expect(t.part.filter((p) => p === b.part).length).toBe(block(b) + (b.c1 - b.c0 - 1) * (b.r1 - b.r0 - 1) - (b.part === OWN_PART.nose ? 2 * nostril.hole : 0));
     for (const p of [OWN_PART.nostrilL, OWN_PART.nostrilR]) expect(t.part.filter((q) => q === p).length).toBe(nostril.cup);
     for (let v = 0; v < plain.count; v++) expect([t.part[v], t.ring[v], t.col[v]]).toEqual([plain.part[v], plain.ring[v], plain.col[v]]);

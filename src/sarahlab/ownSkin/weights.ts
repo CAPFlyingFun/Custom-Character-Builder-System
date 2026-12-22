@@ -24,6 +24,7 @@
 import { BAND_LIMB_PART, isBandPart, stubRing, type BandLimb } from './bands';
 import { FOOT_LEG, HAND_ARM, OWN_PART, templateNeighbours, type OwnTemplate } from './template';
 import type { ToeJoint } from './toeBones';
+import { faceJawSeam, faceJawWeight } from '../faceRig';
 
 /** GAME TUNING (2026-12-20, the test piece). Heights in metres about the joint, from / to; distances along her skin, metres. */
 export const OWN_WEIGHTS = Object.freeze({
@@ -115,6 +116,65 @@ export interface OwnBones {
   /** each foot's toes' bones (`toeBones.ts`): each toe's root bone and middle joint's, and where its joints are. Absent: a foot
    *  is its leg's end bone's, toes and all. */
   readonly toes?: Readonly<Record<'legL' | 'legR', OwnToeBones>>;
+  /** our jaw's bone (a child of her head's, turned about her jaw's hinge: `faceRig.ts` FACE_JAW_HINGE), where the template has a
+   *  mouth: of her head bone's share, the room's jaw weight (`ownJawWeights`). Absent: her jaw is her head's. */
+  readonly jaw?: number;
+}
+
+/**
+ * HER JAW'S SHARE OF HER HEAD (`OwnBones.jaw`): each point's as the room opens her jaw (`faceRig.ts` `faceJawWeight`, where she
+ * stands at rest: her chin and lower lip all of it, the seam's step across her lips, a soft one across her cheeks, her lower
+ * lip's opening less toward her mouth's corners), but at her mouth (`HeadPlan.mouth`), which the room's seam step would halve:
+ * her upper lip's points on the seam what her upper lip has `lip` (a millimetre) over it, her lower lip's copies what it has `lip` under the
+ * seam, and the pocket behind her lips each half as its lip's point on the slit, its corners
+ * as her mouth's corners. -1 where the template has no head.
+ */
+export function ownJawWeights(t: OwnTemplate, rest: ArrayLike<number>, lip = 0.001): Float64Array {
+  const out = new Float64Array(t.count).fill(-1), MO = t.plan.head?.mouth;
+  if (!t.plan.head) return out;
+  const seamAt = new Map<number, number>(), copyAt = new Map<number, number>();
+  if (MO) for (let v = 0; v < t.count; v++) {
+    if (t.part[v] === OWN_PART.lips && t.ring[v] === MO.row && !seamAt.has(t.col[v])) seamAt.set(t.col[v], v);
+    if (t.part[v] === OWN_PART.mouth && t.ring[v] === 0) copyAt.set(t.col[v], v);
+  }
+  // (the room's seam, `faceJawSeam`, is a curve through her middle and her mouth's corners; her own seam, where her lips' seam
+  // row is laid, wanders off it -- MEASURED 2026-12-21, up to 2 mm under it 11 mm from her middle -- and her lower lip's points
+  // there took a third of her jaw's turn, her lower lip's edge drawn up in spikes as it opened (pictured). Her lips' points are
+  // read moved up or down by as far as the room's seam is from hers in their column, all of it between her mouth's corners,
+  // none at her lips' grid's edges.)
+  const A2 = Math.max(0, ...Array.from(seamAt.keys())), shift = new Float64Array(A2 + 1);
+  if (MO) {
+    for (let i = MO.cols[0]; i <= MO.cols[1]; i++) {
+      const v = seamAt.get(i); if (v === undefined) continue;
+      const x = rest[v * 3], y = rest[v * 3 + 1], z = rest[v * 3 + 2]; let lo = y - 0.01, hi = y + 0.01;
+      if (!(faceJawSeam([x, lo, z]) > 0.5 && faceJawSeam([x, hi, z]) < 0.5)) continue;
+      for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2; if (faceJawSeam([x, m, z]) > 0.5) lo = m; else hi = m; }
+      shift[i] = (lo + hi) / 2 - y;
+    }
+    for (let i = 0; i < MO.cols[0]; i++) shift[i] = (shift[MO.cols[0]] * i) / MO.cols[0];
+    for (let i = MO.cols[1] + 1; i <= A2; i++) shift[i] = (shift[MO.cols[1]] * (A2 - i)) / (A2 - MO.cols[1]);
+  }
+  const at = (v: number): [number, number, number] => {
+    const c = t.part[v] === OWN_PART.lips || (t.part[v] === OWN_PART.mouth && t.ring[v] === 0) ? shift[t.col[v]] ?? 0 : 0;
+    return [rest[v * 3], rest[v * 3 + 1] + c, rest[v * 3 + 2]];
+  };
+  const lower = (v: number) => { const p = at(v); return faceJawWeight([p[0], p[1] - lip, p[2]]); };
+  const upper = (v: number) => { const p = at(v); return faceJawWeight([p[0], p[1] + lip, p[2]]); };
+  for (let v = 0; v < t.count; v++) {
+    if (!FACE_PARTS.has(t.part[v]) && t.part[v] !== OWN_PART.neck) continue;
+    if (MO && t.part[v] === OWN_PART.mouth) {
+      if (t.ring[v] === 0) { out[v] = lower(v); continue; }
+      const [iL, iR] = MO.cols, n = iR - iL, k = t.col[v];
+      out[v] = k === 0 ? faceJawWeight(at(seamAt.get(iL)!)) : k === n ? faceJawWeight(at(seamAt.get(iR)!)) : k < n ? upper(seamAt.get(iL + k)!) : lower(copyAt.get(iR - (k - n))!);
+      continue;
+    }
+    // (her upper lip's points on the seam as her upper lip a millimetre over it: none of it at her middle, a little toward her
+    // mouth's corners, where the room's step across her cheeks is soft; held at none there, the row over them took its share and
+    // went down past them as her jaw opened, a fold at each corner -- MEASURED)
+    if (MO && t.part[v] === OWN_PART.lips && t.ring[v] === MO.row && t.col[v] > MO.cols[0] && t.col[v] < MO.cols[1]) { out[v] = upper(v); continue; }
+    out[v] = faceJawWeight(at(v));
+  }
+  return out;
 }
 /** A foot's toes' bones, her big toe first. */
 export interface OwnToeBones { readonly bones: readonly (readonly [number, number])[]; readonly joints: readonly ToeJoint[] }
@@ -146,7 +206,7 @@ export function distanceFrom(t: OwnTemplate, rest: ArrayLike<number>, loop: Arra
 
 const LIMBS = new Set<number>([OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR]);
 /** her head and its finer blocks: all her head bone's */
-const FACE_PARTS = new Set<number>([OWN_PART.head, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips, OWN_PART.earL, OWN_PART.earR, OWN_PART.nostrilL, OWN_PART.nostrilR]);
+const FACE_PARTS = new Set<number>([OWN_PART.head, OWN_PART.mouth, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips, OWN_PART.earL, OWN_PART.earR, OWN_PART.nostrilL, OWN_PART.nostrilR]);
 
 /** Four bones and weights a point. `rest`: the template's points on her at rest (metres). */
 export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones, tune: Partial<{ [K in keyof typeof OWN_WEIGHTS]: (typeof OWN_WEIGHTS)[K] extends number ? number : Partial<(typeof OWN_WEIGHTS)[K]> }> = {}): { joints: Uint16Array; weights: Float32Array } {
@@ -262,6 +322,7 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
       give(footBone, w * share * (1 - s1)); give(T.bones[k][0], w * share * s1 * (1 - s2)); give(T.bones[k][1], w * share * s1 * s2);
     }
   };
+  const jaw = B.jaw !== undefined ? ownJawWeights(t, rest) : null;
   for (let v = 0; v < n; v++) {
     const share = new Map<number, number>();
     give = (bone: number, w: number) => { if (w > 1e-6) share.set(bone, (share.get(bone) ?? 0) + w); };
@@ -300,6 +361,8 @@ export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones,
     give(B.pelvis, trunk * (1 - toSpine));
     give(B.spine, trunk * toSpine * (1 - toChest));
     give(B.chest, trunk * toSpine * toChest);
+    // (her jaw's share of her head bone's: `ownJawWeights`)
+    if (jaw && B.jaw !== undefined && B.head !== undefined && jaw[v] > 0) { const h = share.get(B.head) ?? 0; if (h > 0) { share.set(B.head, h * (1 - jaw[v])); share.set(B.jaw, (share.get(B.jaw) ?? 0) + h * jaw[v]); } }
     const top4 = [...share.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top4.reduce((s, e) => s + e[1], 0) || 1;
     top4.forEach(([bone, w], k) => { joints[v * 4 + k] = bone; weights[v * 4 + k] = w / sum; });
   }

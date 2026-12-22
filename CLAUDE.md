@@ -3954,7 +3954,31 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     her ears (`OWN_HEAD.nostrils`, a box each side). MEASURED (her lips, our facing off hers): over 10 degrees 35 -> 19 points,
     over 20 degrees 11 -> 5, p99 26 -> 17.5 degrees; the rows' heights across her lips within 0.1 to 0.2 mm of the next column's.
     PICTURED from her front, three-quarter and below: no streaks down her lips, her mouth a clean line.
-  - THE WHOLE SKIN WITH HER HEAD (no hands): 30,081 points (the template 18,228). Every pose as before (standing 1.32, her head
+  - HER MOUTH OPENS (2026-12-21, Joshua: "Keep going with the knob then mouth"; asked before, "Is the mouth able to open and close
+    or that's later?"; `HeadPlan.mouth`, `mouth` 31). Her lips' grid's seam row (row 18) is split between her mouth's corners
+    (columns 2 and 38, |x| 24 mm: the room's corners, `faceRig.ts` FACE_MOUTH): its points her upper lip's, a copy of each her
+    lower lip's (ring 0), and the slit closed by a POCKET behind her lips -- 6 rings of the slit's 72 points, each `depth` 30 mm
+    straight back, up or down `open` 8 mm at its middle (a sin² of the way back, a lens across), `wide` 15% wider at its far end, its
+    last ring closed by a row of quads, each upper point with the next lower one (`OWN_HEAD.mouth`, GAME TUNING); turned as her lips
+    are (`fit.ts`: her skin's facing says nothing inside her). Shut, the two lips' points lie together. Toward her mouth's corners,
+    where her seam is shallow, the seam row goes on at a height eased from her seam's to her mouth's corners' (y 1.518, MEASURED)
+    and is held there as the rows are evened (evened on to the grid's edge, where the row turns down her cheek, her corners were
+    2 mm under hers). +467 points.
+    - OUR JAW'S BONE (`OwnBones.jaw`; the sketches' `own_jaw`, a child of her head's at her jaw's hinge, FACE_JAW_HINGE, turned about
+      her left-right line up to FACE_JAW_MAX, 14 degrees, as the room turns her jaw): of her head bone's share, the room's jaw weight
+      (`ownJawWeights`, `faceJawWeight`) -- her chin and lower lip all of it, her lower lip less toward her corners -- READ WITH ITS
+      SEAM MOVED ONTO HERS in each column: the room's seam is a curve through her middle and corners, hers wanders up to 2 mm under
+      it, and her lower lip's copies there took a third of the turn, her lower lip's edge drawn up in spikes as it opened (MEASURED,
+      pictured). Her upper lip's seam points take what her upper lip has a millimetre over the seam, her lower lip's copies what it
+      has a millimetre under, each half of the pocket as its lip's point (held at none, her upper lip's seam points stayed while the
+      row over them took a little near her corners and went past them: a fold at each corner).
+    - MEASURED 2026-12-21 (her 0%, `posed.mts --skip 10`): standing as before, 1.32 at the most, no fold; jaw half open 3.55, 4 folds;
+      all the way 6.23, 5 folds -- the worst the pocket's far end, 3 mm drawn to 19 mm (the back of her mouth opening), the folds one
+      at each corner and three at the pocket's far corners. PICTURED shut, half and all the way open from her front, three-quarter,
+      side and below (`posed.mts` poses `jawhalf`, `jaw`; WIRE=0 for no edges): a lens-shaped opening, its inside a dark pocket;
+      shut, a line where her lips meet.
+    - NOT DONE: teeth and a tongue; the room does not wear it; a small crease at each corner as it opens.
+  - THE WHOLE SKIN WITH HER HEAD (no hands): 30,548 points with her mouth (30,081 before it; the template 18,695, 18,228). Every pose as before (standing 1.32, her head
     turned 2.46, T-pose 3.57, seated 2.97 and 9 folds, squatting 3.42 and 20).
   - HERS, NOT OURS (MEASURED 2026-12-21, each before a cure was built): (1) THE FAINT LINE DOWN HER CHIN'S MIDDLE AND HER LOWER
     LIP'S: our points there lie on her skin (within 0.04 mm), and her skin bends more at her middle than beside it (her bend over

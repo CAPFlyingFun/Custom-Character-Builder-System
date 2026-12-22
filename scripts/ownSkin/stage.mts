@@ -20,6 +20,7 @@ import { ownWeights } from '../../src/sarahlab/ownSkin/weights';
 import { findToes, toeFrame } from '../../src/sarahlab/ownSkin/toes';
 import { ownToeBones, toeJoints } from '../../src/sarahlab/ownSkin/toeBones';
 import { linearSkin } from '../../src/sarahlab/ownSkin/strain';
+import { FACE_JAW_HINGE, FACE_JAW_MAX } from '../../src/sarahlab/faceRig';
 
 export const option = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 export const IN = option('in', '/home/claude/scratch/ret'), OUT = option('out', IN), SIZE = Number(option('size', '300'));
@@ -71,8 +72,16 @@ const toeRig = (() => {
   const made = ownToeBones(feet, [boneOf('Bone_011'), boneOf('Bone_006')], her.bind.length);
   return { feet, ...made };
 })();
+/** OUR JAW'S BONE (`weights.ts` `OwnBones.jaw`), where the template has a mouth: at her jaw's hinge (`faceRig.ts`
+ *  FACE_JAW_HINGE), a child of her head's, turned about her left-right line (the room turns her jaw so: `faceJawMove`). */
+const jawBone = saved.plan.head?.mouth ? her.bind.length + (toeRig?.bones.length ?? 0) : -1;
 /** her rig's bones and ours after them */
-export const bind = toeRig ? [...her.bind, ...toeRig.bones] : her.bind;
+export const bind = [...her.bind, ...(toeRig?.bones ?? []), ...(jawBone >= 0 ? [{ name: 'own_jaw', x: FACE_JAW_HINGE[0], y: FACE_JAW_HINGE[1], z: FACE_JAW_HINGE[2], parent: J.head }] : [])] as typeof her.bind;
+/** our jaw open (0 shut .. 1 the room's most, `FACE_JAW_MAX`), as a turn of our jaw's bone */
+export function jawTurns(open?: number) {
+  if (jawBone < 0 || !open) return [];
+  return [{ joint: jawBone, ax: 1, ay: 0, az: 0, radians: open * FACE_JAW_MAX }];
+}
 /** a toe curl of ours (degrees: each toe's root and middle joint, the positive way under her foot), as turns of our toes' bones */
 export function toeTurns(curl?: { root: number; middle: number }) {
   if (!toeRig || !curl) return [];
@@ -93,6 +102,8 @@ export const { joints: oJ, weights: oW } = ownWeights(own, laid.pos, {
   ...(saved.plan.hand ? { hand: herHandBones(her.bind) } : {}),
   // her head's bone (the one her poses turn her head by), where the template has a head
   ...(saved.plan.head ? { head: J.head } : {}),
+  // our jaw's bone, where the template has a mouth
+  ...(jawBone >= 0 ? { jaw: jawBone } : {}),
   // our toes' bones, where the template has toes
   ...(toeRig ? { toes: { legL: { bones: toeRig.root[0].map((r, k) => [r, toeRig.middle[0][k]] as [number, number]), joints: toeRig.feet[0]}, legR: { bones: toeRig.root[1].map((r, k) => [r, toeRig.middle[1][k]] as [number, number]), joints: toeRig.feet[1]} } } : {}),
 }, JSON.parse(process.env.OWN_TUNE ?? '{}'));
@@ -183,10 +194,10 @@ export function navelMoves(x: number): Float32Array {
 
 /** Her and our trunk in a pose at a belly, set as she is set. `flatShare`: each point's share of its shape under cloth
  *  (`flat0`: her navel and nipples bridged, 1 - its DETAIL where a garment covers it); `navelX` her navel in and out. */
-export function posedBoth(spec: PoseSpec, bump: number, flatShare?: ArrayLike<number>, navelX = NAVEL_X, curl?: { root: number; middle: number }) {
+export function posedBoth(spec: PoseSpec, bump: number, flatShare?: ArrayLike<number>, navelX = NAVEL_X, curl?: { root: number; middle: number }, jaw?: number) {
   const p = posePose(her.measure, her.bind, spec, { bump: bump / 100, unitsPerMetre: 1 });
   const turns = her.limits.limit(p.turns, []);
-  const { acc, pos } = poseChain(bind, [...turns, ...toeTurns(curl)]);
+  const { acc, pos } = poseChain(bind, [...turns, ...toeTurns(curl), ...jawTurns(jaw)]);
   let ownAt = ownAtSize(bump);
   if (navelX !== 1) { const m = navelMoves(navelX); ownAt = Float32Array.from(ownAt, (x, i) => x + m[i]); }
   // (under cloth, from where it is to where it would be bridged: its navel's move undone with the rest)
@@ -237,7 +248,7 @@ export const stool = (x: ReturnType<typeof posedBoth>) => {
   return { pos: Float32Array.from([-s, h, cz - s, s, h, cz - s, s, h, cz + s, -s, h, cz + s, -s, 0, cz - s, s, 0, cz - s, s, 0, cz + s, -s, 0, cz + s]), index: Uint32Array.from([0, 2, 1, 0, 3, 2, 3, 6, 2, 3, 7, 6, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5, 0, 1, 5, 0, 5, 4]), shade: () => [0.35, 0.27, 0.2] };
 };
 
-export const SPECS: { id: string; spec: PoseSpec; views: [number, number][]; curl?: { root: number; middle: number } }[] = [
+export const SPECS: { id: string; spec: PoseSpec; views: [number, number][]; curl?: { root: number; middle: number }; jaw?: number }[] = [
   { id: 'stand', spec: POSES.find((p) => p.id === 'core-01-neutral')!, views: [[0, 5], [90, 5], [180, 5]] },
   { id: 'tpose', spec: { id: 'own-tpose', name: 'T-pose', sheet: 'own', ref: '', tags: [], support: 'feet', angles: { armL: { raise: 90, toward: 0 }, armR: { raise: 90, toward: 0 } }, contacts: [] } as PoseSpec, views: [[0, 5], [35, 5], [180, 5]] },
   { id: 'seated', spec: { id: 'own-seated', name: 'Seated', sheet: 'own', ref: '', tags: [], support: 'seat', seat: 0.5, angles: { armL: { raise: 15, toward: -12, elbow: 20 }, armR: { raise: 15, toward: -12, elbow: 20 }, legL: { flex: 88, abduct: 6, knee: 88 }, legR: { flex: 88, abduct: 6, knee: 88 } }, contacts: [] } as PoseSpec, views: [[30, 10], [90, 5], [180, 15]] },
@@ -247,6 +258,9 @@ export const SPECS: { id: string; spec: PoseSpec; views: [number, number][]; cur
   { id: 'look', spec: { id: 'own-look', name: 'Look', sheet: 'own', ref: '', tags: [], support: 'feet', angles: { neck: { flex: 25, side: 15, twist: 40 } }, contacts: [] } as PoseSpec, views: [[0, 5], [90, 5], [180, 5]] },
   // (her standing, our toes curled under and turned up: for our toes' bones, `toeBones.ts`)
   { id: 'toecurl', spec: POSES.find((p) => p.id === 'core-01-neutral')!, views: [[0, 5], [90, 5], [180, 5]], curl: { root: 30, middle: 45 } },
+  // (her standing, our jaw open half way and all the way: for our mouth, `HeadPlan.mouth`)
+  { id: 'jawhalf', spec: POSES.find((p) => p.id === 'core-01-neutral')!, views: [[0, 5], [35, 5], [90, 5]], jaw: 0.5 },
+  { id: 'jaw', spec: POSES.find((p) => p.id === 'core-01-neutral')!, views: [[0, 5], [35, 5], [90, 5]], jaw: 1 },
   { id: 'toeup', spec: POSES.find((p) => p.id === 'core-01-neutral')!, views: [[0, 5], [90, 5], [180, 5]], curl: { root: -35, middle: -10 } },
   { id: 'squat', spec: { id: 'own-squat', name: 'Squat', sheet: 'own', ref: '', tags: [], support: 'floor', angles: { back: { flex: 20 }, armL: { raise: 30, toward: 20, elbow: 40 }, armR: { raise: 30, toward: 20, elbow: 40 }, legL: { flex: 110, abduct: 28, twist: -15, knee: 125, ankle: 25 }, legR: { flex: 110, abduct: 28, twist: -15, knee: 125, ankle: 25 } }, contacts: [] } as PoseSpec, views: [[0, 15], [90, 5], [180, 15]] },
 ];

@@ -20,6 +20,7 @@ import { OWN_BANDS, OWN_SQUARE, bandRuns, creaseFrame, loopShifts, stubRing, typ
 import { handHole, headBlocks, OWN_PART, toeColumns, type OwnTemplate } from './template';
 import type { HerToes } from './toes';
 import { layEar, NOSTRIL, nostrilFrame } from './ear';
+import { FACE_MOUTH } from '../faceRig';
 
 type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -172,6 +173,12 @@ export const OWN_HEAD = Object.freeze({
   /** her lips' rows evened across their columns (`evenedRows`): rounds of [1 2 1] / 4 on each row's heights, and how far (rings)
    *  a point may go along its column to its height. GAME TUNING. */
   rowEven: Object.freeze({ rounds: 3, reach: 0.6 }),
+  /** HER MOUTH'S POCKET (`HeadPlan.mouth`), behind her lips, from each point of the slit between them: `depth` straight back
+   *  (metres), up (her upper lip's) or down (her lower lip's) `open` at its middle (a sin² of the way back, none at the slit and
+   *  at its far end but `end`, and less toward her mouth's corners as a lens), `wide` wider at its far end than at the slit.
+   *  Where her seam is shallow, toward her mouth's corners, her lips' seam row goes on at a height eased from her seam's to her
+   *  mouth's corners' (`faceRig.ts` FACE_MOUTH, MEASURED). GAME TUNING. */
+  mouth: Object.freeze({ depth: 0.03, open: 0.008, end: 0.0015, wide: 0.15 }),
 });
 /**
  * THE LOOPS ON HER CREASES (Joshua, 2026-12-20: "the hardest areas are the breast, navel, crouch, and any creases like under
@@ -1395,6 +1402,23 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
       const walk = (dir: 1 | -1) => { let s2 = 0, k = best; while (k + dir >= 0 && k + dir < pts.length && s2 < S.wall) { s2 += Math.hypot(pts[k + dir][0] - pts[k][0], pts[k + dir][1] - pts[k][1], pts[k + dir][2] - pts[k][2]); k += dir; } return vOf(k); };
       seam[i] = vOf(best); below[i] = walk(-1); above[i] = walk(1); wt[i] = Math.min(1, depth / S.depth);
     }
+    // (with a mouth, `HeadPlan.mouth`: toward its corners, where her seam is shallow, on at a height eased from her seam's at the
+    // last column where it is deep to her mouth's corners' -- `faceRig.ts` FACE_MOUTH -- at the corner's column, its rows either
+    // side as far from it as there)
+    const MO = HD.mouth;
+    if (MO) {
+      const yAt = (i: number, v: number) => { const q = along(gu(i), v); return q ? q[1] : NaN; };
+      const vAtY = (i: number, y: number) => { let lo: number = S.from, hi: number = S.to; if (!(yAt(i, lo) < y && y < yAt(i, hi))) return NaN; for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2; if (yAt(i, m) < y) lo = m; else hi = m; } return (lo + hi) / 2; };
+      const deep = Array.from({ length: A2 + 1 }, (_, i) => i).filter((i) => wt[i] >= 0.9 && Number.isFinite(seam[i]));
+      if (deep.length) for (const [corner, from] of [[MO.cols[0], deep[0]], [MO.cols[1], deep[deep.length - 1]]] as const) {
+        const y0 = yAt(from, seam[from]), dB = seam[from] - below[from], dA = above[from] - seam[from], dir = corner < from ? -1 : 1;
+        for (let i = from + dir; dir < 0 ? i >= corner : i <= corner; i += dir) {
+          const f = (i - from) / (corner - from), vT = vAtY(i, y0 + (FACE_MOUTH.cornerY - y0) * f); if (!Number.isFinite(vT)) continue;
+          const w = Number.isFinite(seam[i]) ? wt[i] : 0;
+          seam[i] = w * (Number.isFinite(seam[i]) ? seam[i] : vT) + (1 - w) * vT; below[i] = seam[i] - dB; above[i] = seam[i] + dA; wt[i] = 1;
+        }
+      }
+    }
     // evened along the grid's row (a seam's place, weighed by how deep it is there), eased over its last columns
     for (let r = 0; r < S.even; r++) for (const arr of [seam, below, above]) {
       const prev = Float64Array.from(arr);
@@ -1404,7 +1428,7 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
     if (typeof process !== 'undefined' && process.env?.OWN_DEBUG) console.log('lip seam: row', js, 'at', Array.from(seam, (x, i) => `${i}:${x.toFixed(2)}/${wt[i].toFixed(2)}`).join(' '));
     const at = (i: number, j: number): number => {
       if (js < 0 || !Number.isFinite(seam[i])) return gv(j);
-      const w = wt[i] * Math.min(1, i / S.edge, (A2 - i) / S.edge); if (w <= 0) return gv(j);
+      const e = MO ? Math.min(S.edge, MO.cols[0], A2 - MO.cols[1]) : S.edge, w = wt[i] * Math.min(1, i / e, (A2 - i) / e); if (w <= 0) return gv(j);
       const lo1 = gv(js - 1) + w * (below[i] - gv(js - 1)), at = gv(js) + w * (seam[i] - gv(js)), hi1 = gv(js + 1) + w * (above[i] - gv(js + 1));
       if (j === js) return at; if (j === js - 1) return lo1; if (j === js + 1) return hi1;
       return j < js ? gv(0) + ((lo1 - gv(0)) * j) / (js - 1) : hi1 + ((gv(H2) - hi1) * (j - js - 1)) / (H2 - js - 1);
@@ -1423,7 +1447,10 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
       if (keep(j)) continue;
       const y0 = V[j].map((v, i) => yAt(i, v)); if (y0.some((y) => !Number.isFinite(y))) continue;
       let y = y0.slice();
-      for (let r = 0; r < E2.rounds; r++) { const prev = y.slice(); for (let i = 1; i < A2; i++) y[i] = 0.25 * prev[i - 1] + 0.5 * prev[i] + 0.25 * prev[i + 1]; }
+      // (with a mouth, its seam row and the rows either side held at her mouth's corners and evened between them alone: evened
+      // on out to the grid's edge, where the row turns down her cheek, her mouth's corners were drawn 2 mm under hers)
+      const MO = HD.mouth, held = (i: number) => !!MO && Math.abs(j - MO.row) <= 1 && (i <= MO.cols[0] || i >= MO.cols[1]);
+      for (let r = 0; r < E2.rounds; r++) { const prev = y.slice(); for (let i = 1; i < A2; i++) if (!held(i)) y[i] = 0.25 * prev[i - 1] + 0.5 * prev[i] + 0.25 * prev[i + 1]; }
       for (let i = 1; i < A2; i++) {
         // along its column to that height: by bisection within `reach` rings either side (her lips' rows run up their columns)
         let lo = V[j][i] - E2.reach, hi = V[j][i] + E2.reach, ylo = yAt(i, lo), yhi = yAt(i, hi);
@@ -1455,6 +1482,30 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
         put(at2.get(`-1:${k}`)!, along((f[0] + c[0]) / 2, (f[1] + c[1]) / 2));
       }
     });
+  }
+  // HER MOUTH (`HeadPlan.mouth`, `OWN_HEAD.mouth`): her lower lip's copy of each point of the slit where her upper lip's is (her
+  // mouth closed), and the pocket's rings behind them
+  if (HD.mouth) {
+    const MO = HD.mouth, M = H.mouth, [iL, iR] = MO.cols, n = iR - iL;
+    const lipsAt = new Map<number, number>(), mouthAt = new Map<string, number>();
+    for (let v = 0; v < template.count; v++) {
+      if (template.part[v] === OWN_PART.lips && template.ring[v] === MO.row && !lipsAt.has(template.col[v])) lipsAt.set(template.col[v], v);
+      if (template.part[v] === OWN_PART.mouth) mouthAt.set(`${template.ring[v]}:${template.col[v]}`, v);
+    }
+    const laid = (v: number | undefined): V3 | null => (v === undefined || !Number.isFinite(anchors[v * 3]) ? null : [anchors[v * 3], anchors[v * 3 + 1], anchors[v * 3 + 2]]);
+    for (let i = iL + 1; i < iR; i++) put(mouthAt.get(`0:${i}`)!, laid(lipsAt.get(i)));
+    const slit: { p: V3 | null; side: number }[] = [];
+    for (let i = iL; i <= iR; i++) slit.push({ p: laid(lipsAt.get(i)), side: i === iL || i === iR ? 0 : 1 });
+    for (let i = iR - 1; i > iL; i--) slit.push({ p: laid(lipsAt.get(i)), side: -1 });
+    const xc = Math.max(Math.abs(slit[0].p?.[0] ?? FACE_MOUTH.cornerX), Math.abs(slit[n].p?.[0] ?? FACE_MOUTH.cornerX));
+    for (let k = 1; k <= MO.rings; k++) {
+      const f = k / MO.rings, bump = Math.sin(Math.PI * f) ** 2;
+      slit.forEach(({ p, side }, t) => {
+        if (!p) { put(mouthAt.get(`${k}:${t}`)!, null); return; }
+        const lens = Math.sqrt(Math.max(0, 1 - (p[0] / xc) ** 2));
+        put(mouthAt.get(`${k}:${t}`)!, [p[0] * (1 + M.wide * Math.sin((Math.PI * f) / 2)), p[1] + side * (M.open * lens * bump + M.end * f), p[2] - M.depth * f]);
+      });
+    }
   }
   // HER NOSTRILS (`ear.ts` `NOSTRIL`): her skin inside each nostril's block of her nose's finer grid laid flat, seen from under her
   // nose, its rings drawn in to her nostril's ceiling

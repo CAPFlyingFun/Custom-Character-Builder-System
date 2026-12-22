@@ -120,7 +120,9 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
       }
       const a = agree.get(p) ?? [0, 0]; if (s >= 0) a[0]++; else a[1]++; agree.set(p, a);
     }
-    for (const [p, [yes, no]] of agree) if (no > yes) for (let q = 0; q < quads.length; q += 4) if (template.quadPart[q / 4] === p) { const b = quads[q + 1]; quads[q + 1] = quads[q + 3]; quads[q + 3] = b; }
+    // (her mouth's pocket, `HeadPlan.mouth`, is turned as her lips are: it lies inside her, and her skin's facing says nothing of it)
+    const turned = (p: number) => { const a = agree.get(p === OWN_PART.mouth ? OWN_PART.lips : p); return !!a && a[1] > a[0]; };
+    for (const p of agree.keys()) if (turned(p)) for (let q = 0; q < quads.length; q += 4) if (template.quadPart[q / 4] === p) { const b = quads[q + 1]; quads[q + 1] = quads[q + 3]; quads[q + 3] = b; }
   }
 
   // 4. relaxed along her, laid back on her facing its way (a soft anchor let go)

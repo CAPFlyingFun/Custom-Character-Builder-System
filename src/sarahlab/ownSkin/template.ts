@@ -25,9 +25,9 @@
  */
 
 /** What of her a point is. */
-export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24, earL: 25, earR: 26, nostrilL: 27, nostrilR: 28, toesL: 29, toesR: 30 } as const);
+export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24, earL: 25, earR: 26, nostrilL: 27, nostrilR: 28, toesL: 29, toesR: 30, mouth: 31 } as const);
 export type OwnPart = (typeof OWN_PART)[keyof typeof OWN_PART];
-export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips', 25: 'earL', 26: 'earR', 27: 'nostrilL', 28: 'nostrilR', 29: 'toesL', 30: 'toesR' });
+export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips', 25: 'earL', 26: 'earR', 27: 'nostrilL', 28: 'nostrilR', 29: 'toesL', 30: 'toesR', 31: 'mouth' });
 /** A foot's part's leg (her feet are her legs' for her weights: `weights.ts`). */
 export const FOOT_LEG: Readonly<Record<number, number>> = Object.freeze({ 15: 4, 16: 5, 29: 4, 30: 5 });
 /** A hand's part's arm. */
@@ -123,6 +123,13 @@ export interface HeadPlan {
    *  `half` rings of half, (with `quarter` over 0) a band halving them again and `quarter` of a quarter, and a grid over its floor
    *  (`nostrilL`, `nostrilR`, numbered as an ear's) */
   readonly nostril?: { readonly rows: readonly [number, number]; readonly cols: readonly [number, number]; readonly outer: number; readonly half: number; readonly quarter: number };
+  /** HER MOUTH, OPEN (2026-12-21): her lips' finer grid split along its row `row` (her lips' seam: `anchors.ts` `OWN_HEAD.lipSeam`)
+   *  between its columns `cols` (her mouth's corners, kept one point each): the row's points between them her upper lip's, and a
+   *  copy of each her lower lip's (`mouth`, ring 0, its lips' column); the slit between closed by a pocket drawn in behind her lips,
+   *  `rings` rings of the slit's points (`mouth`, ring k, col t round the slit: t 0 the corner at `cols[0]`, along her upper lip to
+   *  the corner at `cols[1]`, t n, and back along her lower lip), its last ring closed by a row of quads, each point of its upper
+   *  lip with the next of its lower's. Closed, the two lips' points lie together; her jaw opens them. */
+  readonly mouth?: { readonly row: number; readonly cols: readonly [number, number]; readonly rings: number };
 }
 
 /** A block of her head's grid made twice as fine each way: its part, its columns c0..c1 (c0 below 0 round past her front's middle,
@@ -213,6 +220,9 @@ export const HEAD_PLAN: HeadPlan = Object.freeze({
   // 13 mm off her middle) -- MEASURED 2026-12-21, her nostril's pit seen from under her nose (where a ray straight up meets her over
   // 1.5435 m) at x 5 to 8 mm, z 16 to 18 mm, and our nose's grid dipping into it at columns 19..21, rows 3..6; GAME TUNING
   nostril: Object.freeze({ rows: Object.freeze([1, 7] as const), cols: Object.freeze([17, 25] as const), outer: 4, half: 3, quarter: 0 }),
+  // her mouth: her lips' grid's row 18 (where her seam is laid: MEASURED, `lipSeamRows`' row at her middle), its corners at columns
+  // 2 and 38 (|x| 24 mm, the room's corners of her mouth, `faceRig.ts` FACE_MOUTH), a pocket of 6 rings (GAME TUNING)
+  mouth: Object.freeze({ row: 18, cols: Object.freeze([2, 38] as const), rings: 6 }),
 });
 /** Her hands, IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_HANDS=1. Her
  *  fingers lie on her drawn fingers; her thumb and her palm's side under her fingers are not right yet (CLAUDE.md). */
@@ -516,7 +526,30 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
         for (let i = A2; i > 0; i--) fine.push(G2[H2][i]);
         for (let j = H2; j > 0; j--) fine.push(G2[j][0]);
         join(loop, fine, Array.from({ length: (3 * loop.length) / 2 }, (_, k) => add(p, -1, k)), p);
-        for (let j = 0; j < H2; j++) for (let i = 0; i < A2; i++) if (!quadInHole(j, i)) quad(G2[j][i], G2[j][i + 1], G2[j + 1][i + 1], G2[j + 1][i], p);
+        // her mouth (`HeadPlan.mouth`): her lower lip's copy of the seam row between her mouth's corners
+        const MO = p === OWN_PART.lips ? HD.mouth : undefined;
+        if (MO && (MO.row < 1 || MO.row >= H2 || MO.cols[0] < 1 || MO.cols[1] > A2 - 1 || MO.cols[1] - MO.cols[0] < 3 || MO.rings < 1)) throw new Error('trunkTemplate: a mouth wants its row and corners inside her lips\' grid');
+        const low = new Map<number, number>(); if (MO) for (let i = MO.cols[0] + 1; i < MO.cols[1]; i++) low.set(i, add(OWN_PART.mouth, 0, i));
+        const G2at = (j: number, i: number) => (MO && j === MO.row && low.has(i) ? low.get(i)! : G2[j][i]);
+        for (let j = 0; j < H2; j++) for (let i = 0; i < A2; i++) if (!quadInHole(j, i)) {
+          // (the quads under the seam row -- her lower lip's -- on her lower lip's copy of it)
+          if (MO && j === MO.row - 1) quad(G2[j][i], G2[j][i + 1], G2at(j + 1, i + 1), G2at(j + 1, i), p);
+          else quad(G2[j][i], G2[j][i + 1], G2[j + 1][i + 1], G2[j + 1][i], p);
+        }
+        if (MO) {
+          // the slit: along her upper lip from one corner to the other, back along her lower lip's copy
+          const [iL, iR] = MO.cols, n = iR - iL, slit: number[] = [];
+          for (let i = iL; i <= iR; i++) slit.push(G2[MO.row][i]);
+          for (let i = iR - 1; i > iL; i--) slit.push(low.get(i)!);
+          let outer = slit;
+          for (let k = 1; k <= MO.rings; k++) {
+            const inner = slit.map((_, t) => add(OWN_PART.mouth, k, t));
+            for (let t = 0; t < 2 * n; t++) quad(outer[(t + 1) % (2 * n)], outer[t], inner[t], inner[(t + 1) % (2 * n)], OWN_PART.mouth);
+            outer = inner;
+          }
+          // its last ring closed: each point of its upper lip with the next of its lower's
+          for (let t = 0; t <= n - 2; t++) quad(outer[2 * n - 1 - t], outer[2 * n - 2 - t], outer[t + 1], outer[t], OWN_PART.mouth);
+        }
         for (const o of holes) {
           const lp: number[] = [], a3 = o.i1 - o.i0, h3 = o.j1 - o.j0, q = NS!.quarter > 0 ? 4 : 2;
           for (let i = o.i0; i < o.i1; i++) lp.push(G2[o.j0][i]); for (let j = o.j0; j < o.j1; j++) lp.push(G2[j][o.i1]);

@@ -15,14 +15,17 @@ import { skinStrain } from '../../src/sarahlab/ownSkin/strain';
 import type { PoseSpec } from '../../src/actor/poseLibrary';
 import { BUMPS, OUT, SIZE, SPECS, covered, floor, her, herLessIndex, herMesh, oJ, oW, option, ownAtSize, posedBoth, stool, template, tris, type V } from './stage.mjs';
 
-const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.62, 0.76, 0.92], [OWN_PART.armL]: [0.64, 0.86, 0.64], [OWN_PART.armR]: [0.64, 0.86, 0.64], [OWN_PART.legL]: [0.92, 0.78, 0.55], [OWN_PART.legR]: [0.92, 0.78, 0.55], [OWN_PART.crotch]: [0.88, 0.6, 0.78], [OWN_PART.footL]: [0.95, 0.7, 0.45], [OWN_PART.footR]: [0.95, 0.7, 0.45], [OWN_PART.toesL]: [0.95, 0.74, 0.5], [OWN_PART.toesR]: [0.95, 0.74, 0.5], [OWN_PART.handL]: [0.6, 0.8, 0.85], [OWN_PART.handR]: [0.6, 0.8, 0.85], [OWN_PART.neck]: [0.78, 0.72, 0.92], [OWN_PART.head]: [0.85, 0.8, 0.95], [OWN_PART.eyeL]: [0.95, 0.85, 0.6], [OWN_PART.eyeR]: [0.95, 0.85, 0.6], [OWN_PART.nose]: [0.95, 0.7, 0.62], [OWN_PART.lips]: [0.95, 0.62, 0.7], [OWN_PART.earL]: [0.92, 0.8, 0.62], [OWN_PART.earR]: [0.92, 0.8, 0.62], [OWN_PART.nostrilL]: [0.95, 0.7, 0.62], [OWN_PART.nostrilR]: [0.95, 0.7, 0.62] };
+const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.62, 0.76, 0.92], [OWN_PART.armL]: [0.64, 0.86, 0.64], [OWN_PART.armR]: [0.64, 0.86, 0.64], [OWN_PART.legL]: [0.92, 0.78, 0.55], [OWN_PART.legR]: [0.92, 0.78, 0.55], [OWN_PART.crotch]: [0.88, 0.6, 0.78], [OWN_PART.footL]: [0.95, 0.7, 0.45], [OWN_PART.footR]: [0.95, 0.7, 0.45], [OWN_PART.toesL]: [0.95, 0.74, 0.5], [OWN_PART.toesR]: [0.95, 0.74, 0.5], [OWN_PART.handL]: [0.6, 0.8, 0.85], [OWN_PART.handR]: [0.6, 0.8, 0.85], [OWN_PART.neck]: [0.78, 0.72, 0.92], [OWN_PART.head]: [0.85, 0.8, 0.95], [OWN_PART.eyeL]: [0.95, 0.85, 0.6], [OWN_PART.eyeR]: [0.95, 0.85, 0.6], [OWN_PART.nose]: [0.95, 0.7, 0.62], [OWN_PART.lips]: [0.95, 0.62, 0.7], [OWN_PART.earL]: [0.92, 0.8, 0.62], [OWN_PART.earR]: [0.92, 0.8, 0.62], [OWN_PART.nostrilL]: [0.95, 0.7, 0.62], [OWN_PART.nostrilR]: [0.95, 0.7, 0.62], [OWN_PART.mouth]: [0.6, 0.2, 0.22] };
 const diag = new Int8Array(tris.length / 3);
 for (let t = 0; t < tris.length / 3; t += 2) { const A = [tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]], B = [tris[t * 3 + 3], tris[t * 3 + 4], tris[t * 3 + 5]]; diag[t] = A.findIndex((v) => !B.includes(v)); diag[t + 1] = B.findIndex((v) => !A.includes(v)); }
 const ownMesh = (pts: Float32Array) => ({
   pos: pts, index: tris, nrm: vertexNormals(pts, tris),
   shade: (f: { tri: number; b0: number; b1: number; b2: number; light: number; i0: number; i1: number; i2: number }) => {
-    const b = [f.b0, f.b1, f.b2], d = diag[f.tri], line = b.some((x, k) => k !== d && x < 0.04);
-    const c = COLOUR[template.part[[f.i0, f.i1, f.i2][b.indexOf(Math.max(...b))]]] ?? [0.8, 0.8, 0.8], s = line ? 0.55 : 1;
+    // (WIRE=0: no quads' edges drawn)
+    const b = [f.b0, f.b1, f.b2], d = diag[f.tri], line = process.env.WIRE !== '0' && b.some((x, k) => k !== d && x < 0.04);
+    // (her lower lip's copies of her lips' seam, `HeadPlan.mouth`'s ring 0, are her lips')
+    const v = [f.i0, f.i1, f.i2][b.indexOf(Math.max(...b))], part = template.part[v] === OWN_PART.mouth && template.ring[v] === 0 ? OWN_PART.lips : template.part[v];
+    const c = COLOUR[part] ?? [0.8, 0.8, 0.8], s = line ? 0.55 : 1;
     return [c[0] * f.light * s, c[1] * f.light * s, c[2] * f.light * s];
   },
 });
@@ -31,8 +34,8 @@ const strain = skinStrain;
 const herCoveredTri = (t: number) => covered[her.index[t * 3]] === 1 && covered[her.index[t * 3 + 1]] === 1 && covered[her.index[t * 3 + 2]] === 1;
 const table: string[] = [];
 const fmt = (x: ReturnType<typeof strain>) => `p1 ${x.p1.toFixed(2)} p50 ${x.p50.toFixed(2)} p99 ${x.p99.toFixed(2)} max ${x.max.toFixed(2)} | >1.5x ${x.over15} <0.6x ${x.under6} | folds ${x.folds}`;
-function measure(id: string, spec: PoseSpec, bump: number, curl?: { root: number; middle: number }) {
-  const x = posedBoth(spec, bump, undefined, undefined, curl), herAt = shaped(her, bump), ownAt = ownAtSize(bump);
+function measure(id: string, spec: PoseSpec, bump: number, curl?: { root: number; middle: number }, jaw?: number) {
+  const x = posedBoth(spec, bump, undefined, undefined, curl, jaw), herAt = shaped(her, bump), ownAt = ownAtSize(bump);
   // her rest at this bump, placed as the pose places her: strain is a ratio, so the place does not matter
   // (`--skip 10`: leave out the triangles any of whose corners is of those parts -- her opening's, 10, is laid on her bridged)
   const skip = new Set(option('skip', '').split(',').filter(Boolean).map(Number));
@@ -116,6 +119,8 @@ const CLOSE: Record<string, { at: () => number[]; yaw: number; pitch: number; sp
   ],
   // (CLOSE=toes, and the toe poses: her left foot's toes from her front, its outer side, its inner side, below and behind-above)
   toes: [[0, 20], [90, 5], [-90, 5], [10, -60], [150, 35]].map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.toesL), yaw, pitch, span: 0.13 })),
+  // (CLOSE=mouth, and the jaw poses: her mouth from her front, her three-quarter, her side and below)
+  mouth: [[0, 0], [35, 0], [90, 0], [0, -35]].map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.lips), yaw, pitch, span: Number(process.env.MOUTH_SPAN ?? 0.09) })),
   stand: [
     { at: () => [...template.loops.legL, ...template.loops.legR], yaw: 0, pitch: -20, span: 0.36 },
     { at: () => Array.from(template.loops.armL), yaw: 60, pitch: -20, span: 0.3 },
@@ -126,8 +131,8 @@ if (process.argv.includes('--close')) {
     if (only && s.id !== only) continue;
     const rows = [];
     for (const bump of BUMPS) {
-      const x = posedBoth(s.spec, bump, undefined, undefined, s.curl), extra = x.support === 'seat' ? [stool(x)] : [], pics = [];
-      for (const c of CLOSE[process.env.CLOSE ?? (s.curl ? 'toes' : s.id)] ?? []) {
+      const x = posedBoth(s.spec, bump, undefined, undefined, s.curl, s.jaw), extra = x.support === 'seat' ? [stool(x)] : [], pics = [];
+      for (const c of CLOSE[process.env.CLOSE ?? (s.curl ? 'toes' : s.jaw !== undefined ? 'mouth' : s.id)] ?? []) {
         const pts = c.at(), centre: V = [0, 1, 2].map((k) => pts.reduce((a, v) => a + x.own[v * 3 + k], 0) / pts.length) as V;
         pics.push(draw({ width: SIZE, height: SIZE, yaw: c.yaw, pitch: c.pitch, centre, span: c.span, meshes: [herMesh(x.her, her.index), floor, ...extra] as never }));
         pics.push(draw({ width: SIZE, height: SIZE, yaw: c.yaw, pitch: c.pitch, centre, span: c.span, meshes: [herMesh(x.her, herLessIndex), ownMesh(x.own), floor, ...extra] as never }));
@@ -141,7 +146,7 @@ if (process.argv.includes('--close')) {
   process.exit(0);
 }
 if (process.argv.includes('--measure')) {
-  for (const s of SPECS) for (const bump of BUMPS) if (!only || s.id === only) measure(s.id, s.spec, bump, s.curl);
+  for (const s of SPECS) for (const bump of BUMPS) if (!only || s.id === only) measure(s.id, s.spec, bump, s.curl, s.jaw);
   console.log(table.join('\n'));
   process.exit(0);
 }
@@ -149,7 +154,7 @@ for (const s of SPECS) {
   if (only && s.id !== only) continue;
   const rows = [];
   for (const bump of BUMPS) {
-    const x = posedBoth(s.spec, bump, undefined, undefined, s.curl);
+    const x = posedBoth(s.spec, bump, undefined, undefined, s.curl, s.jaw);
     let top = 0; for (let i = 1; i < x.her.length; i += 3) top = Math.max(top, x.her[i]);
     const span = Math.max(1.0, top + 0.12), centre: V = [0, span / 2 - 0.04, 0];
     const extra = x.support === 'seat' ? [stool(x)] : [];
