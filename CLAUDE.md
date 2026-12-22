@@ -4212,10 +4212,22 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     (86 before; a count of neighbours over 100 degrees apart, most along its middle rings and where her lips' inner faces meet:
     the pictures show no flap). PICTURED close on her split's front tip and back tip, before and after (front: the notch gone,
     her lips meeting in a hood; back: softer), and whole beside the room's.
-    NOT RIGHT YET: behind her back tip her lips end a few millimetres sooner than the room's (our opening's chart ends there);
-    at her split's back a dark crease where her lips' inner faces meet, and down the back half of her split a twist where they
-    cross (pictured with her legs apart); standing, behind her split's back tip, a twist where her thighs close on her lips; her
-    lips' inner faces and their colour (the room paints them) are not ours yet.
+    HER TWO LIPS NEVER PASS THROUGH ONE ANOTHER (2026-12-22, the crease and the twist down the back half of her split; `lips.ts`
+    `keepApart`, its `LipSplit`; the lay gives each seed its place along her split and its side, and her split itself). Behind
+    her split's middle her split lies at the top of the arch between her inner thighs, and lifted along their facing, which
+    leans 30 to 64 degrees in toward her middle, every point of each lip was carried past her split: the two lips' heights out
+    of her a smooth pair of pillows, their places across her each the other's (MEASURED in sections across her; the room's own
+    area does the same, its inner faces painted). Now a lip's move toward her split (in her split's own frame) is taken out,
+    eased to no more than 0.3 mm (`OWN_LIPS.soft`); its move away from it and out of her kept. MEASURED (her 0%): points of a
+    lip past her split as it is lifted by more than 0.5 mm, 257 of 1,148 before (5.0 mm at the deepest), none after (0.4);
+    their height against the room's p50 1.4 mm, p90 5.0 (0.9 and 2.9: the room's lips cross too); folds near the opening 85
+    with her lips (79). PICTURED with her legs apart from in front low, below and behind, and standing from below and behind:
+    two lips and one seam down her split, the twist gone. TRIED AND NOT TAKEN, each pictured: each point kept 0.35 of its
+    distance across her split (two grooves down her lips with a fin between); the move toward her split taken out and the move
+    made as long as before (her lips flattened into a ridge). `tests/ownSkinLips.test.ts`.
+    NOT RIGHT YET: behind her back tip her lips end a few millimetres sooner than the room's (our opening's chart ends there),
+    and its last centimetre is lumpy; a sharp fold between each lip and her thigh down the back half of her split (from below
+    it reads as the crease there); her lips' inner faces and their colour (the room paints them) are not ours yet.
     ITS SPLIT'S TWO SIDES POINT FOR POINT AT ONE PLACE, WITH ONE SHARE OF HER THIGHS (a fault found 2026-12-21, fixed): a
     hairline of light down the middle of the crotch of the briefs, the high-cut bottom and the swimsuit (pictured). Each side's
     points were its loop points' ways round, not the same on the two sides (MEASURED 1.7 mm apart along her cleft at the most),

@@ -27,9 +27,10 @@ export interface RoomLips { readonly rest: Float32Array; readonly move: Float32A
  * `even`: the facing her lips stand out along, evened over our lifted points within this of each other (a linear weight).
  * Lifted along her skin's own facing at each point (her bridged skin's, `fit.ts` `bridgedNear`), they stood in facets down
  * her split: her file's skin in her cleft turns its facing up to 19 degrees from point to point, and a lift of 15 mm along
- * it moves a point up to 5 mm across (MEASURED 2026-12-21). GAME TUNING.
+ * it moves a point up to 5 mm across (MEASURED 2026-12-21). `soft`: the most of a lip's move toward her split that is kept,
+ * its move eased into it (`keepApart`). GAME TUNING.
  */
-export const OWN_LIPS = Object.freeze({ reach: 0.006, least: 1e-5, even: 0.008 });
+export const OWN_LIPS = Object.freeze({ reach: 0.006, least: 1e-5, even: 0.008, soft: 0.0003 });
 
 /** `scripts/data/sarah-v2-vulva-lips.bin` (`scripts/probe-vulva-lips.mjs` says its layout). */
 export function readLips(bytes: Uint8Array): RoomLips {
@@ -62,6 +63,14 @@ export function lipsOn(lips: RoomLips, points: ArrayLike<number>, reach: number 
   return { index: Uint32Array.from(index), move: Float32Array.from(move), most };
 }
 
+/** Her split, for `lipsByRule` to keep her two lips apart by. */
+export interface LipSplit {
+  /** her split's points from its front tip back (rest metres, 3 each; its two sides lie at one place) */
+  readonly pos: ArrayLike<number>;
+  /** each one's place along it (its chart's y, metres from its front tip) */
+  readonly y: ArrayLike<number>;
+}
+
 /**
  * Her lips on our skin by the room's rule: each of our points (`pos`, rest metres) within the lips' reach of her split, moved
  * out along her skin's facing there (`normal`, 3 a point; her bridged skin's, evened over `OWN_LIPS.even`) by `lipProfile` at
@@ -71,18 +80,21 @@ export function lipsOn(lips: RoomLips, points: ArrayLike<number>, reach: number 
  * her split `lipQ`, so her lips round her split's tips); every other point within reach takes them on from those
  * over our quads' edges (Dijkstra). Taken over our quads' edges from her split alone, a point's distance was its path out round
  * the opening's rings, up to a half more than the chart's, and her lips' crest stood nearer her split than the room's.
+ * `split`, with each seed's `y` (its chart's place along her split) and `side` (-1 her right, 1 her left, 0 on her split): her two
+ * lips kept from passing through one another (`keepApart`).
  */
-export function lipsByRule(pos: ArrayLike<number>, quads: ArrayLike<number>, seeds: readonly { v: number; d: number; q: number }[], normal: ArrayLike<number>): { index: Uint32Array; move: Float32Array; most: number; distance: Float64Array } {
+
+export function lipsByRule(pos: ArrayLike<number>, quads: ArrayLike<number>, seeds: readonly { v: number; d: number; q: number; y?: number; side?: number }[], normal: ArrayLike<number>, split?: LipSplit): { index: Uint32Array; move: Float32Array; most: number; distance: Float64Array } {
   const n = pos.length / 3, nb: number[][] = Array.from({ length: n }, () => []);
   for (let q = 0; q < quads.length; q += 4) for (let k = 0; k < 4; k++) { const a = quads[q + k], b = quads[q + ((k + 1) % 4)]; nb[a].push(b); nb[b].push(a); }
   const reach = 0.035, d = new Float64Array(n).fill(Infinity), qs = new Float64Array(n), heap: [number, number][] = [];
   const push = (e: [number, number]) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-  const fixed = new Uint8Array(n);
-  for (const s of seeds) { d[s.v] = s.d; qs[s.v] = s.q; fixed[s.v] = 1; push([s.d, s.v]); }
+  const fixed = new Uint8Array(n), ys = new Float64Array(n).fill(NaN), sides = new Float64Array(n);
+  for (const s of seeds) { d[s.v] = s.d; qs[s.v] = s.q; ys[s.v] = s.y ?? NaN; sides[s.v] = s.side ?? 0; fixed[s.v] = 1; push([s.d, s.v]); }
   while (heap.length) {
     const [dist, v] = pop(); if (dist > d[v] || dist > reach) continue;
-    for (const u of nb[v]) { if (fixed[u]) continue; const e = Math.hypot(pos[u * 3] - pos[v * 3], pos[u * 3 + 1] - pos[v * 3 + 1], pos[u * 3 + 2] - pos[v * 3 + 2]); if (dist + e < d[u]) { d[u] = dist + e; qs[u] = qs[v]; push([d[u], u]); } }
+    for (const u of nb[v]) { if (fixed[u]) continue; const e = Math.hypot(pos[u * 3] - pos[v * 3], pos[u * 3 + 1] - pos[v * 3 + 1], pos[u * 3 + 2] - pos[v * 3 + 2]); if (dist + e < d[u]) { d[u] = dist + e; qs[u] = qs[v]; ys[u] = ys[v]; sides[u] = sides[v]; push([d[u], u]); } }
   }
   const index: number[] = [], heights: number[] = [];
   let most = 0;
@@ -106,7 +118,57 @@ export function lipsByRule(pos: ArrayLike<number>, quads: ArrayLike<number>, see
     const l = Math.hypot(x, y, z) || 1, h = heights[i];
     move[i * 3] = (h * x) / l; move[i * 3 + 1] = (h * y) / l; move[i * 3 + 2] = (h * z) / l;
   });
+  if (split) { keepApart(pos, index, move, ys, sides, normal, split); most = 0; for (let i = 0; i < index.length; i++) most = Math.max(most, Math.hypot(move[i * 3], move[i * 3 + 1], move[i * 3 + 2])); }
   return { index: Uint32Array.from(index), move, most, distance: d };
+}
+
+/**
+ * HER TWO LIPS NEVER PASS THROUGH ONE ANOTHER (2026-12-22, of the crease where their inner faces met and the twist down the
+ * back half of her split; Joshua: "go ahead and work"). Lifted along her bridged skin's facing, each lip went over toward the
+ * other: behind her split's middle her split lies at the top of the arch between her inner thighs, whose walls face each other,
+ * and the facing there leans 30 to 64 degrees in toward her middle (MEASURED on the lay of 2026-12-22, 4 to 15 mm out from her
+ * split): a lip's point 2.6 mm out was carried 2.7 mm across, one 5.7 mm out 6.7 -- every point of each lip past her split, the
+ * two lips changing sides (a section across her 42 mm behind her split's front tip: the lips' heights out of her a smooth pair
+ * of pillows, their places across her each the other's). (The room's own area does the same, 8 mm across from 2.6 mm out at
+ * its back: its inner faces are painted in her opening's tones and pass for lips pressed together; ours are her skin's and
+ * showed the line where the two met, wandering as her legs moved.)
+ * So a lifted point's move TOWARD her split (in the frame of her split where it is: along it, out of her as its own points'
+ * facing has it, across it) is taken out, eased to no more than `soft`; its move away from her split and its other shares are as they
+ * were. Her split's own points (its two sides at one place) are not moved across. TRIED AND NOT TAKEN, each pictured: each
+ * point kept 0.35 of its distance across her split (two grooves down her lips, a fin between them: a point's height out of her
+ * is its move's other share, and a share of it went with the clamp); the move toward her split taken out and the move made as
+ * long as it was (her lips flattened into a ridge along her split).
+ */
+function keepApart(pos: ArrayLike<number>, index: readonly number[], move: Float32Array, ys: Float64Array, sides: Float64Array, normal: ArrayLike<number>, split: LipSplit): void {
+  const S = split.y.length;
+  if (S < 2) return;
+  // her split's frame at each of its points: along it, out of her (its points' facing, the two sides' summed: her own skin's
+  // facing over her split, square to it), across it toward her left (+x)
+  const at = (k: number, c: number) => split.pos[k * 3 + c];
+  const out: number[][] = [];
+  for (let k = 0; k < S; k++) {
+    let x = 0, y = 0, z = 0;
+    for (const v of index) { const e = Math.hypot(pos[v * 3] - at(k, 0), pos[v * 3 + 1] - at(k, 1), pos[v * 3 + 2] - at(k, 2)); if (e < OWN_LIPS.even) { const w = 1 - e / OWN_LIPS.even; x += w * normal[v * 3]; y += w * normal[v * 3 + 1]; z += w * normal[v * 3 + 2]; } }
+    out.push([x, y, z]);
+  }
+  const across = (k: number): number[] => {
+    const a = Math.max(0, k - 1), b = Math.min(S - 1, k + 1), t = [at(b, 0) - at(a, 0), at(b, 1) - at(a, 1), at(b, 2) - at(a, 2)], o = out[k];
+    const w = [t[1] * o[2] - t[2] * o[1], t[2] * o[0] - t[0] * o[2], t[0] * o[1] - t[1] * o[0]], l = (w[0] < 0 ? -1 : 1) * (Math.hypot(w[0], w[1], w[2]) || 1);
+    return [w[0] / l, w[1] / l, w[2] / l];
+  };
+  const W = Array.from({ length: S }, (_, k) => across(k));
+  index.forEach((v, i) => {
+    const side = sides[v], yv = ys[v];
+    if (!side || !Number.isFinite(yv)) return;
+    // her split's frame where the point is along it (held at its tips)
+    let k = 0; while (k < S - 2 && split.y[k + 1] < yv) k++;
+    const f = Math.max(0, Math.min(1, (yv - split.y[k]) / Math.max(1e-9, split.y[k + 1] - split.y[k])));
+    const w = [0, 1, 2].map((c) => W[k][c] + f * (W[k + 1][c] - W[k][c]));
+    const wl = Math.hypot(w[0], w[1], w[2]) || 1;
+    // (its move away from her split, `a`: kept; toward it, `a` < 0, eased to no more than `soft`, its slope unbroken at nothing)
+    const a = (side * (move[i * 3] * w[0] + move[i * 3 + 1] * w[1] + move[i * 3 + 2] * w[2])) / wl, r = OWN_LIPS.soft, b = a >= 0 ? a : r * (Math.exp(a / r) - 1);
+    for (let c = 0; c < 3; c++) move[i * 3 + c] += (side * (b - a) * w[c]) / wl;
+  });
 }
 
 /**

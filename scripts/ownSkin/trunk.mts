@@ -221,19 +221,23 @@ for (let v = 0; v < n; v++) {
   console.log(`opening: gusset rows ${OPENING.rows.join('..')}, her cleft from row ${ends[0].toFixed(2)} to ${ends[1].toFixed(2)}, ${cleft.length} samples; ${op.points.length} points (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 }
 const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) };
-// her outer lips by the room's own rule (`lips.ts` `lipsByRule`), along her bridged skin's facing where each point lies on her; and
+// her outer lips by the room's own rule (`lips.ts` `lipsByRule`), along her bridged skin's facing where each point lies on her, the
+// two never passing through one another (her split given: `keepApart`); and
 // how far they are from the room's area as it draws her bare (`lipsOn`, `scripts/probe-vulva-lips.mjs` measures it)
 const lipsAt = (() => {
   // (her split's length: the furthest of its own points along it, which lie on it)
   const length = Math.max(...[...splitAlong.values()].filter(([x]) => x === 0).map(([, y]) => y));
-  const seeds = [...splitAlong].map(([v, [x, y]]) => ({ v, ...lipSeed(x, y, length) }));
+  const seeds = [...splitAlong].map(([v, [x, y]]) => ({ v, ...lipSeed(x, y, length), y, side: Math.sign(x) }));
+  // (her split itself, from its front tip back, a point for each place along it: its two sides lie at one place)
+  const onSplit = [...splitAlong].filter(([, [x]]) => x === 0).sort((a, b) => a[1][1] - b[1][1]), split: [number, number][] = [];
+  for (const [v, [, y]] of onSplit) if (!split.length || y - split[split.length - 1][1] > 1e-6) split.push([v, y]);
   const normal = new Float64Array(n * 3);
   for (let v = 0; v < n; v++) {
     const t = tri[v]; if (t < 0) continue;
     let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const w = bary[v * 3 + k], c = body.index[t * 3 + k] * 3; x += w * laidN[c]; y += w * laidN[c + 1]; z += w * laidN[c + 2]; }
     const l = Math.hypot(x, y, z) || 1; normal[v * 3] = x / l; normal[v * 3 + 1] = y / l; normal[v * 3 + 2] = z / l;
   }
-  return lipsByRule(laid.pos, template.quads, seeds, normal);
+  return lipsByRule(laid.pos, template.quads, seeds, normal, { pos: split.flatMap(([v]) => [laid.pos[v * 3], laid.pos[v * 3 + 1], laid.pos[v * 3 + 2]]), y: split.map(([, y]) => y) });
 })();
 {
   const by = new Map<number, [number, number]>();
