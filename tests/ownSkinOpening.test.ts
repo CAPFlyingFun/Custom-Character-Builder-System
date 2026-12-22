@@ -24,8 +24,11 @@ describe('our own skin: her opening set into the gusset', () => {
 
   it('takes the block\'s inner points out and adds a ring of the loop\'s points for each of its rings', () => {
     expect(t.opening.loop.length).toBe(L);
-    expect(t.opening.rings.length).toBe(OPENING.fractions.length);
-    expect(t.count).toBe(patched.count - inner + OPENING.fractions.length * L);
+    expect(t.opening.rings.length).toBe(OPENING.rings.length);
+    // each ring its multiple of the loop's points, and three points between each two of the coarser's edges at a doubling
+    let added = 0, prev = L;
+    for (const r of OPENING.rings) { const N = L * r.m; added += N + (N === 2 * prev ? (3 * prev) / 2 : 0); prev = N; }
+    expect(t.count).toBe(patched.count - inner + added);
     // every point kept is where it was, by `from`; the new ones from nowhere
     for (let v = 0; v < t.count; v++) {
       const o = t.from[v];
@@ -52,7 +55,7 @@ describe('our own skin: her opening set into the gusset', () => {
       else { expect(ends.has(a)).toBe(true); expect(ends.has(b)).toBe(true); }
     }
     // her split: its last ring, open all the way round
-    expect(splitEdges).toBe(L);
+    expect(splitEdges).toBe(L * OPENING.rings[OPENING.rings.length - 1].m);
   });
 });
 
@@ -117,7 +120,7 @@ describe('our own skin on her: her opening laid', () => {
 describe('our own skin: what of her opening a garment shows', () => {
   const t = insertOpening(insertPatches(plain, AT));
   // its chart: as `layOpening` lays it each point lies in the gusset's chart; here at its loop point's place (enough for which side)
-  t.opening.points.forEach((v, i) => { const s = t.opening.slot[i]; t.gusset[v * 2] = t.opening.loopChart[s * 2]; t.gusset[v * 2 + 1] = t.opening.loopChart[s * 2 + 1]; });
+  t.opening.points.forEach((v, i) => { const s = Math.round(t.opening.around[i] * t.opening.loop.length) % t.opening.loop.length; t.gusset[v * 2] = t.opening.loopChart[s * 2]; t.gusset[v * 2 + 1] = t.opening.loopChart[s * 2 + 1]; });
 
   it('flattens it by what of it does not show through, under a garment over her crotch, and not under one that is not', () => {
     const briefs = OWN_GARMENTS.find((g) => g.name === 'briefs')!, tank = OWN_GARMENTS.find((g) => g.name === 'tank top')!;

@@ -14424,10 +14424,18 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         modelledWeightsFrom: (from: 'file' | 'skin') => { modelledWeightsFrom = from; followModelledWeights(); return modelledWeightsFrom; },
         // (a probe's) her opening's area as drawn now: its points (base64 Float32, metres in the room's frame, as
         // `bodyPoints('posed')`), its triangles, and whether it is shown
-        vulvaPoints: () => {
+        // ('shaped': as `bodyPoints('shaped')`, her shapes and morphs before her bones move it -- model units -- with each
+        // point's place on her skin, `src` her three points and `bary` their weights, so what it adds to her skin can be read)
+        vulvaPoints: (kind?: 'shaped') => {
           const m = vulva?.mesh; if (!m) return null;
           m.updateMatrixWorld(true); (m as THREE.SkinnedMesh).skeleton?.update();
           const n = m.geometry.getAttribute('position').count, p = new Float32Array(n * 3), v = new THREE.Vector3();
+          if (kind === 'shaped') {
+            for (let i = 0; i < n; i++) { THREE.Mesh.prototype.getVertexPosition.call(m, i, v); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z; }
+            const b64 = (a: Float32Array) => { const bytes = new Uint8Array(a.buffer); let str = ''; for (let i = 0; i < bytes.length; i += 0x8000) str += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(str); };
+            const bk = vulva!.bake;
+            return { shown: m.visible, points: b64(p), src: Array.from(bk.src), bary: b64(Float32Array.from(bk.bary)), ring: Array.from(bk.ring), column: Array.from(bk.column), lip: Array.from(bk.lip), index: Array.from(m.geometry.index?.array ?? []) };
+          }
           for (let i = 0; i < n; i++) { m.getVertexPosition(i, v); m.localToWorld(v); p[i * 3] = v.x / M; p[i * 3 + 1] = v.y / M; p[i * 3 + 2] = v.z / M; }
           const bytes = new Uint8Array(p.buffer); let str = ''; for (let i = 0; i < bytes.length; i += 0x8000) str += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
           const r = m.geometry.drawRange, idx = Array.from(m.geometry.index?.array ?? []);

@@ -208,6 +208,41 @@ export function skinOpenShape(open: number, front: number, back: number, halfAcr
   return { centre: top - along / 2, half: along / 2, across: a };
 }
 
+/**
+ * THE LIP'S PROFILE AT `open` (0..1), metres out of her skin at `d` metres from its edge, `q` along her split (-1 its back
+ * tip .. 1 its front), `t` the share out along its column to the area's edge (Joshua's marked-up reference, 2026-10-31: "The
+ * skin is outwards like lips... almost look like real lips or a mouth with no teeth"). The room's area lays it on her (the
+ * closure in `createVulvaPatch`); our own skin carries the same (`ownSkin/lips.ts`). A rounded crest `crest` metres back from
+ * the edge stands `rise` proud; behind it the lip falls away to her skin by `width`; in front of it the lip rounds over (a
+ * quarter round) down to its edge. Closed, the edges tuck into the groove the two crests make; opening, the edge curls on
+ * down into the opening, so the lip's inner face shows.
+ */
+export function lipProfile(d: number, q: number, t: number, open = 0): number {
+  const smooth = (a: number, b: number, v: number) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const L = VULVA_OPEN, c = L.crest, H = L.rise * (1 - L.flatten * smooth(0.3, 1, open));
+  const taper = Math.pow(Math.max(0, 1 - q * q), 0.35) * smooth(1, 0.7, t);
+  let h = 0;
+  if (d >= L.width) h = 0;
+  else if (d >= c) { const u = (d - c) / (L.width - c); h = H * Math.cos((Math.PI / 2) * u) ** 2; }
+  // (in front of the crest a flat top, and in its last `edgeRound` of the lip's height a rounded edge, standing out of her
+  // skin: shut, the two lips meet as two rounded pillows -- Joshua, 2026-11-01: "the vagina lips when close should still
+  // offset out some... it appears like 0% close sucks inward and it needs to go outside with that rounded edge")
+  else { const r = Math.min(c, H * L.edgeRound); h = d >= r ? H : H - r + Math.sqrt(Math.max(0, r * r - (r - d) ** 2)); }
+  // THE ROLLED EDGE (Joshua, 2026-11-01, of his photographs of a balloon's mouth open, half open and shut: "the skin
+  // folding over (inside/outside) as that slightly thicker edge"; "try the roll like the balloon lip look"): along the
+  // lip's very edge a round bead `beadRise` high and `beadW` across, its middle `beadAt` of its width in from the edge so
+  // the edge itself is already turning down into the opening, where the canal's wall rolls on. It stays as the lip
+  // stretches flatter, so open or shut the edge is one smooth thick roll.
+  const bw = L.beadW, bc = bw * L.beadAt, br = bw - bc, bx = (d - bc) / br;
+  const bead = d < bw ? L.beadRise * Math.sqrt(Math.max(0, 1 - bx * bx)) : 0;
+  h = Math.max(h, bead);
+  h *= taper;
+  const closed = 1 - smooth(0, 0.3, open), opening = smooth(0, 0.15, open);
+  const tuck = L.tuck * smooth(c, 0, d) * closed * taper;
+  const curl = L.roll * (1 - d / c) ** 2 * (d < c ? 1 : 0) * opening * smooth(1, 0.6, t);
+  return h - tuck - curl;
+}
+
 export interface VulvaPatch {
   readonly mesh: THREE.SkinnedMesh;
   /** whether something is worn over it (see setDressed) */
@@ -978,37 +1013,8 @@ void main() {
   };
   const before = new Float32Array(P * 3);
   /** the lips' shape laid on `at` (along `n`), and `n` turned as the surface turned */
-  /**
-   * THE LIP'S PROFILE (Joshua's marked-up reference, 2026-10-31: "The skin is outwards like lips... almost look like
-   * real lips or a mouth with no teeth"): how far out of her skin (metres) a point stands at `d` metres from the lip's
-   * edge. A rounded crest `crest` metres back from the edge stands `rise` proud; behind it the lip falls away to her
-   * skin by `width`; in front of it the lip rounds over (a quarter round) down to its edge. Closed, the edges tuck into
-   * the groove the two crests make; opening, the edge curls on down into the opening, so the lip's inner face shows.
-   */
-  const lipHeight = (d: number, q: number, t: number): number => {
-    const L = VULVA_OPEN, c = L.crest, H = L.rise * (1 - L.flatten * smooth(0.3, 1, open));
-    const taper = Math.pow(Math.max(0, 1 - q * q), 0.35) * smooth(1, 0.7, t);
-    let h = 0;
-    if (d >= L.width) h = 0;
-    else if (d >= c) { const u = (d - c) / (L.width - c); h = H * Math.cos((Math.PI / 2) * u) ** 2; }
-    // (in front of the crest a flat top, and in its last `edgeRound` of the lip's height a rounded edge, standing out of her
-    // skin: shut, the two lips meet as two rounded pillows -- Joshua, 2026-11-01: "the vagina lips when close should still
-    // offset out some... it appears like 0% close sucks inward and it needs to go outside with that rounded edge")
-    else { const r = Math.min(c, H * L.edgeRound); h = d >= r ? H : H - r + Math.sqrt(Math.max(0, r * r - (r - d) ** 2)); }
-    // THE ROLLED EDGE (Joshua, 2026-11-01, of his photographs of a balloon's mouth open, half open and shut: "the skin
-    // folding over (inside/outside) as that slightly thicker edge"; "try the roll like the balloon lip look"): along the
-    // lip's very edge a round bead `beadRise` high and `beadW` across, its middle `beadAt` of its width in from the edge so
-    // the edge itself is already turning down into the opening, where the canal's wall rolls on. It stays as the lip
-    // stretches flatter, so open or shut the edge is one smooth thick roll.
-    const bw = L.beadW, bc = bw * L.beadAt, br = bw - bc, bx = (d - bc) / br;
-    const bead = d < bw ? L.beadRise * Math.sqrt(Math.max(0, 1 - bx * bx)) : 0;
-    h = Math.max(h, bead);
-    h *= taper;
-    const closed = 1 - smooth(0, 0.3, open), opening = smooth(0, 0.15, open);
-    const tuck = L.tuck * smooth(c, 0, d) * closed * taper;
-    const curl = L.roll * (1 - d / c) ** 2 * (d < c ? 1 : 0) * opening * smooth(1, 0.6, t);
-    return h - tuck - curl;
-  };
+  /** the lip's profile as it is open now (`lipProfile`) */
+  const lipHeight = (d: number, q: number, t: number): number => lipProfile(d, q, t, open);
   const sculptLips = (at: Float32Array, n: Float32Array) => {
     // dressed, as much of the lips' shape as shows through what is over them (VULVA DETAIL: 0 her own skin's shape
     // exactly, 1 all of it); what is painted on her lies over it as it does on the rest of her

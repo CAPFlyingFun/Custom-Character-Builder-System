@@ -68,15 +68,24 @@ export function garmentKeep(g: OwnGarment): { nipple: number; navel: number; vul
 
 /**
  * Each point's share of its shape under cloth while a garment is worn: under the garment, over her navel or a nipple, one
- * less what shows through (`garmentKeep`); elsewhere nothing. Read at each point's place in the trunk's chart.
+ * less what shows through (`garmentKeep`); elsewhere nothing. Read at each point's place in the trunk's chart. `lips`: the
+ * points her outer lips move (`lips.ts`) -- her opening's and, past it, the gusset's and her legs' first rings -- each one
+ * less what of her VULVA DETAIL shows through, where the garment covers it (read in its own part's chart).
  */
-export function detailShares(g: OwnGarment, t: OwnTemplate & { readonly patches?: readonly { readonly part: number; readonly points: ArrayLike<number> }[]; readonly chart?: Float32Array; readonly opening?: { readonly points: ArrayLike<number> }; readonly gusset?: Float32Array }): Float32Array {
+export function detailShares(g: OwnGarment, t: OwnTemplate & { readonly patches?: readonly { readonly part: number; readonly points: ArrayLike<number> }[]; readonly chart?: Float32Array; readonly opening?: { readonly points: ArrayLike<number> }; readonly gusset?: Float32Array }, lips?: ArrayLike<number>): Float32Array {
   const out = new Float32Array(t.count);
   if (!t.patches?.length || !t.chart) return out;
   const cover = garmentCover(g, t), keep = garmentKeep(g), colDeg = 360 / t.plan.columns;
   if (t.opening && t.gusset) for (let i = 0; i < t.opening.points.length; i++) {
     const v = t.opening.points[i];
     if (cover({ part: OWN_PART.crotch, around: t.gusset[v * 2], along: t.gusset[v * 2 + 1] })) out[v] = 1 - keep.vulva;
+  }
+  if (lips) for (let i = 0; i < lips.length; i++) {
+    const v = lips[i], p = t.part[v];
+    if (t.gusset && Number.isFinite(t.gusset[v * 2])) continue;
+    const at = p === OWN_PART.trunk ? { part: OWN_PART.trunk, around: Number.isFinite(t.chart[v * 2]) ? ((t.chart[v * 2] * colDeg) % 360 + 360) % 360 : t.col[v] * colDeg, along: Number.isFinite(t.chart[v * 2 + 1]) ? t.chart[v * 2 + 1] : t.ring[v] }
+      : p === OWN_PART.crotch || p === OWN_PART.legL || p === OWN_PART.legR ? { part: p, around: t.col[v], along: t.ring[v] } : null;
+    if (at && cover(at)) out[v] = 1 - keep.vulva;
   }
   for (const p of t.patches) {
     const k = p.part === OWN_PATCH.navel ? keep.navel : keep.nipple;

@@ -21,6 +21,7 @@ import { bandRuns, insertBands, layBand, loopShifts, naturalChart, squareRings, 
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
+import { lipQ, lipsByRule, lipsOn, readLips } from '../../src/sarahlab/ownSkin/lips';
 
 const option = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const OUT = option('out', '/home/claude/scratch/ret'), SIZE = Number(option('size', '420'));
@@ -192,6 +193,8 @@ for (const patch of patched.patches) {
 
 // ---- her opening, a part of its own in the gusset: rings closing on a split along her cleft (`patches.ts` `insertOpening`)
 const cleft = herCleft(herLaid, body.index);
+/** her opening's points, each with its place in the chart of her skin about her split (across it, along it from her front) */
+const splitAlong = new Map<number, [number, number]>();
 const W = plain.plan.bridgeWidth;
 // the split's ends in the gusset's chart: where each lies along the gusset's middle column as the trunk laid it (its row)
 const ends = cleftRows(plain, laid0.pos, cleft);
@@ -210,6 +213,7 @@ for (let v = 0; v < n; v++) {
   const op = template.opening, L = op.loop.length, lt = new Int32Array(L), lb = new Float64Array(L * 3);
   for (let j = 0; j < L; j++) { const v = op.loop[j]; lt[j] = tri[v]; lb.set(bary.subarray(v * 3, v * 3 + 3), j * 3); }
   const o = layOpening(op, { tri: lt, bary: lb }, skin, her0, cleft, ends, W, welded);
+  op.points.forEach((v, i) => splitAlong.set(v, [o.chart[i * 2], o.chart[i * 2 + 1]]));
   op.points.forEach((v, i) => {
     pos.set(o.pos.subarray(i * 3, i * 3 + 3), v * 3); flat.set(o.flat.subarray(i * 3, i * 3 + 3), v * 3); tri[v] = o.tri[i]; bary.set(o.bary.subarray(i * 3, i * 3 + 3), v * 3);
     template.gusset[v * 2] = o.gusset[i * 2]; template.gusset[v * 2 + 1] = o.gusset[i * 2 + 1];
@@ -217,6 +221,30 @@ for (let v = 0; v < n; v++) {
   console.log(`opening: gusset rows ${OPENING.rows.join('..')}, her cleft from row ${ends[0].toFixed(2)} to ${ends[1].toFixed(2)}, ${cleft.length} samples; ${op.points.length} points (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 }
 const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) };
+// her outer lips by the room's own rule (`lips.ts` `lipsByRule`), along her bridged skin's facing where each point lies on her; and
+// how far they are from the room's area as it draws her bare (`lipsOn`, `scripts/probe-vulva-lips.mjs` measures it)
+const lipsAt = (() => {
+  // (her split's length: the furthest of its own points along it, which lie on it)
+  const length = Math.max(...[...splitAlong.values()].filter(([x]) => x === 0).map(([, y]) => y));
+  const seeds = [...splitAlong].map(([v, [x, y]]) => ({ v, q: lipQ(x, y, length), d: y < 0 ? Math.hypot(x, y) : y > length ? Math.hypot(x, y - length) : Math.abs(x) }));
+  const normal = new Float64Array(n * 3);
+  for (let v = 0; v < n; v++) {
+    const t = tri[v]; if (t < 0) continue;
+    let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const w = bary[v * 3 + k], c = body.index[t * 3 + k] * 3; x += w * laidN[c]; y += w * laidN[c + 1]; z += w * laidN[c + 2]; }
+    const l = Math.hypot(x, y, z) || 1; normal[v * 3] = x / l; normal[v * 3 + 1] = y / l; normal[v * 3 + 2] = z / l;
+  }
+  return lipsByRule(laid.pos, template.quads, seeds, normal);
+})();
+{
+  const by = new Map<number, [number, number]>();
+  lipsAt.index.forEach((v, i) => { const p = template.part[v], m = Math.hypot(lipsAt.move[i * 3], lipsAt.move[i * 3 + 1], lipsAt.move[i * 3 + 2]), b = by.get(p) ?? [0, 0]; by.set(p, [b[0] + 1, Math.max(b[1], m)]); });
+  console.log(`her lips: ${lipsAt.index.length} points, ${(lipsAt.most * 1000).toFixed(1)} mm at the most; ${[...by].map(([p, [c, m]]) => `part ${p} ${c} (${(m * 1000).toFixed(1)} mm)`).join(', ')}`);
+  const lipsBin = readFileSync('scripts/data/sarah-v2-vulva-lips.bin'), room = lipsOn(readLips(new Uint8Array(lipsBin.buffer, lipsBin.byteOffset, lipsBin.byteLength)), laid.pos);
+  const roomAt = new Map<number, number>(); room.index.forEach((v, i) => roomAt.set(v, Math.hypot(room.move[i * 3], room.move[i * 3 + 1], room.move[i * 3 + 2])));
+  const off: number[] = []; lipsAt.index.forEach((v, i) => { if (roomAt.has(v)) off.push(Math.abs(Math.hypot(lipsAt.move[i * 3], lipsAt.move[i * 3 + 1], lipsAt.move[i * 3 + 2]) - roomAt.get(v)!)); });
+  off.sort((a, b) => a - b);
+  console.log(`  against the room's area as it draws her (its lips' height at ${off.length} of our points): p50 ${(off[Math.floor(off.length / 2)] * 1000).toFixed(1)} mm, p90 ${(off[Math.floor(off.length * 0.9)] * 1000).toFixed(1)}`);
+}
 const tris = templateTriangles({ ...template, quads: laid.quads }, laid.pos);
 // (her mouth's pocket, `HeadPlan.mouth`, lies inside her, behind her lips: not counted)
 let far = 0, most = 0; for (let v = 0; v < plain.count; v++) { if (plain.part[v] === OWN_PART.mouth || plain.part[v] === OWN_PART.teethUpper || plain.part[v] === OWN_PART.teethLower || plain.part[v] === OWN_PART.tongue) continue; most = Math.max(most, laid0.off[v]); if (laid0.off[v] > 0.002) { far++; if (process.env.OWN_DEBUG) console.log("  off", plain.part[v], plain.ring[v], plain.col[v], (laid0.off[v] * 1000).toFixed(1), [...laid0.pos.subarray(v * 3, v * 3 + 3)].map((x) => x.toFixed(3)).join(",")); } }
@@ -230,7 +258,7 @@ const q = (p: number) => (lens[Math.floor(p * (lens.length - 1))] * 100).toFixed
 console.log(`edges cm: p1 ${q(0.01)} p50 ${q(0.5)} p99 ${q(0.99)} max ${q(1)}`);
 
 writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({
-  plan: template.plan, patches: patchAt, bands: bandSpecs, band: Array.from(bandArr, (x) => (Number.isFinite(x) ? +x.toFixed(5) : null)), opening: { rows: OPENING.rows }, creases,
+  plan: template.plan, patches: patchAt, bands: bandSpecs, band: Array.from(bandArr, (x) => (Number.isFinite(x) ? +x.toFixed(5) : null)), opening: { rows: OPENING.rows }, creases, lips: { index: Array.from(lipsAt.index), move: Array.from(lipsAt.move, (x) => +x.toFixed(5)) },
   navel: { normal: navelNormal.map((x) => +x.toFixed(5)), out: Array.from(navelOut, (x) => +x.toFixed(5)), bowl: Array.from(navelBowl, (x) => +x.toFixed(5)) }, gusset: Array.from(template.gusset, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), chart: Array.from(template.chart, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), flat: Array.from(flat, (x) => +x.toFixed(5)), count: template.count, pos: Array.from(laid.pos, (x) => +x.toFixed(5)), quads: Array.from(laid.quads),
   part: Array.from(template.part), ring: Array.from(template.ring), col: Array.from(template.col), tri: Array.from(laid.tri), bary: Array.from(laid.bary, (x) => +x.toFixed(5)),
   loops: Object.fromEntries(Object.entries(template.loops).map(([k, v]) => [k, Array.from(v as Uint32Array)])),

@@ -13,7 +13,7 @@ import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { OWN_PART, openEnds } from '../../src/sarahlab/ownSkin/template';
 import { skinStrain } from '../../src/sarahlab/ownSkin/strain';
 import type { PoseSpec } from '../../src/actor/poseLibrary';
-import { BUMPS, OUT, SIZE, SPECS, covered, floor, her, herLessIndex, herMesh, oJ, oW, option, ownAtSize, posedBoth, stool, template, tris, type V } from './stage.mjs';
+import { BUMPS, OUT, SIZE, SPECS, covered, floor, her, herLessIndex, herMesh, oJ, oW, option, ownAtSize, posedBoth, stool, saved, template, tris, type V } from './stage.mjs';
 
 const COLOUR: Record<number, [number, number, number]> = { [OWN_PART.trunk]: [0.62, 0.76, 0.92], [OWN_PART.armL]: [0.64, 0.86, 0.64], [OWN_PART.armR]: [0.64, 0.86, 0.64], [OWN_PART.legL]: [0.92, 0.78, 0.55], [OWN_PART.legR]: [0.92, 0.78, 0.55], [OWN_PART.crotch]: [0.88, 0.6, 0.78], [OWN_PART.footL]: [0.95, 0.7, 0.45], [OWN_PART.footR]: [0.95, 0.7, 0.45], [OWN_PART.toesL]: [0.95, 0.74, 0.5], [OWN_PART.toesR]: [0.95, 0.74, 0.5], [OWN_PART.handL]: [0.6, 0.8, 0.85], [OWN_PART.handR]: [0.6, 0.8, 0.85], [OWN_PART.neck]: [0.78, 0.72, 0.92], [OWN_PART.head]: [0.85, 0.8, 0.95], [OWN_PART.eyeL]: [0.95, 0.85, 0.6], [OWN_PART.eyeR]: [0.95, 0.85, 0.6], [OWN_PART.nose]: [0.95, 0.7, 0.62], [OWN_PART.lips]: [0.95, 0.62, 0.7], [OWN_PART.earL]: [0.92, 0.8, 0.62], [OWN_PART.earR]: [0.92, 0.8, 0.62], [OWN_PART.nostrilL]: [0.95, 0.7, 0.62], [OWN_PART.nostrilR]: [0.95, 0.7, 0.62], [OWN_PART.mouth]: [0.6, 0.2, 0.22], [OWN_PART.teethUpper]: [0.93, 0.91, 0.84], [OWN_PART.teethLower]: [0.93, 0.91, 0.84], [OWN_PART.tongue]: [0.78, 0.36, 0.38] };
 const diag = new Int8Array(tris.length / 3);
@@ -63,6 +63,8 @@ function measure(id: string, spec: PoseSpec, bump: number, curl?: { root: number
 
 const only = option('pose', '');
 /** Close views: a place of ours (the mean of some of our points), a way to look and a span. */
+const nearSpec = process.env.OPENING_NEAR?.split(',').map(Number);
+const openingNear = (v: number) => !nearSpec || Math.hypot(saved.pos[v * 3] - nearSpec[0], saved.pos[v * 3 + 1] - nearSpec[1], saved.pos[v * 3 + 2] - nearSpec[2]) < nearSpec[3];
 const CLOSE: Record<string, { at: () => number[]; yaw: number; pitch: number; span: number }[]> = {
   // her neck and head turned (the head's own template), from her front, her left and behind
   look: [
@@ -119,6 +121,9 @@ const CLOSE: Record<string, { at: () => number[]; yaw: number; pitch: number; sp
   ],
   // (CLOSE=toes, and the toe poses: her left foot's toes from her front, its outer side, its inner side, below and behind-above)
   toes: [[0, 20], [90, 5], [-90, 5], [10, -60], [150, 35]].map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.toesL), yaw, pitch, span: 0.13 })),
+  // (CLOSE=opening: her opening from in front and low, from below, and from her three-quarter below; OPENING_VIEWS others;
+  // OPENING_NEAR='x,y,z,r': only its points within r metres of there at rest, to frame a part of it)
+  opening: (JSON.parse(process.env.OPENING_VIEWS ?? '[[0, -40], [0, -85], [40, -60]]') as [number, number][]).map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === 10 && openingNear(v)), yaw, pitch, span: Number(process.env.OPENING_SPAN ?? 0.16) })),
   // (CLOSE=mouth, and the jaw poses: her mouth from her front, her three-quarter, her side and below; MOUTH_VIEWS others, [yaw, pitch])
   mouth: (JSON.parse(process.env.MOUTH_VIEWS ?? '[[0, 0], [35, 0], [90, 0], [0, -35]]') as [number, number][]).map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.lips), yaw, pitch, span: Number(process.env.MOUTH_SPAN ?? 0.09) })),
   stand: [

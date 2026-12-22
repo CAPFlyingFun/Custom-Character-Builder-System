@@ -28,7 +28,7 @@ export const BUMPS = option('bump', '0,100,200').split(',').map(Number);
 export type V = [number, number, number];
 
 export const her = await loadPosable('female'), body = await loadBody({ picture: true });
-export const saved = JSON.parse(readFileSync(`${IN}/own-trunk.json`, 'utf8')) as { plan: TrunkPlan; navel?: { normal: number[]; out: number[]; bowl: number[] }; patches?: PatchAt[]; chart?: (number | null)[]; gusset?: (number | null)[]; opening?: { rows: [number, number] }; bands?: BandSpec[]; band?: (number | null)[]; flat?: number[]; pos: number[]; quads: number[]; tri: number[]; bary: number[] };
+export const saved = JSON.parse(readFileSync(`${IN}/own-trunk.json`, 'utf8')) as { plan: TrunkPlan; navel?: { normal: number[]; out: number[]; bowl: number[] }; patches?: PatchAt[]; chart?: (number | null)[]; gusset?: (number | null)[]; opening?: { rows: [number, number] }; lips?: { index: number[]; move: number[] }; bands?: BandSpec[]; band?: (number | null)[]; flat?: number[]; pos: number[]; quads: number[]; tri: number[]; bary: number[] };
 /** the trunk's template, her navel and nipples set into it as `trunk.mts` laid them (`patches.ts`) */
 const patched = insertBands(insertPatches(trunkTemplate(saved.plan), saved.patches ?? []), saved.bands ?? []);
 export const template = saved.opening ? insertOpening(patched, saved.opening.rows) : { ...patched, gusset: new Float32Array(patched.count * 2).fill(NaN) };
@@ -194,14 +194,27 @@ export function navelMoves(x: number): Float32Array {
 
 /** Her and our trunk in a pose at a belly, set as she is set. `flatShare`: each point's share of its shape under cloth
  *  (`flat0`: her navel and nipples bridged, 1 - its DETAIL where a garment covers it); `navelX` her navel in and out. */
+/** HER OUTER LIPS (`lips.ts`, carried from the room): each point's move, bare (`--lips <x>`: that share of them; 1 as the room
+ *  draws her bare). */
+export const LIPS_X = Number(option('lips', '1'));
+export function lipsMoves(x: number): Float32Array {
+  const out = new Float32Array(template.count * 3), L = saved.lips;
+  if (!L || !x) return out;
+  L.index.forEach((v, i) => { for (let k = 0; k < 3; k++) out[v * 3 + k] = x * L.move[i * 3 + k]; });
+  return out;
+}
+/** the points her lips move, for a garment's detail (`garment.ts` `detailShares`) */
+export const lipsPoints = Uint32Array.from(saved.lips?.index ?? []);
 export function posedBoth(spec: PoseSpec, bump: number, flatShare?: ArrayLike<number>, navelX = NAVEL_X, curl?: { root: number; middle: number }, jaw?: number) {
   const p = posePose(her.measure, her.bind, spec, { bump: bump / 100, unitsPerMetre: 1 });
   const turns = her.limits.limit(p.turns, []);
   const { acc, pos } = poseChain(bind, [...turns, ...toeTurns(curl), ...jawTurns(jaw)]);
   let ownAt = ownAtSize(bump);
   if (navelX !== 1) { const m = navelMoves(navelX); ownAt = Float32Array.from(ownAt, (x, i) => x + m[i]); }
+  // (her lips, bare; under cloth less what of them does not show through, with the rest of its shape)
+  const lp = lipsMoves(LIPS_X); if (saved.lips && LIPS_X) ownAt = Float32Array.from(ownAt, (x, i) => x + lp[i]);
   // (under cloth, from where it is to where it would be bridged: its navel's move undone with the rest)
-  if (flatShare) { const m = navelMoves(navelX); ownAt = Float32Array.from(ownAt); for (let v = 0; v < template.count; v++) { const f = flatShare[v]; if (f) for (let k = 0; k < 3; k++) ownAt[v * 3 + k] += f * (flat0[v * 3 + k] - laid.pos[v * 3 + k] - m[v * 3 + k]); } }
+  if (flatShare) { const m = navelMoves(navelX); ownAt = Float32Array.from(ownAt); for (let v = 0; v < template.count; v++) { const f = flatShare[v]; if (f) for (let k = 0; k < 3; k++) ownAt[v * 3 + k] += f * (flat0[v * 3 + k] - laid.pos[v * 3 + k] - m[v * 3 + k] - lp[v * 3 + k]); } }
   const a = linearSkin(herAt(bump), her.joints, her.weights, her.bind, acc, pos);
   const b = linearSkin(ownAt, oJ, oW, bind, acc, pos);
   const j = her.measure.joints, mid: V = [(pos[j.hipL][0] + pos[j.hipR][0]) / 2, (pos[j.hipL][1] + pos[j.hipR][1]) / 2, (pos[j.hipL][2] + pos[j.hipR][2]) / 2];
@@ -262,5 +275,6 @@ export const SPECS: { id: string; spec: PoseSpec; views: [number, number][]; cur
   { id: 'jawhalf', spec: POSES.find((p) => p.id === 'core-01-neutral')!, views: [[0, 5], [35, 5], [90, 5]], jaw: 0.5 },
   { id: 'jaw', spec: POSES.find((p) => p.id === 'core-01-neutral')!, views: [[0, 5], [35, 5], [90, 5]], jaw: 1 },
   { id: 'toeup', spec: POSES.find((p) => p.id === 'core-01-neutral')!, views: [[0, 5], [90, 5], [180, 5]], curl: { root: -35, middle: -10 } },
+  { id: 'apart', spec: { id: 'own-apart', name: 'Legs apart', sheet: 'own', ref: '', tags: [], support: 'feet', angles: { legL: { abduct: 18 }, legR: { abduct: 18 } }, contacts: [] } as PoseSpec, views: [[0, 5], [90, 5], [180, 5]] },
   { id: 'squat', spec: { id: 'own-squat', name: 'Squat', sheet: 'own', ref: '', tags: [], support: 'floor', angles: { back: { flex: 20 }, armL: { raise: 30, toward: 20, elbow: 40 }, armR: { raise: 30, toward: 20, elbow: 40 }, legL: { flex: 110, abduct: 28, twist: -15, knee: 125, ankle: 25 }, legR: { flex: 110, abduct: 28, twist: -15, knee: 125, ankle: 25 } }, contacts: [] } as PoseSpec, views: [[0, 15], [90, 5], [180, 15]] },
 ];

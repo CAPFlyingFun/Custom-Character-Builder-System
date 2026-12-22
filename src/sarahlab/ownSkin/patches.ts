@@ -930,19 +930,34 @@ export function underCloth(points: ArrayLike<number>, middle: V3, skin: { pos: A
 /**
  * HER OPENING, A PART OF ITS OWN IN THE GUSSET (Joshua, 2026-12-20: "it will affect the clothing especially around the
  * opening"). A block of the gusset's quads over her vulva -- its rows `rows[0]..rows[1]`, all of its columns (the leg loops
- * its sides) -- is taken out, and its inner points with it; inside its loop, rings of as many points, closer toward the
- * middle, the last of them HER SPLIT: a loop laid along her cleft whose two halves are the edges of her two lips -- apart in
- * the mesh, at one place at rest, touching -- as the room's rebuilt area has it (`vulvaPatch.ts`), so it can open. The rings
- * are confocal ellipses about the split's two ends (each loop point's way round, `nu`, kept; its distance out, `mu`, a share
- * `fraction` of its own), in the gusset's chart and on her skin alike (`layOpening`).
+ * its sides) -- is taken out, and its inner points with it; inside its loop, rings closer toward the middle, the last of them
+ * HER SPLIT: a loop laid along her cleft whose two halves are the edges of her two lips -- apart in the mesh, at one place at
+ * rest, touching -- as the room's rebuilt area has it (`vulvaPatch.ts`), so it can open.
+ *  - FINER TOWARD HER SPLIT, AS THE ROOM'S AREA IS (2026-12-21, to carry the room's lips onto it: `lips.ts`). Its rings (`rings`)
+ *    each `at` a share of the way out along her skin from her split to the loop, `m` times as many points as the loop -- 1, 2, 4,
+ *    8: each doubling a band of quads (`joinBand`), every face a quad; her split 160 points, 0.9 mm apart along a cleft 7 cm long.
+ *    With 20 round and 8 rings it drew the room's lips as a pucker (pictured 2026-12-21: its 160 points under lips 15 mm high).
+ *  - Each point is a place round its rings (`around`, 0..1, the loop's point j at j / L) and a share of the way out (`share`):
+ *    its way round the split (`nu`, in confocal elliptic co-ordinates about the split's ends) the loop's at its place round in
+ *    the outer rings, and from `evenFrom` inward eased to even steps along her split (`evenTo` on all of it), so her split's
+ *    two sides lie point for point at one place, its two tips points of their own; its distance out its share of the loop's
+ *    there, along her skin.
  */
 export const OWN_OPENING_PART = 10;
 export const OPENING = Object.freeze({
   /** the gusset's rows the block runs between (its front band is row 0, its back band row `bridgeRows`); GAME TUNING on her at 0%:
    *  her cleft runs from under row 2 to under row 4.3 (MEASURED 2026-12-20, the gusset's middle column) */
   rows: Object.freeze([1, 5] as const),
-  /** each ring's share of the way from the split (0) to the loop (1), outermost first; the last is the split */
-  fractions: Object.freeze([0.84, 0.68, 0.54, 0.41, 0.29, 0.18, 0.08, 0]),
+  /** its rings, outermost first: each `at` its share of the way out from the split (0) to the loop (1) along her skin, `m` its
+   *  points as many times the loop's (each step up a doubling); the last is the split. GAME TUNING: about a millimetre apart
+   *  within the room's lips' rounded edge (`vulvaMesh.ts` VULVA_OPEN: its crest 6 mm out) at her split's sides */
+  rings: Object.freeze([
+    { at: 0.9, m: 1 }, { at: 0.78, m: 2 }, { at: 0.66, m: 2 }, { at: 0.56, m: 4 }, { at: 0.47, m: 4 }, { at: 0.39, m: 4 },
+    { at: 0.32, m: 8 }, { at: 0.26, m: 8 }, { at: 0.21, m: 8 }, { at: 0.165, m: 8 }, { at: 0.125, m: 8 }, { at: 0.09, m: 8 },
+    { at: 0.06, m: 8 }, { at: 0.035, m: 8 }, { at: 0.015, m: 8 }, { at: 0, m: 8 },
+  ].map((r) => Object.freeze(r))),
+  /** its points' ways round: the loop's out from `evenFrom`, even along her split in from `evenTo` (shares of the way out) */
+  evenFrom: 1, evenTo: 0.9,
   /** her shape (not the bridged skin the gusset is laid on) from this share of the way out inward, eased in from `easeFrom` */
   easeFrom: 0.9, easeTo: 0.55,
 });
@@ -956,10 +971,10 @@ export interface OwnOpening {
   readonly loopChart: Float32Array;
   /** the rings, outermost first; the last is her split */
   readonly rings: readonly Uint32Array[];
-  /** the ring points, ring by ring: each one's loop point (`slot`) and share of the way out (`fraction`) */
+  /** the rings' points and the bands' between them: each one's place round (`around`, 0..1) and share of the way out (`share`) */
   readonly points: Uint32Array;
-  readonly slot: Uint16Array;
-  readonly fraction: Float32Array;
+  readonly around: Float32Array;
+  readonly share: Float32Array;
 }
 
 /** The template with her opening set into its gusset; its points renumbered, the block's inner points left out (`from`). */
@@ -978,6 +993,7 @@ export function insertOpening(t: PatchedTemplate, rows: readonly [number, number
   for (let m = m1; m > m0; m--) loopIM.push([W, m]);
   const loop = loopIM.map(([i, m]) => G[m][i]), L = loop.length;
   if (loop.some((v) => v < 0)) throw new Error('insertOpening: the gusset is not whole');
+  if (L % 2) throw new Error('insertOpening: a loop of an even count (its doublings)');
   const inner = new Set<number>();
   for (let m = m0 + 1; m < m1; m++) for (let i = 1; i < W; i++) inner.add(G[m][i]);
   const inBlock = new Set<number>([...loop, ...inner]);
@@ -989,20 +1005,22 @@ export function insertOpening(t: PatchedTemplate, rows: readonly [number, number
     quads.push(...four); quadPart.push(t.quadPart[q]);
   }
   const part = Array.from(t.part), ring = Array.from(t.ring), col = Array.from(t.col), chart = Array.from(t.chart);
-  const F = OPENING.fractions, rings: number[][] = [], pts: number[] = [], slot: number[] = [], fraction: number[] = [];
-  for (let k = 0; k < F.length; k++) {
-    const now: number[] = [];
-    for (let j = 0; j < L; j++) { const v = part.length; part.push(OWN_OPENING_PART); ring.push(k + 1); col.push(j); chart.push(NaN, NaN); now.push(v); pts.push(v); slot.push(j); fraction.push(F[k]); }
-    rings.push(now);
+  const R = OPENING.rings, rings: number[][] = [], pts: number[] = [], around: number[] = [], share: number[] = [];
+  const add = (r: number, c: number, s: number, f: number) => { const v = part.length; part.push(OWN_OPENING_PART); ring.push(r); col.push(c); chart.push(NaN, NaN); pts.push(v); around.push(s); share.push(f); return v; };
+  const put = (q: number[]) => { quads.push(...(flipped ? [q[0], q[3], q[2], q[1]] : q)); quadPart.push(OWN_OPENING_PART); };
+  let prev = loop, prevAt = 1;
+  for (let k = 0; k < R.length; k++) {
+    const N = L * R[k].m, now: number[] = [];
+    for (let i = 0; i < N; i++) now.push(add(k + 1, i, i / N, R[k].at));
+    if (N === prev.length) for (let j = 0; j < N; j++) put([prev[j], prev[(j + 1) % N], now[(j + 1) % N], now[j]]);
+    else if (N === 2 * prev.length) {
+      // a doubling: three points between each two of the coarser's edges (`joinBand`), half way out between the two rings
+      const mid: number[] = [];
+      for (let p = 0; p < prev.length / 2; p++) for (let q = 1; q <= 3; q++) mid.push(add(k + 1, N + mid.length, (4 * p + q) / N, (prevAt + R[k].at) / 2));
+      for (const q of joinBand(prev, now, mid, false)) put(q);
+    } else throw new Error('insertOpening: a ring as many points as the one outside it, or twice');
+    rings.push(now); prev = now; prevAt = R[k].at;
   }
-  const band = (out: number[], inn: number[]) => {
-    for (let j = 0; j < L; j++) {
-      const q = [out[j], out[(j + 1) % L], inn[(j + 1) % L], inn[j]];
-      quads.push(...(flipped ? [q[0], q[3], q[2], q[1]] : q)); quadPart.push(OWN_OPENING_PART);
-    }
-  };
-  band(loop, rings[0]);
-  for (let k = 1; k < F.length; k++) band(rings[k - 1], rings[k]);
   // renumbered without the block's inner points
   const n = part.length, to = new Int32Array(n).fill(-1), from: number[] = [];
   for (let v = 0; v < n; v++) if (!inner.has(v)) { to[v] = from.length; from.push(v < t.count ? (t as { from?: Int32Array }).from?.[v] ?? v : -1); }
@@ -1023,7 +1041,7 @@ export function insertOpening(t: PatchedTemplate, rows: readonly [number, number
     ...((t as { bands?: readonly { block: ArrayLike<number>; points: ArrayLike<number> }[] }).bands ? { bands: (t as unknown as { bands: readonly { block: ArrayLike<number>; points: ArrayLike<number> }[] }).bands.map((b) => ({ ...b, block: re(b.block), points: re(b.points) })) } : {}),
     opening: {
       part: OWN_OPENING_PART, kind: 'opening', loop: re(loop), loopChart: Float32Array.from(loopIM.flat()), rings: rings.map(re), points: re(pts),
-      slot: Uint16Array.from(slot), fraction: Float32Array.from(fraction),
+      around: Float32Array.from(around), share: Float32Array.from(share),
     },
     from: Int32Array.from(from),
     /** each point's place in the gusset's chart (column, row) where it is the opening's: `layOpening` fills it */
@@ -1044,6 +1062,209 @@ export function fromElliptic(mu: number, nu: number, y0: number, y1: number): [n
   const a = (y1 - y0) / 2, ym = (y0 + y1) / 2;
   // nu 0 at (0, y0): y = ym - a cosh(mu) cos(nu)
   return [a * Math.sinh(mu) * Math.sin(Math.abs(nu)) * Math.sign(nu || 1), ym - a * Math.cosh(mu) * Math.cos(nu)];
+}
+
+const ss = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** A point's distance from the segment (0, 0)..(0, len) (a chart's metres). */
+function fromSegment(x: number, y: number, len: number): number { return y < 0 ? Math.hypot(x, y) : y > len ? Math.hypot(x, y - len) : Math.abs(x); }
+
+/**
+ * HER OPENING'S POINTS IN A CHART OF IT (`layOpening`): each point at its place round (`s`, 0..1) and its share of the way out
+ * (`f`) -- its way round, `nu`, the loop's at s (unwrapped, on a straight line between the loop's points) out from
+ * `OPENING.evenFrom`, and in from `evenTo` at even steps along the split (its two tips at `front` and half a turn on, snapped to
+ * the split's own points), eased between; its distance from the split f of the loop's at s, along the chart (mu found for it).
+ * The segment from 0 to `len` along y. `front`: the front tip's place round, if given (another chart's, so the two agree).
+ */
+export function openingWays(loop: readonly { mu: number; nu: number }[], len: number, front?: number, columns?: { path: Float64Array[]; length: Float64Array }) {
+  const L = loop.length, theta = new Float64Array(L + 1), dist = new Float64Array(L + 1), mus = new Float64Array(L + 1);
+  theta[0] = loop[0].nu;
+  for (let j = 1; j <= L; j++) { let d = loop[j % L].nu - loop[j - 1].nu; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; theta[j] = theta[j - 1] + d; }
+  const dir = Math.sign(theta[L] - theta[0]) || 1;
+  for (let j = 0; j <= L; j++) { const [x, y] = fromElliptic(loop[j % L].mu, loop[j % L].nu, 0, len); dist[j] = fromSegment(x, y, len); mus[j] = loop[j % L].mu; }
+  const lerp = (arr: Float64Array, s: number) => { const u = (((s % 1) + 1) % 1) * L, j = Math.min(L - 1, Math.floor(u)), t = u - j; return arr[j] + t * (arr[j + 1] - arr[j]); };
+  const thetaLoop = (s: number) => lerp(theta, s) + (s >= 1 ? theta[L] - theta[0] : 0);
+  // the front tip: where the loop's way round crosses a whole turn (nu 0)
+  let sf = front ?? 0;
+  if (front === undefined) {
+    for (let j = 0; j < L; j++) {
+      const a = theta[j] / (2 * Math.PI), b = theta[j + 1] / (2 * Math.PI), k = Math.floor(Math.max(a, b));
+      if ((a - k) * (b - k) <= 0 && a !== b) { sf = (j + (k - a) / (b - a)) / L; break; }
+    }
+    // (snapped to a split's points: 8 times the loop's)
+    sf = Math.round(sf * 8 * L) / (8 * L);
+  }
+  const evenFixed = (s: number) => { const u = (((s - sf) % 1) + 1) % 1; return dir * (u <= 0.5 ? Math.acos(1 - 4 * u) : 2 * Math.PI - Math.acos(4 * (u - 0.5) - 1)); };
+  const muFor = (nu: number, d: number) => {
+    if (d <= 0) return 0;
+    let lo = 0, hi = 0.5; while (fromSegment(...fromElliptic(hi, nu, 0, len), len) < d && hi < 20) hi *= 2;
+    for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (fromSegment(...fromElliptic(m, nu, 0, len), len) < d) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  };
+  // (each loop point's way out, at a share of its distance: on its own line of `nu`)
+  // (on its column, `columns`: f of its length up from the split; else on its own way out, `nu`)
+  const slot = (j: number, f: number): [number, number] => {
+    const jj = ((j % L) + L) % L;
+    if (columns) return alongPath(columns.path[jj], f * columns.length[jj]);
+    const e = loop[jj]; return fromElliptic(muFor(e.nu, f * dist[jj]), e.nu, 0, len);
+  };
+  return {
+    front: sf,
+    /**
+     * The chart point at s, f: between two of the loop's points ON THE STRAIGHT LINE BETWEEN THEIR OWN POINTS at that share out
+     * (between them, its way round and its distance taken half way, the outer rings crossed the loop's lines of `nu` where the
+     * loop turns, and lay over one another in the chart -- 139 of the 2,060 quads folded, MEASURED 2026-12-21), eased in from
+     * `OPENING.evenFrom` to its even place along the split (its way round even along it, its distance f of the loop's there).
+     */
+    at(s: number, f: number): [number, number] {
+      const u = (((s % 1) + 1) % 1) * L, j = Math.floor(u), t = u - j, A = slot(j, f), B = slot(j + 1, f);
+      const chord: [number, number] = [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])], b = ss(OPENING.evenFrom, OPENING.evenTo, f);
+      if (b <= 0) return chord;
+      const tl = thetaLoop(s); let te = evenFixed(s); te += 2 * Math.PI * Math.round((tl - te) / (2 * Math.PI));
+      const even = fromElliptic(muFor(te, f * lerp(dist, s)), te, 0, len);
+      return [chord[0] + b * (even[0] - chord[0]), chord[1] + b * (even[1] - chord[1])];
+    },
+  };
+}
+
+/**
+ * HER OPENING'S COLUMNS, FROM ITS LOOP DOWN TO HER SPLIT, AS LINES THAT NEVER CROSS (`layOpening`): in a chart of her skin about
+ * her split (the segment (0, 0)..(0, `len`) along y), the function that is 1 on the loop (`loop`: its points, a closed polygon
+ * round the split) and 0 on the split, and in between the mean of its neighbours (Laplace's, on a grid `cell` metres a square,
+ * by successive over-relaxation), and from each loop point a line down its slope to the split. Laid along each one's own way
+ * out of the split's ends' elliptic co-ordinates, the gusset's front corners' lines ran ALONG its sides, nearly toward her
+ * split's front tip, and the rings between them lay over one another in the chart: 138 of 2,060 quads folded (MEASURED
+ * 2026-12-21); down the slope of one smooth function no two lines meet. Each column's points from the split up, and its
+ * length.
+ */
+export function openingColumns(loop: readonly (readonly [number, number])[], len: number, cell = 0.0004): { path: Float64Array[]; length: Float64Array; value: (x: number, y: number) => number } {
+  const L = loop.length;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of loop) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  x0 = Math.min(x0, -cell) - 3 * cell; x1 = Math.max(x1, cell) + 3 * cell; y0 = Math.min(y0, 0) - 3 * cell; y1 = Math.max(y1, len) + 3 * cell;
+  const W = Math.ceil((x1 - x0) / cell) + 1, H = Math.ceil((y1 - y0) / cell) + 1;
+  const inside = (x: number, y: number) => { let c = false; for (let i = 0, j = L - 1; i < L; j = i++) { const [xi, yi] = loop[i], [xj, yj] = loop[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+  // (fixed: 1 outside the loop, 0 on the split; free: the rest)
+  const u = new Float64Array(W * H).fill(1), free = new Uint8Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const x = x0 + i * cell, y = y0 + j * cell, k = j * W + i;
+    if (Math.abs(x) <= cell * 0.75 && y >= -cell * 0.25 && y <= len + cell * 0.25) { u[k] = 0; continue; }
+    if (inside(x, y)) { free[k] = 1; u[k] = 0.5; }
+  }
+  // (successive over-relaxation, coarse grids first would be quicker; this is a few hundred thousand cells at most)
+  const omega = 1.9;
+  for (let sweep = 0; sweep < 4000; sweep++) {
+    let most = 0;
+    for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+      const k = j * W + i; if (!free[k]) continue;
+      const next = (u[k - 1] + u[k + 1] + u[k - W] + u[k + W]) / 4, d = next - u[k];
+      u[k] += omega * d; if (Math.abs(d) > most) most = Math.abs(d);
+    }
+    if (most < 1e-7) break;
+  }
+  const value = (x: number, y: number) => {
+    const fi = Math.max(0, Math.min(W - 1.001, (x - x0) / cell)), fj = Math.max(0, Math.min(H - 1.001, (y - y0) / cell));
+    const i = Math.floor(fi), j = Math.floor(fj), a = fi - i, b = fj - j, k = j * W + i;
+    return (1 - a) * (1 - b) * u[k] + a * (1 - b) * u[k + 1] + (1 - a) * b * u[k + W] + a * b * u[k + W + 1];
+  };
+  const path: Float64Array[] = [], length = new Float64Array(L), step = cell / 2, e = cell / 2;
+  for (let n = 0; n < L; n++) {
+    let [x, y] = loop[n];
+    const pts: number[] = [x, y];
+    for (let k = 0; k < 20000; k++) {
+      // on the split (or within a step of it): ended there
+      const onSeg = y >= 0 && y <= len ? Math.abs(x) : Math.hypot(x, y < 0 ? y : y - len);
+      if (onSeg <= step) { const py = Math.max(0, Math.min(len, y)); pts.push(0, py); break; }
+      let gx = (value(x + e, y) - value(x - e, y)) / (2 * e), gy = (value(x, y + e) - value(x, y - e)) / (2 * e);
+      const g = Math.hypot(gx, gy);
+      if (g < 1e-9) { gx = -x; gy = (Math.max(0, Math.min(len, y)) - y); const l = Math.hypot(gx, gy) || 1; gx /= -l; gy /= -l; } else { gx /= g; gy /= g; }
+      x -= gx * step; y -= gy * step; pts.push(x, y);
+    }
+    // from the split up
+    const up = new Float64Array(pts.length);
+    for (let k = 0; k < pts.length / 2; k++) { up[k * 2] = pts[pts.length - 2 - k * 2]; up[k * 2 + 1] = pts[pts.length - 1 - k * 2]; }
+    let total = 0; for (let k = 1; k < up.length / 2; k++) total += Math.hypot(up[k * 2] - up[k * 2 - 2], up[k * 2 + 1] - up[k * 2 - 1]);
+    path.push(up); length[n] = total;
+  }
+  return { path, length, value };
+}
+
+/** A point `d` along a path (x, y pairs) from its start; past its end, its end. */
+function alongPath(path: Float64Array, d: number): [number, number] {
+  let acc = 0;
+  for (let k = 1; k < path.length / 2; k++) {
+    const l = Math.hypot(path[k * 2] - path[k * 2 - 2], path[k * 2 + 1] - path[k * 2 - 1]);
+    if (acc + l >= d) { const t = l > 0 ? (d - acc) / l : 0; return [path[k * 2 - 2] + t * (path[k * 2] - path[k * 2 - 2]), path[k * 2 - 1] + t * (path[k * 2 + 1] - path[k * 2 - 1])]; }
+    acc += l;
+  }
+  return [path[path.length - 2], path[path.length - 1]];
+}
+
+/**
+ * HER OPENING'S POINTS IN THE CHART OF HER SKIN ABOUT HER SPLIT (`layOpening`), ITS RINGS LEVEL LINES OF ONE SMOOTH FUNCTION
+ * (`openingColumns`: 1 on its loop, 0 on her split). Each ring is the level line where that function is a ring's value, the
+ * value whose level line lies `f` of the way out from her split to the loop across the middle of her split's sides (so the
+ * plan's spacing holds there, a millimetre and less beside her split); a point of it at its place round (`s`) between two of the
+ * loop's columns, on the straight line between where they cross it, eased in from `OPENING.evenFrom` to the place on that
+ * level line at even steps along her split (on its line of `nu` about the split's ends: its way round even along the split, its
+ * two tips at `front` and half a turn on). Laid instead by a share of each column's own length, its rings crossed its columns
+ * where their lengths change -- the gusset's front corners' columns are three times its sides' -- and lay over one another:
+ * 140 of 2,060 quads folded in the chart (MEASURED 2026-12-21). The segment from (0, 0) to (0, `len`).
+ */
+export function openingLayout(loop: readonly { mu: number; nu: number }[], loopXY: readonly (readonly [number, number])[], len: number) {
+  const L = loop.length, cols = openingColumns(loopXY, len), theta = new Float64Array(L + 1);
+  theta[0] = loop[0].nu;
+  for (let j = 1; j <= L; j++) { let d = loop[j % L].nu - loop[j - 1].nu; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; theta[j] = theta[j - 1] + d; }
+  const dir = Math.sign(theta[L] - theta[0]) || 1;
+  // the front tip: where the loop's way round crosses a whole turn (nu 0), snapped to a split's points (8 times the loop's)
+  let sf = 0;
+  for (let j = 0; j < L; j++) {
+    const a = theta[j] / (2 * Math.PI), b = theta[j + 1] / (2 * Math.PI), k = Math.floor(Math.max(a, b));
+    if ((a - k) * (b - k) <= 0 && a !== b) { sf = (j + (k - a) / (b - a)) / L; break; }
+  }
+  sf = Math.round(sf * 8 * L) / (8 * L);
+  const evenWay = (s: number) => { const u = (((s - sf) % 1) + 1) % 1; return dir * (u <= 0.5 ? Math.acos(1 - 4 * u) : 2 * Math.PI - Math.acos(4 * (u - 0.5) - 1)); };
+  // each column's function along it (from the split up), and the point where it is `U`
+  const colU = cols.path.map((p) => { const out = new Float64Array(p.length / 2); for (let k = 0; k < out.length; k++) out[k] = cols.value(p[k * 2], p[k * 2 + 1]); out[0] = 0; return out; });
+  const onColumn = (j: number, U: number): [number, number] => {
+    const p = cols.path[j], u = colU[j], n = u.length;
+    for (let k = 1; k < n; k++) if (u[k] >= U) { const t = u[k] > u[k - 1] ? (U - u[k - 1]) / (u[k] - u[k - 1]) : 1; return [p[k * 2 - 2] + t * (p[k * 2] - p[k * 2 - 2]), p[k * 2 - 1] + t * (p[k * 2 + 1] - p[k * 2 - 1])]; }
+    return [p[n * 2 - 2], p[n * 2 - 1]];
+  };
+  // on a line of `nu`: the point where the function is `U` (it rises out along it from the split to the loop)
+  const onWay = (nu: number, U: number): [number, number] => {
+    let hi = 0.05; while (cols.value(...fromElliptic(hi, nu, 0, len)) < U && hi < 20) hi *= 2;
+    let lo = 0; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (cols.value(...fromElliptic(m, nu, 0, len)) < U) lo = m; else hi = m; }
+    return fromElliptic((lo + hi) / 2, nu, 0, len);
+  };
+  // a share out's level: across the middle of her split's sides (nu a quarter turn each way), f of the way to the loop
+  const levels = new Map<number, number>();
+  const levelOf = (f: number) => {
+    if (f <= 0) return 0;
+    let U = levels.get(f);
+    if (U === undefined) {
+      let sum = 0;
+      for (const nu of [Math.PI / 2, -Math.PI / 2]) {
+        const D = fromSegment(...onWay(nu, 0.999), len), [x, y] = fromElliptic(0, nu, 0, len);
+        // (straight out from the split's middle, square to it: x grows, y stays)
+        const side = Math.sign(fromElliptic(1, nu, 0, len)[0]);
+        sum += cols.value(x + side * f * D, y);
+      }
+      U = sum / 2; levels.set(f, U);
+    }
+    return U;
+  };
+  return {
+    front: sf,
+    at(s: number, f: number): [number, number] {
+      const U = levelOf(f);
+      if (U <= 0) { const nu = evenWay(s); return fromElliptic(0, nu, 0, len); }
+      const u = (((s % 1) + 1) % 1) * L, j = Math.floor(u) % L, t = u - Math.floor(u), A = onColumn(j, U), B = onColumn((j + 1) % L, U);
+      const chord: [number, number] = [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])], b = ss(OPENING.evenFrom, OPENING.evenTo, f);
+      if (b <= 0) return chord;
+      const E = onWay(evenWay(s), U);
+      return [chord[0] + b * (E[0] - chord[0]), chord[1] + b * (E[1] - chord[1])];
+    },
+  };
 }
 
 /**
@@ -1111,7 +1332,7 @@ export function herCleft(pos: ArrayLike<number>, index: ArrayLike<number>, sampl
  * the gusset's bridged skin is its shape under cloth (`flat`); her own shape is eased in from `OPENING.easeFrom` inward
  * (`pos`); `gusset` its place in the gusset's chart, the split's ends at rows `ends` (its front, its back), `width` its columns.
  */
-export function layOpening(op: OwnOpening, loop: { tri: ArrayLike<number>; bary: ArrayLike<number> }, skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, her: ArrayLike<number>, cleft: readonly V3[], ends: readonly [number, number], width: number, welded = weldedEdges(skin.pos, skin.index)): { pos: Float64Array; flat: Float64Array; tri: Int32Array; bary: Float64Array; gusset: Float32Array } {
+export function layOpening(op: OwnOpening, loop: { tri: ArrayLike<number>; bary: ArrayLike<number> }, skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, her: ArrayLike<number>, cleft: readonly V3[], ends: readonly [number, number], width: number, welded = weldedEdges(skin.pos, skin.index)): { pos: Float64Array; flat: Float64Array; tri: Int32Array; bary: Float64Array; gusset: Float32Array; chart: Float64Array } {
   const P = skin.pos, I = skin.index, n = P.length / 3, S = cleft.length;
   let reach = 0.08;
   // the cleft's samples: her nearest points, and how far along it each is
@@ -1143,7 +1364,10 @@ export function layOpening(op: OwnOpening, loop: { tri: ArrayLike<number>; bary:
   for (let v = 0; v < n; v++) {
     const r = welded.root[v]; if (!Number.isFinite(d[r]) || d[r] > reach) continue;
     const s = lab[r], f = frame[s], q: V3 = [P[v * 3] - f.p[0], P[v * 3 + 1] - f.p[1], P[v * 3 + 2] - f.p[2]];
-    const a = q[0] * f.t[0] + q[1] * f.t[1] + q[2] * f.t[2], b = q[0] * f.w[0] + q[1] * f.w[1] + q[2] * f.w[2];
+    // (which side of her split a point is on, by which side of her middle it lies: by its frame's way across, a point of
+    // her right side near her split's back, where her cleft turns up between her cheeks, was read as her left's, and the
+    // chart had a hole there and a double layer on her left -- 69 of our opening's quads folded, MEASURED 2026-12-21)
+    const a = q[0] * f.t[0] + q[1] * f.t[1] + q[2] * f.t[2], b = Math.abs(q[0] * f.w[0] + q[1] * f.w[1] + q[2] * f.w[2]) * (q[0] < 0 ? -1 : 1);
     if (s === 0 && a < 0) { const phi = Math.atan2(b, -a); cx[v] = d[r] * Math.sin(phi); cy[v] = -d[r] * Math.cos(phi); }
     else if (s === S - 1 && a > 0) { const phi = Math.atan2(b, a); cx[v] = d[r] * Math.sin(phi); cy[v] = Ls + d[r] * Math.cos(phi); }
     else { cx[v] = (b < 0 ? -1 : 1) * d[r]; cy[v] = along[s]; }
@@ -1154,10 +1378,16 @@ export function layOpening(op: OwnOpening, loop: { tri: ArrayLike<number>; bary:
   // thighs meet, a place of the chart lies in the skin of both, and the first found was often the far one -- spikes behind her
   // split, pictured 2026-12-20)
   const centre = (t: number): V3 => [0, 1, 2].map((k) => (P[I[t * 3] * 3 + k] + P[I[t * 3 + 1] * 3 + k] + P[I[t * 3 + 2] * 3 + k]) / 3) as V3;
+  // (and only of her triangles no further from her cleft, along her skin, than the place is and 6 mm: across her middle
+  // behind her split, the cleft of her seat, her skin's side across the chart flips by its own sign far from her cleft, and a
+  // triangle there holds every place along her split -- her split's points 7 mm off her cleft near its back, MEASURED
+  // 2026-12-21 with its rings finer)
   const lift = (X: number, Y: number, near: V3) => {
     let best = -1, bb: V3 = [1, 0, 0], bestD = Infinity, worst = -Infinity, wb = -1, wbb: V3 = [1, 0, 0];
+    const far = fromSegment(X, Y, Ls) + 0.006;
     for (const t of tris) {
       const a = I[t * 3], b = I[t * 3 + 1], e = I[t * 3 + 2], den = (cy[b] - cy[e]) * (cx[a] - cx[e]) + (cx[e] - cx[b]) * (cy[a] - cy[e]);
+      if (Math.min(d[welded.root[a]], d[welded.root[b]], d[welded.root[e]]) > far) continue;
       if (Math.abs(den) < 1e-14) continue;
       const u = ((cy[b] - cy[e]) * (X - cx[e]) + (cx[e] - cx[b]) * (Y - cy[e])) / den, w = ((cy[e] - cy[a]) * (X - cx[e]) + (cx[a] - cx[e]) * (Y - cy[e])) / den, z = 1 - u - w;
       const least = Math.min(u, w, z);
@@ -1169,46 +1399,54 @@ export function layOpening(op: OwnOpening, loop: { tri: ArrayLike<number>; bary:
   };
   const at = (arr: ArrayLike<number>, t: number, b: ArrayLike<number>, k: number) => b[0] * arr[I[t * 3] * 3 + k] + b[1] * arr[I[t * 3 + 1] * 3 + k] + b[2] * arr[I[t * 3 + 2] * 3 + k];
   // the loop's points in the chart, and their elliptic places about the split
-  const L = op.loop.length, loopMN: { mu: number; nu: number }[] = [], loopC: { mu: number; nu: number }[] = [];
+  const L = op.loop.length, loopMN: { mu: number; nu: number }[] = [], loopC: { mu: number; nu: number }[] = [], loopXY: [number, number][] = [];
   for (let j = 0; j < L; j++) {
     const t = loop.tri[j], b = [loop.bary[j * 3], loop.bary[j * 3 + 1], loop.bary[j * 3 + 2]];
     let X = 0, Y = 0, ok = true; for (let k = 0; k < 3; k++) { const v = I[t * 3 + k]; if (!Number.isFinite(cx[v])) ok = false; X += b[k] * cx[v]; Y += b[k] * cy[v]; }
     if (!ok) throw new Error('layOpening: a loop point off the chart');
-    loopMN.push(elliptic(X, Y, 0, Ls));
+    loopMN.push(elliptic(X, Y, 0, Ls)); loopXY.push([X, Y]);
     loopC.push(elliptic(op.loopChart[j * 2] - width / 2, op.loopChart[j * 2 + 1], ends[0], ends[1]));
   }
-  const count = op.points.length, pos = new Float64Array(count * 3), flat = new Float64Array(count * 3), tri = new Int32Array(count), bary = new Float64Array(count * 3), gusset = new Float32Array(count * 2);
+  // each point's way round (`nu`, unwrapped) and its distance out: the loop's at its place round, and even along her split
+  const ways = openingLayout(loopMN, loopXY, Ls), waysC = openingWays(loopC, ends[1] - ends[0], ways.front);
+  const count = op.points.length, pos = new Float64Array(count * 3), flat = new Float64Array(count * 3), tri = new Int32Array(count), bary = new Float64Array(count * 3), gusset = new Float32Array(count * 2), chartAt = new Float64Array(count * 2);
   const ease = (f: number) => { const x = Math.min(1, Math.max(0, (OPENING.easeFrom - f) / (OPENING.easeFrom - OPENING.easeTo))); return x * x * (3 - 2 * x); };
-  const outside: V3[] = [];
-  for (let j = 0; j < L; j++) { const t = loop.tri[j]; outside.push([0, 1, 2].map((k) => at(P, t, [loop.bary[j * 3], loop.bary[j * 3 + 1], loop.bary[j * 3 + 2]], k)) as V3); }
-  for (let i = 0; i < count; i++) {
-    const j = op.slot[i], f = op.fraction[i], e = loopMN[j], [X, Y] = fromElliptic(e.mu * f, e.nu, 0, Ls), h = lift(X, Y, outside[j]), w = ease(f);
-    outside[j] = [0, 1, 2].map((k) => at(P, h.tri, h.bary, k)) as V3;
+  // each ring's points lifted onto her near the ring outside them at their place round (`near`: the loop's, then each ring's)
+  let nearAt: { s: number; p: V3 }[] = [];
+  for (let j = 0; j < L; j++) { const t = loop.tri[j]; nearAt.push({ s: j / L, p: [0, 1, 2].map((k) => at(P, t, [loop.bary[j * 3], loop.bary[j * 3 + 1], loop.bary[j * 3 + 2]], k)) as V3 }); }
+  const nearest = (s: number) => { let best = nearAt[0], bd = Infinity; for (const x of nearAt) { const d = Math.abs(((s - x.s + 1.5) % 1) - 0.5); if (d < bd) { bd = d; best = x; } } return best.p; };
+  const order = Array.from({ length: count }, (_, i) => i).sort((a, b) => op.share[b] - op.share[a]);
+  let shareNow = Infinity, next: { s: number; p: V3 }[] = [];
+  for (const i of order) {
+    if (op.share[i] !== shareNow) { if (next.length) nearAt = next; next = []; shareNow = op.share[i]; }
+    const s = op.around[i], f = op.share[i], [X, Y] = ways.at(s, f), h = lift(X, Y, nearest(s)), w = ease(f);
+    chartAt[i * 2] = X; chartAt[i * 2 + 1] = Y;
     tri[i] = h.tri; bary.set(h.bary, i * 3);
     for (let k = 0; k < 3; k++) { const fl = at(P, h.tri, h.bary, k), own = at(her, h.tri, h.bary, k); flat[i * 3 + k] = fl; pos[i * 3 + k] = fl + w * (own - fl); }
-    const g = loopC[j], [gx, gy] = fromElliptic(g.mu * f, g.nu, ends[0], ends[1]);
-    gusset[i * 2] = gx + width / 2; gusset[i * 2 + 1] = gy;
+    next.push({ s, p: [flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2]] });
+    const [gx, gy] = waysC.at(s, f);
+    gusset[i * 2] = gx + width / 2; gusset[i * 2 + 1] = gy + ends[0];
   }
-  // THE SPLIT'S TWO SIDES AT ONE PLACE, point for point: each side's points are its loop points' ways round, which are not the
-  // same on its two sides, and lifted each onto her own triangle by its own side of her cleft; the two sides were two lines
-  // along it a few tenths of a millimetre apart, and a hairline of light showed through down the middle of every garment's
-  // crotch (pictured 2026-12-21; its points 1.7 mm apart along her cleft at the most, MEASURED). Its two ends kept, the points
-  // of each side, in order along it, are paired, and each pair laid at one place: half way along between them, lifted once.
+  // THE SPLIT'S TWO SIDES AT ONE PLACE, point for point (a hairline of light showed through down the middle of every garment's
+  // crotch while they were two lines a few tenths of a millimetre apart: pictured 2026-12-21): its points at one place round
+  // either side of its front tip lifted once, at their middle, and laid both there.
   {
-    const split: { i: number; y: number; side: number }[] = [];
-    for (let i = 0; i < count; i++) if (op.fraction[i] === 0) { const e = loopMN[op.slot[i]]; split.push({ i, y: fromElliptic(0, e.nu, 0, Ls)[1], side: Math.sign(e.nu) }); }
-    split.sort((a, b) => a.y - b.y);
-    const mid = split.slice(1, -1), A = mid.filter((x) => x.side > 0), B = mid.filter((x) => x.side <= 0);
-    if (A.length === B.length) for (let m = 0; m < A.length; m++) {
-      const a = A[m].i, b = B[m].i, Y = (A[m].y + B[m].y) / 2, w = ease(0);
-      const near: V3 = [0, 1, 2].map((k) => (flat[a * 3 + k] + flat[b * 3 + k]) / 2) as V3, h = lift(0, Y, near);
+    const split: number[] = []; for (let i = 0; i < count; i++) if (op.share[i] === 0) split.push(i);
+    const N = split.length, byIndex = new Map<number, number>();
+    for (const i of split) byIndex.set(Math.round(op.around[i] * N) % N, i);
+    const iF = Math.round(ways.front * N) % N;
+    for (let k = 1; k < N / 2; k++) {
+      const a = byIndex.get((iF + k) % N), b = byIndex.get((iF - k + N) % N);
+      if (a === undefined || b === undefined) continue;
+      const Y = (ways.at(op.around[a], 0)[1] + ways.at(op.around[b], 0)[1]) / 2, w = ease(0);
+      const near: V3 = [0, 1, 2].map((c) => (flat[a * 3 + c] + flat[b * 3 + c]) / 2) as V3, h = lift(0, Y, near);
       const gy = (gusset[a * 2 + 1] + gusset[b * 2 + 1]) / 2;
       for (const i of [a, b]) {
         tri[i] = h.tri; bary.set(h.bary, i * 3);
-        for (let k = 0; k < 3; k++) { const fl = at(P, h.tri, h.bary, k), own = at(her, h.tri, h.bary, k); flat[i * 3 + k] = fl; pos[i * 3 + k] = fl + w * (own - fl); }
+        for (let c = 0; c < 3; c++) { const fl = at(P, h.tri, h.bary, c), own = at(her, h.tri, h.bary, c); flat[i * 3 + c] = fl; pos[i * 3 + c] = fl + w * (own - fl); }
         gusset[i * 2] = width / 2; gusset[i * 2 + 1] = gy;
       }
     }
   }
-  return { pos, flat, tri, bary, gusset };
+  return { pos, flat, tri, bary, gusset, chart: chartAt };
 }

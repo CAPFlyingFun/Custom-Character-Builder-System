@@ -4151,8 +4151,39 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - HER OPENING (`insertOpening`, `layOpening`): the gusset's rows 1 to 5 taken out, rings closing on a split along her cleft
     (`herCleft`, from the room's `BIRTH_AREA`; `cleftRows` where its ends lie along the gusset), confocal ellipses about it, the
     last the split itself, open, its two sides at one place. Its shape is her body file's at her cleft, eased in toward the split
-    -- MEASURED 0.4 mm at the most from her crotch bridged: her body file's cleft is shallow there. The room draws her opening's
-    area as a mesh of its own (`vulvaMesh.ts`): NOT CARRIED ONTO OURS YET.
+    -- MEASURED 0.4 mm at the most from her crotch bridged: her body file's cleft is shallow there.
+    ITS RINGS FINER TOWARD HER SPLIT, AS LEVEL LINES ROUND IT (2026-12-21, of the room's lips to be carried onto ours; `OPENING`
+    `rings`, `openingLayout`): sixteen rings, the loop's 20 points doubled to 160 by `joinBand`s, about a millimetre apart
+    within the lips' rounded edge at her split's sides; each ring a level line of a harmonic function of the chart about her
+    split (1 on the loop, 0 on the split; `openingColumns`, SOR on a 0.4 mm grid), its level chosen so that across the middle of
+    her split's sides it lies its share of the way to the loop; each point's way round even along her split. Laid as her
+    loop's points' ways (interpolated between the loop's slots, or along columns of the harmonic function, or by those columns'
+    lengths), the side bands folded: 138 to 140 of the chart's 2,060 quads (5 now). 2,150 points (160 before); our skin 34,890
+    with her head.
+    WHICH SIDE OF HER SPLIT A PLACE OF HER SKIN IS ON IS TOLD BY WHICH SIDE OF HER MIDDLE IT LIES (a fault found 2026-12-21,
+    fixed; `layOpening`'s chart). By each cleft sample's own way across her, a place of her right side near her split's back,
+    where her cleft turns up between her cheeks, was read as her left's: the chart had a hole there (four points of a lay with
+    a row more behind found no triangle, and had no place) and two layers on her left; our points there were laid on the
+    nearest triangle's edge. MEASURED, our opening's quads folded at rest (neighbours' facings over 100 degrees apart): 76 before,
+    39 after, laid alone; in the full lay, its and the gusset's round it 85 before, 46 after (the coarse opening's 50).
+    HER LIPS, BY THE ROOM'S OWN RULE (Joshua, 2026-12-21, of the next part: "her opening, carried over from the room's detailed
+    one"; `lips.ts` `lipsByRule`, the room's profile `vulvaMesh.ts` `lipProfile`, taken out of its area's closure): each of our
+    points within 3.5 cm of her split along our skin lifted by the room's profile (VULVA_OPEN's numbers, shut) at its distance
+    from her split in the chart and its place along it, `lipQ` -- the cosine of its elliptic angle about her split, so they
+    round her split's tips (by its place along her split alone they stood in a cliff by each tip, and our points by her
+    split's back crumpled: pictured) -- along her bridged skin's facing evened over 8 mm (`OWN_LIPS.even`: along her own facing
+    they stood in facets down her split, her file's facing turning up to 19 degrees there: pictured). Read off the room's area
+    as it draws her instead (`scripts/probe-vulva-lips.mjs` writes `scripts/data/sarah-v2-vulva-lips.bin`: the area's points
+    and its lips' move, read from the room bare at her 0%; `lipsOn`), they stood in steps along her split, 1.7 mm on the mean
+    along its innermost rings and up to 5: that reading holds ours to the room's -- MEASURED, ours off its height p50 1.1 mm,
+    p90 2.4. 2,135 points lifted, 15.0 mm at the most; 7 of the gusset's (3.1 mm). Under cloth `keep` of them, VULVA DETAIL's
+    (`garment.ts` `detailShares`). The sketches' `--lips <x>`; a close view of part of the opening, OPENING_NEAR='x,y,z,r'.
+    MEASURED at rest, folds near the opening 73 with her lips (46 without). PICTURED with her legs apart from in front and low,
+    below and her three-quarter, beside the room's, and close on her split's back standing.
+    NOT RIGHT YET: her lips are wider than our gusset (the room's 28 mm from her split; our loop's sides 10 to 12 mm off it along
+    her skin): their outer slope runs onto the gusset's sides; standing, behind her split's back tip, a twist where her thighs
+    close on her lips; without them, a small pocket at her split's back tip; her lips' inner faces and their colour (the room
+    paints them) are not ours yet.
     ITS SPLIT'S TWO SIDES POINT FOR POINT AT ONE PLACE, WITH ONE SHARE OF HER THIGHS (a fault found 2026-12-21, fixed): a
     hairline of light down the middle of the crotch of the briefs, the high-cut bottom and the swimsuit (pictured). Each side's
     points were its loop points' ways round, not the same on the two sides (MEASURED 1.7 mm apart along her cleft at the most),
@@ -4209,7 +4240,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils), `tests/ownSkinMouth.test.ts`, `tests/ownSkinTeeth.test.ts`,
-  `tests/ownSkinOpening.test.ts`, `tests/ownSkinHands.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 

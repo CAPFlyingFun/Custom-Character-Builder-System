@@ -10,7 +10,7 @@ import { beside, draw, savePng, stacked } from '../preview/raster.mjs';
 import { vertexNormals } from '../../src/sarahlab/gameSkin/link';
 import { OWN_GARMENTS, detailShares, edgeCurve, garmentCover, garmentKeep, gridPlaces, type OwnGarment } from '../../src/sarahlab/ownSkin/garment';
 import { OWN_PART } from '../../src/sarahlab/ownSkin/template';
-import { BUMPS, OUT, SIZE, SPECS, floor, herColourAt, herLessIndex, herMesh, option, own, posedBoth, stool, template, tris, type V } from './stage.mjs';
+import { BUMPS, OUT, SIZE, SPECS, floor, herColourAt, herLessIndex, herMesh, lipsPoints, option, own, posedBoth, stool, template, tris, type V } from './stage.mjs';
 
 const places = gridPlaces(own, tris);
 
@@ -36,7 +36,7 @@ const posed = new Map<string, ReturnType<typeof posedBoth>>(), posedRows: Return
 // (her navel and nipples under a garment as much of them as shows through it: `detailShares`)
 const at = (pose: string, bump: number, g?: OwnGarment) => {
   const key = `${pose}@${bump}@${g?.name ?? ''}`;
-  if (!posed.has(key)) posed.set(key, posedBoth(SPECS.find((s) => s.id === pose)!.spec, bump, g ? detailShares(g, template) : undefined));
+  if (!posed.has(key)) posed.set(key, posedBoth(SPECS.find((s) => s.id === pose)!.spec, bump, g ? detailShares(g, template, lipsPoints) : undefined));
   return posed.get(key)!;
 };
 if (process.argv.includes('--chart')) {
