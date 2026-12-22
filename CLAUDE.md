@@ -3977,9 +3977,43 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       at each corner and three at the pocket's far corners. PICTURED shut, half and all the way open from her front, three-quarter,
       side and below (`posed.mts` poses `jawhalf`, `jaw`; WIRE=0 for no edges): a lens-shaped opening, its inside a dark pocket;
       shut, a line where her lips meet.
-    - NOT DONE: teeth and a tongue; the room does not wear it; a small crease at each corner as it opens.
-  - THE WHOLE SKIN WITH HER HEAD (no hands): 30,548 points with her mouth (30,081 before it; the template 18,695, 18,228). Every pose as before (standing 1.32, her head
-    turned 2.46, T-pose 3.57, seated 2.97 and 9 folds, squatting 3.42 and 20).
+    - NOT DONE: the room does not wear it; a small crease at each corner as it opens.
+    - ITS POCKET ROOMIER SINCE HER TEETH AND TONGUE WENT IN (below): 4 cm deep, 9 mm open, sin(pi f) of the way back (`round` 1;
+      `teeth.ts` `pocketPoint`). At 3 cm, 8 mm and a sin² it was a narrow slot behind her teeth, her tongue under its floor all but
+      its tip (pictured). MEASURED after (the full lay, her 0%, `--skip 10`): jaw half open 3.21 at the most, 4 folds; all the way
+      5.58, 5 folds (the pocket's far end, 3 mm drawn to 16.6); standing 1.32, none; her head turned 2.46, none. Its rings two and
+      on at least 6.8 mm inside her outer skin, shut and open (4.9 before).
+  - HER TEETH AND HER TONGUE (2026-12-21, Joshua, of teeth and a tongue in the mouth that opens: "Yeah, sounds good to me:)";
+    `teeth.ts`, `HeadPlan.mouth.teeth`, `.tongue`; parts `teethUpper` 32, `teethLower` 33, `tongue` 34). The room paints a row of
+    teeth on the curtain its jaw stretches (`faceRig.ts` FACE_MOUTH_INSIDE); ours are solid, each a CLOSED SHELL OF QUADS facing
+    out (`fit.ts` never turns them):
+    - FIVE TEETH A SIDE IN EACH JAW (central and lateral incisors, canine, two premolars: what an open mouth shows), each a tube of
+      9 rings of 12 points from its root's top (hidden in the pocket's wall, which is its gum) to its edge, both ends closed by a row
+      of quads across it. Its crown by the usual tables at 0.95 for a woman (BIOLOGICAL SHAPE: width, thickness, height); its
+      cross-section a rounded box widest a third of the way up from its edge, narrower at its neck and toward its tongue side, thin
+      at an incisor's edge, a canine's and premolars' edge a cusp; leaning out from its root (14 to 2 degrees).
+    - ON ONE CURVE: her upper teeth's lip side at their edges 7 mm behind the seam of her lips at her middle, then 9.5 (|x| / 18)^2.75
+      mm further back (her canines' tips 34 mm apart and 9.5 mm back, her second premolars' cheek sides 48 mm apart and 21 mm back:
+      BIOLOGICAL SHAPE); her lower teeth's on that curve brought in 4 mm (overjet); each tooth on its share of the curve's length, and
+      FLATTENED AT ITS CONTACTS: never past the upright plane across the curve where it meets each neighbour, less 0.1 mm (spaced alone,
+      round the curve its corners ran into the next tooth's -- MEASURED by the test; spaced 0.6 mm apart, gaps at every tooth).
+    - SHUT, as a mouth bites: her upper incisors' edges 2.6 mm under the seam of her lips (a woman's show 2 to 4 mm under her upper
+      lip with her lips apart), her lower incisors behind them and 2 mm over their edges (overbite); her premolars, which a box cannot
+      fit cusp into fossa, her lower ones' tops under her upper ones' (GAME TUNING). With her lower incisors' edges under her upper
+      ones' (the first try), her lower teeth hid behind her lower lip when open (pictured).
+    - HER TONGUE a tube of 12 rings of 16 from its tip back 52 mm (stations of half-width, half-height, top: GAME TUNING), its tip
+      7.5 mm behind her lower incisors' lip side, a groove down its middle, never nearer any tooth than 1 mm at its sides.
+    - Her upper teeth her head's, her lower teeth and her tongue her jaw's (`ownJawWeights`: 0 and 1).
+    - MEASURED 2026-12-21: `tests/ownSkinTeeth.test.ts` -- each shell closed and facing out, no edge of one through a triangle of
+      another, overbite and overjet; posed (the sketches' stage, shut, half and all the way open): none of them nearer her outer
+      skin than 8.6 mm (her upper teeth), 10.8 (her lower) and 3.6 (her tongue, open, under her chin), and none outside her but in
+      the mouth's cavity. +2,352 points. PICTURED shut, half and all the way open from her front, three-quarter, above and below
+      (`posed.mts`, CLOSE=mouth, MOUTH_VIEWS for others).
+    - NOT RIGHT YET: from her three-quarter her far lower canine and premolar read as a clump of blocks (seen from their tongue side);
+      a thin dark line between her central incisors; no molars (behind her cheeks); the room does not wear them.
+  - THE WHOLE SKIN WITH HER HEAD (no hands): 32,900 points with her teeth and tongue (30,548 with her mouth, 30,081 before it; the
+    template 21,047, 18,695, 18,228). Every pose as before (standing 1.32, her head turned 2.46, T-pose 3.57, seated 2.97 and 9
+    folds, squatting 3.42 and 20).
   - HERS, NOT OURS (MEASURED 2026-12-21, each before a cure was built): (1) THE FAINT LINE DOWN HER CHIN'S MIDDLE AND HER LOWER
     LIP'S: our points there lie on her skin (within 0.04 mm), and her skin bends more at her middle than beside it (her bend over
     1.5 mm either side, 0.07 mm at her middle and 0.03 to 0.04 a column out; ours 0.09 to 0.15 at our middle column, 0.03 to 0.07
@@ -4169,7 +4203,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
-- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils),
+- After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils), `tests/ownSkinMouth.test.ts`, `tests/ownSkinTeeth.test.ts`,
   `tests/ownSkinOpening.test.ts`, `tests/ownSkinHands.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.

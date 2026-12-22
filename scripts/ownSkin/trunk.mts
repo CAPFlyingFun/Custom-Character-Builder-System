@@ -219,7 +219,7 @@ for (let v = 0; v < n; v++) {
 const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) };
 const tris = templateTriangles({ ...template, quads: laid.quads }, laid.pos);
 // (her mouth's pocket, `HeadPlan.mouth`, lies inside her, behind her lips: not counted)
-let far = 0, most = 0; for (let v = 0; v < plain.count; v++) { if (plain.part[v] === OWN_PART.mouth) continue; most = Math.max(most, laid0.off[v]); if (laid0.off[v] > 0.002) { far++; if (process.env.OWN_DEBUG) console.log("  off", plain.part[v], plain.ring[v], plain.col[v], (laid0.off[v] * 1000).toFixed(1), [...laid0.pos.subarray(v * 3, v * 3 + 3)].map((x) => x.toFixed(3)).join(",")); } }
+let far = 0, most = 0; for (let v = 0; v < plain.count; v++) { if (plain.part[v] === OWN_PART.mouth || plain.part[v] === OWN_PART.teethUpper || plain.part[v] === OWN_PART.teethLower || plain.part[v] === OWN_PART.tongue) continue; most = Math.max(most, laid0.off[v]); if (laid0.off[v] > 0.002) { far++; if (process.env.OWN_DEBUG) console.log("  off", plain.part[v], plain.ring[v], plain.col[v], (laid0.off[v] * 1000).toFixed(1), [...laid0.pos.subarray(v * 3, v * 3 + 3)].map((x) => x.toFixed(3)).join(",")); } }
 console.log(`laid: off her more than 2 mm ${far}, at most ${(most * 1000).toFixed(1)} mm (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 
 // edge lengths

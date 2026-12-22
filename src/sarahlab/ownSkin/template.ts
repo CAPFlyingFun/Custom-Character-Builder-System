@@ -24,10 +24,12 @@
  * laid the other way. Pure.
  */
 
+import { buildTeeth, type TeethPlan, type TonguePlan } from './teeth';
+
 /** What of her a point is. */
-export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24, earL: 25, earR: 26, nostrilL: 27, nostrilR: 28, toesL: 29, toesR: 30, mouth: 31 } as const);
+export const OWN_PART = Object.freeze({ trunk: 1, armL: 2, armR: 3, legL: 4, legR: 5, crotch: 6, footL: 15, footR: 16, handL: 17, handR: 18, neck: 19, head: 20, eyeL: 21, eyeR: 22, nose: 23, lips: 24, earL: 25, earR: 26, nostrilL: 27, nostrilR: 28, toesL: 29, toesR: 30, mouth: 31, teethUpper: 32, teethLower: 33, tongue: 34 } as const);
 export type OwnPart = (typeof OWN_PART)[keyof typeof OWN_PART];
-export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips', 25: 'earL', 26: 'earR', 27: 'nostrilL', 28: 'nostrilR', 29: 'toesL', 30: 'toesR', 31: 'mouth' });
+export const OWN_PART_NAMES: Readonly<Record<number, string>> = Object.freeze({ 1: 'trunk', 2: 'armL', 3: 'armR', 4: 'legL', 5: 'legR', 6: 'crotch', 15: 'footL', 16: 'footR', 17: 'handL', 18: 'handR', 19: 'neck', 20: 'head', 21: 'eyeL', 22: 'eyeR', 23: 'nose', 24: 'lips', 25: 'earL', 26: 'earR', 27: 'nostrilL', 28: 'nostrilR', 29: 'toesL', 30: 'toesR', 31: 'mouth', 32: 'teethUpper', 33: 'teethLower', 34: 'tongue' });
 /** A foot's part's leg (her feet are her legs' for her weights: `weights.ts`). */
 export const FOOT_LEG: Readonly<Record<number, number>> = Object.freeze({ 15: 4, 16: 5, 29: 4, 30: 5 });
 /** A hand's part's arm. */
@@ -128,8 +130,9 @@ export interface HeadPlan {
    *  copy of each her lower lip's (`mouth`, ring 0, its lips' column); the slit between closed by a pocket drawn in behind her lips,
    *  `rings` rings of the slit's points (`mouth`, ring k, col t round the slit: t 0 the corner at `cols[0]`, along her upper lip to
    *  the corner at `cols[1]`, t n, and back along her lower lip), its last ring closed by a row of quads, each point of its upper
-   *  lip with the next of its lower's. Closed, the two lips' points lie together; her jaw opens them. */
-  readonly mouth?: { readonly row: number; readonly cols: readonly [number, number]; readonly rings: number };
+   *  lip with the next of its lower's. Closed, the two lips' points lie together; her jaw opens them. In the pocket, her `teeth`
+   *  (`teethUpper`, `teethLower`) and her `tongue` (`tongue`), each a closed shell of their own (`teeth.ts`). */
+  readonly mouth?: { readonly row: number; readonly cols: readonly [number, number]; readonly rings: number; readonly teeth?: TeethPlan; readonly tongue?: TonguePlan };
 }
 
 /** A block of her head's grid made twice as fine each way: its part, its columns c0..c1 (c0 below 0 round past her front's middle,
@@ -222,7 +225,12 @@ export const HEAD_PLAN: HeadPlan = Object.freeze({
   nostril: Object.freeze({ rows: Object.freeze([1, 7] as const), cols: Object.freeze([17, 25] as const), outer: 4, half: 3, quarter: 0 }),
   // her mouth: her lips' grid's row 18 (where her seam is laid: MEASURED, `lipSeamRows`' row at her middle), its corners at columns
   // 2 and 38 (|x| 24 mm, the room's corners of her mouth, `faceRig.ts` FACE_MOUTH), a pocket of 6 rings (GAME TUNING)
-  mouth: Object.freeze({ row: 18, cols: Object.freeze([2, 38] as const), rings: 6 }),
+  mouth: Object.freeze({
+    row: 18, cols: Object.freeze([2, 38] as const), rings: 6,
+    // her teeth, five a side in each jaw (her incisors, canines and premolars: what an open mouth shows), each 9 rings of 12; her
+    // tongue 12 rings of 16 (GAME TUNING; `teeth.ts`)
+    teeth: Object.freeze({ perSide: 5, around: 12, rings: 9 }), tongue: Object.freeze({ around: 16, rings: 12 }),
+  }),
 });
 /** Her hands, IN PROGRESS (2026-12-21): not in `TRUNK_PLAN` yet -- `scripts/ownSkin/trunk.mts` lays them with OWN_HANDS=1. Her
  *  fingers lie on her drawn fingers; her thumb and her palm's side under her fingers are not right yet (CLAUDE.md). */
@@ -549,6 +557,8 @@ export function trunkTemplate(plan: TrunkPlan = TRUNK_PLAN): OwnTemplate {
           }
           // its last ring closed: each point of its upper lip with the next of its lower's
           for (let t = 0; t <= n - 2; t++) quad(outer[2 * n - 1 - t], outer[2 * n - 2 - t], outer[t + 1], outer[t], OWN_PART.mouth);
+          // her teeth and her tongue in it, closed shells of their own
+          buildTeeth(add, quad, { upper: OWN_PART.teethUpper, lower: OWN_PART.teethLower, tongue: OWN_PART.tongue }, MO.teeth, MO.tongue);
         }
         for (const o of holes) {
           const lp: number[] = [], a3 = o.i1 - o.i0, h3 = o.j1 - o.j0, q = NS!.quarter > 0 ? 4 : 2;

@@ -20,6 +20,7 @@ import { OWN_BANDS, OWN_SQUARE, bandRuns, creaseFrame, loopShifts, stubRing, typ
 import { handHole, headBlocks, OWN_PART, toeColumns, type OwnTemplate } from './template';
 import type { HerToes } from './toes';
 import { layEar, NOSTRIL, nostrilFrame } from './ear';
+import { layTeeth, pocketPoint } from './teeth';
 import { FACE_MOUTH } from '../faceRig';
 
 type V3 = [number, number, number];
@@ -173,12 +174,14 @@ export const OWN_HEAD = Object.freeze({
   /** her lips' rows evened across their columns (`evenedRows`): rounds of [1 2 1] / 4 on each row's heights, and how far (rings)
    *  a point may go along its column to its height. GAME TUNING. */
   rowEven: Object.freeze({ rounds: 3, reach: 0.6 }),
-  /** HER MOUTH'S POCKET (`HeadPlan.mouth`), behind her lips, from each point of the slit between them: `depth` straight back
-   *  (metres), up (her upper lip's) or down (her lower lip's) `open` at its middle (a sin² of the way back, none at the slit and
-   *  at its far end but `end`, and less toward her mouth's corners as a lens), `wide` wider at its far end than at the slit.
+  /** HER MOUTH'S POCKET (`HeadPlan.mouth`, `teeth.ts` `pocketPoint`), behind her lips, from each point of the slit between them:
+   *  `depth` straight back (metres), up (her upper lip's) or down (her lower lip's) `open` at its middle (sin(pi f)^`round` of the
+   *  way back f, none at the slit and at its far end but `end`, and less toward her mouth's corners as a lens), `wide` wider at
+   *  its far end than at the slit. With her teeth and tongue in it (2026-12-21) 4 cm deep, 9 mm open and round 1: at 3 cm, 8 mm
+   *  and round 2 (a sin²) it was a narrow slot behind her teeth, her tongue under its floor all but its tip (pictured).
    *  Where her seam is shallow, toward her mouth's corners, her lips' seam row goes on at a height eased from her seam's to her
    *  mouth's corners' (`faceRig.ts` FACE_MOUTH, MEASURED). GAME TUNING. */
-  mouth: Object.freeze({ depth: 0.03, open: 0.008, end: 0.0015, wide: 0.15 }),
+  mouth: Object.freeze({ depth: 0.04, open: 0.009, end: 0.0015, wide: 0.15, round: 1 }),
 });
 /**
  * THE LOOPS ON HER CREASES (Joshua, 2026-12-20: "the hardest areas are the breast, navel, crouch, and any creases like under
@@ -1499,13 +1502,15 @@ export function headAnchors(template: OwnTemplate, skin: HerSkin, neck: readonly
     for (let i = iR - 1; i > iL; i--) slit.push({ p: laid(lipsAt.get(i)), side: -1 });
     const xc = Math.max(Math.abs(slit[0].p?.[0] ?? FACE_MOUTH.cornerX), Math.abs(slit[n].p?.[0] ?? FACE_MOUTH.cornerX));
     for (let k = 1; k <= MO.rings; k++) {
-      const f = k / MO.rings, bump = Math.sin(Math.PI * f) ** 2;
+      const f = k / MO.rings;
       slit.forEach(({ p, side }, t) => {
         if (!p) { put(mouthAt.get(`${k}:${t}`)!, null); return; }
-        const lens = Math.sqrt(Math.max(0, 1 - (p[0] / xc) ** 2));
-        put(mouthAt.get(`${k}:${t}`)!, [p[0] * (1 + M.wide * Math.sin((Math.PI * f) / 2)), p[1] + side * (M.open * lens * bump + M.end * f), p[2] - M.depth * f]);
+        put(mouthAt.get(`${k}:${t}`)!, pocketPoint(p, side, f, Math.sqrt(Math.max(0, 1 - (p[0] / xc) ** 2)), M));
       });
     }
+    // her teeth and her tongue in it (`teeth.ts`), about the seam of her lips at her middle as ours is laid
+    const mid = laid(lipsAt.get(Math.round((iL + iR) / 2)));
+    if (mid) layTeeth(template, { upper: OWN_PART.teethUpper, lower: OWN_PART.teethLower, tongue: OWN_PART.tongue }, MO.teeth, MO.tongue, { y: mid[1], z: mid[2] }, put);
   }
   // HER NOSTRILS (`ear.ts` `NOSTRIL`): her skin inside each nostril's block of her nose's finer grid laid flat, seen from under her
   // nose, its rings drawn in to her nostril's ceiling

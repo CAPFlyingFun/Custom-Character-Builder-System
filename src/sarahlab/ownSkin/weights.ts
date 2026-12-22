@@ -162,6 +162,9 @@ export function ownJawWeights(t: OwnTemplate, rest: ArrayLike<number>, lip = 0.0
   const upper = (v: number) => { const p = at(v); return faceJawWeight([p[0], p[1] + lip, p[2]]); };
   for (let v = 0; v < t.count; v++) {
     if (!FACE_PARTS.has(t.part[v]) && t.part[v] !== OWN_PART.neck) continue;
+    // (her upper teeth her head's, her lower teeth and her tongue her jaw's)
+    if (t.part[v] === OWN_PART.teethUpper) { out[v] = 0; continue; }
+    if (t.part[v] === OWN_PART.teethLower || t.part[v] === OWN_PART.tongue) { out[v] = 1; continue; }
     if (MO && t.part[v] === OWN_PART.mouth) {
       if (t.ring[v] === 0) { out[v] = lower(v); continue; }
       const [iL, iR] = MO.cols, n = iR - iL, k = t.col[v];
@@ -206,7 +209,7 @@ export function distanceFrom(t: OwnTemplate, rest: ArrayLike<number>, loop: Arra
 
 const LIMBS = new Set<number>([OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR]);
 /** her head and its finer blocks: all her head bone's */
-const FACE_PARTS = new Set<number>([OWN_PART.head, OWN_PART.mouth, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips, OWN_PART.earL, OWN_PART.earR, OWN_PART.nostrilL, OWN_PART.nostrilR]);
+const FACE_PARTS = new Set<number>([OWN_PART.head, OWN_PART.mouth, OWN_PART.teethUpper, OWN_PART.teethLower, OWN_PART.tongue, OWN_PART.eyeL, OWN_PART.eyeR, OWN_PART.nose, OWN_PART.lips, OWN_PART.earL, OWN_PART.earR, OWN_PART.nostrilL, OWN_PART.nostrilR]);
 
 /** Four bones and weights a point. `rest`: the template's points on her at rest (metres). */
 export function ownWeights(t: OwnTemplate, rest: ArrayLike<number>, B: OwnBones, tune: Partial<{ [K in keyof typeof OWN_WEIGHTS]: (typeof OWN_WEIGHTS)[K] extends number ? number : Partial<(typeof OWN_WEIGHTS)[K]> }> = {}): { joints: Uint16Array; weights: Float32Array } {

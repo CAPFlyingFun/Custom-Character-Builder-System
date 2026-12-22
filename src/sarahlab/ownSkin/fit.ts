@@ -121,7 +121,8 @@ export function layOnHer(template: OwnTemplate, anchors: Float64Array, skin: { p
       const a = agree.get(p) ?? [0, 0]; if (s >= 0) a[0]++; else a[1]++; agree.set(p, a);
     }
     // (her mouth's pocket, `HeadPlan.mouth`, is turned as her lips are: it lies inside her, and her skin's facing says nothing of it)
-    const turned = (p: number) => { const a = agree.get(p === OWN_PART.mouth ? OWN_PART.lips : p); return !!a && a[1] > a[0]; };
+    // (her teeth and her tongue, closed shells inside her, are laid facing out: `teeth.ts`)
+    const turned = (p: number) => { if (p === OWN_PART.teethUpper || p === OWN_PART.teethLower || p === OWN_PART.tongue) return false; const a = agree.get(p === OWN_PART.mouth ? OWN_PART.lips : p); return !!a && a[1] > a[0]; };
     for (const p of agree.keys()) if (turned(p)) for (let q = 0; q < quads.length; q += 4) if (template.quadPart[q / 4] === p) { const b = quads[q + 1]; quads[q + 1] = quads[q + 3]; quads[q + 3] = b; }
   }
 
