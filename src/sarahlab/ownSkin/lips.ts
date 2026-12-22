@@ -28,9 +28,9 @@ export interface RoomLips { readonly rest: Float32Array; readonly move: Float32A
  * Lifted along her skin's own facing at each point (her bridged skin's, `fit.ts` `bridgedNear`), they stood in facets down
  * her split: her file's skin in her cleft turns its facing up to 19 degrees from point to point, and a lift of 15 mm along
  * it moves a point up to 5 mm across (MEASURED 2026-12-21). `soft`: the most of a lip's move toward her split that is kept,
- * its move eased into it (`keepApart`). GAME TUNING.
+ * its move eased into it (`keepApart`); `frame`: her split's frame there evened along it over this either way. GAME TUNING.
  */
-export const OWN_LIPS = Object.freeze({ reach: 0.006, least: 1e-5, even: 0.008, soft: 0.0003 });
+export const OWN_LIPS = Object.freeze({ reach: 0.006, least: 1e-5, even: 0.008, soft: 0.0003, frame: 0.008 });
 
 /** `scripts/data/sarah-v2-vulva-lips.bin` (`scripts/probe-vulva-lips.mjs` says its layout). */
 export function readLips(bytes: Uint8Array): RoomLips {
@@ -151,12 +151,33 @@ function keepApart(pos: ArrayLike<number>, index: readonly number[], move: Float
     for (const v of index) { const e = Math.hypot(pos[v * 3] - at(k, 0), pos[v * 3 + 1] - at(k, 1), pos[v * 3 + 2] - at(k, 2)); if (e < OWN_LIPS.even) { const w = 1 - e / OWN_LIPS.even; x += w * normal[v * 3]; y += w * normal[v * 3 + 1]; z += w * normal[v * 3 + 2]; } }
     out.push([x, y, z]);
   }
+  // (both evened along her split over `frame` either way: read a point apart, her split's frame turned from one of its points
+  // to the next by up to 15 degrees behind her split's middle (her facing there leaning across her 15 degrees at 49 and 62 mm
+  // from its front tip, MEASURED; summed with her two sides weighed alike, the same), and her two lips with it, unevenly along
+  // her split: a crease down her right lip by her split's back tip)
+  const F = OWN_LIPS.frame;
+  const along = (k: number, dy: number): number[] => {
+    // her split's place `dy` along it from its point k (held at its tips)
+    const yy = Math.max(split.y[0], Math.min(split.y[S - 1], split.y[k] + dy));
+    let j = 0; while (j < S - 2 && split.y[j + 1] < yy) j++;
+    const f = Math.max(0, Math.min(1, (yy - split.y[j]) / Math.max(1e-9, split.y[j + 1] - split.y[j])));
+    return [0, 1, 2].map((c) => at(j, c) + f * (at(j + 1, c) - at(j, c)));
+  };
+  const outF = F > 0 ? out.map((_, k) => {
+    const o = [0, 0, 0];
+    for (let j = 0; j < S; j++) { const e = Math.abs(split.y[j] - split.y[k]); if (e < F) { const w = 1 - e / F, l = Math.hypot(...out[j]) || 1; for (let c = 0; c < 3; c++) o[c] += (w * out[j][c]) / l; } }
+    return o;
+  }) : out;
   const across = (k: number): number[] => {
-    const a = Math.max(0, k - 1), b = Math.min(S - 1, k + 1), t = [at(b, 0) - at(a, 0), at(b, 1) - at(a, 1), at(b, 2) - at(a, 2)], o = out[k];
+    const a = Math.max(0, k - 1), b = Math.min(S - 1, k + 1);
+    const pa = F > 0 ? along(k, -F / 2) : [at(a, 0), at(a, 1), at(a, 2)], pb = F > 0 ? along(k, F / 2) : [at(b, 0), at(b, 1), at(b, 2)];
+    const t = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]], o = outF[k];
     const w = [t[1] * o[2] - t[2] * o[1], t[2] * o[0] - t[0] * o[2], t[0] * o[1] - t[1] * o[0]], l = (w[0] < 0 ? -1 : 1) * (Math.hypot(w[0], w[1], w[2]) || 1);
     return [w[0] / l, w[1] / l, w[2] / l];
   };
   const W = Array.from({ length: S }, (_, k) => across(k));
+  // each lifted point's way across her split, unit, toward its own side (none on her split itself)
+  const way = new Float64Array(index.length * 3), on = new Uint8Array(index.length);
   index.forEach((v, i) => {
     const side = sides[v], yv = ys[v];
     if (!side || !Number.isFinite(yv)) return;
@@ -165,10 +186,15 @@ function keepApart(pos: ArrayLike<number>, index: readonly number[], move: Float
     const f = Math.max(0, Math.min(1, (yv - split.y[k]) / Math.max(1e-9, split.y[k + 1] - split.y[k])));
     const w = [0, 1, 2].map((c) => W[k][c] + f * (W[k + 1][c] - W[k][c]));
     const wl = Math.hypot(w[0], w[1], w[2]) || 1;
-    // (its move away from her split, `a`: kept; toward it, `a` < 0, eased to no more than `soft`, its slope unbroken at nothing)
-    const a = (side * (move[i * 3] * w[0] + move[i * 3 + 1] * w[1] + move[i * 3 + 2] * w[2])) / wl, r = OWN_LIPS.soft, b = a >= 0 ? a : r * (Math.exp(a / r) - 1);
-    for (let c = 0; c < 3; c++) move[i * 3 + c] += (side * (b - a) * w[c]) / wl;
+    for (let c = 0; c < 3; c++) way[i * 3 + c] = (side * w[c]) / wl;
+    on[i] = 1;
   });
+  for (let i = 0; i < index.length; i++) {
+    if (!on[i]) continue;
+    // (its move away from her split, `a`: kept; toward it, `a` < 0, eased to no more than `soft`, its slope unbroken at nothing)
+    const a = move[i * 3] * way[i * 3] + move[i * 3 + 1] * way[i * 3 + 1] + move[i * 3 + 2] * way[i * 3 + 2], r = OWN_LIPS.soft, b = a >= 0 ? a : r * (Math.exp(a / r) - 1);
+    for (let c = 0; c < 3; c++) move[i * 3 + c] += (b - a) * way[i * 3 + c];
+  }
 }
 
 /**

@@ -4225,8 +4225,17 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     two lips and one seam down her split, the twist gone. TRIED AND NOT TAKEN, each pictured: each point kept 0.35 of its
     distance across her split (two grooves down her lips with a fin between); the move toward her split taken out and the move
     made as long as before (her lips flattened into a ridge). `tests/ownSkinLips.test.ts`.
-    NOT RIGHT YET: behind her back tip her lips end a few millimetres sooner than the room's (our opening's chart ends there),
-    and its last centimetre is lumpy; a sharp fold between each lip and her thigh down the back half of her split (from below
+    HER SPLIT'S FRAME EVENED ALONG IT (`OWN_LIPS.frame` 8 mm either way; 2026-12-22, the lumps by her split's back tip): its way
+    along her split read 8 mm apart, and its facing (out of her) summed over that much of her split. Read a point apart, it
+    turned by up to 15 degrees from one point to the next behind her split's middle (her facing leaning across her at 49 and 62
+    mm from its front tip, MEASURED; summed with her two sides weighed alike, the same), and what was taken off her lips' moves
+    stepped with it: a crease down her right lip by her back tip, lumps under it (a stand-in whose split's points wander 0.6 mm:
+    3.5 mm steps read a point apart, 0.34 evened). MEASURED (her 0%, the full lay): folds near the opening 85 -> 54, none of a lip
+    past her split, her lips' height against the room's as it was (p50 1.4, p90 5.1 mm). PICTURED close on her back tip from
+    below, behind and her three-quarter: the crease and the lumps softened. TRIED AND NOT TAKEN: the lips' moves evened over our
+    quads after (12 rounds: folds 46, but 5 points of a lip past her split by up to 0.9 mm).
+    NOT RIGHT YET: behind her back tip her lips end a few millimetres sooner than the room's (our opening's chart ends there);
+    from below a fold along each lip's outer side by her back tip (the rule's own: with nothing kept apart it is there); a sharp fold between each lip and her thigh down the back half of her split (from below
     it reads as the crease there); her lips' inner faces and their colour (the room paints them) are not ours yet.
     ITS SPLIT'S TWO SIDES POINT FOR POINT AT ONE PLACE, WITH ONE SHARE OF HER THIGHS (a fault found 2026-12-21, fixed): a
     hairline of light down the middle of the crotch of the briefs, the high-cut bottom and the swimsuit (pictured). Each side's

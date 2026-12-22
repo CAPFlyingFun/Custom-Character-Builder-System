@@ -60,6 +60,24 @@ describe('her lips on our own skin', () => {
     away.move.forEach((m, k) => expect(awayKept.move[k]).toBeCloseTo(m, 5));
   });
 
+  it('keeps her two lips apart by her split\'s frame evened along it, where her split\'s points wander', () => {
+    // the strip leaning in, as above; her split's points 0.6 mm off a straight line, one to the next, across her and out of her
+    const nx = 61, ny = 41, pos = new Float64Array(nx * ny * 3), quads: number[] = [], lean = (50 * Math.PI) / 180, normal = new Float64Array(nx * ny * 3);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const v = j * nx + i, x = i - 30; pos[v * 3] = x / 1000; pos[v * 3 + 1] = j / 1000; normal[v * 3] = -Math.sign(x) * Math.sin(x ? lean : 0); normal[v * 3 + 2] = x ? Math.cos(lean) : 1; }
+    for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) quads.push(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i);
+    const seeds: { v: number; d: number; q: number; y: number; side: number }[] = [];
+    for (let j = 0; j < ny; j++) for (let i = 20; i <= 40; i++) seeds.push({ v: j * nx + i, d: Math.abs(i - 30) / 1000, q: lipQ((i - 30) / 1000, j / 1000, 0.04), y: j / 1000, side: Math.sign(i - 30) });
+    const split = { pos: Array.from({ length: ny }, (_, j) => [((j % 2) * 2 - 1) * 0.0006, j / 1000, ((j % 3) - 1) * 0.0006]).flat(), y: Array.from({ length: ny }, (_, j) => j / 1000) };
+    const free = lipsByRule(pos, quads, seeds, normal), kept = lipsByRule(pos, quads, seeds, normal, split);
+    const at = new Map<number, number>(); kept.index.forEach((v, k) => at.set(v, k));
+    // what is taken off each lip's move steps along her split by no more than 0.4 mm (read a split point apart: 3.5 mm)
+    for (const i of [25, 27, 33, 35]) for (let j = 5; j + 1 < 36; j++) {
+      const a = at.get(j * nx + i)!, b = at.get((j + 1) * nx + i)!;
+      expect(Math.abs(kept.move[b * 3] - free.move[b * 3] - (kept.move[a * 3] - free.move[a * 3]))).toBeLessThan(0.0004);
+    }
+    expect(Math.min(...Array.from(kept.index, (v, k) => Math.sign(v % nx - 30) * (pos[v * 3] + kept.move[k * 3])))).toBeGreaterThan(-0.0006);
+  });
+
   it('lays her lips along her split by the room\'s crest, across it past its tips too', () => {
     const length = 0.066;
     // the whole of the lip in the middle, none 20 mm ahead of the front tip or 18 mm past the back one
