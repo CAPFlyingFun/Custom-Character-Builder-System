@@ -53,8 +53,14 @@ export const OWN_LEG_CORNERS = Object.freeze({ front: -20, back: 200 });
  * skin: from the corner under her seat, by these places (her left; x mirrored for her right), to the corner in her groin.
  * GAME TUNING on her MEASURED crotch (down her middle: the lowest of her crotch 0.82 m at z -0.03 to -0.05; the cleft
  * between her cheeks rising behind it, her vulva in front).
+ * ITS TWO MIDDLE PLACES ARE DOWN HER INNER THIGHS' WALLS BESIDE HER OPENING (Joshua, 2026-12-21, of moving the legs' seams out
+ * so her lips fit: "yes"): they were in the corners beside her crotch ((0.022, 0.826, -0.06), (0.022, 0.827, -0.025)), and our
+ * opening between them was 10 to 12 mm from her split to its edge along her skin, where the room's lips go 28 mm out from it
+ * and reached its edge still 13 mm high. MEASURED in sections of her across her crotch: its flat bottom is only 9 mm either
+ * side of her middle at z -0.036 (10 to 14 at -0.02), and under it her inner thighs go straight down, 8 to 11 mm from her
+ * middle; the room's lips lie down those walls.
  */
-export const OWN_CROTCH_PATH: readonly V3[] = Object.freeze([[0.032, 0.835, -0.105], [0.022, 0.826, -0.06], [0.022, 0.827, -0.025], [0.028, 0.84, 0.005]] as V3[]);
+export const OWN_CROTCH_PATH: readonly V3[] = Object.freeze([[0.032, 0.835, -0.105], [0.009, 0.801, -0.06], [0.0105, 0.801, -0.025], [0.028, 0.84, 0.005]] as V3[]);
 /** Her waist's ring: its height (metres from the floor; her narrowest, MEASURED 1.14 m at 0%) and its row. */
 export const OWN_WAIST = Object.freeze({ y: 1.1, row: 12 });
 /** The base of her neck: the middle of her neck there (metres), the plane's tilt (degrees, its front lower) its heights are

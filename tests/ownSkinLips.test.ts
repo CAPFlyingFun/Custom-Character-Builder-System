@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { lipQ, lipsByRule, lipsOn, readLips } from '../src/sarahlab/ownSkin/lips';
+import { lipQ, lipsByRule, lipsOn, readLips, lipSeed, LIP_SPLIT } from '../src/sarahlab/ownSkin/lips';
 import { lipProfile } from '../src/sarahlab/vulvaMesh';
 
 describe('her lips on our own skin', () => {
@@ -34,6 +34,21 @@ describe('her lips on our own skin', () => {
       expect(lips.move[k * 3 + 2]).toBeCloseTo(h, 6);
       expect(Math.abs(lips.move[k * 3])).toBeLessThan(1e-9);
     });
+  });
+
+  it('lays her lips on their own split, a little ahead of ours and short of its back', () => {
+    const length = 0.06;
+    // with none ahead and none short, it is our split's own
+    for (const [x, y] of [[0, 0.01], [0.004, -0.003], [0.002, 0.065], [0.01, 0.03]]) {
+      const own = lipSeed(x, y, length, { ahead: 0, short: 0 });
+      expect(own.q).toBeCloseTo(lipQ(x, y, length), 12);
+      expect(own.d).toBeCloseTo(y < 0 ? Math.hypot(x, y) : y > length ? Math.hypot(x, y - length) : Math.abs(x), 12);
+    }
+    // its tips: `ahead` before our front tip, `short` before our back tip
+    expect(lipSeed(0, -LIP_SPLIT.ahead, length).q).toBeCloseTo(1, 9);
+    expect(lipSeed(0, length - LIP_SPLIT.short, length).q).toBeCloseTo(-1, 9);
+    expect(lipSeed(0, length, length).d).toBeCloseTo(LIP_SPLIT.short, 9);
+    expect(lipSeed(0.003, 0, length).d).toBeCloseTo(0.003, 9);
   });
 
   it('reads the room\'s area as it draws her bare', () => {

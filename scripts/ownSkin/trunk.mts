@@ -21,7 +21,7 @@ import { bandRuns, insertBands, layBand, loopShifts, naturalChart, squareRings, 
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
-import { lipQ, lipsByRule, lipsOn, readLips } from '../../src/sarahlab/ownSkin/lips';
+import { lipSeed, lipsByRule, lipsOn, readLips } from '../../src/sarahlab/ownSkin/lips';
 
 const option = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const OUT = option('out', '/home/claude/scratch/ret'), SIZE = Number(option('size', '420'));
@@ -226,7 +226,7 @@ const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) }
 const lipsAt = (() => {
   // (her split's length: the furthest of its own points along it, which lie on it)
   const length = Math.max(...[...splitAlong.values()].filter(([x]) => x === 0).map(([, y]) => y));
-  const seeds = [...splitAlong].map(([v, [x, y]]) => ({ v, q: lipQ(x, y, length), d: y < 0 ? Math.hypot(x, y) : y > length ? Math.hypot(x, y - length) : Math.abs(x) }));
+  const seeds = [...splitAlong].map(([v, [x, y]]) => ({ v, ...lipSeed(x, y, length) }));
   const normal = new Float64Array(n * 3);
   for (let v = 0; v < n; v++) {
     const t = tri[v]; if (t < 0) continue;
@@ -258,7 +258,7 @@ const q = (p: number) => (lens[Math.floor(p * (lens.length - 1))] * 100).toFixed
 console.log(`edges cm: p1 ${q(0.01)} p50 ${q(0.5)} p99 ${q(0.99)} max ${q(1)}`);
 
 writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({
-  plan: template.plan, patches: patchAt, bands: bandSpecs, band: Array.from(bandArr, (x) => (Number.isFinite(x) ? +x.toFixed(5) : null)), opening: { rows: OPENING.rows }, creases, lips: { index: Array.from(lipsAt.index), move: Array.from(lipsAt.move, (x) => +x.toFixed(5)) },
+  plan: template.plan, patches: patchAt, bands: bandSpecs, band: Array.from(bandArr, (x) => (Number.isFinite(x) ? +x.toFixed(5) : null)), opening: { rows: OPENING.rows, chart: [...splitAlong].flatMap(([v, [x, y]]) => [v, +x.toFixed(6), +y.toFixed(6)]) }, creases, lips: { index: Array.from(lipsAt.index), move: Array.from(lipsAt.move, (x) => +x.toFixed(5)) },
   navel: { normal: navelNormal.map((x) => +x.toFixed(5)), out: Array.from(navelOut, (x) => +x.toFixed(5)), bowl: Array.from(navelBowl, (x) => +x.toFixed(5)) }, gusset: Array.from(template.gusset, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), chart: Array.from(template.chart, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), flat: Array.from(flat, (x) => +x.toFixed(5)), count: template.count, pos: Array.from(laid.pos, (x) => +x.toFixed(5)), quads: Array.from(laid.quads),
   part: Array.from(template.part), ring: Array.from(template.ring), col: Array.from(template.col), tri: Array.from(laid.tri), bary: Array.from(laid.bary, (x) => +x.toFixed(5)),
   loops: Object.fromEntries(Object.entries(template.loops).map(([k, v]) => [k, Array.from(v as Uint32Array)])),

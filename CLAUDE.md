@@ -4180,10 +4180,21 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     (`garment.ts` `detailShares`). The sketches' `--lips <x>`; a close view of part of the opening, OPENING_NEAR='x,y,z,r'.
     MEASURED at rest, folds near the opening 73 with her lips (46 without). PICTURED with her legs apart from in front and low,
     below and her three-quarter, beside the room's, and close on her split's back standing.
-    NOT RIGHT YET: her lips are wider than our gusset (the room's 28 mm from her split; our loop's sides 10 to 12 mm off it along
-    her skin): their outer slope runs onto the gusset's sides; standing, behind her split's back tip, a twist where her thighs
-    close on her lips; without them, a small pocket at her split's back tip; her lips' inner faces and their colour (the room
-    paints them) are not ours yet.
+    THE LEGS' SEAMS MOVED OUT SO HER LIPS FIT (Joshua, 2026-12-21, of moving them: "yes"; `anchors.ts` `OWN_CROTCH_PATH`'s two
+    middle places down her inner thighs' walls beside her opening). Our opening reached 10 to 12 mm from her split along her
+    skin; the room's lips go 28 mm out and were still 13 mm high at its edge, then dropped to her skin: petals of them stood off
+    its sides (pictured). Her crotch's flat bottom is only 9 to 14 mm either side of her middle and her inner thighs go straight
+    down under it (MEASURED, sections across her); the room's lips lie down those walls. Now 22 to 25 mm (the chart's edge,
+    MEASURED). AND HER LIPS ON THEIR OWN SPLIT (`lips.ts` `LIP_SPLIT`, `lipSeed`): 2 mm ahead of ours and 4 short of its back,
+    as the room's height down her middle has them -- at 2.5, 5, 7.5 and 10 mm from her back tip the room's 0.9, 2.7, 4.7, 7.0
+    mm, ours 0, 2.5, 5.8, 9.3 before and 0, 1.1, 4.6, 7.1 after. MEASURED after (her 0%): 2,130 points lifted, 15.0 mm at the
+    most; off the room's height p50 0.8 mm, p90 2.2; folds near the opening 38 without her lips, 86 with (most along its middle
+    rings, 4 to 8: NOT LOOKED INTO -- the pictures show no flap). PICTURED with her legs apart beside the room's, and the
+    briefs, the high-cut bottom and the swimsuit from below and behind standing (their crotch a little wider, as it was else).
+    NOT RIGHT YET: her lips' front ends about 7 mm sooner than the room's on her mound (our split's front is our opening's;
+    the room's lips are 4 mm high at z 0 where ours are none); a lump at her split's back tip, a little softer than before;
+    standing, behind her split's back tip, a twist where her thighs close on her lips; her lips' inner faces and their colour
+    (the room paints them) are not ours yet.
     ITS SPLIT'S TWO SIDES POINT FOR POINT AT ONE PLACE, WITH ONE SHARE OF HER THIGHS (a fault found 2026-12-21, fixed): a
     hairline of light down the middle of the crotch of the briefs, the high-cut bottom and the swimsuit (pictured). Each side's
     points were its loop points' ways round, not the same on the two sides (MEASURED 1.7 mm apart along her cleft at the most),

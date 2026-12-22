@@ -119,3 +119,19 @@ export function lipsByRule(pos: ArrayLike<number>, quads: ArrayLike<number>, see
 export function lipQ(x: number, y: number, length: number): number {
   return Math.max(-1, Math.min(1, (Math.hypot(x, y - length) - Math.hypot(x, y)) / length));
 }
+
+/**
+ * Where her lips' own split lies against ours, in our chart about it: `ahead` past its front tip, `short` of its back tip. Laid
+ * on our split, down her middle her lips stood 2 to 3 mm higher than the room's within 15 mm of her split's back tip, and 1 to 2
+ * mm lower within 10 mm of its front (MEASURED 2026-12-21, their height at each 5 mm down her middle against the room's area
+ * as it draws her bare: at 2.5, 5, 7.5 and 10 mm from her back tip the room's 0.9, 2.7, 4.7 and 7.0 mm, ours 0, 2.5, 5.8 and
+ * 9.3). Ended 4 mm sooner at the back and begun 2 mm further forward: 0, 1.1, 4.6 and 7.1, and the room's within 1.3 mm on the
+ * median from 6 to 20 mm of either tip (2.5 before). GAME TUNING to the room's area.
+ */
+export const LIP_SPLIT = Object.freeze({ ahead: 0.002, short: 0.004 });
+
+/** A place's share along her lips' split and its distance from it (`lipsByRule`'s seed), at (x, y) in our chart about our split, whose back tip is `length` along it. */
+export function lipSeed(x: number, y: number, length: number, split: { ahead: number; short: number } = LIP_SPLIT): { q: number; d: number } {
+  const along = y + split.ahead, l = length + split.ahead - split.short;
+  return { q: lipQ(x, along, l), d: along < 0 ? Math.hypot(x, along) : along > l ? Math.hypot(x, along - l) : Math.abs(x) };
+}
