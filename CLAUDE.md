@@ -4185,16 +4185,26 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     skin; the room's lips go 28 mm out and were still 13 mm high at its edge, then dropped to her skin: petals of them stood off
     its sides (pictured). Her crotch's flat bottom is only 9 to 14 mm either side of her middle and her inner thighs go straight
     down under it (MEASURED, sections across her); the room's lips lie down those walls. Now 22 to 25 mm (the chart's edge,
-    MEASURED). AND HER LIPS ON THEIR OWN SPLIT (`lips.ts` `LIP_SPLIT`, `lipSeed`): 2 mm ahead of ours and 4 short of its back,
-    as the room's height down her middle has them -- at 2.5, 5, 7.5 and 10 mm from her back tip the room's 0.9, 2.7, 4.7, 7.0
-    mm, ours 0, 2.5, 5.8, 9.3 before and 0, 1.1, 4.6, 7.1 after. MEASURED after (her 0%): 2,130 points lifted, 15.0 mm at the
-    most; off the room's height p50 0.8 mm, p90 2.2; folds near the opening 38 without her lips, 86 with (most along its middle
-    rings, 4 to 8: NOT LOOKED INTO -- the pictures show no flap). PICTURED with her legs apart beside the room's, and the
-    briefs, the high-cut bottom and the swimsuit from below and behind standing (their crotch a little wider, as it was else).
-    NOT RIGHT YET: her lips' front ends about 7 mm sooner than the room's on her mound (our split's front is our opening's;
-    the room's lips are 4 mm high at z 0 where ours are none); a lump at her split's back tip, a little softer than before;
-    standing, behind her split's back tip, a twist where her thighs close on her lips; her lips' inner faces and their colour
-    (the room paints them) are not ours yet.
+    MEASURED). PICTURED with her legs apart beside the room's, and the briefs, the high-cut bottom and the swimsuit from below
+    and behind standing (their crotch a little wider, as it was else).
+    HER LIPS ALONG HER SPLIT AS THE ROOM'S CREST HAS IT (2026-12-22, Joshua: "go ahead and work" on her lips' front end;
+    `lips.ts` `LIP_CREST`, `lipCrest`, `lipSeed`): their height along it a table read off the room's crest at our chart's y (its
+    crest over 15 mm, in from her split's front tip and on from its back one), and each point's distance ACROSS her split, past
+    its tips too, so her two lips run on either side of a groove there and fade, as the room's do. By her elliptic angle (`lipQ`,
+    every place past a tip at its end: none of the lip) they were nothing down her middle ahead of her split's front tip, with a
+    lobe either side 3 to 5 mm higher than the room's -- a boxed notch at its front (pictured) -- and ended 6 mm sooner than the
+    room's behind its back tip. (A WRONG READING OF MINE FIRST, told to him: "her lips' front ends about 7 mm sooner than the
+    room's" -- our mesh has no points down her middle there; along her crest ours ran FURTHER forward than the room's.) MEASURED
+    (her 0%), her crest at 2 mm steps of z, the room's / ours: z +1 3.7 / 3.9 (6.8 before), +3 2.1 / 1.8 (5.0), -1 5.9 / 7.4
+    (8.7); behind her back tip z -69 6.7 / 6.7 (8.1), -66 7.8 / 7.9 (9.2), -78 3.4 / 1.6 (2.8), -81 2.1 / 0.4 (0); 2,152 points
+    lifted, 15.0 mm at the most; off the room's height p50 0.8 mm, p90 2.3; folds near the opening 38 without her lips, 101 with
+    (86 before; a count of neighbours over 100 degrees apart, most along its middle rings and where her lips' inner faces meet:
+    the pictures show no flap). PICTURED close on her split's front tip and back tip, before and after (front: the notch gone,
+    her lips meeting in a hood; back: softer), and whole beside the room's.
+    NOT RIGHT YET: behind her back tip her lips end a few millimetres sooner than the room's (our opening's chart ends there);
+    at her split's back a dark crease where her lips' inner faces meet, and down the back half of her split a twist where they
+    cross (pictured with her legs apart); standing, behind her split's back tip, a twist where her thighs close on her lips; her
+    lips' inner faces and their colour (the room paints them) are not ours yet.
     ITS SPLIT'S TWO SIDES POINT FOR POINT AT ONE PLACE, WITH ONE SHARE OF HER THIGHS (a fault found 2026-12-21, fixed): a
     hairline of light down the middle of the crotch of the briefs, the high-cut bottom and the swimsuit (pictured). Each side's
     points were its loop points' ways round, not the same on the two sides (MEASURED 1.7 mm apart along her cleft at the most),

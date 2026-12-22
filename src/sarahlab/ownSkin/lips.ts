@@ -121,17 +121,39 @@ export function lipQ(x: number, y: number, length: number): number {
 }
 
 /**
- * Where her lips' own split lies against ours, in our chart about it: `ahead` past its front tip, `short` of its back tip. Laid
- * on our split, down her middle her lips stood 2 to 3 mm higher than the room's within 15 mm of her split's back tip, and 1 to 2
- * mm lower within 10 mm of its front (MEASURED 2026-12-21, their height at each 5 mm down her middle against the room's area
- * as it draws her bare: at 2.5, 5, 7.5 and 10 mm from her back tip the room's 0.9, 2.7, 4.7 and 7.0 mm, ours 0, 2.5, 5.8 and
- * 9.3). Ended 4 mm sooner at the back and begun 2 mm further forward: 0, 1.1, 4.6 and 7.1, and the room's within 1.3 mm on the
- * median from 6 to 20 mm of either tip (2.5 before). GAME TUNING to the room's area.
+ * HER LIPS' HEIGHT ALONG HER SPLIT, AS THE ROOM'S CREST HAS IT: their crest over its height in the middle (`lipProfile`'s at
+ * `q` 0), at our chart's y about our split -- `front` in from its front tip (y), `back` on from its back tip (y less its
+ * length), each a list of [metres, share] read straight between. MEASURED 2026-12-22 off the room's area as it draws her
+ * bare at her 0% (`scripts/data/sarah-v2-vulva-lips.bin`, each of its points read at the nearest of our opening's): its crest
+ * 0.3 to 3.4 mm in the 14 mm ahead of her split's front tip, 9.4 at the tip, the whole 15 by 25 mm in; 9.4 at 7 mm before its
+ * back tip, 6.0 at 1 mm past it, 3.5 at 7 mm past, nothing by 18; evened a little (GAME TUNING).
+ * Laid by her elliptic angle about our split (`lipQ`, every place past a tip at 1 or -1: none of the lip), our lips were
+ * nothing down her middle ahead of its front tip and stood in two lobes either side of it, 3 to 5 mm higher than the room's
+ * (pictured: a notch at its front, boxed by the two lobes), and ended 6 mm sooner than the room's behind its back tip.
  */
-export const LIP_SPLIT = Object.freeze({ ahead: 0.002, short: 0.004 });
+export const LIP_CREST = Object.freeze({
+  front: [[-0.02, 0], [-0.014, 0.04], [-0.01, 0.13], [-0.006, 0.3], [-0.002, 0.55], [0.002, 0.72], [0.006, 0.85], [0.01, 0.91], [0.014, 0.95], [0.02, 0.99], [0.026, 1]] as const,
+  back: [[-0.037, 1], [-0.033, 0.98], [-0.027, 0.955], [-0.023, 0.94], [-0.019, 0.87], [-0.015, 0.8], [-0.011, 0.73], [-0.007, 0.63], [-0.003, 0.47], [0.001, 0.4], [0.005, 0.27], [0.0073, 0.23], [0.0088, 0.14], [0.0118, 0.07], [0.0148, 0.03], [0.0178, 0]] as const,
+});
 
-/** A place's share along her lips' split and its distance from it (`lipsByRule`'s seed), at (x, y) in our chart about our split, whose back tip is `length` along it. */
-export function lipSeed(x: number, y: number, length: number, split: { ahead: number; short: number } = LIP_SPLIT): { q: number; d: number } {
-  const along = y + split.ahead, l = length + split.ahead - split.short;
-  return { q: lipQ(x, along, l), d: along < 0 ? Math.hypot(x, along) : along > l ? Math.hypot(x, along - l) : Math.abs(x) };
+/** a list of [x, y] read straight between, held at its ends */
+function readStraight(t: readonly (readonly number[])[], v: number): number {
+  if (v <= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) if (v <= t[i][0]) return t[i - 1][1] + ((v - t[i - 1][0]) / (t[i][0] - t[i - 1][0])) * (t[i][1] - t[i - 1][1]);
+  return t[t.length - 1][1];
+}
+
+/** her lips' crest along her split at our chart's y (`LIP_CREST`), 0..1 */
+export function lipCrest(y: number, length: number, crest: { front: readonly (readonly number[])[]; back: readonly (readonly number[])[] } = LIP_CREST): number {
+  return Math.max(0, Math.min(1, readStraight(crest.front, y), readStraight(crest.back, y - length)));
+}
+
+/**
+ * A place's share along her lips' split and its distance from it (`lipsByRule`'s seed), at (x, y) in our chart about our split,
+ * whose back tip is `length` along it: its distance ACROSS the split (|x|: past a tip too, so the two lips run on either side of
+ * a groove there, as the room's do), and the share `lipProfile` tapers by to the crest's height there (`lipCrest`).
+ */
+export function lipSeed(x: number, y: number, length: number): { q: number; d: number } {
+  const taper = lipCrest(y, length);
+  return { q: Math.sqrt(Math.max(0, 1 - Math.pow(taper, 1 / 0.35))), d: Math.abs(x) };
 }

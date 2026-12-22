@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { lipQ, lipsByRule, lipsOn, readLips, lipSeed, LIP_SPLIT } from '../src/sarahlab/ownSkin/lips';
+import { lipQ, lipsByRule, lipsOn, readLips, lipSeed, lipCrest } from '../src/sarahlab/ownSkin/lips';
 import { lipProfile } from '../src/sarahlab/vulvaMesh';
 
 describe('her lips on our own skin', () => {
@@ -36,19 +36,24 @@ describe('her lips on our own skin', () => {
     });
   });
 
-  it('lays her lips on their own split, a little ahead of ours and short of its back', () => {
-    const length = 0.06;
-    // with none ahead and none short, it is our split's own
-    for (const [x, y] of [[0, 0.01], [0.004, -0.003], [0.002, 0.065], [0.01, 0.03]]) {
-      const own = lipSeed(x, y, length, { ahead: 0, short: 0 });
-      expect(own.q).toBeCloseTo(lipQ(x, y, length), 12);
-      expect(own.d).toBeCloseTo(y < 0 ? Math.hypot(x, y) : y > length ? Math.hypot(x, y - length) : Math.abs(x), 12);
+  it('lays her lips along her split by the room\'s crest, across it past its tips too', () => {
+    const length = 0.066;
+    // the whole of the lip in the middle, none 20 mm ahead of the front tip or 18 mm past the back one
+    expect(lipCrest(0.026, length)).toBe(1);
+    expect(lipCrest(-0.02, length)).toBe(0);
+    expect(lipCrest(length + 0.018, length)).toBe(0);
+    // falling to nothing at each end, never rising on the way
+    for (let y = -0.025; y < 0.025; y += 0.001) expect(lipCrest(y + 0.001, length)).toBeGreaterThanOrEqual(lipCrest(y, length) - 1e-12);
+    for (let y = 0.026; y < length + 0.025; y += 0.001) expect(lipCrest(y + 0.001, length)).toBeLessThanOrEqual(lipCrest(y, length) + 1e-12);
+    // the profile's own taper comes to the crest's share; the distance is across the split, past its tips too
+    for (const [x, y] of [[0.004, -0.005], [0.006, 0.02], [0.003, length + 0.006]]) {
+      const { q, d } = lipSeed(x, y, length);
+      expect(Math.pow(1 - q * q, 0.35)).toBeCloseTo(lipCrest(y, length), 9);
+      expect(d).toBeCloseTo(x, 12);
     }
-    // its tips: `ahead` before our front tip, `short` before our back tip
-    expect(lipSeed(0, -LIP_SPLIT.ahead, length).q).toBeCloseTo(1, 9);
-    expect(lipSeed(0, length - LIP_SPLIT.short, length).q).toBeCloseTo(-1, 9);
-    expect(lipSeed(0, length, length).d).toBeCloseTo(LIP_SPLIT.short, 9);
-    expect(lipSeed(0.003, 0, length).d).toBeCloseTo(0.003, 9);
+    // in the middle its profile is the room's own at q 0
+    const mid = lipSeed(0.006, 0.026, length);
+    expect(lipProfile(mid.d, mid.q, 0)).toBeCloseTo(lipProfile(0.006, 0, 0), 12);
   });
 
   it('reads the room\'s area as it draws her bare', () => {
