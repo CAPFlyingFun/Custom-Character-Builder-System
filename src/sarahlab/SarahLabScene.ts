@@ -186,6 +186,7 @@ import { BIRTH_THIGHS_FIELD, birthThighsField } from './birthThighs';
 import { BIRTH_SEAT_FIELD, birthSeatField } from './birthSeat';
 import { BIRTH_GAP_FIELD, birthGapField, birthGapInfo, birthGapUnderMask } from './birthGap';
 import { LEG_GAP_FIELD, LEG_GAP_PATH, loadLegGap } from './legGap';
+import { BIRTH_BULGE_FIELD, birthBulgeField } from './birthBulge';
 import { BIRTH_WEIGHTS, SIT_KEEP, createBirthWeights, type BirthWeights } from './birthWeights';
 import { followedWeights, skinWeightsUnder } from './modelledWeights';
 import { createAnkleWeights, type AnkleWeights } from './ankleWeights';
@@ -521,7 +522,7 @@ const SKIRT_RIDES_UP: ReadonlySet<string> = new Set(['squat', 'recline']);
 // the waistband's slip 149 mm squatting, 14.5 with his legs apart, 2.2 standing. Most of it round his crotch, under the
 // cloth: nothing of it was to be seen in the room's pictures -- a bare back seen in SQUAT from behind, first taken for it,
 // is his lower back over his waistband, his seat facing the floor)
-const POSE_SHAPE_FIELDS: readonly string[] = Object.freeze([BIRTH_THIGHS_FIELD, BIRTH_GAP_FIELD, BIRTH_SEAT_FIELD, BIRTH_ROOM_FIELD, BIRTH_NORMALS_FIELD, BIRTH_KNEES_FIELD, KNEE_TURN_FIELD, HIP_TURN_FIELD, BIRTH_CONTACT_FIELD, SIT_BELLY_FIELD, BELLY_CONTACT_FIELD, ARMPIT_RELAX_FIELD, MALE_GROIN_FIELD, MALE_HOLD_FIELD]);
+const POSE_SHAPE_FIELDS: readonly string[] = Object.freeze([BIRTH_THIGHS_FIELD, BIRTH_GAP_FIELD, BIRTH_BULGE_FIELD, BIRTH_SEAT_FIELD, BIRTH_ROOM_FIELD, BIRTH_NORMALS_FIELD, BIRTH_KNEES_FIELD, KNEE_TURN_FIELD, HIP_TURN_FIELD, BIRTH_CONTACT_FIELD, SIT_BELLY_FIELD, BELLY_CONTACT_FIELD, ARMPIT_RELAX_FIELD, MALE_GROIN_FIELD, MALE_HOLD_FIELD]);
 /**
  * WHAT OF HER GROIN'S SMOOTHING A DRAWN GARMENT RIDES (`birthNormals.ts`): in front of her it rides it, as all of her
  * pose; BEHIND HER it does not -- there the smoothing irons her posed skin by sliding its points along it, each its own
@@ -4516,6 +4517,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     out[BIRTH_THIGHS_FIELD] = isBirthPose(pose) ? 1 : 0;
     // the space between her legs (legGap.ts), but in a birth position, where birthGap.ts holds her inner thighs 7.25 cm apart
     out[LEG_GAP_FIELD] = legGapOn && !isBirthPose(pose) ? 1 : 0;
+    // and BIRTH BULGE, her skin round her opening carried out with it (birthBulge.ts)
+    out[BIRTH_BULGE_FIELD] = bulgeLaid = vulva?.bulgeShown ?? 0;
     // her fingers round where her mesh joined them (fingerSplit.ts) -- while her own fingers are drawn, only the ring where
     // her skin ends, smoothed (ownFingers.ts)
     const own = !!ownFingers && ownFingersOn;
@@ -5786,7 +5789,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     birthOpenInput = slider(SARAH_LAB_FIELD.birthOpen, birthOpenPct, (v) => { birthOpenPct = v; vulva?.setOpen(v / 100); organs?.setOpening(v / 100); }, 100, 'pose');
     // and how far the area round it is pushed out, on its own (in a birth it opens first, and bulges once her baby's head
     // is low in the canal)
-    birthBulgeInput = slider(SARAH_LAB_FIELD.birthBulge, birthBulgePct, (v) => { birthBulgePct = v; vulva?.setBulge(v / 100); }, 100, 'pose');
+    birthBulgeInput = slider(SARAH_LAB_FIELD.birthBulge, birthBulgePct, (v) => { birthBulgePct = v; vulva?.setBulge(v / 100); followBulge(); }, 100, 'pose');
     // FOLD BACK (v3, on her skeleton): her opening's doors folded back by hand, piece by piece, then on their hinges
     foldBackInput = slider(SARAH_LAB_FIELD.foldBack, foldBackPct, (v) => { foldBackPct = v; organs?.setFold(v / 100); }, 100, 'pose');
     // X-RAY (v3, on her skeleton): her bones see-through, her organs and baby solid inside them
@@ -9759,6 +9762,30 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   }
 
   /**
+   * BIRTH BULGE ON HER SKIN (birthBulge.ts; Joshua, 2026-12-22: "should act like a hill offsetting the whole opening outward,
+   * while the skin is smooth and blends with gentle curves"): a shape field on her body, `shape:birthBulge`, laid as her
+   * opening's area is made -- all of the area and 2 mm round it carried out the way her opening faces, her skin round it
+   * falling away smoothly; worked out in her rest metres and taken back into her mesh's own units. Weighed by what of the
+   * bulge is laid (`VulvaPatch.bulgeShown`), `VULVA_OPEN.bulge` at 1.
+   */
+  let bulgeLaid = 0;
+  function layBirthBulge(mesh: THREE.SkinnedMesh, fields: ShapeFields, meshToRest: THREE.Matrix4): void {
+    if (!vulva) return;
+    const n = fields.basePos.length / 3, rest = new Float32Array(n * 3), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { v.fromArray(fields.basePos, i * 3).applyMatrix4(meshToRest); v.toArray(rest, i * 3); }
+    const tris = skinTrianglesOf(mesh), f0 = vulva.restFrame();
+    if (!tris) return;
+    const f = birthBulgeField(rest, tris, vulva.bake.area, f0.out.toArray() as [number, number, number], VULVA_OPEN.bulge,
+      { split: { centre: f0.centre.toArray() as [number, number, number], along: f0.along.toArray() as [number, number, number], half: f0.half } });
+    const fromRest = new THREE.Matrix3().setFromMatrix4(meshToRest).invert(), pos = new Float32Array(f.move.length);
+    for (let k = 0; k < f.index.length; k++) { v.fromArray(f.move, k * 3).applyMatrix3(fromRest); v.toArray(pos, k * 3); }
+    addShapeField(fields, BIRTH_BULGE_FIELD, { index: f.index, pos, nrm: f.normal });
+    fields.last = '';
+  }
+  /** what of the bulge her skin carries, laid again when it has moved (its slider, a birth, her being dressed) */
+  function followBulge(): void { if ((vulva?.bulgeShown ?? 0) !== bulgeLaid) applyLook(); }
+
+  /**
    * HER NIPPLES OUT OF HER BREAST (nippleShape.ts; Joshua, 2026-11-28: "make the nipples adjustable from flat to out"): a
    * shape field on her body, `shape:nipples`, laid once as she loads -- worked out in her rest metres and taken back into her
    * mesh's own units -- and weighed by her NIPPLES control over 100% (sarahLabTool.ts `bodyShapeFieldWeights`).
@@ -10693,7 +10720,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const bulge = 0.6 * (d > L - 0.07 ? Math.min(1, (d - (L - 0.07)) / (0.07 - 0.5 * R)) : 0) * (d > L ? Math.max(0, 1 - (d - L) / R) : 1);
     // (and no less open than the birth began, BIRTH OPENING set by hand, until her first baby's head is born: `held`)
     open = Math.max(open, birthNow.held);
-    vulva.setBirthDrive({ open, bulge: Math.max(0, bulge), cervix: birthNow.cervix });
+    vulva.setBirthDrive({ open, bulge: Math.max(0, bulge), cervix: birthNow.cervix }); followBulge();
     }
     // her belly settling smaller once her baby is born (a step at a time: her shape is laid again each step)
     // (with twins and triplets, by each one out: `delivered`)
@@ -12010,6 +12037,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
               if (vulvaArea.under && !under) under = birthGapUnderMask(fieldsV.basePos, fieldsV.baseNrm!, frame.meshToRest);
               const u = vulvaArea.under ? under : null, legSkin = bw ? (i: number) => (!!u && u[i] === 1) || bw.legDistance(i) > -vulvaArea.band : undefined;
               try { vulva = createVulvaPatch(bmV, fieldsV.basePos, frame.meshToRest, measure?.joints.pelvis, measure ? [measure.joints.hipL, measure.joints.hipR, measure.joints.kneeL, measure.joints.kneeR] : [], legSkin); vulva?.setOpen(birthOpenPct / 100); vulva?.setBulge(birthBulgePct / 100); if (herSkinDetail) vulva?.setSkinDetail(herSkinDetail); balloonWombKey = ''; layBalloonWomb(); } catch (error) { console.error('[sarahlab] her vulva could not be rebuilt; her own skin is drawn', error); vulva = null; }
+              // (BIRTH BULGE: a hill of her skin round the area, carried out with it -- birthBulge.ts)
+              try { layBirthBulge(bmV, fieldsV, frame.meshToRest); } catch (error) { console.error('[sarahlab] her birth bulge could not be laid; it is off', error); }
               applyOpening();
             };
             remakeVulva();
@@ -12209,6 +12238,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       keepBodySmooth();
       // VULVA DETAIL through clothes, as the fabric panel has it now (nothing is done unless it changed)
       vulva?.setDressedLips(vulvaKeepNow());
+      // (BIRTH BULGE on her skin as the area has it now: dressed or on her seat, none)
+      followBulge();
       vulva?.sync();
       // (her bikini bottom laid again on her if her shape changed: nothing is done unless it did)
       if (bottomShell?.mesh.visible) bottomShell.sync();
@@ -13264,7 +13295,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         hipTurn: (on?: boolean) => { if (on !== undefined && on !== hipTurnOn) { hipTurnOn = on; birthRoomFor = ''; applyLook(); } return { on: hipTurnOn, here: hipTurnHere(), stats: hipTurn?.stats ?? null }; },
         kneeTurn: (on?: boolean) => { if (on !== undefined && on !== kneeTurnOn) { kneeTurnOn = on; birthRoomFor = ''; applyLook(); } return { on: kneeTurnOn, stats: kneeTurn?.stats ?? null }; },
         birthContact: (on?: boolean) => { if (on !== undefined && on !== birthContactOn) { birthContactOn = on; birthRoomFor = ''; applyLook(); } return { on: birthContactOn, valve: +contactValve.x.toFixed(3), stats: birthContact?.stats ?? null, legMeshes: skinned.filter((m) => { const a = (m.geometry as THREE.BufferGeometry).getAttribute('jiggle'); if (!a) return false; for (let i = 0; i < a.count; i++) if (a.getY(i) < 0) return true; return false; }).length, legs: Object.fromEntries(Object.entries(legMasses).map(([k, m]) => [k, +(Math.hypot(m.x, m.y, m.z) * 1000).toFixed(2)])) }; },
-        vulvaBulge: (b: number) => { if (!vulva) return null; vulva.setBulge(b); return vulva.bulge; },
+        vulvaBulge: (b: number) => { if (!vulva) return null; vulva.setBulge(b); followBulge(); return vulva.bulge; },
         vulva: (on: boolean, wire = false) => { if (!vulva) return null; vulva.show(on); vulva.wire(on && wire); const sk = herSkinned(), m = vulva.mesh, c = new THREE.Vector3(), v = new THREE.Vector3(); let k = 0;
           model?.updateMatrixWorld(true);
           for (let i = 0; i < vulva.bake.count; i++) if (vulva.bake.ring[i] === 0) { m.getVertexPosition(i, v); m.localToWorld(v); c.add(v); k++; }
@@ -13427,6 +13458,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return orbit.target.toArray().map((x) => +(x / M).toFixed(3));
         },
         // everything above a height (metres, world) cut away, or nothing: a probe looking at her birth area under her belly
+        // a plane cutting away what is on its far side (world: its facing and its distance from the origin in metres), or
+        // nothing: a probe's section through her
+        clipPlane: (nx: number | null, ny = 0, nz = 0, d = 0) => { ctx.renderer.gl.localClippingEnabled = false; ctx.renderer.gl.clippingPlanes = nx === null ? [] : [new THREE.Plane(new THREE.Vector3(nx, ny, nz).normalize(), d * M)]; return true; },
         clipAbove: (y: number | null) => { ctx.renderer.gl.localClippingEnabled = false; ctx.renderer.gl.clippingPlanes = y === null ? [] : [new THREE.Plane(new THREE.Vector3(0, -1, 0), y * M)]; return true; },
         babyMove: (i: number, kind: MoveKind, side?: 'left' | 'right') => { const r = babyRoots()[i]; if (!r) return false; startMove(babyMoveOf(i, r), kind, side); return true; },
         kicks: () => jiggle.kickAt.value.map((k, i) => ({ at: [k.x, k.y, k.z].map((x) => +x.toFixed(4)), mm: Math.round(k.w * 1000), dir: [jiggle.kickDir.value[i].x, jiggle.kickDir.value[i].y, jiggle.kickDir.value[i].z].map((x) => +x.toFixed(3)) })),

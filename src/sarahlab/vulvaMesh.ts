@@ -28,6 +28,8 @@ import { footAt, layBeyond, laySeatSkin, roundMove, roundOf, riseRing, sleeveTub
  * `true` when that work is taken up again. Off, her dome is laid exactly as v0.9.13 laid it.
  */
 export const OPENING_WIP: boolean = false;
+/** how much of BIRTH BULGE her canal's mouth is carried out by (her rim's lean, top and bottom, averaged: birthBulge.ts) */
+const BIRTH_BULGE_MOUTH = 0.95;
 /** GAME TUNING: her dome's reach as approved (v0.9.13), metres past her rim: what is used while `OPENING_WIP` is off. */
 const DOME_REACH_APPROVED = 0.06;
 /** a probe's tries at a few of VULVA_OPEN's numbers, before one is settled on (empty: VULVA_OPEN's own) */
@@ -182,14 +184,16 @@ export function skinOpenAcross(open: number): number {
   const o = Math.min(1, Math.max(0, Number.isFinite(open) ? open : 0)), s = VULVA_OPEN.shutAcross;
   return o < 0.02 ? s + (0.002 - s) * (o / 0.02) : 0.1 * o;
 }
-/** The dome round her skin-made opening at `open` (0..1) with a birth's push of `push` (0..1, `VULVA_OPEN.bulge` at 1):
- * how far out at its middle (metres) -- her `dome` at every opening past `domeIn`, or the push where that is the more --
- * and how much of it leans to her bottom (the push's own lean, as much as the push is the more). */
-export function skinDome(open: number, push: number): { height: number; lean: number } {
-  const V = VULVA_OPEN, o = Number.isFinite(open) ? open : 0, b = Number.isFinite(push) ? push : 0;
+/** The dome round her skin-made opening at `open` (0..1), how far out at its middle (metres): her `dome` at every opening
+ * past `domeIn`, even all round. And BIRTH BULGE, apart from it (`push` 0..1, `VULVA_OPEN.bulge` metres at 1, straight with
+ * the slider): since 2026-12-22 not laid in the area at all but carried by her body's skin round it (birthBulge.ts), the
+ * whole area with it -- `bulge` says how far, for her canal's mouth to go with it. (Until then the area's dome was the
+ * larger of the two, the bulge on a curve and leaning to her bottom: `bulgeEase`, `bulgeLean`, no longer read.) */
+export function skinDome(open: number, push: number): { height: number; lean: number; bulge: number } {
+  const V = VULVA_OPEN, o = Number.isFinite(open) ? open : 0, b = Number.isFinite(push) ? Math.min(1, Math.max(0, push)) : 0;
   const dome = VULVA_TRY.dome ?? V.dome;
-  const hb = b > 0 ? V.bulge * Math.pow(b, V.bulgeEase) : 0, hd = o > 0 ? dome * Math.min(1, o / V.domeIn) ** 2 * (3 - 2 * Math.min(1, o / V.domeIn)) : 0;
-  return { height: Math.max(hb, hd), lean: hb > hd && hb > 0 ? V.bulgeLean * ((hb - hd) / hb) : 0 };
+  const hd = o > 0 ? dome * Math.min(1, o / V.domeIn) ** 2 * (3 - 2 * Math.min(1, o / V.domeIn)) : 0;
+  return { height: hd, lean: 0, bulge: V.bulge * b };
 }
 /**
  * HER SKIN-MADE OPENING'S OVAL at `open` (0..1), along her split (metres, posed; + toward her front): her split reaching
@@ -295,6 +299,12 @@ export interface VulvaPatch {
    * (Joshua, 2026-11-02 -- it opens first; it bulges once her baby's head is low, past her cervix in the canal) */
   setBulge(bulge: number): void;
   readonly bulge: number;
+  /** what of the bulge is laid now (0..1: the larger of its slider and a birth's, none while she is dressed or on her
+   * seat) -- her body's skin carries it (birthBulge.ts) */
+  readonly bulgeShown: number;
+  /** her split's frame at rest (her rest frame, metres): its middle, along it back to front, the way her opening faces
+   * (turned toward her front by `tilt`), and half its length */
+  restFrame(): { centre: THREE.Vector3; along: THREE.Vector3; out: THREE.Vector3; half: number };
   /** A BIRTH's hold on her (birthSequence.ts), null to let go: her opening `open` (0..1, as its slider) or as wide as her
    * legs have her, whichever is more -- what `setOpen` set by hand is left out while a birth holds her (it is where the
    * birth began, and is in `open` for as long as the birth keeps it); her bulge at least `bulge`; and her cervix dilated
@@ -1714,7 +1724,7 @@ void main() {
     const bAmt = seatOn() ? 0 : bulgeNow2();
     // (and HER DOME, at every opening: `dome` out at its middle, even all round -- the birth's push, where it is the more,
     // still leaning to her bottom as much as it is the more)
-    const { height: Hh, lean: domeLean } = skinDome(seatOn() ? 0 : open, bAmt);
+    const { height: Hh, lean: domeLean, bulge: Bh } = skinDome(seatOn() ? 0 : open, bAmt);
     domeDbg = { moved: 0, most: 0, rimBefore: 0, H: Hh, seat: seatOn() };
     if (Hh > 0) {
       const H = Hh, out = nO;
@@ -1758,7 +1768,9 @@ void main() {
       }
       for (let j = 0; j < M; j++) if (base[j] >= 0) domeDbg.rimBefore += (pos[base[j] * 3] * out.x + pos[base[j] * 3 + 1] * out.y + pos[base[j] * 3 + 2] * out.z) / M;
     }
-    bulgeNow = Hh;
+    // (her canal's mouth carried out with her rim: by the dome, and by BIRTH BULGE, which her body's skin carries -- the
+    // area with it -- leaning as her skin there does: birthBulge.ts)
+    bulgeNow = Hh + Bh * BIRTH_BULGE_MOUTH;
     // THE RIM MADE ROUND AS SHE IS POSED, last of all (after the lips and the bulge: done before them, they undid it)
     roundDbg = [];
     // (not where her legs hold it narrower than it would be: rounded there, its ends were drawn in so far its skin crowded
@@ -3122,6 +3134,12 @@ void main() {
       return { centre: natC.clone().applyMatrix4(body.matrixWorld), out: natN.clone().transformDirection(body.matrixWorld), up: natU.lengthSq() > 0 ? natU.clone().transformDirection(body.matrixWorld) : null };
     },
     get bulge() { return bulgeAmt; },
+    get bulgeShown() { return seatOn() ? 0 : bulgeNow2(); },
+    restFrame() {
+      let jb = 0, jf = 0; for (let j = 0; j < M; j++) { if (colQ[j] < colQ[jb]) jb = j; if (colQ[j] > colQ[jf]) jf = j; }
+      const L = new THREE.Matrix3().setFromMatrix4(meshToRest), f = vv.fromArray(restPos, base[jf] * 3).clone().applyMatrix4(meshToRest), b = new THREE.Vector3().fromArray(restPos, base[jb] * 3).applyMatrix4(meshToRest);
+      return { centre: O.clone().applyMatrix4(meshToRest), along: tA.clone().applyMatrix3(L).normalize(), out: nO.clone().applyMatrix3(L).normalize(), half: f.distanceTo(b) / 2 };
+    },
     setBirthDrive(d) {
       const o = d ? Math.max(0, Math.min(1, Math.round(d.open * 100) / 100)) : 0, b = d ? Math.max(0, Math.min(1, Math.round(d.bulge * 100) / 100)) : 0;
       const c = d ? Math.max(0, Math.min(1, Math.round(d.cervix * 50) / 50)) : null;

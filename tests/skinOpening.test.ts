@@ -58,15 +58,10 @@ describe('her skin-made opening, opened on Joshua\'s scale', () => {
     expect(skinDome(0.025, 0).height).toBeGreaterThan(0);
     expect(skinDome(0.025, 0).height).toBeLessThan(0.02);
   });
-  it('a birth\'s push past it still leans to her bottom, as much as it is the more', () => {
-    const full = skinDome(1, 1);
-    expect(full.height).toBeCloseTo(VULVA_OPEN.bulge, 6);
-    expect(full.lean).toBeGreaterThan(0);
-    expect(full.lean).toBeLessThan(VULVA_OPEN.bulgeLean);
-    // (a push no more than the dome: the dome, even)
-    const small = skinDome(1, 0.2);
-    expect(small.height).toBeCloseTo(0.02, 6);
-    expect(small.lean).toBe(0);
+  it('BIRTH BULGE is apart from the dome: straight with its slider, the dome as it was under it', () => {
+    expect(VULVA_OPEN.bulge).toBeCloseTo(0.05, 6);
+    for (const b of [0, 0.25, 0.5, 1]) { const d = skinDome(1, b); expect(d.height).toBeCloseTo(0.02, 6); expect(d.bulge).toBeCloseTo(0.05 * b, 6); expect(d.lean).toBe(0); }
+    expect(skinDome(0, 1).height).toBe(0); expect(skinDome(0, 1).bulge).toBeCloseTo(0.05, 6);
   });
   it('its skin reaches her groin creases (Joshua\'s #2): her legs kept out only from each leg opening itself, her inner thighs\' tops the opening\'s', () => {
     expect(VULVA_OPEN.legMask).toBe(0);

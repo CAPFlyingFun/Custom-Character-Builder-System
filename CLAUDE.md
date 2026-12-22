@@ -2686,6 +2686,28 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   carries it in `shape:asExported`).
 - After anything changes it: `tests/legGap.test.ts`; then the room: bare from below, a bottom from below and behind, off and on.
 
+## BIRTH BULGE: her whole opening carried out, a hill of her skin round it
+
+- **ON HER BODY'S SKIN, APART FROM HER OPENING'S SLIDER** (Joshua, 2026-12-22: "should act like a hill offsetting the whole
+  opening outward, while the skin is smooth and blends with gentle curves"; "Keep the bulge separate from the opening"; "max
+  top would be 5cm, max bottom would be 4.5cm"). `src/sarahlab/birthBulge.ts` (its header has the why): a shape field,
+  `shape:birthBulge`, laid as her opening's area is made (the room's `layBirthBulge`): every point of the area and 2 mm round
+  it carried straight out the way her opening faces (`VulvaPatch.restFrame`), her skin round it falling away to nothing over
+  7 cm (smootherstep); all of it at her opening's top, 90% at its bottom, eased along her split (`BIRTH_BULGE.bottom`).
+  Weighed by what of the bulge is laid (`VulvaPatch.bulgeShown`: its slider or a birth's, none dressed or on her seat),
+  `VULVA_OPEN.bulge` (5 cm) at 1, straight with the slider; laid again when that moves (`followBulge`). One of
+  `POSE_SHAPE_FIELDS`. Her opening's own 2 cm dome is as it was, under it (`skinDome`: the bulge no longer in it); her canal's
+  mouth goes out with her rim (`BIRTH_BULGE_MOUTH`). A birth's own bulge (0.6 at the most) is 3 cm out now.
+- WHAT WAS WRONG (MEASURED 2026-12-22, RECLINE): the bulge was a dome inside the area alone, eased to nothing near its
+  edge, so opened wide her rim did not move out at all while the skin beside it stood up in spikes; and it was the larger of
+  her 2 cm dome and the bulge on a curve, so 50% did nothing in SQUAT and RECLINE.
+- MEASURED in the room 2026-12-22 (light skin, 1x, her 0%, RECLINE): her opening's middle out by 2.37 and 4.75 cm at a bulge
+  of 50 and 100% shut, 2.55 and 5.13 opened wide. PICTURED from a still camera at 0, 50 and 100%, shut and wide open.
+- NOT DONE: SQUAT not pictured; the hill reaches onto her inner thighs at her sides (her opening's area itself reaches
+  her leg creases).
+- `tests/birthBulge.test.ts`, `tests/skinOpening.test.ts`; then the room: RECLINE at 0, 50 and 100%, shut and open, from a
+  still camera (the probe's `clipPlane` cuts a section).
+
 ## Her sides under her arms
 
 - Her sides hold still under her arms (Joshua, 2026-11-12: "make sure we can lock the skin from stretching especially if
