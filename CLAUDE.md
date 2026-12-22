@@ -4160,6 +4160,17 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     loop's points' ways (interpolated between the loop's slots, or along columns of the harmonic function, or by those columns'
     lengths), the side bands folded: 138 to 140 of the chart's 2,060 quads (5 now). 2,150 points (160 before); our skin 34,890
     with her head.
+    ITS POINTS CROWDED AT HER SPLIT'S TIPS, SPACED OUT ALONG ITS MIDDLE (Joshua, 2026-12-22: "how many vertices do we have around
+    the opening? Could the tips be more and fade to more spacing and still look good?"; of the trial: "will be better in the long
+    run I believe as when it opens, has less points to cross into itself"; `OPENING.tips` 0.6, `splitWay`): its rings in from
+    the doubling at 4 times the loop's, its split 80 points, 0.7 mm apart at each tip and 2.2 mm through its middle (its place
+    along her split even in u mixed with (1 - cos 2 pi u) / 2), the rings across it as they were. MEASURED 2026-12-22 on her at
+    0%: 1,230 points (2,150 with 160 even, 0.8 mm apart); our skin 33,970 with her head; folds near the opening 79 with her lips
+    (101), 21 without (38); her lips against the room's height at our points p50 0.9 mm, p90 2.8 (0.8 and 2.3: not seen in the
+    pictures); 80 points even along it (1.6 mm apart) no better. Its split's two sides still at one place, point for point.
+    PICTURED with her legs apart from in front low, below and her three-quarter beside 160, and laid flat: the rings round each
+    tip a tight web, no band where they double through her lips' middle, to the eye as good as 160; the twist down her split's
+    back half in all three.
     WHICH SIDE OF HER SPLIT A PLACE OF HER SKIN IS ON IS TOLD BY WHICH SIDE OF HER MIDDLE IT LIES (a fault found 2026-12-21,
     fixed; `layOpening`'s chart). By each cleft sample's own way across her, a place of her right side near her split's back,
     where her cleft turns up between her cheeks, was read as her left's: the chart had a hole there (four points of a lay with

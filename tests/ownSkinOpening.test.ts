@@ -12,7 +12,7 @@ import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
 import { trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../src/sarahlab/ownSkin/fit';
 import { OWN_GARMENTS, detailShares, garmentKeep } from '../src/sarahlab/ownSkin/garment';
-import { OPENING, OWN_OPENING_PART, OWN_PATCH, cleftRows, herCleft, insertOpening, insertPatches, layOpening, weldedEdges, type PatchAt } from '../src/sarahlab/ownSkin/patches';
+import { OPENING, OWN_OPENING_PART, OWN_PATCH, cleftRows, herCleft, insertOpening, insertPatches, layOpening, splitWay, weldedEdges, type PatchAt } from '../src/sarahlab/ownSkin/patches';
 import { OWN_PART, openEnds, stubChains, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 
 const plain = trunkTemplate();
@@ -128,5 +128,31 @@ describe('our own skin: what of her opening a garment shows', () => {
     for (const v of t.opening.points) { expect(a[v]).toBeCloseTo(1 - garmentKeep(briefs).vulva, 6); expect(b[v]).toBe(0); }
     // and nothing else of her trunk is flattened by it
     for (let v = 0; v < t.count; v++) if (t.part[v] === OWN_PART.trunk) expect(a[v]).toBe(0);
+  });
+});
+
+describe('our own skin: her split\'s points crowded at its tips', () => {
+  // its place along her split from its front tip (0) to its back tip (1) at u round it
+  const along = (u: number, tips?: number) => (1 - Math.cos(splitWay(u, tips))) / 2;
+  it('is even along her split with no crowding, as it was', () => {
+    for (let k = 0; k <= 40; k++) { const u = k / 80; expect(along(u, 0)).toBeCloseTo(2 * u, 12); expect(along(1 - u, 0)).toBeCloseTo(2 * u, 12); }
+  });
+  it('has its two sides point for point at one place, from its front tip round to its back tip and on', () => {
+    let last = -1;
+    for (let k = 0; k <= 40; k++) {
+      const u = k / 80, p = along(u);
+      expect(p).toBeGreaterThan(last); last = p;
+      expect(along(1 - u)).toBeCloseTo(p, 12);
+      expect(splitWay(1 - u)).toBeCloseTo(2 * Math.PI - splitWay(u), 12);
+    }
+    expect(along(0.5)).toBeCloseTo(1, 12);
+  });
+  it('crowds its points at its tips and spaces them out along its middle: 80 points, a third as far apart at a tip', () => {
+    const N = OPENING.rings[OPENING.rings.length - 1].m * 20, step = (k: number) => along((k + 1) / N) - along(k / N);
+    expect(N).toBe(80);
+    const tip = step(0), mid = step(N / 4 - 1);
+    expect(tip).toBeLessThan((2 / N) * 0.5);
+    expect(mid).toBeGreaterThan((2 / N) * 1.2);
+    for (let k = 1; k < N / 4; k++) expect(step(k)).toBeGreaterThanOrEqual(step(k - 1) - 1e-12);
   });
 });

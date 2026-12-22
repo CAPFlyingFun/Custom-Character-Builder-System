@@ -935,8 +935,16 @@ export function underCloth(points: ArrayLike<number>, middle: V3, skin: { pos: A
  * rest, touching -- as the room's rebuilt area has it (`vulvaPatch.ts`), so it can open.
  *  - FINER TOWARD HER SPLIT, AS THE ROOM'S AREA IS (2026-12-21, to carry the room's lips onto it: `lips.ts`). Its rings (`rings`)
  *    each `at` a share of the way out along her skin from her split to the loop, `m` times as many points as the loop -- 1, 2, 4,
- *    8: each doubling a band of quads (`joinBand`), every face a quad; her split 160 points, 0.9 mm apart along a cleft 7 cm long.
- *    With 20 round and 8 rings it drew the room's lips as a pucker (pictured 2026-12-21: its 160 points under lips 15 mm high).
+ *    8: each doubling a band of quads (`joinBand`), every face a quad. With 20 round and 8 rings it drew the room's lips as a pucker
+ *    (pictured 2026-12-21: its 160 points under lips 15 mm high).
+ *  - ITS POINTS CROWDED AT HER SPLIT'S TIPS AND SPACED OUT ALONG ITS MIDDLE (Joshua, 2026-12-22: "Could the tips be more and fade
+ *    to more spacing and still look good?"; of the trial: "will be better in the long run I believe as when it opens, has less
+ *    points to cross into itself"; `splitWay`, `tips`): its rings in from the doubling to 4 its split 80 points, 0.7 mm apart at
+ *    each tip and 2.2 mm through its middle, where her lips run long and smooth. MEASURED 2026-12-22 on her at 0%: 1,230 points
+ *    (2,150 with 160 even along her split, 0.8 mm apart); folds near it 79 with her lips (101); her lips' height against the
+ *    room's at our points p50 0.9 mm, p90 2.8 (0.8 and 2.3); 80 even along it (1.6 mm) no better to the eye than 160. Pictured
+ *    with her legs apart from in front low, below and her three-quarter, and laid flat: the rings round each tip a tight web, no
+ *    band where they double through her lips' middle; to the eye as good as 160.
  *  - Each point is a place round its rings (`around`, 0..1, the loop's point j at j / L) and a share of the way out (`share`):
  *    its way round the split (`nu`, in confocal elliptic co-ordinates about the split's ends) the loop's at its place round in
  *    the outer rings, and from `evenFrom` inward eased to even steps along her split (`evenTo` on all of it), so her split's
@@ -953,14 +961,31 @@ export const OPENING = Object.freeze({
    *  within the room's lips' rounded edge (`vulvaMesh.ts` VULVA_OPEN: its crest 6 mm out) at her split's sides */
   rings: Object.freeze([
     { at: 0.9, m: 1 }, { at: 0.78, m: 2 }, { at: 0.66, m: 2 }, { at: 0.56, m: 4 }, { at: 0.47, m: 4 }, { at: 0.39, m: 4 },
-    { at: 0.32, m: 8 }, { at: 0.26, m: 8 }, { at: 0.21, m: 8 }, { at: 0.165, m: 8 }, { at: 0.125, m: 8 }, { at: 0.09, m: 8 },
-    { at: 0.06, m: 8 }, { at: 0.035, m: 8 }, { at: 0.015, m: 8 }, { at: 0, m: 8 },
+    { at: 0.32, m: 4 }, { at: 0.26, m: 4 }, { at: 0.21, m: 4 }, { at: 0.165, m: 4 }, { at: 0.125, m: 4 }, { at: 0.09, m: 4 },
+    { at: 0.06, m: 4 }, { at: 0.035, m: 4 }, { at: 0.015, m: 4 }, { at: 0, m: 4 },
   ].map((r) => Object.freeze(r))),
   /** its points' ways round: the loop's out from `evenFrom`, even along her split in from `evenTo` (shares of the way out) */
   evenFrom: 1, evenTo: 0.9,
+  /** how far her split's points are drawn toward its two tips (`splitWay`): 0 even along it, 1 even in their way round its ends
+   *  (as cos: none apart at a tip); between, the two mixed by their place along it. GAME TUNING: 0.6, with 80 points, 0.7 mm apart
+   *  at each tip and 2.2 mm through its middle (MEASURED 2026-12-22) */
+  tips: 0.6,
   /** her shape (not the bridged skin the gusset is laid on) from this share of the way out inward, eased in from `easeFrom` */
   easeFrom: 0.9, easeTo: 0.55,
 });
+
+/** her split's points: as many times the loop's as its last ring */
+const splitM = () => OPENING.rings[OPENING.rings.length - 1].m;
+
+/**
+ * Her split's way round (`nu`) at u, 0..1 round it from its front tip (its back tip at a half): its place along it from its front
+ * tip, p 0..1, even in u -- or, by `tips`, mixed with (1 - cos 2 pi u) / 2, which crowds its points toward its two tips and
+ * spaces them out along its middle; its other side mirrored, so its two sides lie point for point at one place.
+ */
+export function splitWay(u: number, tips: number = OPENING.tips): number {
+  const h = u <= 0.5 ? u : 1 - u, p = (1 - tips) * 2 * h + (tips * (1 - Math.cos(2 * Math.PI * h))) / 2, nu = Math.acos(Math.max(-1, Math.min(1, 1 - 2 * p)));
+  return u <= 0.5 ? nu : 2 * Math.PI - nu;
+}
 
 export interface OwnOpening {
   readonly part: number;
@@ -1090,10 +1115,10 @@ export function openingWays(loop: readonly { mu: number; nu: number }[], len: nu
       const a = theta[j] / (2 * Math.PI), b = theta[j + 1] / (2 * Math.PI), k = Math.floor(Math.max(a, b));
       if ((a - k) * (b - k) <= 0 && a !== b) { sf = (j + (k - a) / (b - a)) / L; break; }
     }
-    // (snapped to a split's points: 8 times the loop's)
-    sf = Math.round(sf * 8 * L) / (8 * L);
+    // (snapped to a split's points: as many times the loop's as its last ring)
+    sf = Math.round(sf * splitM() * L) / (splitM() * L);
   }
-  const evenFixed = (s: number) => { const u = (((s - sf) % 1) + 1) % 1; return dir * (u <= 0.5 ? Math.acos(1 - 4 * u) : 2 * Math.PI - Math.acos(4 * (u - 0.5) - 1)); };
+  const evenFixed = (s: number) => dir * splitWay((((s - sf) % 1) + 1) % 1);
   const muFor = (nu: number, d: number) => {
     if (d <= 0) return 0;
     let lo = 0, hi = 0.5; while (fromSegment(...fromElliptic(hi, nu, 0, len), len) < d && hi < 20) hi *= 2;
@@ -1215,14 +1240,14 @@ export function openingLayout(loop: readonly { mu: number; nu: number }[], loopX
   theta[0] = loop[0].nu;
   for (let j = 1; j <= L; j++) { let d = loop[j % L].nu - loop[j - 1].nu; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; theta[j] = theta[j - 1] + d; }
   const dir = Math.sign(theta[L] - theta[0]) || 1;
-  // the front tip: where the loop's way round crosses a whole turn (nu 0), snapped to a split's points (8 times the loop's)
+  // the front tip: where the loop's way round crosses a whole turn (nu 0), snapped to a split's points (as many times the loop's as its last ring)
   let sf = 0;
   for (let j = 0; j < L; j++) {
     const a = theta[j] / (2 * Math.PI), b = theta[j + 1] / (2 * Math.PI), k = Math.floor(Math.max(a, b));
     if ((a - k) * (b - k) <= 0 && a !== b) { sf = (j + (k - a) / (b - a)) / L; break; }
   }
-  sf = Math.round(sf * 8 * L) / (8 * L);
-  const evenWay = (s: number) => { const u = (((s - sf) % 1) + 1) % 1; return dir * (u <= 0.5 ? Math.acos(1 - 4 * u) : 2 * Math.PI - Math.acos(4 * (u - 0.5) - 1)); };
+  sf = Math.round(sf * splitM() * L) / (splitM() * L);
+  const evenWay = (s: number) => dir * splitWay((((s - sf) % 1) + 1) % 1);
   // each column's function along it (from the split up), and the point where it is `U`
   const colU = cols.path.map((p) => { const out = new Float64Array(p.length / 2); for (let k = 0; k < out.length; k++) out[k] = cols.value(p[k * 2], p[k * 2 + 1]); out[0] = 0; return out; });
   const onColumn = (j: number, U: number): [number, number] => {
