@@ -490,7 +490,7 @@ function fillSkin(pics: { colour: Picture; height: Picture }): FillSkin {
 }
 
 // ================================================================ stage 2: its picture's layout, her numbers, her look, the file
-async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32Array, hits: LinkPoint[], opts: { name?: string; side?: number; groups?: Uint8Array; carry?: boolean; maxCost?: number } = {}) {
+async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32Array, hits: LinkPoint[], opts: { name?: string; side?: number; groups?: Uint8Array; carry?: boolean; maxCost?: number; layout?: { old: Uint32Array; uv: Float32Array; index: Uint32Array } } = {}) {
   const t2 = Date.now(), side = opts.side ?? PICTURE_SIDE(asked);
   let herUv: Uint16Array | null = null;
   const prim = mesh.listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!;
@@ -584,36 +584,41 @@ async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32A
       said.push(`${t.id} ${moved} (${(most * drawn.scale * 1000).toFixed(1)} mm)`);
     }
     console.log(`  the face's shapes, ${said.length} (places each moves, and its most): ${said.join(', ')}`); }
-  // its picture's layout (xatlas: the tool Godot lays its lightmaps by), larger pieces than its own default
-  const XA = Api(createXAtlasModule);
-  const wasm = createRequire(import.meta.url).resolve('xatlasjs/dist/node/xatlas.wasm');
-  const xa: any = await new Promise((done) => { const a: any = new XA(() => done(a), (p: string, d: string) => (p === 'xatlas.wasm' ? wasm : d + p)); });
-  xa.createAtlas();
-  // (xatlas here takes 16-bit indices: a skin of more points is laid out a group of its places at a time, `opts.groups` -- each
-  // triangle in the group of its first corner, a group's points its own, so a group's edge is a seam of the picture -- and the
-  // groups' pieces packed into one picture)
-  const groupOf = opts.groups ?? new Uint8Array(restPos.length / 3), groupIds = [...new Set(groupOf)].sort((a, b) => a - b), groupPlaces: Uint32Array[] = [];
-  for (const g of groupIds) {
-    const local = new Map<number, number>(), places: number[] = [], tri: number[] = [];
-    for (let t = 0; t < restIndex.length; t += 3) { if (groupOf[restIndex[t]] !== g) continue; for (let c = 0; c < 3; c++) { const v = restIndex[t + c]; let l = local.get(v); if (l === undefined) { l = places.length; local.set(v, l); places.push(v); } tri.push(l); } }
-    if (places.length > 65535) throw new Error(`a group of the picture's layout has ${places.length} points; xatlas takes 65535`);
-    const pick3 = (src: ArrayLike<number>) => Float32Array.from({ length: places.length * 3 }, (_, i) => src[places[Math.floor(i / 3)] * 3 + (i % 3)]);
-    xa.addMesh(Uint16Array.from(tri), pick3(restPos), pick3(restNormal), null, undefined, true, false, 1);
-    groupPlaces.push(Uint32Array.from(places));
+  // its picture's layout (xatlas: the tool Godot lays its lightmaps by), larger pieces than its own default -- or one given
+  // (our own skin's, a piece a part: src/sarahlab/ownSkin/uvLayout.ts)
+  let n: number, old: Uint32Array, uv: Float32Array, index: Uint32Array, atlasSide = side;
+  if (opts.layout) { ({ old, uv, index } = opts.layout); n = old.length; }
+  else {
+    const XA = Api(createXAtlasModule);
+    const wasm = createRequire(import.meta.url).resolve('xatlasjs/dist/node/xatlas.wasm');
+    const xa: any = await new Promise((done) => { const a: any = new XA(() => done(a), (p: string, d: string) => (p === 'xatlas.wasm' ? wasm : d + p)); });
+    xa.createAtlas();
+    // (xatlas here takes 16-bit indices: a skin of more points is laid out a group of its places at a time, `opts.groups` -- each
+    // triangle in the group of its first corner, a group's points its own, so a group's edge is a seam of the picture -- and the
+    // groups' pieces packed into one picture)
+    const groupOf = opts.groups ?? new Uint8Array(restPos.length / 3), groupIds = [...new Set(groupOf)].sort((a, b) => a - b), groupPlaces: Uint32Array[] = [];
+    for (const g of groupIds) {
+      const local = new Map<number, number>(), places: number[] = [], tri: number[] = [];
+      for (let t = 0; t < restIndex.length; t += 3) { if (groupOf[restIndex[t]] !== g) continue; for (let c = 0; c < 3; c++) { const v = restIndex[t + c]; let l = local.get(v); if (l === undefined) { l = places.length; local.set(v, l); places.push(v); } tri.push(l); } }
+      if (places.length > 65535) throw new Error(`a group of the picture's layout has ${places.length} points; xatlas takes 65535`);
+      const pick3 = (src: ArrayLike<number>) => Float32Array.from({ length: places.length * 3 }, (_, i) => src[places[Math.floor(i / 3)] * 3 + (i % 3)]);
+      xa.addMesh(Uint16Array.from(tri), pick3(restPos), pick3(restNormal), null, undefined, true, false, 1);
+      groupPlaces.push(Uint32Array.from(places));
+    }
+    const atlas = xa.generateAtlas({ maxCost: opts.maxCost ?? 8, maxIterations: 4, normalSeamWeight: 4, roundnessWeight: 0.05 }, { resolution: side, padding: 4, bilinear: true, rotateCharts: true, bruteForce: false });
+    if (atlas.atlasCount > 1) throw new Error(`its picture's layout took ${atlas.atlasCount} pictures`);
+    n = atlas.meshes.reduce((s: number, m: any) => s + m.vertexCount, 0); old = new Uint32Array(n); uv = new Float32Array(n * 2); const allIndex: number[] = []; atlasSide = atlas.width;
+    { let at = 0; atlas.meshes.forEach((am: any, k: number) => { for (let i = 0; i < am.vertexCount; i++) { old[at + i] = groupPlaces[k][am.oldIndexes[i]]; uv[(at + i) * 2] = am.vertex.coords1[i * 2]; uv[(at + i) * 2 + 1] = am.vertex.coords1[i * 2 + 1]; } for (const v of am.index) allIndex.push(at + v); at += am.vertexCount; }); }
+    index = Uint32Array.from(allIndex);
+    xa.destroyAtlas();
   }
-  const atlas = xa.generateAtlas({ maxCost: opts.maxCost ?? 8, maxIterations: 4, normalSeamWeight: 4, roundnessWeight: 0.05 }, { resolution: side, padding: 4, bilinear: true, rotateCharts: true, bruteForce: false });
-  if (atlas.atlasCount > 1) throw new Error(`its picture's layout took ${atlas.atlasCount} pictures`);
-  const n = atlas.meshes.reduce((s: number, m: any) => s + m.vertexCount, 0), old = new Uint32Array(n), uv = new Float32Array(n * 2), allIndex: number[] = [];
-  { let at = 0; atlas.meshes.forEach((am: any, k: number) => { for (let i = 0; i < am.vertexCount; i++) { old[at + i] = groupPlaces[k][am.oldIndexes[i]]; uv[(at + i) * 2] = am.vertex.coords1[i * 2]; uv[(at + i) * 2 + 1] = am.vertex.coords1[i * 2 + 1]; } for (const v of am.index) allIndex.push(at + v); at += am.vertexCount; }); }
-  const index = Uint32Array.from(allIndex);
-  xa.destroyAtlas();
   const pick = (src: ArrayLike<number>, size: number) => { const o = new Float32Array(n * size); for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) o[i * size + c] = src[old[i] * size + c]; return o; };
   const R = { pos: pick(restPos, 3), normal: pick(restNormal, 3) };
   const tangent = tangents(R.pos, R.normal, uv, index);
   // (its picture's pieces: each drawn point's piece, numbered)
   const chartOf = new Uint16Array(n);
   let charts = 0; { const parent = Int32Array.from({ length: n }, (_, i) => i); const find = (a: number): number => { while (parent[a] !== a) a = parent[a] = parent[parent[a]]; return a; }; for (let t = 0; t < index.length; t += 3) { parent[find(index[t + 1])] = find(index[t]); parent[find(index[t + 2])] = find(index[t]); } const roots = new Map<number, number>(); for (let i = 0; i < n; i++) { const r = find(i); if (!roots.has(r)) roots.set(r, roots.size); chartOf[i] = roots.get(r)!; } charts = roots.size; }
-  console.log(`  its picture: ${atlas.width} x ${atlas.height}, ${charts} pieces; ${n} points drawn (${restPos.length / 3} places, its pieces' edges doubled)`);
+  console.log(`  its picture: ${atlasSide} x ${atlasSide}, ${charts} pieces; ${n} points drawn (${restPos.length / 3} places, its pieces' edges doubled)`);
   // her pictures, read
   const read = async (bytes: Buffer | Uint8Array): Promise<Picture> => { const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { width: info.width, height: info.height, data: new Uint8Array(data) }; };
   const normalMap = await read(prim.getMaterial()!.getNormalTexture()!.getImage()!);
@@ -719,7 +724,7 @@ async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32A
 async function ownSkinFile(dir: string) {
   if (MALE) throw new Error('our own skin is hers alone');
   const { templateTriangles } = await import('../../src/sarahlab/ownSkin/template');
-  const d = JSON.parse(readFileSync(`${dir}/own-trunk.json`, 'utf8')) as { pos: number[]; quads: number[]; part: number[]; lips?: { index: number[]; move: number[] }; navel?: { normal: number[]; out: number[]; bowl: number[] } };
+  const d = JSON.parse(readFileSync(`${dir}/own-trunk.json`, 'utf8')) as { pos: number[]; quads: number[]; part: number[]; col: number[]; ring: number[]; lips?: { index: number[]; move: number[] }; navel?: { normal: number[]; out: number[]; bowl: number[] } };
   const all = d.pos.length / 3, P = Float64Array.from(d.pos);
   d.lips?.index.forEach((v, i) => { for (let c = 0; c < 3; c++) P[v * 3 + c] += d.lips!.move[i * 3 + c]; });
   // HER NAVEL LAID FLAT (`patches.ts` `navelMove` at the room's in/out 0.5), as her skin it is linked to is laid flat
@@ -753,7 +758,19 @@ async function ownSkinFile(dir: string) {
   const GROUP: Record<number, number> = { 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0, 28: 0, 31: 0, 4: 2, 15: 2, 29: 2, 5: 3, 16: 3, 30: 3, 2: 4, 17: 4, 3: 5, 18: 5 };
   const groups = Uint8Array.from(kept, (v) => GROUP[d.part[v]] ?? 1);
   console.log(`our own skin (${dir}): ${m} points of its ${all} (its teeth and tongue left out), ${restIndex.length / 3} triangles; linked to her within ${(most * 1000).toFixed(1)} mm (${far} further than 5 mm)`);
-  await stageTwo(m, pos, restIndex, hits, { name: 'sarah-own', side: Number(arg2('side', '2048')), groups, carry: true, maxCost: Number(arg2('max-cost', '8')) });
+  // ITS PICTURE LAID OUT A PIECE A PART (src/sarahlab/ownSkin/uvLayout.ts): xatlas cut it in some 9,000 pieces whatever it
+  // was asked (MEASURED), and each piece's edge is a seam where what she wears, drawn on it, shows flecks; `--xatlas` lays
+  // it out as before
+  const side = Number(arg2('side', '2048'));
+  let layout: { old: Uint32Array; uv: Float32Array; index: Uint32Array } | undefined;
+  if (!process.argv.includes('--xatlas')) {
+    const { openingSides, ownChartOf, ownLayout } = await import('../../src/sarahlab/ownSkin/uvLayout');
+    const sides = openingSides(d.part, d.col, d.pos);
+    const t = Date.now(), L = ownLayout({ pos, normal: nrm, index: restIndex, chartOfPlace: Int32Array.from(kept, (v) => ownChartOf(d.part[v], d.col[v], d.ring[v], sides.get(d.col[v]) ?? 0)), side, padding: 4, log: (s) => console.log(s) });
+    console.log(`  laid out a piece a part in ${((Date.now() - t) / 1000).toFixed(1)} s: ${L.pieces} pieces, ${L.flipped} triangles turned over, ${L.ppm.toFixed(0)} pixels a metre`);
+    layout = { old: L.old, uv: L.uv, index: L.index };
+  }
+  await stageTwo(m, pos, restIndex, hits, { name: 'sarah-own', side, groups, carry: true, maxCost: Number(arg2('max-cost', '8')), layout });
 }
 
 /**

@@ -36,7 +36,7 @@ export function layoutSlopes(index: ArrayLike<number>, h: HerUv, rest: ArrayLike
   const n = h.piece.length, J = new Float64Array(n * 6), wsum = new Float64Array(n);
   for (let t = 0; t + 2 < index.length; t += 3) {
     const a = index[t], b = index[t + 1], c = index[t + 2], p = h.piece[a];
-    if (p === NONE || h.piece[b] !== p || h.piece[c] !== p) continue;
+    if (p === NONE || h.piece[b] !== p || h.piece[c] !== p || h.cut?.[t / 3]) continue;
     const e1 = [rest[b * 3] - rest[a * 3], rest[b * 3 + 1] - rest[a * 3 + 1], rest[b * 3 + 2] - rest[a * 3 + 2]];
     const e2 = [rest[c * 3] - rest[a * 3], rest[c * 3 + 1] - rest[a * 3 + 1], rest[c * 3 + 2] - rest[a * 3 + 2]];
     const nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0];
@@ -77,10 +77,32 @@ export function seamPasses(index: ArrayLike<number>, h: HerUv, rest: ArrayLike<n
   const passes: Pass[] = [];
   const newPass = (): Pass => ({ tris: [], pieces: [], at: new Int32Array(n).fill(-1), uv: new Float32Array(n * 2).fill(NaN) });
   const place = [0, 0, 0, 0, 0, 0];
+  let label = -2;
   for (let t = 0; t + 2 < index.length; t += 3) {
     const cs = [index[t], index[t + 1], index[t + 2]];
     if (cs.some((v) => h.piece[v] === NONE)) continue;
     const ps = [...new Set(cs.map((v) => h.piece[v]))];
+    // a triangle across a cut inside its piece (dress.ts `markCuts`): a copy about each corner, the others carried from it
+    // by its slope; a carried corner takes a place of its own in its pass (a label no other copy has)
+    if (ps.length === 1 && h.cut?.[t / 3]) {
+      const P = ps[0];
+      for (let k0 = 0; k0 < 3; k0++) {
+        const u = cs[k0], s = u * 6;
+        if (!Number.isFinite(slopes[s])) continue;
+        const labels = [0, 0, 0];
+        for (let k = 0; k < 3; k++) {
+          const c = cs[k], dx = rest[c * 3] - rest[u * 3], dy = rest[c * 3 + 1] - rest[u * 3 + 1], dz = rest[c * 3 + 2] - rest[u * 3 + 2];
+          place[k * 2] = h.uv[u * 2] + slopes[s] * dx + slopes[s + 1] * dy + slopes[s + 2] * dz;
+          place[k * 2 + 1] = h.uv[u * 2 + 1] + slopes[s + 3] * dx + slopes[s + 4] * dy + slopes[s + 5] * dz;
+          labels[k] = k === k0 ? P : label--;
+        }
+        let pass = passes.find((q) => cs.every((c, k) => q.at[c] === -1 || (k === k0 && q.at[c] === P)));
+        if (!pass) { pass = newPass(); passes.push(pass); }
+        for (let k = 0; k < 3; k++) { const c = cs[k]; if (pass.at[c] === -1) { pass.at[c] = labels[k]; pass.uv[c * 2] = place[k * 2]; pass.uv[c * 2 + 1] = place[k * 2 + 1]; } }
+        pass.tris.push(cs[0], cs[1], cs[2]); pass.pieces.push(P);
+      }
+      continue;
+    }
     if (ps.length < 2) continue;
     for (const P of ps) {
       // each corner's place in P's layout
@@ -275,7 +297,7 @@ export function coverageOf(index: ArrayLike<number>, h: HerUv, seams: readonly S
   const cov = new Uint8Array(size * size);
   for (let t = 0; t + 2 < index.length; t += 3) {
     const a = index[t], b = index[t + 1], c = index[t + 2], p = h.piece[a];
-    if (p === NONE || h.piece[b] !== p || h.piece[c] !== p) continue;
+    if (p === NONE || h.piece[b] !== p || h.piece[c] !== p || h.cut?.[t / 3]) continue;
     rasterUv(h.uv[a * 2], h.uv[a * 2 + 1], h.uv[b * 2], h.uv[b * 2 + 1], h.uv[c * 2], h.uv[c * 2 + 1], size, (q) => { cov[q] = 1; });
   }
   for (const s of seams) for (let k = 0; k < s.piece.length; k++) {

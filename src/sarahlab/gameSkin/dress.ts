@@ -17,6 +17,37 @@ import * as THREE from 'three';
 export interface HerUv {
   readonly uv: Float32Array;
   readonly piece: Uint16Array;
+  /** each of her triangles (by its first index / 3) across a CUT INSIDE ONE PIECE (`markCuts`): drawn as copies, not whole */
+  readonly cut?: Uint8Array;
+}
+
+/**
+ * HER TRIANGLES ACROSS A CUT INSIDE ONE PIECE (2026-12-23). Our own skin's picture is laid out a piece a part, each piece cut
+ * to lie flat (src/sarahlab/ownSkin/uvLayout.ts: a sleeve down its inner side, her trunk down her back), and a triangle of
+ * hers across such a cut has its corners in one piece but on its two edges: drawn whole it was a sliver right across the
+ * piece (MEASURED in the room, her painted leggings and crop tee on our skin: the tee's grey and the leggings' black split
+ * diagonally across her trunk). Such a triangle is told by its stretch: its longest edge in the picture against its longest
+ * edge on her, over `CUT_STRETCH` times the middle of her triangles' in that piece. It is drawn as copies, one about each
+ * corner (`seamPasses`). The game skins laid out by xatlas have no cut inside a piece: none of theirs is.
+ */
+export const CUT_STRETCH = 4;
+export function markCuts(index: ArrayLike<number>, h: HerUv, rest: ArrayLike<number>): HerUv {
+  const T = Math.floor(index.length / 3), ratio = new Float32Array(T).fill(NaN), byPiece = new Map<number, number[]>();
+  const d3 = (a: number, b: number) => Math.hypot(rest[a * 3] - rest[b * 3], rest[a * 3 + 1] - rest[b * 3 + 1], rest[a * 3 + 2] - rest[b * 3 + 2]);
+  const d2 = (a: number, b: number) => Math.hypot(h.uv[a * 2] - h.uv[b * 2], h.uv[a * 2 + 1] - h.uv[b * 2 + 1]);
+  for (let t = 0; t < T; t++) {
+    const a = index[t * 3], b = index[t * 3 + 1], c = index[t * 3 + 2], p = h.piece[a];
+    if (p === 65535 || h.piece[b] !== p || h.piece[c] !== p) continue;
+    const e3 = Math.max(d3(a, b), d3(b, c), d3(c, a));
+    if (!(e3 > 0)) continue;
+    ratio[t] = Math.max(d2(a, b), d2(b, c), d2(c, a)) / e3;
+    (byPiece.get(p) ?? byPiece.set(p, []).get(p)!).push(ratio[t]);
+  }
+  const mid = new Map<number, number>();
+  for (const [p, r] of byPiece) { r.sort((x, y) => x - y); mid.set(p, r[Math.floor(r.length / 2)]); }
+  const cut = new Uint8Array(T);
+  for (let t = 0; t < T; t++) if (Number.isFinite(ratio[t]) && ratio[t] > CUT_STRETCH * mid.get(h.piece[index[t * 3]])!) cut[t] = 1;
+  return { ...h, cut };
 }
 
 /** The generator's file: three Uint16 a point of hers -- u and v over 65535 (65535: none), and its piece. */
@@ -31,12 +62,12 @@ export function decodeHerUv(buf: ArrayBuffer, points: number): HerUv {
   return { uv, piece };
 }
 
-/** Her triangles (`index`) whose three corners lie in one piece of the game skin's picture: the ones drawn in its layout. */
+/** Her triangles (`index`) whose three corners lie in one piece of the game skin's picture, not across a cut in it: the ones drawn in its layout. */
 export function dressTriangles(index: ArrayLike<number>, h: HerUv): Uint32Array {
   const out: number[] = [];
   for (let t = 0; t + 2 < index.length; t += 3) {
     const a = index[t], b = index[t + 1], c = index[t + 2], p = h.piece[a];
-    if (p === 65535 || h.piece[b] !== p || h.piece[c] !== p) continue;
+    if (p === 65535 || h.piece[b] !== p || h.piece[c] !== p || h.cut?.[t / 3]) continue;
     out.push(a, b, c);
   }
   return Uint32Array.from(out);

@@ -113,7 +113,7 @@ import { MALE_OWN_HEIGHT, SKIN_DETAIL, SKIN_DETAIL_MAP, SKIN_OWN_HEIGHT, patchSk
 import { decodeLink, GameFollow } from './gameSkin/link';
 import { GAME_REST_ATTRIBUTE, openingHole, openingHoleUniforms, patchOpeningHole, setOpeningHole, type OpeningHole } from './gameSkin/openingHole';
 import { cutInside, patchLayout, patchOf, restFrame, sinkBand } from './gameSkin/openingFile';
-import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
+import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, markCuts, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
 import { coverageOf, fillByPiece, herPieces, mergePatch, mergeSeams, patchPasses, piecePixels, seamPasses, trianglesDrawn, type GameLayout, type PatchPass, type SeamPass } from './gameSkin/seams';
 import { encodePng, growUnder } from './gameSkin/png';
 import { addMorphTarget, bothSidesLit, composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from './gameSkin/dressedFile';
@@ -3402,7 +3402,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     let dress: NonNullable<typeof gameSkin>['dress'] = null;
     if (herUvBytes && file.map) {
       try {
-        const h = decodeHerUv(herUvBytes, hp.count), all = (her.userData.allIndices as ArrayLike<number> | undefined) ?? her.geometry.index!.array;
+        const all = (her.userData.allIndices as ArrayLike<number> | undefined) ?? her.geometry.index!.array;
+        // (her triangles across a cut inside a piece of its picture told apart: our own skin's pieces are cut to lie flat)
+        const h = markCuts(all, decodeHerUv(herUvBytes, hp.count), packedOf((her.geometry.getAttribute('fabricRest') ?? her.geometry.getAttribute('position')) as THREE.BufferAttribute));
         patchGameDress(mat, dressU);
         const size = (file.map.image as { width?: number } | undefined)?.width ?? 1024;
         dress = { uniforms: dressU, uv: new THREE.BufferAttribute(Float32Array.from(h.uv, (x) => (Number.isFinite(x) ? x : 0)), 2), triangles: dressTriangles(all, h), size, seen: '', at: 0, ms: 0, textures: [], seams: null, seamsTaken: 0 };
