@@ -86,4 +86,5 @@ for (let t = 0; t < L.index.length; t += 3) {
 mkdirSync(out, { recursive: true });
 await sharp(Buffer.from(img), { raw: { width: side, height: side, channels: 3 } }).png().toFile(`${out}/own-layout.png`);
 writeFileSync(`${out}/own-layout.json`, JSON.stringify({ pieces: L.pieces, drawn: L.old.length, flipped: L.flipped, ppm: L.ppm, report: L.report }));
+writeFileSync(`${out}/own-layout-uv.bin`, Buffer.from(L.uv.buffer)); writeFileSync(`${out}/own-layout-old.bin`, Buffer.from(Uint32Array.from(L.old, (k) => kept[k]).buffer)); writeFileSync(`${out}/own-layout-index.bin`, Buffer.from(L.index.buffer));
 console.log(`wrote ${out}/own-layout.png`);

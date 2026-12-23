@@ -32,7 +32,11 @@ describe('her triangles across a seam of the game skin\'s picture', () => {
   it('draws each triangle across the seam in both pieces, its corners carried exactly by an even layout', () => {
     const s = sheet(), passes = seamPasses(s.index, s.h, s.rest);
     const across = (s.N - 1) * 2; // one column of quads straddles the seam
-    expect(passes.reduce((a, p) => a + p.piece.length, 0)).toBe(across * 2);
+    // each straddling triangle drawn in both pieces; and each triangle beside the seam (a corner's neighbour across it) in the
+    // piece across it as well
+    const spans = (p: (typeof passes)[number], k: number) => new Set([0, 1, 2].map((c) => s.h.piece[p.triangles[k * 3 + c]])).size > 1;
+    expect(passes.reduce((a, p) => a + [...p.piece].filter((_, k) => spans(p, k)).length, 0)).toBe(across * 2);
+    expect(passes.reduce((a, p) => a + [...p.piece].filter((_, k) => !spans(p, k)).length, 0)).toBeGreaterThan(0);
     expect(passes.length).toBeGreaterThanOrEqual(2);
     for (const p of passes) for (let k = 0; k < p.piece.length; k++) for (let c = 0; c < 3; c++) {
       const v = p.triangles[k * 3 + c], want = s.layout(p.piece[k], s.rest[v * 3], s.rest[v * 3 + 1]);

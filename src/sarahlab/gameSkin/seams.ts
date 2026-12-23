@@ -78,10 +78,48 @@ export function seamPasses(index: ArrayLike<number>, h: HerUv, rest: ArrayLike<n
   const newPass = (): Pass => ({ tris: [], pieces: [], at: new Int32Array(n).fill(-1), uv: new Float32Array(n * 2).fill(NaN) });
   const place = [0, 0, 0, 0, 0, 0];
   let label = -2;
+  // each point's neighbours (her edges), for the triangles beside a seam
+  const deg = new Int32Array(n + 1);
+  for (let t = 0; t + 2 < index.length; t += 3) for (let k = 0; k < 3; k++) deg[index[t + k] + 1] += 2;
+  for (let v = 0; v < n; v++) deg[v + 1] += deg[v];
+  const nb = new Int32Array(deg[n]), fill = deg.slice(0, n);
+  for (let t = 0; t + 2 < index.length; t += 3) for (let k = 0; k < 3; k++) { const a = index[t + k]; nb[fill[a]++] = index[t + ((k + 1) % 3)]; nb[fill[a]++] = index[t + ((k + 2) % 3)]; }
   for (let t = 0; t + 2 < index.length; t += 3) {
     const cs = [index[t], index[t + 1], index[t + 2]];
     if (cs.some((v) => h.piece[v] === NONE)) continue;
     const ps = [...new Set(cs.map((v) => h.piece[v]))];
+    // BESIDE A SEAM: a triangle whose corners all lie in one piece may still lie over the skin of the next, where our
+    // skin's own edge between two pieces runs in teeth through her triangles (the rows of our skin where one part meets the
+    // next: MEASURED, a saw of her skin through a painted tee's collar at the back of her neck, the same with these copies
+    // and without them); it is drawn in each piece a neighbour of its corners lies in too, carried from the nearest of
+    // those neighbours by its slope
+    if (!(ps.length === 1 && h.cut?.[t / 3])) {
+      const extra: number[] = [];
+      for (const c of cs) for (let e = deg[c]; e < deg[c + 1]; e++) { const p = h.piece[nb[e]]; if (p !== NONE && !ps.includes(p) && !extra.includes(p)) extra.push(p); }
+      for (const P of extra) {
+        let ok = true;
+        for (let k = 0; k < 3 && ok; k++) {
+          const c = cs[k];
+          let best = -1, bestD = Infinity;
+          for (const x of cs) for (let e = deg[x]; e < deg[x + 1]; e++) {
+            const u = nb[e];
+            if (h.piece[u] !== P || !Number.isFinite(slopes[u * 6])) continue;
+            const d = (rest[c * 3] - rest[u * 3]) ** 2 + (rest[c * 3 + 1] - rest[u * 3 + 1]) ** 2 + (rest[c * 3 + 2] - rest[u * 3 + 2]) ** 2;
+            if (d < bestD) { bestD = d; best = u; }
+          }
+          if (best < 0) { ok = false; break; }
+          const dx = rest[c * 3] - rest[best * 3], dy = rest[c * 3 + 1] - rest[best * 3 + 1], dz = rest[c * 3 + 2] - rest[best * 3 + 2], q = best * 6;
+          place[k * 2] = h.uv[best * 2] + slopes[q] * dx + slopes[q + 1] * dy + slopes[q + 2] * dz;
+          place[k * 2 + 1] = h.uv[best * 2 + 1] + slopes[q + 3] * dx + slopes[q + 4] * dy + slopes[q + 5] * dz;
+        }
+        if (!ok) continue;
+        // (a point already placed in P in a pass keeps that place, as a carried corner of a copy across the seam does)
+        let pass = passes.find((q) => cs.every((c) => q.at[c] === -1 || q.at[c] === P));
+        if (!pass) { pass = newPass(); passes.push(pass); }
+        for (let k = 0; k < 3; k++) { const c = cs[k]; if (pass.at[c] === -1) { pass.at[c] = P; pass.uv[c * 2] = place[k * 2]; pass.uv[c * 2 + 1] = place[k * 2 + 1]; } }
+        pass.tris.push(cs[0], cs[1], cs[2]); pass.pieces.push(P);
+      }
+    }
     // a triangle across a cut inside its piece (dress.ts `markCuts`): a copy about each corner, the others carried from it
     // by its slope; a carried corner takes a place of its own in its pass (a label no other copy has)
     if (ps.length === 1 && h.cut?.[t / 3]) {

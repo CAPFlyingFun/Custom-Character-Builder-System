@@ -4757,17 +4757,47 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     outie was drawn on it as a shallow dent (pictured beside her full skin, with its pictures off: the shape). After, it
     follows NAVEL -100, 0 and +100 at 73% and her 0% as her full skin does (pictured front and side); from the front its
     middle still reads a little dark at 0 and +100 (its baked picture: her navel's shading is painted in it).
-  - NOT RIGHT YET, AND NAMED: its picture is cut in some 9,000 pieces (xatlas on a skin this fine): what she wears drawn onto it
-    showed flecks on her leggings (its seams), and a layout of our own from our grid's rings and columns would cut it in far fewer;
-    the room's navel piece and her opening's region are laid on it as on the game skins (round her navel a notch, close); her face's
-    rig on our mouth not looked at; a phone NOT MEASURED. Its files are made again whenever our skin is laid again.
+  - ITS PICTURE LAID OUT BY ITS OWN PARTS, NOT BY XATLAS (Joshua, 2026-12-23, of the flecks on her leggings drawn onto it: "Looks
+    good now, keep working"; `ownSkin/uvLayout.ts`, `make.mts`'s `ownLayout` -- `--xatlas` for the old way). xatlas cut it in 9,006
+    pieces, a few triangles each (its trunk's 70,804 triangles in 2,461 at any cost asked), and every piece's edge was a seam where
+    what she wears took copies and showed flecks. Now (the file's header has each part and why):
+    - A PIECE A PART (`ownChartOf`): her trunk's FRONT and BACK, parted down her sides at her trunk's columns 14 and 42
+      (`TRUNK_SIDE`; as one piece cut down her back its shoulders lay over each other: 22,888 pixels under two of its
+      triangles), each arm, each leg with its foot, her crotch, her opening's two sides of her split, her head and neck, her
+      upper and lower lips (`LIP_SEAM_ROW`), each ear, nostril, palm, finger, thumb and toe, her mouth's pocket. A triangle across
+      two pieces goes to the first in CHART's order (by most of its corners, the row of quads where one part meets the next was
+      split a triangle to each, the edge between them ran in teeth, and a painted tee's collar at the back of her neck drew a saw
+      of her skin there: pictured, gone with this).
+    - EACH PIECE A DISK, LAID FLAT KEEPING ITS ANGLES (least-squares conformal maps by conjugate gradients): its edges on other
+      pieces joined by the shortest way where a seam is least seen (`SEAM`); a hole where it meets a finger, toe, ear, nostril or
+      her mouth; a long piece cut along its length; cut again where squeezed (`STRETCH`).
+    - WHERE A PIECE LIES OVER ITSELF (`OVERLAP`, `overlapsOf`: two of its triangles crossing by more than 0.05 mm, told by
+      separating axes): its holes joined to its edge and one cut to where it lies over itself; what still does, and a ring round
+      it, PEELED OFF as pieces of their own and laid again, up to 8 times; the last time a triangle a piece (where our skin
+      folds over itself -- the front corner of each armpit, a toe's root -- no piece across the fold lies flat). A solve that
+      laid a small piece along a line is laid on its own best plane (`onPlane`).
+    - Packed on a skyline at one size all over (pixels a metre).
+    - Her triangles across a cut INSIDE one piece (`dress.ts` `markCuts`: its layout over 4 times longer than on her) are left
+      out of the dress's own drawing and drawn as copies about each corner (`seams.ts`); and a triangle of hers BESIDE a seam
+      (a neighbour of a corner in another piece) is drawn in that piece too (`seamPasses`).
+    - MEASURED 2026-12-23 (full18, the harness `scripts/ownSkin/uvLayout.mts`): 573 pieces (390 single triangles, peeled off at
+      folds), 172,679 points drawn (222,999 with xatlas), 1,184 pixels a metre, one pixel under two triangles (24,964 the first
+      try), 12 triangles turned over; laid out in 90 to 170 s; the file 11.3 MB (14.6). IN THE ROOM (light skin, 1x, her 73%):
+      the painted crop tee and high-rise leggings from her front, three-quarter, side and back -- no flecks; her lips whole (torn
+      and scrambled with the first try's layout, which lay over itself at her mouth: pictured beside her HD skin); the tee's
+      collar at the back of her neck smooth (a saw before). The dress drawn in 90 to 120 s there (a phone NOT MEASURED).
+  - NOT RIGHT YET, AND NAMED: a faint line where a piece's edge crosses bare skin (across her wrist); a dark nick at each corner of
+    our mouth, shut (its pocket's corners, our geometry: there with the dress off); at her 73% belly with NAVEL 0 our navel is a
+    shallow innie where her HD skin is an outie -- THE SAME ON THE SITE'S 20K, and on our file before today's layout (pictured):
+    not today's; the room's navel piece and her opening's region are laid on it as on the game skins; her face's rig on our mouth
+    not looked at; a phone NOT MEASURED. Its files are made again whenever our skin is laid again.
 - NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
   3D wearing it, posed and at her belly's sizes (light: 3,279 points); then the garment as a mesh of its own (its quads lifted
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils), `tests/ownSkinMouth.test.ts`, `tests/ownSkinTeeth.test.ts`,
-  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`, `tests/ownUvLayout.test.ts`, `tests/dressCuts.test.ts`, `tests/gameSkinSeams.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 

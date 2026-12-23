@@ -590,7 +590,15 @@ export function ownLayout(inp: OwnLayoutInput): OwnLayout {
   const T = index.length / 3, m = pos.length / 3;
   // each triangle's piece: most of its corners', then settled against its neighbours
   let chart = new Int32Array(T);
-  for (let t = 0; t < T; t++) { const a = inp.chartOfPlace[index[t * 3]], b = inp.chartOfPlace[index[t * 3 + 1]], c = inp.chartOfPlace[index[t * 3 + 2]]; chart[t] = b === c ? b : a; }
+  // (a triangle whose corners lie in two pieces goes to the one first in CHART's order, not to most of its corners: where one
+  // part's ring of quads meets the next, most-of-its-corners gave the quad's two triangles one to each piece, and the edge
+  // between the pieces ran in teeth along the row -- her points in a tooth had no slope of their piece to be carried by, and
+  // a painted tee's collar at the back of her neck drew a saw of her skin there: MEASURED, pictured)
+  for (let t = 0; t < T; t++) {
+    let best = -1;
+    for (let k = 0; k < 3; k++) { const c = inp.chartOfPlace[index[t * 3 + k]]; if (c >= 0 && (best < 0 || c < best)) best = c; }
+    chart[t] = best;
+  }
   const edgeTris = new Map<number, number[]>();
   for (let t = 0; t < T; t++) for (let c = 0; c < 3; c++) { const k = ekey(index[t * 3 + c], index[t * 3 + ((c + 1) % 3)]); (edgeTris.get(k) ?? edgeTris.set(k, []).get(k)!).push(t); }
   chart = settle(chart, index, edgeTris);
