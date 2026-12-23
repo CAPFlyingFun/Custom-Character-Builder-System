@@ -376,9 +376,11 @@ function herDrawnSkin() {
   let scale = 0; { let lo = Infinity, hi = -Infinity, rlo = Infinity, rhi = -Infinity; const fp = doc.getRoot().listMeshes()[0].listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!.getAttribute('POSITION')!, e: number[] = [];
     for (let v = 0; v < n; v++) { fp.getElement(v, e); lo = Math.min(lo, e[1]); hi = Math.max(hi, e[1]); rlo = Math.min(rlo, body.rest[v * 3 + 1]); rhi = Math.max(rhi, body.rest[v * 3 + 1]); } scale = (rhi - rlo) / (hi - lo); }
   // a place on the surface (a triangle of `tris` and its weights) as three points of hers, its weights on them and a carry
-  // (rest metres) that puts it back where it stands (`at`): none on her own triangles
+  // (rest metres) that puts it back where it stands (`at`): none on her own triangles, unless `carry` -- our own skin, which
+  // stands off her in places (its mouth's pocket, its lips, the gusset over her crotch: dropped onto her, its pocket lay on
+  // her chin and lips, drawn as dark marks there -- pictured 2026-12-23)
   const share = new Map<number, number>();
-  const expand = (t: number, u: number, v: number, ww: number, x: number, y: number, z: number) => {
+  const expand = (t: number, u: number, v: number, ww: number, x: number, y: number, z: number, carry = false) => {
     share.clear();
     let added = false;
     [u, v, ww].forEach((s, c) => {
@@ -391,7 +393,7 @@ function herDrawnSkin() {
     while (top.length < 3) top.push([top[0][0], 0]);
     const sum = top.reduce((a, b) => a + b[1], 0) || 1, weights = top.map((e) => e[1] / sum), corners = top.map((e) => e[0]);
     const offset = [0, 0, 0];
-    if (added) for (let c = 0; c < 3; c++) offset[c] = [x, y, z][c] - weights.reduce((a, wt, k) => a + wt * Q[corners[k] * 3 + c], 0);
+    if (added || carry) for (let c = 0; c < 3; c++) offset[c] = [x, y, z][c] - weights.reduce((a, wt, k) => a + wt * Q[corners[k] * 3 + c], 0);
     return { corners, weights, offset };
   };
   // HOW MUCH OF HER SHAPE THE BAKE KEEPS: none where her belly's shapes or her navel's move her more than 15 mm, all where
@@ -487,7 +489,7 @@ function fillSkin(pics: { colour: Picture; height: Picture }): FillSkin {
 }
 
 // ================================================================ stage 2: its picture's layout, her numbers, her look, the file
-async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32Array, hits: LinkPoint[], opts: { name?: string; side?: number; groups?: Uint8Array } = {}) {
+async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32Array, hits: LinkPoint[], opts: { name?: string; side?: number; groups?: Uint8Array; carry?: boolean; maxCost?: number } = {}) {
   const t2 = Date.now(), side = opts.side ?? PICTURE_SIDE(asked);
   let herUv: Uint16Array | null = null;
   const prim = mesh.listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!;
@@ -495,7 +497,7 @@ async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32A
   // own points come from most, and a carry: `drawn.expand`)
   const m = hits.length, herIndex = new Uint32Array(m * 3), offsets = new Float32Array(m * 3), link: LinkPoint[] = [];
   for (let p = 0; p < m; p++) {
-    const h = hits[p], x = drawn.expand(h.tri, h.u, h.v, h.w, restPos[p * 3], restPos[p * 3 + 1], restPos[p * 3 + 2]);
+    const h = hits[p], x = drawn.expand(h.tri, h.u, h.v, h.w, restPos[p * 3], restPos[p * 3 + 1], restPos[p * 3 + 2], opts.carry);
     herIndex.set(x.corners, p * 3); link.push({ tri: p, u: x.weights[0], v: x.weights[1], w: x.weights[2] });
     for (let c = 0; c < 3; c++) offsets[p * 3 + c] = x.offset[c] / drawn.scale;
   }
@@ -594,7 +596,7 @@ async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32A
     xa.addMesh(Uint16Array.from(tri), pick3(restPos), pick3(restNormal), null, undefined, true, false, 1);
     groupPlaces.push(Uint32Array.from(places));
   }
-  const atlas = xa.generateAtlas({ maxCost: 8, maxIterations: 4, normalSeamWeight: 4, roundnessWeight: 0.05 }, { resolution: side, padding: 4, bilinear: true, rotateCharts: true, bruteForce: false });
+  const atlas = xa.generateAtlas({ maxCost: opts.maxCost ?? 8, maxIterations: 4, normalSeamWeight: 4, roundnessWeight: 0.05 }, { resolution: side, padding: 4, bilinear: true, rotateCharts: true, bruteForce: false });
   if (atlas.atlasCount > 1) throw new Error(`its picture's layout took ${atlas.atlasCount} pictures`);
   const n = atlas.meshes.reduce((s: number, m: any) => s + m.vertexCount, 0), old = new Uint32Array(n), uv = new Float32Array(n * 2), allIndex: number[] = [];
   { let at = 0; atlas.meshes.forEach((am: any, k: number) => { for (let i = 0; i < am.vertexCount; i++) { old[at + i] = groupPlaces[k][am.oldIndexes[i]]; uv[(at + i) * 2] = am.vertex.coords1[i * 2]; uv[(at + i) * 2 + 1] = am.vertex.coords1[i * 2 + 1]; } for (const v of am.index) allIndex.push(at + v); at += am.vertexCount; }); }
@@ -736,7 +738,7 @@ async function ownSkinFile(dir: string) {
   const GROUP: Record<number, number> = { 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0, 28: 0, 31: 0, 4: 2, 15: 2, 29: 2, 5: 3, 16: 3, 30: 3, 2: 4, 17: 4, 3: 5, 18: 5 };
   const groups = Uint8Array.from(kept, (v) => GROUP[d.part[v]] ?? 1);
   console.log(`our own skin (${dir}): ${m} points of its ${all} (its teeth and tongue left out), ${restIndex.length / 3} triangles; linked to her within ${(most * 1000).toFixed(1)} mm (${far} further than 5 mm)`);
-  await stageTwo(m, pos, restIndex, hits, { name: 'sarah-own', side: Number(arg2('side', '2048')), groups });
+  await stageTwo(m, pos, restIndex, hits, { name: 'sarah-own', side: Number(arg2('side', '2048')), groups, carry: true, maxCost: Number(arg2('max-cost', '8')) });
 }
 
 /**

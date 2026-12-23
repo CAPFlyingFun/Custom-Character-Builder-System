@@ -4726,6 +4726,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     under each baked pixel p50 0.03 mm, p95 0.17; the file 14.6 MB, its link 8.8 MB, made in 9 min on the build machine. Worn in the
     room (software renderer, Sarah's probe at her 73%): 274 s to wear, no error on the page; PICTURED from her front, side and back
     in her bikini.
+  - EACH OF ITS PLACES KEEPS ITS CARRY OFF HER (`drawn.expand`'s `carry`, `stageTwo`'s `carry`): the game skins lie on her, so a
+    place on her own triangles had none; ours stands off her in places (its mouth's pocket 3 to 4 cm in, its lips, the gusset
+    over her crotch), and dropped onto her in the room its pocket lay on her chin and lips -- dark marks round her mouth and on
+    her chin, with its pictures, her face's layer and what she wears drawn on it each switched off (pictured 2026-12-23). With
+    the carry: gone (pictured from her front and side).
   - NOT RIGHT YET, AND NAMED: its picture is cut in some 9,000 pieces (xatlas on a skin this fine): what she wears drawn onto it
     showed flecks on her leggings (its seams), and a layout of our own from our grid's rings and columns would cut it in far fewer;
     the room's navel piece and her opening's region are laid on it as on the game skins (round her navel a notch, close); her face's
