@@ -10,7 +10,7 @@ import { SPACE_OUTFITS } from './spaceOutfits';
  * which no other scene reads.
  */
 import { BIRTH_STYLES, type BirthStyle } from '../actor/humanBirth';
-import { NIPPLES_FIELD } from './nippleShape';
+import { NIPPLES_FIELD, NIPPLES_FLAT_FIELD } from './nippleShape';
 import { BELLY_KNOTS, bellyKeyWeights, type BellyCurve } from './bellyInterpolation';
 import { BODY_CONTROLS, type BodyShape } from '../actor/bodyShape';
 import type { RandomSpec } from '../actor/bodyRandom';
@@ -1835,8 +1835,10 @@ export function bodyShapeFieldWeights(shape: BodyShape, bumpPercent: number, cur
     'shape:breastDroop': (shape.breastDroop / 5) * s,
     'shape:breastUpper': (shape.breastUpper / 10) * s,
     'shape:breastLower': (shape.breastLower / 10) * s,
-    // her nipples out of her breast over 100% (nippleShape.ts; under 100% her normal map's relief eases off instead)
+    // her nipples out of her breast over 100%, and pressed flush with it under 100% (nippleShape.ts; her normal map's relief
+    // eases off with it)
     [NIPPLES_FIELD]: Math.max(0, ((shape.nipples ?? 100) - 100) / 100),
+    [NIPPLES_FLAT_FIELD]: Math.max(0, (100 - (shape.nipples ?? 100)) / 100),
   };
 }
 

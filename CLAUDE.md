@@ -592,16 +592,37 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 ## Her nipples, flat to out
 
 - **NIPPLES, 0 to 200%, 100 as she is** (Joshua, 2026-11-28: "make the nipples adjustable from flat to out (a slider 0-200%
-  normal is 100% like the belly)"; `actor/bodyShape.ts`, the breasts' group; kept with her body). `sarahlab/nippleShape.ts`:
-  - OVER 100 a shape field, `shape:nipples`, laid by the room as she loads (`layNipples`; not in her file): her nipple 5 mm
-    out and her areola raised 1.5 mm round it at 200% (`NIPPLES`, GAME TUNING), along her skin's facing there.
-  - UNDER 100 her normal map's relief over her areolas eased toward her skin's smooth facing, none at 0%
-    (`skinDetail.ts` `skinNipples`, `skinNippleRelief`): her body file's breast is smooth there (MEASURED, her profile
-    through each areola: no step of a millimetre) -- her nipple is her skin's picture and its normal map.
+  normal is 100% like the belly)"; `actor/bodyShape.ts`, the breasts' group; kept with her body). `sarahlab/nippleShape.ts`.
+- **0% FLUSH, 200% A TEST TUBE, LAID WHERE HER SKIN IS** (Joshua, 2026-12-23: "0% should be flush with the breasts so nothing
+  protruding out… or if it needs a little bit to not look weird, 0.1mm"; "Does the nipples when bigger just turn into a
+  wedge?"; "it should stay close to the same general dome shape, but more like a test tube"; on `claude-work`, NOT ON `main`).
+  - HER SCULPT IS A CONE THERE (MEASURED on her body file, over a quadric fitted to her breast 18 to 40 mm out: 5.3 mm at its
+    middle, 4.1 at 3 to 6 mm out, 2.3 at 6 to 9, 1.7, 1.1, 0.7, none from 18 mm). Until then 0% eased off only her normal map
+    (the cone poked out from her side) and over 100% a 4.5 mm bump (`shape:nipples`) was stacked on its tip; and her shapes
+    slide her skin's points round it, so the bump, laid at her rest, leaned to one side and spread into a cone (MEASURED at
+    her 73%: its top 2 mm off its middle; 4 mm high at 4 to 5 mm out where it was laid to stand 2).
+  - `NipplePiece` (laid by the room's `layNipplePiece` after her navel, `layNavel`, as her navel's piece is): each nipple's zone
+    found once on her rest shape (`nippleZones`: her points within 44 mm facing its way, welded by place); on her as she is
+    shaped, less her morphs, her breast's curve fitted through the ring round it (`fit`), each point inside `flush[1]` raised
+    to its height over that curve -- her own sculpt at 100% (nothing written), none of it at 0% (all within `flush[0]`, 15 mm,
+    none from 20), and at 200% laid out ABOUT ITS OWN REST MIDDLE carried by the turn, scale and carry that best take the
+    ring from her rest to now, spread along a test tube's profile (`nippleTube`: `tube` 4.25 mm round, 7 mm over her areola,
+    its top a half ball, its side straight, its foot rounded by 1.5 mm; her areola 1.5 mm up), between them a straight mix.
+    It writes over what her fields laid and puts it back when they have not laid it again (`orig`, a probe point). GAME
+    TUNING: `NIPPLES.tube`, `.areola`, `.flush`. The probe's `nipplePiece(on)`.
+  - UNDER 100 her normal map's relief over her areolas is eased off as well (`skinDetail.ts` `skinNipples`, `skinNippleRelief`).
   - Where: each areola's middle as her EVEN skin's colour has it (MEASURED: (0.1034, 1.2811, 0.0684) and (-0.1032,
     1.2806, 0.0685) rest metres), 16 mm out from her breasts' most forward points.
-- The game skins carry it: in the room by following her; in their files as `shape:nipples` (weight (NIPPLES - 100) / 100).
-- NOT DONE: her breasts flattened (a Trello card of its own: Joshua, "maybe a later task"); his nipples.
+  - MEASURED in the room 2026-12-23 (light skin, 1x, her 73%): at 0% her breast's curve within 0.5 mm at her nipple;
+    PICTURED close at 0, 100, 150 and 200% from her side and three-quarter, and on our own skin (GAME BODY › OWN) at 0, 100
+    and 200%: it follows her.
+- The game skins carry it: in the room by following her. In their FILES it is still two fields on her rest
+  (`nippleFields`: `shape:nipples` at (NIPPLES - 100) / 100 to `nippleAt200`'s rounded bump, `shape:nipplesFlat` at
+  (100 - NIPPLES) / 100) -- a morph target can not lay a point where her skin has slid it: at her bigger bellies a game's
+  nipple at 200% leans as hers did (NOT FIXED). The site's 20K and 8K files have `shape:nipples` as it was and no
+  `shape:nipplesFlat` (made again when they are).
+- NOT DONE: her breasts flattened (a Trello card of its own: Joshua, "maybe a later task"); his nipples; a garment over her
+  nipples (her bikini top) is given her fields and not the piece.
 - `tests/nippleShape.test.ts`, `tests/bodyShape.test.ts`.
 
 ## BODY DETAIL through clothes (the trunk's muscles under a top)
@@ -4731,6 +4752,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     over her crotch), and dropped onto her in the room its pocket lay on her chin and lips -- dark marks round her mouth and on
     her chin, with its pictures, her face's layer and what she wears drawn on it each switched off (pictured 2026-12-23). With
     the carry: gone (pictured from her front and side).
+  - ITS NAVEL LAID FLAT FOR THE LINK (`ownSkinFile`, `navelMove` at in/out 0.5), as her skin it is linked to is
+    (`herDrawnSkin`): linked as laid (her 0% innie), its hollow went in as a carry under the room's navel, and at her 73% her
+    outie was drawn on it as a shallow dent (pictured beside her full skin, with its pictures off: the shape). After, it
+    follows NAVEL -100, 0 and +100 at 73% and her 0% as her full skin does (pictured front and side); from the front its
+    middle still reads a little dark at 0 and +100 (its baked picture: her navel's shading is painted in it).
   - NOT RIGHT YET, AND NAMED: its picture is cut in some 9,000 pieces (xatlas on a skin this fine): what she wears drawn onto it
     showed flecks on her leggings (its seams), and a layout of our own from our grid's rings and columns would cut it in far fewer;
     the room's navel piece and her opening's region are laid on it as on the game skins (round her navel a notch, close); her face's

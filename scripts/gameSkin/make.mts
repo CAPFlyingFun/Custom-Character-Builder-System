@@ -29,10 +29,11 @@ import { FINGER_SPLIT, splitFingers } from '../../src/actor/fingerSplit';
 import { formFingers, handBack } from '../../src/actor/ownFingers';
 import { betterTris } from '../../src/actor/betterTris';
 import { roundFills } from '../../src/actor/fingerFillShape';
-import { nippleField } from '../../src/sarahlab/nippleShape';
+import { nippleFields } from '../../src/sarahlab/nippleShape';
 import * as THREE from 'three';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
 import { NavelPiece } from '../../src/sarahlab/navelPiece';
+import { navelMove } from '../../src/sarahlab/ownSkin/patches';
 import { BELLY_TARGET } from '../../src/sarahlab/sarahLabTool';
 import { encodeLink, gameLinkOf, linkValues, linkWeights, TURN_OWN, turnedFacing, vertexNormals, type LinkPoint } from '../../src/sarahlab/gameSkin/link';
 import { bake, sample, tangents, type FillSkin, type Picture } from '../../src/sarahlab/gameSkin/bake';
@@ -560,9 +561,13 @@ async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32A
     let most = 0; for (let i = 0; i < n; i++) most = Math.max(most, Math.hypot(move[i * 3], move[i * 3 + 1], move[i * 3 + 2]));
     console.log(`  his belly at 100%: ${(most * 100).toFixed(1)} cm forward at the most (${Jn.length} bones)`);
     shapes.push({ name: 'shape:belly', pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) });
-  } else { const f = nippleField(body.rest, body.index, body.normal), n = body.rest.length / 3, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
-    f.index.forEach((v, k) => { for (let c = 0; c < 3; c++) { pos[v * 3 + c] = f.move[k * 3 + c] / drawn.scale; nrm[v * 3 + c] = f.normal[k * 3 + c]; } });
-    shapes.push({ name: 'shape:nipples', pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) }); }
+  } else { const both = nippleFields(body.rest, body.index, body.normal);
+    // (and `shape:nipplesFlat`, weighed (100 - NIPPLES) / 100: her cone pressed flush with her breast at 0%)
+    for (const [name, f] of [['shape:nipples', both.out], ['shape:nipplesFlat', both.flat]] as const) {
+      const n = body.rest.length / 3, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
+      f.index.forEach((v, k) => { for (let c = 0; c < 3; c++) { pos[v * 3 + c] = f.move[k * 3 + c] / drawn.scale; nrm[v * 3 + c] = f.normal[k * 3 + c]; } });
+      shapes.push({ name, pos: linkValues(link, herIndex, pos, 3), nrm: linkValues(link, herIndex, nrm, 3) });
+    } }
   // THE SHAPE OF THE FACE (gameSkin/faceTargets.ts): one shape a face slider, `face:<slider>`, the room's own field at +1
   // read at her file's own points through her face's frame (his through his, maleFace.ts) and carried to its places as her
   // other shapes are -- weighed in a game by the slider's own number, -1 to 1, as the room weighs it (`faceFieldWeights`).
@@ -714,9 +719,19 @@ async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32A
 async function ownSkinFile(dir: string) {
   if (MALE) throw new Error('our own skin is hers alone');
   const { templateTriangles } = await import('../../src/sarahlab/ownSkin/template');
-  const d = JSON.parse(readFileSync(`${dir}/own-trunk.json`, 'utf8')) as { pos: number[]; quads: number[]; part: number[]; lips?: { index: number[]; move: number[] } };
+  const d = JSON.parse(readFileSync(`${dir}/own-trunk.json`, 'utf8')) as { pos: number[]; quads: number[]; part: number[]; lips?: { index: number[]; move: number[] }; navel?: { normal: number[]; out: number[]; bowl: number[] } };
   const all = d.pos.length / 3, P = Float64Array.from(d.pos);
   d.lips?.index.forEach((v, i) => { for (let c = 0; c < 3; c++) P[v * 3 + c] += d.lips!.move[i * 3 + c]; });
+  // HER NAVEL LAID FLAT (`patches.ts` `navelMove` at the room's in/out 0.5), as her skin it is linked to is laid flat
+  // (`herDrawnSkin`): the room lays her navel afresh at every size and the link carries that to us. Linked as laid (her
+  // bowl at her 0%), our navel's hollow went in as a carry under the room's navel, and at her 73% her outie was drawn on
+  // us as a shallow dent (MEASURED 2026-12-23, pictured beside her full skin).
+  let flatMoved = 0;
+  if (d.navel) for (let v = 0; v < all; v++) {
+    const mv = navelMove(d.navel.out[v], d.navel.bowl[v], 0.5);
+    if (mv) { flatMoved++; for (let c = 0; c < 3; c++) P[v * 3 + c] += mv * d.navel.normal[c]; }
+  }
+  if (flatMoved) console.log(`  our navel laid flat for the link: ${flatMoved} points`);
   const tris = templateTriangles({ count: all, quads: Uint32Array.from(d.quads), part: Uint8Array.from(d.part) } as never, P);
   const OUT_PARTS = new Set([32, 33, 34]), keep = new Int32Array(all).fill(-1), kept: number[] = [];
   for (let v = 0; v < all; v++) if (!OUT_PARTS.has(d.part[v])) { keep[v] = kept.length; kept.push(v); }

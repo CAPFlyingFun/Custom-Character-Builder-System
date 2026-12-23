@@ -14,6 +14,7 @@
  */
 import { defaultBodyShape, type BodyShape } from '../../actor/bodyShape';
 import { DEFAULT_BELLY_CURVE, type BellyCurve } from '../bellyInterpolation';
+import { NIPPLES_FLAT_FIELD } from '../nippleShape';
 import { BELLY_MOTION, BELLY_UPPER_TARGET, SEAT_V2_TARGET, bellyMotionWeights, bellyUpperWeight, bellyWeights, bodyShapeFieldWeights, breastWeightsForShape, effectiveTiltDeg, restingBellySpring, seatCorrectiveV2Weight } from '../sarahLabTool';
 
 export interface GameShapeOptions {
@@ -37,6 +38,7 @@ export function gameShapeWeights(bumpPercent: number, body: BodyShape = defaultB
     navelIn: 0, navelOut: 0, navelFlat: 0, bellyRefine: 0,
     [SEAT_V2_TARGET]: seatCorrectiveV2Weight(seated, b),
     armRaiseL: 0, armRaiseR: 0,
-    ...fields,
+    // (her nipples pressed flush, `shape:nipplesFlat`, named only when it is laid: the site's 20K and 8K files have it not)
+    ...Object.fromEntries(Object.entries(fields).filter(([k, w]) => k !== NIPPLES_FLAT_FIELD || w !== 0)),
   };
 }

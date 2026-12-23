@@ -120,7 +120,7 @@ import { addMorphTarget, bothSidesLit, composeDressedColour, composeDressedNorma
 import { CLOTH_BEHIND, CLOTH_SHAPE_LEAST_UNITS, bellyStates, clothClear, clothShapes, cutMask, easeToTop, gridLayout, maskAlpha, packPieces, skinBehind, spotsMixed, unskin, weightsFromBinding, writeClothGlb, type ClothClearStats, type HerShape } from './gameSkin/clothFile';
 import { fileStem } from './gameExport';
 import { strToU8, zipSync } from 'fflate';
-import { nippleField, NIPPLES, NIPPLES_FIELD } from './nippleShape';
+import { NipplePiece, nippleZones, NIPPLES } from './nippleShape';
 import { SkeletonInV2, carryLandmarks, type LimbFit } from './skeletonInV2';
 import type { Steps } from '../actor/insideSkin';
 import { footCoverSteps } from './footCover';
@@ -4631,8 +4631,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // and her own fingers made again on her ring if her shape or her weights moved it (ownFingersMesh.ts)
     if (ownFingers?.follow()) { const bm = bodyOf()?.mesh; contactSet = null; if (bm) contactLocal.delete(bm); }
     fingerFills?.follow();
-    // her navel, laid on her as just shaped (navelPiece.ts)
+    // her navel, laid on her as just shaped (navelPiece.ts), and her nipples (nippleShape.ts `NipplePiece`)
     layNavel(drawn);
+    layNipplePiece(drawn);
     // which garments are drawn: the outfit editor's choice, or none while her skin is painted bare (CLOTHES · HIDDEN)
     const view = skinBare ? 'none' : garmentView;
     fabric?.setLowerBare(bottomsOff());
@@ -9806,27 +9807,43 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   function followBulge(): void { if (bulgeOnSkin && (vulva?.bulgeShown ?? 0) !== bulgeLaid) applyLook(); }
 
   /**
-   * HER NIPPLES OUT OF HER BREAST (nippleShape.ts; Joshua, 2026-11-28: "make the nipples adjustable from flat to out"): a
-   * shape field on her body, `shape:nipples`, laid once as she loads -- worked out in her rest metres and taken back into her
-   * mesh's own units -- and weighed by her NIPPLES control over 100% (sarahLabTool.ts `bodyShapeFieldWeights`).
+   * HER NIPPLES OUT OF HER BREAST, AND FLUSH WITH IT (nippleShape.ts; Joshua, 2026-11-28: "make the nipples adjustable from
+   * flat to out"; 2026-12-23: "0% should be flush with the breasts", and of 200%, "Does the nipples when bigger just turn into
+   * a wedge?"): a piece of her skin round each nipple (`NipplePiece`), found once as she loads on her rest shape in her mesh's
+   * own units and laid on her as she is shaped by `layNipplePiece` -- as her navel is -- by her NIPPLES control: her cone
+   * pressed flush at 0%, a rounded nipple at 200%. (Two fields on her rest shape were drawn as a cone leaning to one side
+   * at 200%: her shapes slide her skin's points round it.)
    */
   function layNipples(root: THREE.Object3D): void {
     const b = bodyOf(), s = b ? shaped.find((x) => x.mesh === b.mesh) : undefined, idx = b?.mesh.geometry.getIndex();
     if (!b || !s || !idx || !s.fields.baseNrm) return;
     root.updateMatrixWorld(true);
-    const toRest = restOfMesh(b.mesh, root), fromRest = new THREE.Matrix3().setFromMatrix4(toRest).invert(), n = s.fields.basePos.length / 3;
-    const rest = new Float32Array(n * 3), v = new THREE.Vector3();
-    for (let i = 0; i < n; i++) { v.fromArray(s.fields.basePos, i * 3).applyMatrix4(toRest); v.toArray(rest, i * 3); }
-    const f = nippleField(rest, idx.array, s.fields.baseNrm);
-    const pos = new Float32Array(f.move.length);
-    for (let k = 0; k < f.index.length; k++) { v.fromArray(f.move, k * 3).applyMatrix3(fromRest); v.toArray(pos, k * 3); }
-    addShapeField(s.fields, NIPPLES_FIELD, { index: f.index, pos, nrm: f.normal });
-    s.fields.last = '';
-    // and where her areolas are in her rest place, for her normal map's relief under 100%
+    const toRest = restOfMesh(b.mesh, root), fromRest = new THREE.Matrix3().setFromMatrix4(toRest).invert();
     const toGeom = toRest.clone().invert(), perUnit = new THREE.Vector3(1, 0, 0).applyMatrix3(fromRest).length();
+    const centres = NIPPLES.at.map((c) => { const p = new THREE.Vector3(...c).applyMatrix4(toGeom); return [p.x, p.y, p.z] as [number, number, number]; });
+    nipplePiece = new NipplePiece(nippleZones(s.fields.basePos, s.fields.baseNrm, idx.array, centres, perUnit), perUnit);
+    nipplePieceMesh = b.mesh;
+    // and where her areolas are in her rest place, for her normal map's relief under 100%
     nippleRest = NIPPLES.at.map((c) => { const p = new THREE.Vector3(...c).applyMatrix4(toGeom); return new THREE.Vector4(p.x, p.y, p.z, NIPPLES.relief.r * perUnit); });
     nippleFade = NIPPLES.relief.fade * perUnit;
     layNippleRelief();
+  }
+  let nipplePiece: NipplePiece | null = null, nipplePieceMesh: THREE.SkinnedMesh | null = null, nipplePieceOff = false;
+  /** Her nipples laid on her as just shaped, less her morphs (nippleShape.ts `NipplePiece`). */
+  function layNipplePiece(b: number): void {
+    const mesh = nipplePieceMesh;
+    if (!nipplePiece || !mesh || bodyOf()?.mesh !== mesh) return;
+    const geom = mesh.geometry, pAttr = geom.getAttribute('position') as THREE.BufferAttribute, nAttr = geom.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    const dict = mesh.morphTargetDictionary ?? {}, mp = geom.morphAttributes.position ?? [], mn = geom.morphAttributes.normal ?? [];
+    const live = Object.entries(lookWeights(mesh, b)).filter(([name, w]) => w !== 0 && Number.isFinite(w) && dict[name] !== undefined).map(([name, w]) => [dict[name], w] as const);
+    const morph = (v: number, out: number[], normals: boolean) => {
+      out[0] = 0; out[1] = 0; out[2] = 0;
+      for (const [k, w] of live) { const a = (normals ? mn[k] : mp[k]) as THREE.BufferAttribute | undefined; if (!a) continue; out[0] += w * a.getX(v); out[1] += w * a.getY(v); out[2] += w * a.getZ(v); }
+    };
+    const pct = nipplePieceOff || isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 100 : (body.nipples ?? 100);
+    nipplePiece.apply(pAttr.array as Float32Array, nAttr ? (nAttr.array as Float32Array) : null, morph, pct, live.map(([k, w]) => `${k}:${w.toFixed(5)}`).join(','));
+    pAttr.needsUpdate = true;
+    if (nAttr) nAttr.needsUpdate = true;
   }
   let nippleRest: THREE.Vector4[] | null = null, nippleFade = 0;
   /** Her normal map's relief over her areolas as her NIPPLES control has it (all at 100% and over, none at 0%). */
@@ -14521,6 +14538,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         },
         // (a probe's) the modelled set's pieces as drawn now: each piece's name, its points (base64 Float32, metres in the
         // room's frame as `bodyPoints('posed')`) and its triangles; and whether it is shown
+        // (a probe's) her nipples laid on her as she is shaped (nippleShape.ts `NipplePiece`), or her own as at 100%
+        nipplePiece: (on: boolean) => { nipplePieceOff = !on; const s = shaped.find((x) => x.mesh === nipplePieceMesh); if (s) s.fields.last = ''; applyLook(); return !nipplePieceOff; },
         navelPiece: (on: boolean) => { navelPieceOff = !on; const s = shaped.find((x) => x.mesh === navel?.mesh); if (s) s.fields.last = ''; applyLook(); return !navelPieceOff; },
         modelledSet: (id: ModelledSet | null) => { probeModelled = id; wearModelled(); applyLook(); refresh(); return { set: modelledNow(), loaded: [...modelled.keys()], loading: [...modelledLoading] }; },
         // (a probe's) a modelled piece's weights: its file's and her skin's change ('file', as the room has it), or her
