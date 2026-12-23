@@ -22,7 +22,7 @@ import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
 import { fillLipCrease, lipSeed, lipsByRule, lipsOn, readLips } from '../../src/sarahlab/ownSkin/lips';
-import { BODY_FINE, evenOpeningStrip, fineMix, layBodyFine, refineBody } from '../../src/sarahlab/ownSkin/bodyFine';
+import { BODY_FINE, evenOpeningStrip, fineMix, layBodyFine, refineBody, untangleStrip } from '../../src/sarahlab/ownSkin/bodyFine';
 
 const option = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const OUT = option('out', '/home/claude/scratch/ret'), SIZE = Number(option('size', '420'));
@@ -264,6 +264,13 @@ if (process.env.OWN_BODY_FINE !== '0') {
     const h = g.closest(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], 0.02); if (h) { tri[v] = h.tri; bary[v * 3] = h.u; bary[v * 3 + 1] = h.v; bary[v * 3 + 2] = h.w; }
   }
   console.log(`the strip from her opening to her thighs evened: ${e.moved.length} points, ${(e.most * 1000).toFixed(1)} mm at the most`);
+  // and its folds untangled (`bodyFine.ts` `untangleStrip`)
+  const was2 = Float64Array.from(pos), u = untangleStrip(template, pos);
+  for (const v of u.moved) {
+    for (let k = 0; k < 3; k++) flat[v * 3 + k] += pos[v * 3 + k] - was2[v * 3 + k];
+    const h = g.closest(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], 0.02); if (h) { tri[v] = h.tri; bary[v * 3] = h.u; bary[v * 3 + 1] = h.v; bary[v * 3 + 2] = h.w; }
+  }
+  console.log(`  its folds untangled: ${u.folds[0]} -> ${u.folds[1]} in ${u.rounds} rounds, ${u.moved.length} points, ${(u.most * 1000).toFixed(1)} mm at the most`);
 }
 const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) };
 // her outer lips by the room's own rule (`lips.ts` `lipsByRule`), along her bridged skin's facing where each point lies on her, the
@@ -298,8 +305,16 @@ const lipsAt = (() => {
   const front = onSplit.reduce((a, b) => (b[1][1] < a[1][1] ? b : a))[0], back = onSplit.reduce((a, b) => (b[1][1] > a[1][1] ? b : a))[0];
   const f = fillLipCrease(template, laid.pos, templateTriangles({ ...template, quads: laid.quads }, lifted), lipsRule, { front, back });
   console.log(`the crease between her lips and her thighs filled: ${f.filled} points, ${(f.most * 1000).toFixed(1)} mm at the most`);
-  let most = 0; for (let i = 0; i < f.index.length; i++) most = Math.max(most, Math.hypot(f.move[i * 3], f.move[i * 3 + 1], f.move[i * 3 + 2]));
-  return { index: f.index, move: f.move, most };
+  // and the strip's folds with her lips on untangled (`bodyFine.ts` `untangleStrip`), added to her lips
+  const moves = new Map<number, [number, number, number]>(), shaped = Float64Array.from(laid.pos);
+  f.index.forEach((v, i) => { moves.set(v, [f.move[i * 3], f.move[i * 3 + 1], f.move[i * 3 + 2]]); for (let k = 0; k < 3; k++) shaped[v * 3 + k] += f.move[i * 3 + k]; });
+  const before = Float64Array.from(shaped), u = untangleStrip(template, shaped);
+  for (const v of u.moved) { const m = moves.get(v) ?? [0, 0, 0]; moves.set(v, [m[0] + shaped[v * 3] - before[v * 3], m[1] + shaped[v * 3 + 1] - before[v * 3 + 1], m[2] + shaped[v * 3 + 2] - before[v * 3 + 2]]); }
+  console.log(`  the strip's folds with her lips on untangled: ${u.folds[0]} -> ${u.folds[1]} in ${u.rounds} rounds, ${u.moved.length} points, ${(u.most * 1000).toFixed(1)} mm at the most`);
+  const index = Uint32Array.from([...moves.keys()].sort((a, b) => a - b)), move = new Float32Array(index.length * 3);
+  index.forEach((v, i) => { const m = moves.get(v)!; move[i * 3] = m[0]; move[i * 3 + 1] = m[1]; move[i * 3 + 2] = m[2]; });
+  let most = 0; for (let i = 0; i < index.length; i++) most = Math.max(most, Math.hypot(move[i * 3], move[i * 3 + 1], move[i * 3 + 2]));
+  return { index, move, most };
 })();
 {
   const by = new Map<number, [number, number]>();

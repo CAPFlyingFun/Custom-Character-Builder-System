@@ -4694,13 +4694,29 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     as before (standing 1.58, 7; T-pose 8.11, 2; legs apart 2.09, 6; seated 5.60, 15; squatting 7.31, 24). PICTURED in one skin
     colour, legs apart and standing, before and after: the line along each lip's outer side softened into a rounded valley.
   - `tests/lipCrease.test.ts`.
+- **THE STRIP'S FOLDS UNTANGLED: NO DASHED LINE ALONG HER THIGH'S CREASE, NO SPECKS BY HER SPLIT'S BACK** (Joshua, 2026-12-23, his
+  marks on the standing views: "can you fix the seems and looks like a line that's missing skin or not joined?"; on `claude-work`,
+  NOT ON `main`; `bodyFine.ts` `untangleStrip`, `STRIP_UNTANGLE`, run by `trunk.mts` on her base shape after the strip's evening and
+  again with her lips on, its moves added to theirs). WHAT IT WAS, MEASURED (lay17, our points read at rest and posed, part colours
+  and wires close on the marked places): not a crack -- no two copies of a point there come apart posed (79 places have copies, all
+  at her mouth) -- but the strip's own folds: where her opening's outermost rings, the gusset's narrow sides and her legs' first rings
+  meet, quads turned over against their neighbours (more than 100 degrees between their facings) in a line down the front half of
+  each side (her right from 3 cm in front of her split's middle to 2 cm behind it, her left a little shorter) and round her split's
+  back tip, the gusset's slivers showing between: 70 such pairs at rest with her lips off, 92 with them on, 63 standing. Each round
+  the folded quads' points and a ring round them go half way to their neighbours' middle, half a millimetre at the most, until none
+  is folded (60 rounds at the most). Taubin's evening leaves a fold a fold.
+  - MEASURED 2026-12-23 (lay17's shape, the two passes as written): folded pairs in the strip, rest 92 -> 2, standing 63 -> 0, legs
+    apart 18 -> 0, seated 141 -> 119, squatting 24 -> 21; its points moved up to 7.4 mm (the gusset's back row 12 cm behind her
+    split, folded), p90 2.3. PICTURED standing (his three views) and legs apart, and close from below on her split's back tip: the
+    dashed line and the specks gone; the ridge across her perineum a little softer.
+  - `tests/untangleStrip.test.ts`.
 - NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
   3D wearing it, posed and at her belly's sizes (light: 3,279 points); then the garment as a mesh of its own (its quads lifted
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils), `tests/ownSkinMouth.test.ts`, `tests/ownSkinTeeth.test.ts`,
-  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 

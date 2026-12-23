@@ -600,3 +600,56 @@ export function evenHipWeights(quads: ArrayLike<number>, pos: ArrayLike<number>,
   }
   return { joints: J, weights: Wt, evened };
 }
+
+/**
+ * THE STRIP FROM HER OPENING TO HER THIGHS UNTANGLED (2026-12-23; Joshua, of a dashed line along the crease of her near thigh and
+ * specks beside the back of her split, standing: "can you fix the seams and looks like a line that's missing skin or not
+ * joined?"). It was the strip's own folds: where her opening's outermost rings, the gusset's narrow sides and her legs' first
+ * rings meet, a quad here and there turned over against its neighbour (more than 100 degrees between their facings), in a line
+ * down the front half of each side and round her split's back tip -- MEASURED on the lay of 2026-12-23: 70 such pairs with her
+ * lips off, 92 with them on (lay17, at rest), 63 standing; Taubin's evening (`evenOpeningStrip`) leaves a fold as a fold. Each
+ * round the folded quads' points and a ring round them go `step` of the way to their neighbours' middle, no further than `cap`,
+ * until none is folded or `rounds` are done. Points at one place move as one. Run on her base shape after the strip's evening
+ * (`trunk.mts`), and again on her shape with her lips on (its moves added to theirs). GAME TUNING.
+ */
+export const STRIP_UNTANGLE = Object.freeze({ rounds: 60, step: 0.5, cap: 0.0005, ring: 1, angle: 100, openingRings: 8, legRings: 6 });
+
+export function untangleStrip(t: { count: number; quads: ArrayLike<number>; part: ArrayLike<number>; ring: ArrayLike<number> }, pos: Float64Array, tune: Partial<typeof STRIP_UNTANGLE> = {}): { moved: number[]; most: number; folds: [number, number]; rounds: number } {
+  const S = { ...STRIP_UNTANGLE, ...tune }, n = t.count, Q = t.quads, nq = Q.length / 4;
+  const inZone = (v: number) => { const p = t.part[v], r = t.ring[v]; return (p === OWN_OPENING_PART && r <= S.openingRings) || p === OWN_PART.crotch || ((p === OWN_PART.legL || p === OWN_PART.legR) && r <= S.legRings); };
+  const rep = new Int32Array(n), at = new Map<string, number>(), members = new Map<number, number[]>();
+  for (let v = 0; v < n; v++) { const k = `${Math.round(pos[v * 3] * 1e6)},${Math.round(pos[v * 3 + 1] * 1e6)},${Math.round(pos[v * 3 + 2] * 1e6)}`; const r = at.get(k); if (r === undefined) { at.set(k, v); rep[v] = v; } else { rep[v] = r; (members.get(r) ?? members.set(r, [r]).get(r)!).push(v); } }
+  const zq: number[] = []; for (let q = 0; q < nq; q++) if (inZone(Q[q * 4]) && inZone(Q[q * 4 + 1]) && inZone(Q[q * 4 + 2]) && inZone(Q[q * 4 + 3])) zq.push(q);
+  const nb = new Map<number, Set<number>>();
+  for (let q = 0; q < nq; q++) for (let k = 0; k < 4; k++) { const a = rep[Q[q * 4 + k]], b = rep[Q[q * 4 + ((k + 1) % 4)]]; if (a === b) continue; (nb.get(a) ?? nb.set(a, new Set()).get(a)!).add(b); (nb.get(b) ?? nb.set(b, new Set()).get(b)!).add(a); }
+  const edgeQ = new Map<string, number[]>();
+  for (const q of zq) for (let k = 0; k < 4; k++) { const a = rep[Q[q * 4 + k]], b = rep[Q[q * 4 + ((k + 1) % 4)]], key = a < b ? `${a},${b}` : `${b},${a}`; (edgeQ.get(key) ?? edgeQ.set(key, []).get(key)!).push(q); }
+  const pairs = [...edgeQ.values()].filter((qs) => qs.length === 2);
+  const face = (q: number) => {
+    const a = rep[Q[q * 4]] * 3, b = rep[Q[q * 4 + 1]] * 3, c = rep[Q[q * 4 + 2]] * 3, d = rep[Q[q * 4 + 3]] * 3;
+    const ex = pos[c] - pos[a], ey = pos[c + 1] - pos[a + 1], ez = pos[c + 2] - pos[a + 2], fx = pos[d] - pos[b], fy = pos[d + 1] - pos[b + 1], fz = pos[d + 2] - pos[b + 2];
+    const x = ey * fz - ez * fy, y = ez * fx - ex * fz, z = ex * fy - ey * fx, l = Math.hypot(x, y, z) || 1;
+    return [x / l, y / l, z / l];
+  };
+  const cosA = Math.cos((S.angle * Math.PI) / 180);
+  const folded = () => { const F = new Map<number, number[]>(); for (const q of zq) F.set(q, face(q)); const bad = new Set<number>(); let count = 0; for (const [q0, q1] of pairs) { const a = F.get(q0)!, b = F.get(q1)!; if (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < cosA) { count++; bad.add(q0); bad.add(q1); } } return { bad, count }; };
+  const start = Float64Array.from(pos);
+  let f = folded(), r = 0;
+  const first = f.count;
+  for (; r < S.rounds && f.count; r++) {
+    let mark = new Set<number>(); for (const q of f.bad) for (let k = 0; k < 4; k++) mark.add(rep[Q[q * 4 + k]]);
+    for (let g = 0; g < S.ring; g++) { const more = new Set(mark); for (const v of mark) for (const u of nb.get(v) ?? []) if (inZone(u)) more.add(u); mark = more; }
+    const was = Float64Array.from(pos);
+    for (const v of mark) {
+      const s = nb.get(v); if (!s || !inZone(v)) continue;
+      let x = 0, y = 0, z = 0; for (const u of s) { x += was[u * 3]; y += was[u * 3 + 1]; z += was[u * 3 + 2]; }
+      const c = s.size, dx = S.step * (x / c - was[v * 3]), dy = S.step * (y / c - was[v * 3 + 1]), dz = S.step * (z / c - was[v * 3 + 2]), l = Math.hypot(dx, dy, dz), k = l > S.cap ? S.cap / l : 1;
+      pos[v * 3] += k * dx; pos[v * 3 + 1] += k * dy; pos[v * 3 + 2] += k * dz;
+    }
+    for (const [rr, ms] of members) for (const m of ms) for (let c = 0; c < 3; c++) pos[m * 3 + c] = pos[rr * 3 + c];
+    f = folded();
+  }
+  const moved: number[] = []; let most = 0;
+  for (let v = 0; v < n; v++) { const d = Math.hypot(pos[v * 3] - start[v * 3], pos[v * 3 + 1] - start[v * 3 + 1], pos[v * 3 + 2] - start[v * 3 + 2]); if (d > 1e-9) { moved.push(v); most = Math.max(most, d); } }
+  return { moved, most, folds: [first, f.count], rounds: r };
+}
