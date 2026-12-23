@@ -48,6 +48,8 @@ function measure(id: string, spec: PoseSpec, bump: number, curl?: { root: number
   if (process.argv.includes('--worst')) {
     const seen = new Set<string>(), worst: [number, string][] = [];
     for (let t = 0; t < tris.length; t += 3) for (let k = 0; k < 3; k++) {
+      // (the triangles `--skip` leaves out of the measure left out here too)
+      if ([0, 1, 2].some((j) => skip.has(template.part[tris[t + j]]))) continue;
       const a = tris[t + k], b = tris[t + (k + 1) % 3], key = a < b ? `${a},${b}` : `${b},${a}`; if (seen.has(key)) continue; seen.add(key);
       const L0 = Math.hypot(ownAt[a * 3] - ownAt[b * 3], ownAt[a * 3 + 1] - ownAt[b * 3 + 1], ownAt[a * 3 + 2] - ownAt[b * 3 + 2]), L = Math.hypot(x.own[a * 3] - x.own[b * 3], x.own[a * 3 + 1] - x.own[b * 3 + 1], x.own[a * 3 + 2] - x.own[b * 3 + 2]);
       const at = (v: number) => `${template.part[v]}/r${template.ring[v]}/c${template.col[v]} (${[0, 1, 2].map((c) => ownAt[v * 3 + c].toFixed(3)).join(',')}) w ${[0, 1, 2, 3].filter((j) => oW[v * 4 + j] > 0.01).map((j) => `${oJ[v * 4 + j]}:${oW[v * 4 + j].toFixed(2)}`).join(' ')}`;

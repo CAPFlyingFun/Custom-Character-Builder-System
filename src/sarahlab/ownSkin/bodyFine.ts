@@ -23,10 +23,27 @@
  * her nose's, her lips', her ears') a quad of her head's columns has one side in two: it is paired with the nearest such quad
  * across quads cut in twos and each side on the way taken from one to two or two to one (`refineBody`'s `parity`), so each comes
  * out a corner of three.
+ *
+ * HER TRUNK 4 ALONG HER, HER GUSSET 9 FRONT TO BACK, HER OPENING'S OUTER RINGS 3 x 3 (Joshua, 2026-12-23: "The skin around the opening
+ * and the last 15% of the trunk first"; MEASURED 2026-12-22, points a square centimetre, ours / hers: her trunk's front 3.5 / 4.2,
+ * its back 3.8 / 4.3 -- its fine edges 4.6 mm round her and 5.3 along her; round her opening 2.0 / 18.7, the gusset's rows 2.5 to
+ * 3.5 cm front to back cut in three, 7 to 12 mm, and her opening's rings of 20 and 40 points 6 to 12 mm at its two ends, where
+ * hers is 2 to 6 mm). A quad that does not fit (her trunk's 4 beside a patch, which is not cut, or beside an armhole, whose arm
+ * takes 3 there) lowers that pair of its WHOLE STRIP: a quad's two opposite sides lie on one strip of quads, her trunk's ring-row
+ * round her, to the next part not its own, so every quad on it stays a grid, or a band where it meets a patch (`lowerStrip`). A
+ * row that meets a breast, her navel or an armhole is 3 x 3 all round her, the rest 3 x 4. (Tried first and taken out: a quad
+ * one more on a side of each pair than on its opposite, its corner cell cut in three, and such quads paired as her head's are:
+ * where a breast's patch meets her right armhole a quad was asked to band from one to three on one pair and step from four to
+ * three on the other, and a pairing put a side at five -- 291 quads left uncut.) Her gusset meets her legs, which take 3, on its
+ * sides: a band from three to nine there. Its back row, where it meets her trunk at the foot of her cleft, stays 3 x 3: its quads
+ * by her legs' seams are folded at a corner (a dart) and cut in nine their points crowded into it -- two 0.1 mm apart, which
+ * squatting drew out 33 times (MEASURED 2026-12-23). Her opening's quads are cut out to its third ring (its loop is the gusset's), and band
+ * to its inner rings, which are as fine as hers; their fine points stay where their quads put them (`BODY_FINE_LAY.span`).
  */
 
 import type { OwnTemplate } from './template';
 import { OWN_PART } from './template';
+import { OWN_OPENING_PART } from './patches';
 
 /** How a part's quads are cut, round it and along it. */
 export type Cut = readonly [around: number, along: number];
@@ -38,12 +55,18 @@ export interface BodyFine {
   readonly legLower: Cut;
   readonly kneeRing: number;
   readonly crotch: Cut;
+  /** the gusset's back row, where it meets her trunk at the foot of her cleft (its own strip of quads round her) */
+  readonly crotchBack?: Cut;
   readonly neck: Cut;
   /** her head's columns (not its cap), her ears' cups and her nose's grid: each side cut in 1 or 2, so a quad of them may take a
    *  side in two where its opposite is one (`refineBody`'s corner of three quads) */
   readonly head?: Cut;
   readonly ear?: Cut;
   readonly nose?: Cut;
+  /** her opening's quads from its loop in to its ring `openingRings` (cut the same both ways, so whichever way a quad of its
+   *  doubling bands lies): its inner rings are already as fine as hers */
+  readonly opening?: Cut;
+  readonly openingRings?: number;
 }
 
 /**
@@ -52,11 +75,13 @@ export interface BodyFine {
  * cm under her knee joint (MEASURED, ring 21 at it, 15 mm a ring); the gusset as her trunk; her neck along it 3 (hers 2.9), round
  * it as it was -- its columns meet her trunk's top ring in threes (a band), and over its band 112 her head's. Her head's columns
  * (not its cap) along them 2, its rings 5.4 mm apart over her face and 3.8 round it (MEASURED); her ears' cups and her nose's grid
- * along them 2 (from one ring to the next): each about twice as many points, a touch over hers.
+ * along them 2 (from one ring to the next): each about twice as many points, a touch over hers. Her trunk 4 along her (12 times
+ * ours, hers 10.5; its edges along her the longer, MEASURED above), 3 on a row that meets a patch or an armhole; her gusset 3
+ * across and 9 front to back (its rows 2.5 to 3.5 cm, to some 3 mm) but its back row 3 x 3; her opening's three outer rings 3 x 3.
  */
 export const BODY_FINE: BodyFine = Object.freeze({
-  trunk: [3, 3] as Cut, arm: [3, 3] as Cut, legUpper: [3, 3] as Cut, legLower: [3, 2] as Cut, kneeRing: 25, crotch: [3, 3] as Cut, neck: [1, 3] as Cut,
-  head: [1, 2] as Cut, ear: [1, 2] as Cut, nose: [1, 2] as Cut,
+  trunk: [3, 4] as Cut, arm: [3, 3] as Cut, legUpper: [3, 3] as Cut, legLower: [3, 2] as Cut, kneeRing: 25, crotch: [3, 9] as Cut, crotchBack: [3, 3] as Cut, neck: [1, 3] as Cut,
+  head: [1, 2] as Cut, ear: [1, 2] as Cut, nose: [1, 2] as Cut, opening: [3, 3] as Cut, openingRings: 3,
 });
 
 /** What `refineBody` gives: the template with its fine points after its own and its quads cut, and where each fine point lies. */
@@ -71,19 +96,22 @@ export interface BodyFineResult<T extends OwnTemplate> {
   readonly leftUncut: number;
 }
 
-const ownCut = (plan: BodyFine, part: number, rings: number[], parts: number[], headRings = Infinity): Cut | null => {
+const ownCut = (plan: BodyFine, part: number, rings: number[], parts: number[], headRings = Infinity, backRow = Infinity): Cut | null => {
   if (part === OWN_PART.trunk) return plan.trunk;
   if (part === OWN_PART.armL || part === OWN_PART.armR) return plan.arm;
   if (part === OWN_PART.legL || part === OWN_PART.legR) {
     let r = Infinity; rings.forEach((x, k) => { if (parts[k] === part) r = Math.min(r, x); });
     return Number.isFinite(r) && r >= plan.kneeRing ? plan.legLower : plan.legUpper;
   }
-  if (part === OWN_PART.crotch) return plan.crotch;
+  // (its back row: its quads with corners on her trunk and on its last row)
+  if (part === OWN_PART.crotch) return plan.crotchBack && parts.includes(OWN_PART.trunk) && rings.some((x, k) => parts[k] === part && x >= backRow) ? plan.crotchBack : plan.crotch;
   if (part === OWN_PART.neck) return plan.neck;
   // her head's columns, not its cap (whose points are its rings past the head's last)
   if (part === OWN_PART.head) return rings.some((x, k) => parts[k] === part && x > headRings) ? null : plan.head ?? null;
   if (part === OWN_PART.earL || part === OWN_PART.earR) return plan.ear ?? null;
   if (part === OWN_PART.nose) return plan.nose ?? null;
+  // her opening's outer rings (its own points' rings 1.. from its loop in; its loop is the gusset's)
+  if (part === OWN_OPENING_PART) return plan.opening && rings.every((x, k) => parts[k] !== part || x <= (plan.openingRings ?? 0)) ? plan.opening : null;
   return null;
 };
 
@@ -99,7 +127,7 @@ export function refineBody<T extends OwnTemplate>(t: T, plan: BodyFine = BODY_FI
   // another part's: a loop's) or ALONG it (one ring to the next); a side opposite takes the same
   const asked: (number[] | null)[] = [];
   for (let q = 0; q < nq; q++) {
-    const C = corners(q), p = t.quadPart[q], cut = ownCut(plan, p, C.map((v) => ring[v]), C.map((v) => part[v]), t.plan?.head?.rings ?? Infinity);
+    const C = corners(q), p = t.quadPart[q], cut = ownCut(plan, p, C.map((v) => ring[v]), C.map((v) => part[v]), t.plan?.head?.rings ?? Infinity, (t.plan?.bridgeRows ?? Infinity) - 1);
     if (!cut || (cut[0] === 1 && cut[1] === 1)) { asked.push(null); continue; }
     const round = (s: number) => { const x = C[s], y = C[(s + 1) % 4], ox = part[x] === p, oy = part[y] === p; return ox && oy ? ring[x] === ring[y] : !ox && !oy; };
     const k0 = round(0) ? cut[0] : cut[1], k1 = round(1) ? cut[0] : cut[1];
@@ -154,9 +182,45 @@ export function refineBody<T extends OwnTemplate>(t: T, plan: BodyFine = BODY_FI
     }
   };
   parity();
+  // A QUAD CUT IN MORE THAT DOES NOT FIT (her trunk cut 4 along her beside a breast's or her navel's patch, which is not cut, or
+  // beside an armhole, whose arm takes 3 there): the whole strip of quads its two sides of that pair lie on (each quad's two
+  // opposite sides are on one strip: her trunk's ring-row round her, to the next part not of its own) takes that pair in fewer
+  // -- a third of the other side's, so a band, or the same -- and every quad on it stays a grid
+  const lowered = new Uint16Array(nq);
+  let stamp = 1;
+  const lowerStrip = (q0: number, s0: number, to: number) => {
+    const seen = new Set<number>([q0]), todo: [number, number][] = [[q0, s0], [q0, (s0 + 2) % 4]];
+    asked[q0]![s0 % 2] = Math.min(asked[q0]![s0 % 2], to); lowered[q0] = stamp;
+    while (todo.length) {
+      const [q, s] = todo.pop()!, C = corners(q), k = key(C[s], C[(s + 1) % 4]), on = edgeQuads.get(k) ?? [];
+      for (const o of on) {
+        if (o === q || seen.has(o) || !asked[o] || two[o] || t.quadPart[o] !== t.quadPart[q0]) continue;
+        const D = corners(o), so = [0, 1, 2, 3].find((x) => key(D[x], D[(x + 1) % 4]) === k)!;
+        seen.add(o); asked[o]![so % 2] = Math.min(asked[o]![so % 2], to); lowered[o] = stamp;
+        todo.push([o, (so + 2) % 4]);
+      }
+    }
+  };
+  const edgeQuads = new Map<number, number[]>();
+  for (let q = 0; q < nq; q++) { const C = corners(q); for (let s = 0; s < 4; s++) { const k = key(C[s], C[(s + 1) % 4]); (edgeQuads.get(k) ?? edgeQuads.set(k, []).get(k)!).push(q); } }
   for (let round = 0; round < 50; round++) {
     let changed = false;
-    for (let q = 0; q < nq; q++) if (asked[q] && !fits(sides(q), q)) { asked[q] = null; leftUncut++; changed = true; }
+    stamp = round + 1;
+    for (let q = 0; q < nq; q++) {
+      // (a quad whose strip was lowered in this round waits for its sides to be counted again)
+      if (!asked[q] || lowered[q] === stamp || fits(sides(q), q)) continue;
+      if (!two[q]) {
+        const n = sides(q), f = asked[q]!;
+        let did = false;
+        for (const s of [0, 1]) {
+          const lo = Math.min(n[s], n[s + 2]), hi = Math.max(n[s], n[s + 2]); if (lo === hi || hi === lo * 3) continue;
+          const to = lo * 3 <= f[s] ? lo * 3 : lo;
+          if (to < f[s]) { lowerStrip(q, s, to); did = true; }
+        }
+        if (did) { changed = true; continue; }
+      }
+      asked[q] = null; leftUncut++; changed = true;
+    }
     if (!changed) break;
     want = counts();
     parity();
@@ -254,8 +318,12 @@ export function fineMix(r: Pick<BodyFineResult<OwnTemplate>, 'coarseCount' | 'a'
  *  flat triangles are coarser than ours there); evened `rounds` times, `step` of the way to the middle of its neighbours; and
  *  taken no deeper into a crease of hers than `deep` past where its quad puts it (the coarse quad spans the crease: taken to her
  *  skin, the fine points either side of a crease went to its floor together, two of them 0.1 mm apart at the front corner of
- *  each armpit, and her T-pose drew that edge out to 5 mm -- MEASURED 2026-12-22). */
-export const BODY_FINE_LAY = Object.freeze({ reach: 0.02, gate: 0.2, phong: 0.75, rounds: 8, step: 0.5, deep: 0.0015, slide: 0.0015, tight: 0.3, untangle: 40 });
+ *  each armpit, and her T-pose drew that edge out to 5 mm -- MEASURED 2026-12-22). The parts in `span` (her opening) are not taken
+ *  to her skin nor evened: each fine point stays where its coarse quad puts it. Her opening's rings are laid on a surface of their
+ *  own (`layOpening`: her bridged skin at its loop, eased to her own shape inward); taken to her bridged skin, the fine points of
+ *  its outer rings crossed where they crowd at her split's back tip -- 48 of its quads folded there (6 before), a crumple seen
+ *  behind her split (MEASURED and pictured 2026-12-23). */
+export const BODY_FINE_LAY = Object.freeze({ reach: 0.02, gate: 0.2, phong: 0.75, rounds: 8, step: 0.5, deep: 0.0015, slide: 0.0015, tight: 0.3, untangle: 40, span: Object.freeze([OWN_OPENING_PART]) as readonly number[] });
 
 /**
  * Each fine point laid on her: at its coarse quad's bilinear mix of its corners as they were laid (`pos`, the coarse points'),
@@ -299,9 +367,17 @@ export function layBodyFine(r: BodyFineResult<OwnTemplate>, pos: ArrayLike<numbe
     const l = Math.hypot(mx, my, mz) || 1; N[v * 3] = mx / l; N[v * 3 + 1] = my / l; N[v * 3 + 2] = mz / l;
     tri[v] = h.tri; bary[v * 3] = h.u; bary[v * 3 + 1] = h.v; bary[v * 3 + 2] = h.w;
   };
+  const spans = new Uint8Array(nf);
   for (let i = 0; i < nf; i++) {
     const v = n0 + i, u = r.u[i], w = r.v[i], wt = [(1 - u) * (1 - w), u * (1 - w), u * w, (1 - u) * w], C = [r.a[i], r.b[i], r.c[i], r.d[i]];
     let x = 0, y = 0, z = 0; for (let k = 0; k < 4; k++) { x += wt[k] * P[C[k] * 3]; y += wt[k] * P[C[k] * 3 + 1]; z += wt[k] * P[C[k] * 3 + 2]; }
+    if (F.span.includes(t.part[v])) {
+      // (where its quad puts it: the triangle of hers under it found, and it not moved)
+      spans[i] = 1; P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; const way = wayOf(i); N[v * 3] = way[0]; N[v * 3 + 1] = way[1]; N[v * 3 + 2] = way[2];
+      const h = grid.closest(x, y, z, F.reach, way, F.gate) ?? grid.closest(x, y, z, F.reach);
+      if (h) { tri[v] = h.tri; bary[v * 3] = h.u; bary[v * 3 + 1] = h.v; bary[v * 3 + 2] = h.w; }
+      continue;
+    }
     toHer(v, x, y, z, wayOf(i));
   }
   // evened along her skin: each fine point's neighbours on the quads
@@ -315,13 +391,14 @@ export function layBodyFine(r: BodyFineResult<OwnTemplate>, pos: ArrayLike<numbe
   const next = new Float64Array(nf * 3);
   for (let round = 0; round < F.rounds; round++) {
     for (let i = 0; i < nf; i++) {
+      if (spans[i]) continue;
       const v = n0 + i, L = nb[i]; let x = 0, y = 0, z = 0;
       for (const j of L) { x += P[j * 3]; y += P[j * 3 + 1]; z += P[j * 3 + 2]; }
       const m = L.length || 1, dx = x / m - P[v * 3], dy = y / m - P[v * 3 + 1], dz = z / m - P[v * 3 + 2];
       const dn = dx * N[v * 3] + dy * N[v * 3 + 1] + dz * N[v * 3 + 2];
       next[i * 3] = P[v * 3] + F.step * (dx - dn * N[v * 3]); next[i * 3 + 1] = P[v * 3 + 1] + F.step * (dy - dn * N[v * 3 + 1]); next[i * 3 + 2] = P[v * 3 + 2] + F.step * (dz - dn * N[v * 3 + 2]);
     }
-    for (let i = 0; i < nf; i++) toHer(n0 + i, next[i * 3], next[i * 3 + 1], next[i * 3 + 2], wayOf(i));
+    for (let i = 0; i < nf; i++) if (!spans[i]) toHer(n0 + i, next[i * 3], next[i * 3 + 1], next[i * 3 + 2], wayOf(i));
   }
   // A COARSE QUAD FOLDED IN ON ITSELF (at the front corner of each armpit one corner lies on the line between two others: a dart,
   // and its fine points came out on top of one another -- two 0.1 mm apart, which her T-pose drew out to 5 mm, MEASURED
@@ -338,7 +415,7 @@ export function layBodyFine(r: BodyFineResult<OwnTemplate>, pos: ArrayLike<numbe
     let tangled = false;
     for (let x = 0; x < pts.length && !tangled; x++) for (let y = x + 1; y < pts.length; y++) if (dist(pts[x], pts[y]) < near) { tangled = true; break; }
     if (!tangled) continue;
-    const inner = list.filter((i) => r.u[i] > 1e-6 && r.u[i] < 1 - 1e-6 && r.v[i] > 1e-6 && r.v[i] < 1 - 1e-6);
+    const inner = list.filter((i) => !spans[i] && r.u[i] > 1e-6 && r.u[i] < 1 - 1e-6 && r.v[i] > 1e-6 && r.v[i] < 1 - 1e-6);
     for (let round = 0; round < F.untangle; round++) for (const i of inner) {
       const L = nb[i]; let x = 0, y = 0, z = 0; for (const j of L) { x += P[j * 3]; y += P[j * 3 + 1]; z += P[j * 3 + 2]; }
       const m = L.length || 1, v = n0 + i; P[v * 3] = x / m; P[v * 3 + 1] = y / m; P[v * 3 + 2] = z / m;

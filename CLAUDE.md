@@ -4573,9 +4573,47 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     three are, beside her ears or her nose.
   - NOT DONE: the gusset's ends round her opening (her mound and her perineum) are 2.0 points a cm² to her body file's 18.7 -- the
     room's sculpted detail there; to be raised with her opening's own rings when the room's opening is carried onto ours. Her trunk is
-    still a little under hers (back 3.8 / 4.3, front 3.5 / 4.2). Her cap (her crown) is not cut.
+    still a little under hers (back 3.8 / 4.3, front 3.5 / 4.2). Her cap (her crown) is not cut. (The trunk and round her opening
+    raised since: next.)
   - `tests/bodyFine.test.ts` ("her head, ears and nose cut in twos": no quad left uncut, each fine quad inside its coarse quad the
     same way round and convex), `tests/ownSkinPatches.test.ts` (the navel's 537).
+- **HER TRUNK AND THE SKIN ROUND HER OPENING AS FINE AS HER APPROVED SKIN** (Joshua, 2026-12-23: "The skin around the opening and
+  the last 15% of the trunk first"; on `claude-work`, NOT ON `main`; `bodyFine.ts`, its header has the why). MEASURED first: her
+  trunk's fine edges 4.6 mm round her and 5.3 along her; from below (her edges coloured by length, ours beside them), her mound in
+  front of her split 9 to 12 mm and more where hers is 3 to 5 (the gusset's front row, 2.5 cm front to back cut in three, and her
+  opening's rings of 20 and 40 points at its front end), behind her opening 7 to 12 mm where hers is 3 to 6 with a 1 to 2 mm line
+  down her middle (the gusset's back rows, 2.5 to 3.5 cm each cut in three); along her opening's sides ours as fine as hers.
+  - HER TRUNK 3 ROUND BY 4 ALONG (`BODY_FINE.trunk`). Beside a breast's or her navel's patch (not cut) a quad's four along her can
+    not band to one (a band is a third), and beside an armhole its arm takes 3: such a quad LOWERS THAT PAIR OF ITS WHOLE STRIP
+    (`lowerStrip`: a quad's two opposite sides lie on one strip of quads, her trunk's ring-row round her), to a third of the other
+    side (a band) or the same. So the rows that meet a breast, her navel or an armhole are 3 x 3 all round her, the rest 3 x 4.
+    TRIED FIRST AND TAKEN OUT: a quad with a side of each pair one more than its opposite, its corner cell cut in three, and such
+    quads paired across the trunk as her head's are -- where her right breast's patch meets her right armhole a quad was asked to
+    band on one pair and step on the other, a pairing put a side at five, 291 quads left uncut.
+  - HER GUSSET 3 ACROSS BY 9 FRONT TO BACK (`BODY_FINE.crotch`; it meets her legs, 3, by a band), BUT ITS BACK ROW 3 x 3
+    (`crotchBack`: where it meets her trunk at the foot of her cleft its quads by her legs' seams are folded at a corner, and cut in
+    nine their points crowded into it -- two 0.1 mm apart, which squatting drew out 33 times and seated 25).
+  - HER OPENING'S THREE OUTER RINGS 3 x 3 (`BODY_FINE.opening`, `openingRings`: its quads from its loop in to ring 3, cut the same
+    both ways so its doubling bands' quads cut as any; they band to its inner rings), THEIR FINE POINTS WHERE THEIR QUADS PUT THEM
+    (`BODY_FINE_LAY.span`): its rings are laid on a surface of their own (`layOpening`: her bridged skin at its loop, eased to her
+    own shape inward), and taken to her bridged skin its fine points crossed where they crowd at her split's back tip (48 of its
+    quads folded there, 6 before). TRIED AND TAKEN OUT, each laid and pictured: its loop's ways round eased to even over its three
+    outer rings (`OPENING.evenTo` 0.66: its folds 58 to 85); its back row moved to the gusset's row 6 (`OPENING.rows` [1, 6], its
+    split's back tip given 1.4 rows as its front has 1.2: the crumple moved, its folds 58 to 68).
+  - MEASURED 2026-12-23 (the lay of that morning, ours / hers, points a cm²): her trunk's front 4.25 / 4.17, its back 4.47 / 4.31;
+    round her opening (her points nearest the gusset's) 6.3 / 19.2 -- what is left is the line down her middle and the foot of her
+    cleft. From below: her mound 3 to 4 mm like hers; her opening's two ends 2 to 3 mm; behind it 2 to 5 mm; the gusset's back row
+    10 to 12 mm and her trunk's lowest rows behind 8 to 9 (hers 4 to 6). Body and head (no hands or feet) 91,460 points (86,778);
+    her trunk 20,281 (16,921), the gusset 576 (234), her opening 2,210 (1,230); the longest edge 2.26 cm (6.03). Posed, at the most
+    and folds (`--skip 10`, now in `--worst`'s list too), before / now: standing 1.58, 4 / 1.58, 6; T-pose 8.11, 3 / 8.11, 3;
+    seated 3.67, 25 / 4.93, 18; squatting 5.57, 31 / 7.86, 34; legs apart 1.88, 0 / 2.50, 4 -- the worst now the gusset's quads
+    behind her opening by her right leg's seam (slivers, a side 1.7 mm: 0.4 mm across once cut); hers 10.96 / 15.19 / 10.26 / 13.94
+    / 12.18. PICTURED from below with her legs apart, close on her split's back tip, squatting from behind and in front.
+  - FOUND, NOT FIXED (shown to him): a small crumple at her split's back tip, where her opening meets the gusset. Her opening's
+    rings all squeeze into the 3 to 4 mm between her split's back tip and the gusset's back row at the top of the arch between her
+    cheeks, and its first ring stands 3 mm above the loop there: a coarse quad twisted 82 degrees, which cut in nine shows.
+  - `tests/bodyFine.test.ts` ("her trunk, her gusset and her opening with her patches set in": none uncut, the trunk a fifth finer,
+    the gusset's back row 3 x 3, the opening's inner rings not cut, each fine quad convex in its coarse quad).
 - NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
   3D wearing it, posed and at her belly's sizes (light: 3,279 points); then the garment as a mesh of its own (its quads lifted
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
