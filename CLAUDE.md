@@ -2744,8 +2744,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     open; the area's triangles turned more than 90 degrees from 0 to 100% shut 116 before the evening, 40 after, more than
     60 degrees 1,629 and 377 (most at the top of her split and the ends of its wings). PICTURED at 0, 50 and 100%, shut and
     wide open, from her three-quarter, her front and down her split: a round hill, the same both sides, no crack, no patch.
-  - FOUND, NOT FIXED: SQUAT wide open, white patches inside her canal at its side at bulge 0, larger at 100 (not the posed-
-    skin step, not her skin behind the area); RECLINE wide open, the near side's wall ragged (as before). A probe that lays
+  - FOUND, NOT FIXED (both since mended: "Her opening's skin round a wide-open rim" -- the patches were the area's back
+    faces, the ragged wall its skin leaning over the rim): SQUAT wide open, white patches inside her canal at its side at
+    bulge 0, larger at 100 (not the posed-skin step, not her skin behind the area); RECLINE wide open, the near side's wall
+    ragged (as before). A probe that lays
     the hill again (`bulgeHill`) reads her opening's frame as she is then, not as she stood when the room laid it: measure
     from a fresh room.
   - `tests/birthBulgeHill.test.ts`, `tests/areaPosedSkin.test.ts`, `tests/skinOpening.test.ts`; then the room, fresh: RECLINE
@@ -2844,6 +2846,41 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     BULGE 100% and wide open; SQUAT shut and wide open from both three-quarters.
   - The probes: `areaPosedSkin({ iron })` (and `laid.folds`, `foldsLeft`, `ironed`), `birthBlend(1, { keepNearLow, keepFarLow })`,
     `lights({ hemi, key, rim, under })`, `meshVisible(name, on, nth)`. `tests/birthThighRound.test.ts`.
+
+## Her opening's skin round a wide-open rim (ON `claude-work`, NOT ON `main`)
+
+- **NOTHING OF HER SKIN LEANS OVER HER RIM** (Joshua, 2026-12-22, his circle round a lump over the top corner of her rim wide
+  open in RECLINE, three-quarter: "what is that skin over the opening? If the opening is sharing the same skin, there
+  shouldn't be any overlapping or is it separate?"; told it was the area's own skin, "Yeah, go ahead and smooth it").
+  - WHAT IT WAS, MEASURED (each mesh hidden in turn; the area alone; its points in the posed rim's frame): the area's own
+    skin on her near side (columns about 118 to 135), its rings 4 to 7 rising from her rim and leaning IN over it, 9.2 mm in
+    past the rim and 10 mm above it, 553 of its points inside the rim's outline. Not the lips (with none, 8.4 mm), not the
+    posed-skin step (off, the same), not the dome (`domeSkin` 0, the same), not the walk's `room` (0.85, 0.95: the same).
+    The rim is laid at 4.2 cm from her opening's middle there and made round (`rimRound`, last of all) out to 5.0, and the
+    rings behind it were carried less and less over `rimRings` (10 rings): the rim went out past them.
+  - NOW (`vulvaMesh.ts` `RIM_CARRY`): the part of each column's move straight out from her opening's middle is carried down
+    its column too, all of it at the rim, none `reach` (3) times as far along her skin as the rim goes out there (at least
+    `least`, 5 mm), smoothstep between, evened round her rim `even` (3) rounds; only outward. GAME TUNING.
+  - AND THE BARE AREA IS DRAWN FROM ITS FRONT ALONE (`AREA_SIDE`; her body's material draws both sides and the area took its
+    settings): a turned-over sliver of it drew its back dark, its normal turned round -- black dashes beside her rim once the
+    skin there moved, and the specks seen before along her lips' edges and above her split shut (pictured), and the white
+    patches inside her canal in SQUAT wide open ("Found, not fixed" before: pictured gone). Her dressed area and her own
+    skin behind it (`backMat`) are as they were.
+  - TRIED AND TAKEN OUT, each pictured: the whole move carried down the whole column (dark slashes at the top of her near
+    side where columns that were carried meet ones that were not); the outward part to the column's end; a fixed reach of
+    2.5 to 8 cm; each point taken back through its own bones' turn (more slashes); more ironing (40 rounds: one slash left);
+    the lips' lift kept from leaning in (8.4 mm); the walk's `room`.
+  - MEASURED in the room 2026-12-22 (light skin, 1x, her 0%, RECLINE): wide open the near side 0.4 mm in past the rim (9.2),
+    102 points inside its outline (553); wide open at BIRTH BULGE 100% 0.5 (0.6); half open and shut no lean either way.
+    The posed-skin step finds more folds wide open (183, 109 left after ironing; 82 and 27 before), none of them drawn.
+    PICTURED before and now: RECLINE wide open, wide open at bulge 100%, half open, shut, shut at bulge 100% (down her split,
+    from her front and both three-quarters); SQUAT shut and wide open, LEGS APART and standing (three views); a birth at
+    1:17 and 1:26 (the same). No error on the page.
+  - NOT RIGHT YET: wide open the near side's skin still rises steeply from the rim (a wall, not over it); faint light flecks
+    at the top of her near side and along her crease in SQUAT shut (as before).
+  - The probes: `vulvaTry({ rimCarry, carryReach, carryLeast, carryEven })` (0 the carry off), `areaSide(front)`,
+    `meshSide(name | 'her', side | null)`. `tests/rimCarry.test.ts`; then the room: RECLINE wide open from his three-quarter
+    and down her split close, SQUAT wide open, a birth at crowning.
 
 ## Her sides under her arms
 

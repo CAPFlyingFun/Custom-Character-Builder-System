@@ -109,8 +109,29 @@ export function domeFallen(planeT: number, skinM: number, reachM: number, domeSk
 }
 /** GAME TUNING: her dome's reach as approved (v0.9.13), metres past her rim: what is used while `OPENING_WIP` is off. */
 const DOME_REACH_APPROVED = 0.06;
+/**
+ * HER RIM'S SKIN GOES OUT WITH HER RIM (Joshua, 2026-12-22, of a lump of her own skin over the top corner of her rim wide
+ * open in RECLINE: "what is that skin over the opening? If the opening is sharing the same skin, there shouldn't be any
+ * overlapping"; "go ahead and smooth it"). Wide open, the rim is made round as she is posed, last of all, and where it is
+ * drawn out from her opening's middle (beside her near thigh in RECLINE: MEASURED, her rim laid 4.2 cm from it there and
+ * drawn out to 5.0) the rings behind it were carried less and less over `rimRings`: the skin a few millimetres behind it
+ * was left inside the rim and stood over it in a ridge -- MEASURED, 9.2 mm in past the rim and 10 mm above it, 553 of the
+ * area's points inside its outline. Now the part of each column's move straight out from her opening's middle is carried
+ * down its column as well: all of it at the rim, none `reach` times as far along her skin as the rim goes out there (at
+ * least `least` metres), eased between (smoothstep); evened round her rim over `even` rounds so neighbouring columns
+ * carry their skin alike. Only outward: where the rim is drawn in, as before. GAME TUNING.
+ */
+export const RIM_CARRY = { share: 1, reach: 3, least: 0.005, even: 3 };
+/**
+ * THE AREA DRAWN FROM ITS FRONT ALONE (`front`). Her body's material draws both sides, and the area takes her material's
+ * settings; where a sliver of the area is turned over (a fold of a triangle or two, MEASURED: some 350 of its triangles
+ * wide open in RECLINE) its back was drawn with its normal turned round, dark against her skin -- the black dashes beside
+ * her rim and the specks along her lips' edges. From its front alone the turned sliver is not drawn and the skin it lies
+ * on shows. Not her dressed area nor her own skin behind it (`backMat`).
+ */
+export const AREA_SIDE = { front: true };
 /** a probe's tries at a few of VULVA_OPEN's numbers, before one is settled on (empty: VULVA_OPEN's own) */
-export const VULVA_TRY: { backDepth?: number; backMargin?: number; domeReach?: number; rimEven?: number; dome?: number; domeFoot?: number } = {};
+export const VULVA_TRY: { backDepth?: number; backMargin?: number; domeReach?: number; rimEven?: number; dome?: number; domeFoot?: number; rimCarry?: number; carryEven?: number; carryReach?: number; carryLeast?: number } = {};
 
 export const VULVA_OPEN = Object.freeze({
   /**
@@ -732,7 +753,11 @@ void main() {
     for (const mat of [patchMat, dressedMat, backMat]) {
       const a = mat as unknown as Record<string, unknown>, b = bodyMat as unknown as Record<string, unknown>;
       let changed = false;
-      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'roughness', 'metalness', 'transparent', 'opacity', 'depthWrite', 'visible', 'side', 'wireframe']) if (a[k] !== b[k]) { a[k] = b[k]; changed = true; }
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'roughness', 'metalness', 'transparent', 'opacity', 'depthWrite', 'visible', 'side', 'wireframe']) {
+        // (the bare area from its front alone: `AREA_SIDE`)
+        const want = k === 'side' && mat === patchMat && AREA_SIDE.front ? THREE.FrontSide : b[k];
+        if (a[k] !== want) { a[k] = want; changed = true; }
+      }
       if (!mat.color.equals(bodyMat.color)) { mat.color.copy(bodyMat.color); changed = true; }
       // her own material is patched again as she changes (a new garment painted on): the dressed one follows it
       if (mat === dressedMat && (mat.onBeforeCompile !== bodyMat.onBeforeCompile || mat.customProgramCacheKey !== bodyMat.customProgramCacheKey)) {
@@ -2429,7 +2454,10 @@ void main() {
           }
           if (held) { const tmp = Float32Array.from(rr), nx2 = new Float32Array(M); for (let pass = 0; pass < 40; pass++) { for (let j2 = 0; j2 < M; j2++) nx2[j2] = 0.25 * tmp[(j2 + M - 1) % M] + 0.5 * tmp[j2] + 0.25 * tmp[(j2 + 1) % M]; tmp.set(nx2); } target.set(tmp); }
           roundDbg.push(+(Math.min(...rr) / perMetre * 100).toFixed(2), +(Math.max(...rr) / perMetre * 100).toFixed(2));
-          const RR = Math.max(1, Math.round(R * VULVA_OPEN.rimRings)), dv = new THREE.Vector3(), inv3 = new THREE.Matrix3();
+          const RR = Math.max(1, Math.round(R * VULVA_OPEN.rimRings)), dv = new THREE.Vector3(), dv2 = new THREE.Vector3(), inv3 = new THREE.Matrix3();
+          // (each column's move in her rest shape, and its part straight out from her opening's middle, posed, kept to carry
+          // the skin behind her rim out with it: `RIM_CARRY`)
+          const carry = VULVA_TRY.rimCarry ?? RIM_CARRY.share, mv = new Float32Array(M * 3), mo = new Float32Array(M * 3), ok = new Uint8Array(M), outLen = new Float32Array(M);
           for (let j2 = 0; j2 < M; j2++) {
             if (rr[j2] < 1e-9) continue;
             d.fromArray(Pp, j2 * 3).sub(C); d.addScaledVector(nP, -d.dot(nP));
@@ -2442,8 +2470,21 @@ void main() {
               if (evenAt && Number.isFinite(evenAt[j2 * 3])) { hv.fromArray(evenAt, j2 * 3).sub(C); hv.addScaledVector(nP, -hv.dot(nP)); hv.sub(d).multiplyScalar(round); dv.lerp(hv, even * ovalShare); }
               if (level > 0) dv.addScaledVector(nP, -hv.fromArray(Pp, j2 * 3).sub(C).dot(nP) * level);
             }
-            inv3.setFromMatrix4(T[j2]); if (Math.abs(inv3.determinant()) < 1e-12) continue; inv3.invert(); dv.applyMatrix3(inv3);
-            for (let p2 = 0; p2 < P; p2++) { if (bake.column[p2] !== j2) continue; const r = bake.ring[p2]; if (r >= RR) continue; const f = (1 - r / RR) ** 2 * moved[p2]; pos[p2 * 3] += dv.x * f; pos[p2 * 3 + 1] += dv.y * f; pos[p2 * 3 + 2] += dv.z * f; }
+            const dOut = dv2.copy(d).normalize().multiplyScalar(carry * Math.max(0, dv.dot(d) / Math.max(1e-12, d.length())));
+            outLen[j2] = dOut.length() / perMetre;
+            inv3.setFromMatrix4(T[j2]); if (Math.abs(inv3.determinant()) < 1e-12) continue; inv3.invert(); dv.applyMatrix3(inv3); dOut.applyMatrix3(inv3);
+            dv.toArray(mv, j2 * 3); dOut.toArray(mo, j2 * 3); ok[j2] = 1;
+          }
+          // (evened round her rim, so neighbouring columns carry their skin alike)
+          if (carry > 0) { const tmp = new Float32Array(M * 3); for (let pass = 0; pass < (VULVA_TRY.carryEven ?? RIM_CARRY.even); pass++) { for (let j2 = 0; j2 < M; j2++) { const a2 = (j2 + M - 1) % M, b2 = (j2 + 1) % M; for (let c = 0; c < 3; c++) tmp[j2 * 3 + c] = 0.25 * mo[a2 * 3 + c] * ok[a2] + 0.5 * mo[j2 * 3 + c] * ok[j2] + 0.25 * mo[b2 * 3 + c] * ok[b2]; } mo.set(tmp); } }
+          // (how far along her skin from her rim it is carried: `reach` times as far as the rim goes out there, at least `least`)
+          const reachK = VULVA_TRY.carryReach ?? RIM_CARRY.reach, least = VULVA_TRY.carryLeast ?? RIM_CARRY.least;
+          if (carry > 0) { const tmp = new Float32Array(M); for (let pass = 0; pass < (VULVA_TRY.carryEven ?? RIM_CARRY.even); pass++) { for (let j2 = 0; j2 < M; j2++) tmp[j2] = 0.25 * outLen[(j2 + M - 1) % M] + 0.5 * outLen[j2] + 0.25 * outLen[(j2 + 1) % M]; outLen.set(tmp); } }
+          for (let p2 = 0; p2 < P; p2++) {
+            const j2 = bake.column[p2]; if (!ok[j2] && !(carry > 0)) continue; const r = bake.ring[p2];
+            const f = ok[j2] && r < RR ? (1 - r / RR) ** 2 * moved[p2] : 0, t = Math.min(1, skinFromRim[p2] / Math.max(least, reachK * outLen[j2])), g = carry > 0 ? Math.max(0, (1 - t * t * (3 - 2 * t)) * moved[p2] - f) : 0;
+            if (f <= 0 && g <= 0) continue;
+            pos[p2 * 3] += mv[j2 * 3] * f + mo[j2 * 3] * g; pos[p2 * 3 + 1] += mv[j2 * 3 + 1] * f + mo[j2 * 3 + 1] * g; pos[p2 * 3 + 2] += mv[j2 * 3 + 2] * f + mo[j2 * 3 + 2] * g;
           }
         } }
     lieOnPosedSkin(pos);

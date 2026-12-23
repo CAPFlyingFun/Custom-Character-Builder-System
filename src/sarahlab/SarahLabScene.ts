@@ -181,7 +181,7 @@ import { BIRTH_POSES, FLOOR_SIT, blendBirthSpec, poseBirth, type BirthSpec } fro
 import { AUTO_LIES, BABIES_NAME, BABY_MODEL, BABY_MODEL_LENGTH, babiesInHer, babiesPast, babySize, growSac, packBabies, type BabyFit, babyLine, babySolid, carriedShare, weekForBump, chartBump, herChart, herWeek, atHerStart, EARLY_WEEK, Cord, cordLength, cordTube, layCordTube, layPlacenta, placentaGeometry, placentaOpen, placentaSpots, curlFrame, floatDrift, floatRoom, floatTune, kickOnSkin, kickStage, KICK_FELT_M, KICK_MOST_M, KICK_WIDE_M, liningPast, kicksShare, moveEnvelope, moveLength, nextMove, poseMove, poseOnHer, poseDescent, poseAlong, poseCradle, BABY_BONES, BABY_NAVEL, BABY_STRAIGHT_MODEL, CORD_CUT, ROLL_RAD, solidDeep, type MoveKind, type CordBody, type PlacentaSpot, LIE_NAME, pushAt, sacAround, sacRadius, WOMB_WALL_M, wombFromSkin, type BabySolid, type BellyPush, type CurlFrame, type Lie, type WombShape, footOffDeg } from './baby';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { JIGGLE_ATTRIBUTE, PUBIC_PRESS, PUSH_ATTRIBUTE, pubicPressWant, setPush, jiggleAt, jiggleOf as jiggleOfMesh, legWeight, navelAfterBirth, navelPressure, restingSoftBelly, softAt, softBellyWant, stepSoftBelly, type Jiggle, type SoftBellyWant } from './softBody';
-import { AREA_POSED_SKIN, BULGE_FOOT, BULGE_IN_AREA, BULGE_RIM_EASE, createVulvaPatch, setBulgeRimEase, VULVA_OPEN, VULVA_TRY, type VulvaPatch } from './vulvaMesh';
+import { AREA_POSED_SKIN, AREA_SIDE, BULGE_FOOT, BULGE_IN_AREA, BULGE_RIM_EASE, createVulvaPatch, setBulgeRimEase, VULVA_OPEN, VULVA_TRY, type VulvaPatch } from './vulvaMesh';
 import { BIRTH_THIGHS_FIELD, birthThighsField } from './birthThighs';
 import { BIRTH_SEAT_FIELD, birthSeatField } from './birthSeat';
 import { BIRTH_GAP_FIELD, birthGapField, birthGapInfo, birthGapUnderMask } from './birthGap';
@@ -12841,6 +12841,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         },
         // her skin drawn as shape and light only (its colour and normal maps taken off), to tell a fold from a stretched texture
         // a mesh shown or hidden by its name and its index among those of that name (to tell what is what in a picture)
+        // (a probe's) a mesh's material drawn from its front alone (0), both sides (2) or as it was (null): which side a mark is on
+        meshSide: (name: string, side: number | null) => { let n = 0; three.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.name === name || (name === 'her' && m === bodyOf()?.mesh))) { for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as (THREE.Material & { userData: { sideWas?: THREE.Side } })[]) { if (side === null) { if (mat.userData.sideWas !== undefined) { mat.side = mat.userData.sideWas; delete mat.userData.sideWas; } } else { if (mat.userData.sideWas === undefined) mat.userData.sideWas = mat.side; mat.side = side as THREE.Side; } mat.needsUpdate = true; n++; } } }); return n; },
         meshVisible: (name: string, on: boolean, nth = -1) => { let i = 0, n = 0; three.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name === name) { if (nth < 0 || nth === i) { m.visible = on; n++; } i++; } }); return n; },
         // the room's lights' strengths, set (for a picture with softer light) and read: hemisphere, key, rim, under
         lights: (set?: { hemi?: number; key?: number; rim?: number; under?: number }) => { if (set) { if (set.hemi !== undefined) hemi.intensity = set.hemi; if (set.key !== undefined) key.intensity = set.key; if (set.rim !== undefined) rim.intensity = set.rim; if (set.under !== undefined) under.intensity = set.under; } return { hemi: hemi.intensity, key: key.intensity, rim: rim.intensity, under: under.intensity }; },
@@ -14134,6 +14136,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // the mound her skin makes round her seated doors rounded into her, or left a collar (a probe sets one against
         // the other): laid again at once
         // (a probe's tries at a few of her opening's numbers, VULVA_TRY: laid again at once)
+        // (a probe's) her opening's area drawn from its front alone (vulvaMesh.ts `AREA_SIDE`) or from both sides, as her skin is
+        areaSide: (front?: boolean) => { if (front !== undefined) { AREA_SIDE.front = front; vulva?.sync(); } return { ...AREA_SIDE }; },
         vulvaTry: (next?: Partial<typeof VULVA_TRY>) => { if (next) { Object.assign(VULVA_TRY, next); if (vulva) { vulva.relayOut(); vulva.sync(); } } return { ...VULVA_TRY }; },
         // (her vulva's area made again, taking another share of her skin: `vulvaArea`)
         vulvaArea: (next?: Partial<typeof vulvaArea>) => { if (next) { Object.assign(vulvaArea, next); remakeVulva?.(); applyLook(); refresh(); } return { ...vulvaArea, made: !!vulva }; },
