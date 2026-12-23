@@ -9734,7 +9734,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     }
     // (the hip's half-turn helps RECLINE; in SQUAT's deeper bend it cracked her: off there)
     if (birthNormals && halfByPose) birthNormals.setHalf(pose !== 'squat' && !hipTurnHere());
-    if (birthNormals && birthNormalsOn) map.set(BIRTH_NORMALS_FIELD, evenHis(offBump(birthNormals.compute(P, N, pose === 'squat' ? birthFillSquat : pose === 'recline' ? birthFillRecline : 0, pose === 'squat' ? squatPull : 0, pose === 'squat' || pose === 'recline' ? birthBlend : 0))));
+    if (birthNormals && birthNormalsOn) map.set(BIRTH_NORMALS_FIELD, evenHis(offBump(birthNormals.compute(P, N, pose === 'squat' ? birthFillSquat : pose === 'recline' ? birthFillRecline : 0, pose === 'squat' ? squatPull : 0, pose === 'squat' || pose === 'recline' ? birthBlend : 0, pose === 'recline'))));
     // her knees turned round, on her shape with her groin's smoothing on (and her knees' smoothing worked out after, on it)
     if (kneeTurn && kneeTurnHere()) {
       sb.fields = { ...sb.fields, fields: new Map(map), last: '' };
@@ -12840,6 +12840,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return out;
         },
         // her skin drawn as shape and light only (its colour and normal maps taken off), to tell a fold from a stretched texture
+        // a mesh shown or hidden by its name and its index among those of that name (to tell what is what in a picture)
+        meshVisible: (name: string, on: boolean, nth = -1) => { let i = 0, n = 0; three.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name === name) { if (nth < 0 || nth === i) { m.visible = on; n++; } i++; } }); return n; },
+        // the room's lights' strengths, set (for a picture with softer light) and read: hemisphere, key, rim, under
+        lights: (set?: { hemi?: number; key?: number; rim?: number; under?: number }) => { if (set) { if (set.hemi !== undefined) hemi.intensity = set.hemi; if (set.key !== undefined) key.intensity = set.key; if (set.rim !== undefined) rim.intensity = set.rim; if (set.under !== undefined) under.intensity = set.under; } return { hemi: hemi.intensity, key: key.intensity, rim: rim.intensity, under: under.intensity }; },
         skinPlain: (on: boolean) => { const b = bodyOf(); if (!b) return false; for (const m of (Array.isArray(b.mesh.material) ? b.mesh.material : [b.mesh.material]) as THREE.MeshStandardMaterial[]) { const ud = m.userData as { plain?: { map: THREE.Texture | null; normalMap: THREE.Texture | null } }; if (on && !ud.plain) { ud.plain = { map: m.map, normalMap: m.normalMap }; m.map = null; m.normalMap = null; m.needsUpdate = true; } else if (!on && ud.plain) { m.map = ud.plain.map; m.normalMap = ud.plain.normalMap; delete ud.plain; m.needsUpdate = true; } } return true; },
         birthKnees: (on: boolean) => { birthKneesOn = on; birthRoomFor = ''; applyLook(); return birthKnees?.watched ?? null; },
         squatPull: (v: number) => { squatPull = v; birthRoomFor = ''; applyLook(); return v; },

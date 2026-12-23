@@ -67,7 +67,18 @@ export function setBulgeRimEase(m: number): void { BULGE_RIM_EASE = m; }
  *    her rim and her lips, laid round as she is posed, as they were.
  * GAME TUNING (`on` and `domeSkin` 0: as before).
  */
-export const AREA_POSED_SKIN = { from: 0.004, to: 0.015, on: true, reach: 0.03, domeSkin: 1, inside: 0.004, near: 0.025 };
+export const AREA_POSED_SKIN = { from: 0.004, to: 0.015, on: true, reach: 0.03, domeSkin: 1, inside: 0.004, near: 0.025, iron: 8, ironLambda: 0.5, ironCos: -0.3, ironMost: 0.0015, ironEdge: 4 };
+/*
+ * AND WHAT THAT STEP FOLDED, IRONED OUT (`iron` rounds; `ironPosedFolds`). Each point is laid on her posed skin by itself,
+ * and where her posed skin is pressed together (the creases beside her opening in RECLINE) neighbours of the area were
+ * laid across one another. MEASURED 2026-12-22 (RECLINE, her 0%, shut): the area's triangles folded against a neighbour
+ * (their facings more than `ironCos` apart) 152 between its rings 4 and 26 with the step, 35 without it; and at the
+ * area's front corner beside her opening they showed as dark slivers once her skin round it was rounded (Joshua: "curve
+ * the thighs more rounded"). Each round, every point of a folded pair and the points round it that the step laid goes
+ * `ironLambda` of the way to its neighbours' middle as posed, along her skin there (no more than `ironMost` metres a round), taken back through
+ * its own bones' turn. Not her lips (they roll over by design), nor its last `ironEdge` rings (its edge lies on her vertices,
+ * and the ring beside it ironed left a pale fleck between them in SQUAT, pictured). GAME TUNING.
+ */
 /** The nearest point of triangle `a b c` to `p` (Ericson's): its shares of the three corners into `out`, and the squared
  * distance to it. */
 export function nearestOnTriangle(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, out: number[]): number {
@@ -1372,13 +1383,16 @@ void main() {
   // (its column walked it as she opens, and its ring was evened round itself after: a centimetre and more along her skin
   // from where it was read, carried still by the bones of where it was read), then moved in her rest shape until her
   // bones carry it to her posed skin at that place, what the layout laid on it out of her skin carried as before
-  let posedFix = { laid: false, moved: 0, mostMm: 0, found: 0, inside: 0, held: 0 };
+  let posedFix = { laid: false, moved: 0, mostMm: 0, found: 0, inside: 0, held: 0, folds: 0, foldsLeft: 0, ironed: 0 };
+  /** how much of the posed-skin step each point took (0: none) -- what `ironPosedFolds` may move */
+  const posedShare = new Float32Array(P);
   const posedSeen = new Float32Array(n * 3), posedStamp = new Int32Array(n);
   let posedRound = 0;
   /** her triangles near the area (corners' rest places read as they are now), by cell */
   let nearTris: Map<string, number[]> | null = null, nearTrisAt = -1;
   function lieOnPosedSkin(at: Float32Array): void {
-    posedFix = { laid: false, moved: 0, mostMm: 0, found: 0, inside: 0, held: 0 };
+    posedFix = { laid: false, moved: 0, mostMm: 0, found: 0, inside: 0, held: 0, folds: 0, foldsLeft: 0, ironed: 0 };
+    posedShare.fill(0);
     // (only where her pose lays the area again as it changes: else the move laid for one pose would stay on the next)
     if (!AREA_POSED_SKIN.on || !patchI || !patchW || !(open > 0 || bulgeNow2() > 0 || seatOn())) return;
     posedFix.laid = true;
@@ -1475,9 +1489,108 @@ void main() {
           posedFix.held++;
         } }
       at[p * 3] += X.x; at[p * 3 + 1] += X.y; at[p * 3 + 2] += X.z;
+      posedShare[p] = s;
       if (mm > 0.05) posedFix.moved++;
       if (mm > posedFix.mostMm) posedFix.mostMm = +mm.toFixed(2);
     }
+    ironPosedFolds(at);
+  }
+  /** each edge of the area's triangles that two of them share (the two, by triangle), each point's neighbours, and its
+   * edge (points on an edge one triangle has: the area's own edge, which lies on her vertices and is never moved): made once */
+  let areaPairs: Int32Array | null = null, nbStart: Int32Array | null = null, nbList: Int32Array | null = null, onEdge: Uint8Array | null = null;
+  function ironPosedFolds(at: Float32Array): void {
+    const rounds = AREA_POSED_SKIN.iron;
+    if (!(rounds > 0) || !patchI || !patchW) return;
+    const I = bake.index, TN = Math.floor(I.length / 3);
+    if (!areaPairs || !nbStart || !nbList || !onEdge) {
+      const first = new Map<number, number>(), pairs: number[] = [], nb: Set<number>[] = Array.from({ length: P }, () => new Set<number>());
+      for (let t = 0; t < TN; t++) for (let q = 0; q < 3; q++) {
+        const a = I[t * 3 + q], b = I[t * 3 + ((q + 1) % 3)];
+        nb[a].add(b); nb[b].add(a);
+        const k = a < b ? a * P + b : b * P + a, f = first.get(k);
+        if (f === undefined) first.set(k, t); else { pairs.push(f, t); first.set(k, -1); }
+      }
+      onEdge = new Uint8Array(P);
+      for (const [k, f] of first) if (f >= 0) { onEdge[Math.floor(k / P)] = 1; onEdge[k % P] = 1; }
+      areaPairs = Int32Array.from(pairs);
+      nbStart = new Int32Array(P + 1); for (let p = 0; p < P; p++) nbStart[p + 1] = nbStart[p] + nb[p].size;
+      nbList = new Int32Array(nbStart[P]); for (let p = 0; p < P; p++) { let o = nbStart[p]; for (const q of nb[p]) nbList[o++] = q; }
+    }
+    const lip = bake.lip, cos = AREA_POSED_SKIN.ironCos, lam = AREA_POSED_SKIN.ironLambda, most = AREA_POSED_SKIN.ironMost * perMetre;
+    // what may move: laid by the step, not her lips, not the area's own edge
+    const movable = new Uint8Array(P); let any = false;
+    const lastRing = R - AREA_POSED_SKIN.ironEdge;
+    for (let p = 0; p < P; p++) if (posedShare[p] > 0 && !(lip[p] > 0) && !onEdge[p] && bake.ring[p] < lastRing) { movable[p] = 1; any = true; }
+    if (!any) return;
+    // the triangles round them, and each point's place as posed (its rest place and morphs, carried by its bones): the
+    // morphs and the bones' turn read once
+    const tris: number[] = []; const need = new Uint8Array(P);
+    for (let t = 0; t < TN; t++) if (movable[I[t * 3]] || movable[I[t * 3 + 1]] || movable[I[t * 3 + 2]]) { tris.push(t); need[I[t * 3]] = need[I[t * 3 + 1]] = need[I[t * 3 + 2]] = 1; }
+    const active = new Uint8Array(TN); for (const t of tris) active[t] = 1;
+    const mInf = body.morphTargetInfluences, mPos = geom.morphAttributes.position, rel = geom.morphTargetsRelative;
+    const Q = new Float32Array(P * 3), Sm = new THREE.Matrix4(), L3 = new THREE.Matrix3(), y = new THREE.Vector3(), d = new THREE.Vector3();
+    const inv: (THREE.Matrix3 | null)[] = new Array(P).fill(null);
+    // her posed skin's facing at each movable point's place (its move is kept along her skin: moved toward its
+    // neighbours' middle in full, the area sank into her where she is round and her skin behind it showed through)
+    const facing = new Float32Array(P * 3), fa = new THREE.Vector3(), fb = new THREE.Vector3(), fc = new THREE.Vector3();
+    const posedCorner = (i: number, out: THREE.Vector3) => {
+      if (posedStamp[i] !== posedRound) { body.getVertexPosition(i, out); posedSeen[i * 3] = out.x; posedSeen[i * 3 + 1] = out.y; posedSeen[i * 3 + 2] = out.z; posedStamp[i] = posedRound; }
+      return out.fromArray(posedSeen, i * 3);
+    };
+    for (let p = 0; p < P; p++) {
+      if (!need[p]) continue;
+      y.fromArray(at, p * 3);
+      if (mInf && mPos) for (let m = 0; m < mPos.length; m++) { const w = mInf[m]; if (!w) continue; const ma = mPos[m]; if (rel) { y.x += w * ma.getX(p); y.y += w * ma.getY(p); y.z += w * ma.getZ(p); } else { y.x += w * (ma.getX(p) - at[p * 3]); y.y += w * (ma.getY(p) - at[p * 3 + 1]); y.z += w * (ma.getZ(p) - at[p * 3 + 2]); } }
+      blendT(patchI, patchW, p * 4, Sm); y.applyMatrix4(Sm); Q[p * 3] = y.x; Q[p * 3 + 1] = y.y; Q[p * 3 + 2] = y.z;
+      if (movable[p]) {
+        L3.setFromMatrix4(Sm); if (Math.abs(L3.determinant()) > 1e-12) inv[p] = L3.clone().invert();
+        posedCorner(curSrc[p * 3], fa); posedCorner(curSrc[p * 3 + 1], fb); posedCorner(curSrc[p * 3 + 2], fc);
+        fb.sub(fa); fc.sub(fa); fa.crossVectors(fb, fc); const l = fa.length();
+        if (l > 0) { facing[p * 3] = fa.x / l; facing[p * 3 + 1] = fa.y / l; facing[p * 3 + 2] = fa.z / l; }
+      }
+    }
+    const tn = new Float32Array(TN * 3), mark = new Uint8Array(P), grow = new Uint8Array(P);
+    const count = (): number => {
+      for (const t of tris) {
+        const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+        const ux = Q[b] - Q[a], uy = Q[b + 1] - Q[a + 1], uz = Q[b + 2] - Q[a + 2], wx = Q[c] - Q[a], wy = Q[c + 1] - Q[a + 1], wz = Q[c + 2] - Q[a + 2];
+        let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+        tn[t * 3] = nx; tn[t * 3 + 1] = ny; tn[t * 3 + 2] = nz;
+      }
+      mark.fill(0); let folds = 0;
+      for (let e = 0; e + 1 < areaPairs!.length; e += 2) {
+        const t1 = areaPairs![e], t2 = areaPairs![e + 1];
+        if (!active[t1] || !active[t2]) continue;
+        if (tn[t1 * 3] * tn[t2 * 3] + tn[t1 * 3 + 1] * tn[t2 * 3 + 1] + tn[t1 * 3 + 2] * tn[t2 * 3 + 2] >= cos) continue;
+        let laid = false;
+        for (const t of [t1, t2]) for (let q = 0; q < 3; q++) { const p = I[t * 3 + q]; if (movable[p]) { mark[p] = 1; laid = true; } }
+        if (laid) folds++;
+      }
+      return folds;
+    };
+    let left = (posedFix.folds = count());
+    for (let r = 0; r < rounds && left > 0; r++) {
+      // (and the points round them)
+      grow.set(mark);
+      for (let p = 0; p < P; p++) if (mark[p]) for (let o = nbStart[p]; o < nbStart[p + 1]; o++) { const q = nbList[o]; if (movable[q]) grow[q] = 1; }
+      const moves: number[] = [];
+      for (let p = 0; p < P; p++) {
+        if (!grow[p] || !inv[p]) continue;
+        const n0 = nbStart[p], n1 = nbStart[p + 1]; if (n1 <= n0) continue;
+        d.set(0, 0, 0); for (let o = n0; o < n1; o++) { const q = nbList[o] * 3; d.x += Q[q]; d.y += Q[q + 1]; d.z += Q[q + 2]; }
+        d.multiplyScalar(1 / (n1 - n0)); d.x -= Q[p * 3]; d.y -= Q[p * 3 + 1]; d.z -= Q[p * 3 + 2];
+        { const fn = d.x * facing[p * 3] + d.y * facing[p * 3 + 1] + d.z * facing[p * 3 + 2]; d.x -= fn * facing[p * 3]; d.y -= fn * facing[p * 3 + 1]; d.z -= fn * facing[p * 3 + 2]; }
+        d.multiplyScalar(lam * posedShare[p]); const l = d.length(); if (l > most) d.multiplyScalar(most / l);
+        moves.push(p, d.x, d.y, d.z);
+      }
+      for (let k = 0; k < moves.length; k += 4) {
+        const p = moves[k]; Q[p * 3] += moves[k + 1]; Q[p * 3 + 1] += moves[k + 2]; Q[p * 3 + 2] += moves[k + 3];
+        d.set(moves[k + 1], moves[k + 2], moves[k + 3]).applyMatrix3(inv[p]!);
+        at[p * 3] += d.x; at[p * 3 + 1] += d.y; at[p * 3 + 2] += d.z; posedFix.ironed++;
+      }
+      left = count();
+    }
+    posedFix.foldsLeft = left;
   }
   function keepTubeUnder(TI: Uint16Array, TW: Float32Array): void {
     tubePushed = 0;

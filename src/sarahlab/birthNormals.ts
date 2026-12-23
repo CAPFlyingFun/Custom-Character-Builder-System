@@ -26,6 +26,21 @@ export const BIRTH_NORMALS_FIELD = 'shape:birthNormals';
 export const BIRTH_BLEND = {
   passes: 120, lambda: 0.7, behindFrom: -0.05, behindFull: -0.02, behindTo: 0.16, upFull: 0.06, upTo: 0.12, downTo: -0.14, midFrom: -1, midFull: 0, sideFull: 0.12, sideTo: 0.17, keepNear: 0.03, keepFar: 0.05,
   /**
+   * UNDER HER OPENING'S MIDDLE ITS KEEP IS SMALLER (Joshua, 2026-12-22, of the line still seen down her split after the
+   * crease below was filled: "it's probably actually the upper thigh at the crotch... curve the thighs more rounded to
+   * reduce that line?"). The line is a RIDGE, not a valley: where the skin round the back half of her opening turns down
+   * toward her seat, about a centimetre off her middle, from 2 to 10 cm under its middle at rest (MEASURED: her posed
+   * skin cut square to the line in RECLINE, four places). Its first 3 cm lay inside the keep above (3 to 5 cm round her
+   * opening's middle), so it was not rounded there: a corner turning some 60 degrees in a few millimetres. Under the
+   * middle (eased over 1 cm either side of its height) it is kept from `keepNearLow` to `keepFarLow` instead: there the
+   * ridge rounds as it does further back. MEASURED in the room's picture down her split (the line's brightness across
+   * it, at 2x): its steepest step 6.0 to 2.1 and 3.3 to 1.3 a pixel at the two places nearest her opening. All round her
+   * opening it showed her rim's ragged edge over its top, wide open: hence under her middle alone. IN RECLINE ALONE
+   * (`compute`'s `keepLow`): in SQUAT it put white flecks on her lips and spread the pale patch inside her opening wide
+   * open (pictured). GAME TUNING.
+   */
+  keepNearLow: 0.015, keepFarLow: 0.035,
+  /**
    * AND THE CREASE IN FRONT OF IT (Joshua, 2026-12-22, of the blend seen down her split, his line drawn from beside her
    * opening up and out to her hip: "anyway to blend that line going up at an angle?"). The valley where her thigh meets her
    * middle runs on forward of her opening, 2 to 12 cm in front of its middle (MEASURED on her posed skin in RECLINE, its
@@ -119,7 +134,7 @@ export function fillValleys(kp: Float64Array, tri: ArrayLike<number>, share: Arr
 
 export interface BirthNormals {
   /** the field for her as posed now (her bones' world matrices current); `pos`/`nrm` her shape as drawn */
-  compute(pos: ArrayLike<number>, nrm: ArrayLike<number>, fill?: number, pull?: number, legBlend?: number): { index: Uint32Array; pos: Float32Array; nrm: Float32Array };
+  compute(pos: ArrayLike<number>, nrm: ArrayLike<number>, fill?: number, pull?: number, legBlend?: number, keepLow?: boolean): { index: Uint32Array; pos: Float32Array; nrm: Float32Array };
   readonly watched: number;
   /** how long the last `compute` took (ms) */
   readonly ms: number;
@@ -265,7 +280,7 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
     setHalf(on: boolean) { halfOn = on; },
     setSeam(on: boolean) { seamOn = on; },
     expected,
-    compute(pos, nrm, fill = 0, pull = 0, legBlend = 0) {
+    compute(pos, nrm, fill = 0, pull = 0, legBlend = 0, keepLow = false) {
       const t0 = performance.now();
       const sk = mesh.skeleton;
       for (let q = 0; q < sk.bones.length; q++) S[q].multiplyMatrices(mesh.bindMatrixInverse, tmp.multiplyMatrices(sk.bones[q].matrixWorld, sk.boneInverses[q])).multiply(mesh.bindMatrix);
@@ -563,8 +578,11 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
       };
       if (!band) smoothZone(foldK, B.fold.passes, B.fold.lambda);
       if (legBlend > 0 && !band) {
-        const keep = (k: number, near: number, far: number) => legBlend * smooth(near, far, Math.hypot(restK[k * 3] - mid.x, restK[k * 3 + 1] - mid.y, restK[k * 3 + 2] - mid.z));
-        const bk = zoneShare(BIRTH_BLEND); for (let k = 0; k < K; k++) bk[k] *= keep(k, BIRTH_BLEND.keepNear, BIRTH_BLEND.keepFar); smoothZone(bk, BIRTH_BLEND.passes, BIRTH_BLEND.lambda);
+        const keep = (k: number, near: number, far: number, nearLow = near, farLow = far) => {
+          const t = smooth(-0.01, 0.01, restK[k * 3 + 1] - mid.y), n0 = nearLow + (near - nearLow) * t, f0 = farLow + (far - farLow) * t;
+          return legBlend * smooth(n0, f0, Math.hypot(restK[k * 3] - mid.x, restK[k * 3 + 1] - mid.y, restK[k * 3 + 2] - mid.z));
+        };
+        const bk = zoneShare(BIRTH_BLEND); for (let k = 0; k < K; k++) bk[k] *= keepLow ? keep(k, BIRTH_BLEND.keepNear, BIRTH_BLEND.keepFar, BIRTH_BLEND.keepNearLow, BIRTH_BLEND.keepFarLow) : keep(k, BIRTH_BLEND.keepNear, BIRTH_BLEND.keepFar); smoothZone(bk, BIRTH_BLEND.passes, BIRTH_BLEND.lambda);
         const F = BIRTH_BLEND.front;
         if (F.passes > 0) {
           // (filled, as the hollows under her are: a point in the valley -- its neighbours' middle further out of her --

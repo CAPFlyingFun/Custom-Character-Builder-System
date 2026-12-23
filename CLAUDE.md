@@ -2816,6 +2816,34 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     fill and without; SQUAT from her side and three-quarters (the same to the eye).
   - The probe's `birthBlend(amount, { ...zone, front: { ... } }, true)` sets it and says `computeMs`. `tests/birthBlendFill.test.ts`,
     `tests/birthNormals.test.ts`; then the room: RECLINE down her split, from her front and three-quarter, at 0 and 100%.
+- **HER THIGH ROUNDED AT HER CROTCH, IN RECLINE** (Joshua, 2026-12-22, of the line still seen down her split after the fill: "it's
+  probably actually the upper thigh at the crotch... Anyway to curve the thighs more rounded to reduce that line?").
+  - WHAT THE LINE IS, MEASURED (her posed skin cut square to it at four places; the room's camera matched offline, its view
+    offset and fov from `stageShare`): a RIDGE, not a valley -- the skin beside the back half of her opening turning down
+    toward her seat, about a centimetre off her middle, from 2 to 10 cm under her opening's middle at rest. Its first 3 cm lay
+    inside the blend's keep (3 to 5 cm round her opening's middle): not rounded there, a corner turning some 60 degrees in a
+    few millimetres. A WRONG TURN OF MINE FIRST: picked through a camera that did not match the room's (no view offset), the
+    line was read as the crease where her outer lip meets her thigh.
+  - UNDER HER OPENING'S MIDDLE THE KEEP IS 1.5 TO 3.5 CM (`BIRTH_BLEND.keepNearLow`, `keepFarLow`, eased over 1 cm either side
+    of its height), IN RECLINE ALONE (`compute`'s `keepLow`). All round her middle it showed her skin's ragged edge over the
+    top of her rim wide open; in SQUAT it put white flecks on her lips and spread the pale patch inside her opening (pictured).
+    TRIED, NOT TAKEN: more passes (her thigh lowered, the corner as it was); only shaving the ridge (a notch at its top);
+    Taubin's steps over it (next to no change).
+  - AND WHAT THE POSED-SKIN STEP FOLDS IN HER OPENING'S AREA IS IRONED (`AREA_POSED_SKIN.iron`, `vulvaMesh.ts`
+    `ironPosedFolds`): with the ridge rounded, the area's folds at its front corner (rings 12 to 15, columns 114 to 118: there
+    before, hidden) showed as dark slivers beside her opening. MEASURED (RECLINE, her 0%, shut): the step folds 115 to 125
+    pairs of the area's triangles (152 between its rings 4 and 26 before any of this; 35 with the step off); ironed 8 rounds,
+    66 to 76 left, none seen. Each round a folded pair's points and those round them that the step laid go half way to their
+    neighbours' middle as posed, along her skin there, 1.5 mm at the most, taken back through their own bones' turn; not her
+    lips, not the area's last 4 rings. TRIED: moved in full (the area sank into her, her skin showed through in a speck); the
+    edge's ring moved (pale flecks along her cleft, and in SQUAT beside her opening, wide open).
+  - MEASURED in the room's pictures down her split (the line's brightness across it at 2x, its steepest step a pixel): 6.0 to
+    2.1 and 3.3 to 1.3 at the two places nearest her opening; further out it was already soft (about 1). The field worked out
+    in 1.3 to 1.5 s, as before. PICTURED from a fresh room (light skin, 1x readings, 2x pictures; plain and her own skin, and
+    with the lights softened by the probe's `lights`): RECLINE down her split, from her front and three-quarter, shut, at BIRTH
+    BULGE 100% and wide open; SQUAT shut and wide open from both three-quarters.
+  - The probes: `areaPosedSkin({ iron })` (and `laid.folds`, `foldsLeft`, `ironed`), `birthBlend(1, { keepNearLow, keepFarLow })`,
+    `lights({ hemi, key, rim, under })`, `meshVisible(name, on, nth)`. `tests/birthThighRound.test.ts`.
 
 ## Her sides under her arms
 
