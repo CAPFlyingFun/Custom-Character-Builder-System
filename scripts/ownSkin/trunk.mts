@@ -21,7 +21,7 @@ import { bandRuns, insertBands, layBand, loopShifts, naturalChart, squareRings, 
 import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
-import { lipSeed, lipsByRule, lipsOn, readLips } from '../../src/sarahlab/ownSkin/lips';
+import { fillLipCrease, lipSeed, lipsByRule, lipsOn, readLips } from '../../src/sarahlab/ownSkin/lips';
 import { BODY_FINE, evenOpeningStrip, fineMix, layBodyFine, refineBody } from '../../src/sarahlab/ownSkin/bodyFine';
 
 const option = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
@@ -269,7 +269,7 @@ const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) }
 // her outer lips by the room's own rule (`lips.ts` `lipsByRule`), along her bridged skin's facing where each point lies on her, the
 // two never passing through one another (her split given: `keepApart`); and
 // how far they are from the room's area as it draws her bare (`lipsOn`, `scripts/probe-vulva-lips.mjs` measures it)
-const lipsAt = (() => {
+const lipsRule = (() => {
   // (her split's length: the furthest of its own points along it, which lie on it)
   const length = Math.max(...[...splitAlong.values()].filter(([x]) => x === 0).map(([, y]) => y));
   // (EVERY POINT OF HER OPENING A SEED, by its place in the chart: the points the body cut makes in its outer rings, its corners'
@@ -290,6 +290,16 @@ const lipsAt = (() => {
     const l = Math.hypot(x, y, z) || 1; normal[v * 3] = x / l; normal[v * 3 + 1] = y / l; normal[v * 3 + 2] = z / l;
   }
   return lipsByRule(laid.pos, template.quads, seeds, normal, { pos: split.flatMap(([v]) => [laid.pos[v * 3], laid.pos[v * 3 + 1], laid.pos[v * 3 + 2]]), y: split.map(([, y]) => y) });
+})();
+// the crease between her lips' outer sides and her thighs filled from its bottom (`lips.ts` `fillLipCrease`), added to her lips
+const lipsAt = (() => {
+  const lifted = Float64Array.from(laid.pos); lipsRule.index.forEach((v, i) => { for (let k = 0; k < 3; k++) lifted[v * 3 + k] += lipsRule.move[i * 3 + k]; });
+  const onSplit = [...splitAlong].filter(([, [x]]) => x === 0);
+  const front = onSplit.reduce((a, b) => (b[1][1] < a[1][1] ? b : a))[0], back = onSplit.reduce((a, b) => (b[1][1] > a[1][1] ? b : a))[0];
+  const f = fillLipCrease(template, laid.pos, templateTriangles({ ...template, quads: laid.quads }, lifted), lipsRule, { front, back });
+  console.log(`the crease between her lips and her thighs filled: ${f.filled} points, ${(f.most * 1000).toFixed(1)} mm at the most`);
+  let most = 0; for (let i = 0; i < f.index.length; i++) most = Math.max(most, Math.hypot(f.move[i * 3], f.move[i * 3 + 1], f.move[i * 3 + 2]));
+  return { index: f.index, move: f.move, most };
 })();
 {
   const by = new Map<number, [number, number]>();

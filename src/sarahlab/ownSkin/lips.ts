@@ -16,6 +16,8 @@
  */
 import { SurfaceGrid } from '../gameSkin/surfaceGrid';
 import { lipProfile } from '../vulvaMesh';
+import { OWN_PART } from './template';
+import { OWN_OPENING_PART } from './patches';
 
 /** The room's area at rest: each point's place on her skin (rest metres, 3 each), what her lips add there, its triangles. */
 export interface RoomLips { readonly rest: Float32Array; readonly move: Float32Array; readonly index: Uint32Array }
@@ -244,4 +246,114 @@ export function lipCrest(y: number, length: number, crest: { front: readonly (re
 export function lipSeed(x: number, y: number, length: number): { q: number; d: number } {
   const taper = lipCrest(y, length);
   return { q: Math.sqrt(Math.max(0, 1 - Math.pow(taper, 1 / 0.35))), d: Math.abs(x) };
+}
+
+/**
+ * THE CREASE BETWEEN HER LIPS' OUTER SIDES AND HER THIGHS, FILLED FROM ITS BOTTOM (2026-12-23; Joshua, of the soft groove left
+ * down each side after her inner thighs were evened: "Fix the one issue"). Her lips are lifted out of her bridged skin up to 14
+ * mm (`lipsByRule`), and her bridged crotch's floor is no more than 11 to 13 mm either side of her middle before it turns down
+ * into her inner thigh: her lips' outer flank rose straight into that corner, a V 5 to 7 mm deep between it and her thigh's wall
+ * with an opening of some 50 degrees at its bottom (MEASURED, sections square to her split of the lay of 2026-12-23: at 2 cm
+ * behind her split's front tip her lip's crest 6.6 mm out of the crease's bottom, at 3.5 cm 3.6 mm), drawn as a sharp dark line
+ * down each side, standing and with her legs apart.
+ *
+ * Each pass, a point of the zone whose neighbours' middle stands further out of her than it does (a hollow) goes `lambda` of the
+ * way out to it -- out along THE WAY HER LIPS ARE LIFTED THERE, their moves within `way` summed (her own facing, evened over
+ * `facing`, where no lip is near): one way across the whole crease, so its two sides move together. TRIED FIRST AND TAKEN OUT,
+ * each drawn in sections: each point along its own facing (the crease's two sides 0.3 mm apart, facing each other, went across
+ * into each other); along her facing evened over 6 mm (at her lip's flank it leans toward her thigh, and the flank's points were
+ * carried sideways into a cliff 1.4 mm high); a ball rolled over her (each point in a crevice taken to the ball's surface: the
+ * crease's two sides came together on it in a tangle); the evening along her facing evened (it rounded the convex corner where
+ * her opening meets her thigh, inward, and folded the leg's first quad there). Ridges are left as they are. Then the points it
+ * moved, and those round them, evened (Taubin, `even` rounds). Points at one place (the opening's loop and her legs' and the
+ * gusset's first rings, her split's sides) move as one. Its zone: her opening's rings out from `openingRings`, all of the gusset,
+ * her legs' first `legRings`, eased in over `ease` rings at their edges, all of it within `full` of her opening's middle and none
+ * past `reach`, none within `backFrom` of her split's back tip (its rounded edge: "Her split's back tip, uncrumpled") nor
+ * `frontFrom` of its front tip (her lips' hood), all of it by `backTo` and `frontTo`. Added to her lips' moves, so it goes with
+ * them (VULVA DETAIL under cloth). All GAME TUNING but where MEASURED.
+ */
+export const LIP_CREASE = Object.freeze({ passes: 40, lambda: 0.5, way: 0.01, wayFull: 0.02, facing: 0.006, openingRings: 7, legRings: 4, ease: 3, full: 0.05, reach: 0.08, backFrom: 0.015, backTo: 0.035, frontFrom: 0.012, frontTo: 0.03, even: 5, evenFrom: 0.0002 });
+
+export function fillLipCrease(t: { count: number; part: ArrayLike<number>; ring: ArrayLike<number> }, pos: ArrayLike<number>, tris: ArrayLike<number>, lips: { index: ArrayLike<number>; move: ArrayLike<number> }, tips: { front: number; back: number }, tune: Partial<typeof LIP_CREASE> = {}): { index: Uint32Array; move: Float32Array; most: number; filled: number } {
+  const T = { ...LIP_CREASE, ...tune }, n = t.count;
+  const P = Float64Array.from(pos);
+  const lipMove = new Map<number, [number, number, number]>();
+  for (let i = 0; i < lips.index.length; i++) { const v = lips.index[i]; lipMove.set(v, [lips.move[i * 3], lips.move[i * 3 + 1], lips.move[i * 3 + 2]]); for (let k = 0; k < 3; k++) P[v * 3 + k] += lips.move[i * 3 + k]; }
+  const before = Float64Array.from(P);
+  const ss = (a: number, b: number, x: number) => { const s = Math.max(0, Math.min(1, (x - a) / (b - a))); return s * s * (3 - 2 * s); };
+  const dist = (v: number, x: number, y: number, z: number) => Math.hypot(P[v * 3] - x, P[v * 3 + 1] - y, P[v * 3 + 2] - z);
+  let mx = 0, my = 0, mz = 0, mc = 0;
+  for (let v = 0; v < n; v++) if (t.part[v] === OWN_OPENING_PART) { mx += P[v * 3]; my += P[v * 3 + 1]; mz += P[v * 3 + 2]; mc++; }
+  const out0 = { index: Uint32Array.from(lips.index), move: Float32Array.from(lips.move), most: 0, filled: 0 };
+  if (!mc) return out0;
+  mx /= mc; my /= mc; mz /= mc;
+  const [bx, by, bz] = [P[tips.back * 3], P[tips.back * 3 + 1], P[tips.back * 3 + 2]], [fx, fy, fz] = [P[tips.front * 3], P[tips.front * 3 + 1], P[tips.front * 3 + 2]];
+  const share = new Float64Array(n);
+  for (let v = 0; v < n; v++) {
+    const p = t.part[v], r = t.ring[v], leg = p === OWN_PART.legL || p === OWN_PART.legR;
+    if (!((p === OWN_OPENING_PART && r <= T.openingRings) || p === OWN_PART.crotch || (leg && r <= T.legRings))) continue;
+    const rings = p === OWN_OPENING_PART ? 1 - ss(T.openingRings - T.ease, T.openingRings + 1, r) : leg ? 1 - ss(T.legRings - T.ease, T.legRings + 1, r) : 1;
+    share[v] = rings * (1 - ss(T.full, T.reach, dist(v, mx, my, mz))) * ss(T.backFrom, T.backTo, dist(v, bx, by, bz)) * ss(T.frontFrom, T.frontTo, dist(v, fx, fy, fz));
+  }
+  // our facing, and evened over `facing`
+  const N = new Float64Array(n * 3);
+  for (let q = 0; q < tris.length; q += 3) {
+    const a = tris[q], b = tris[q + 1], c = tris[q + 2];
+    const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], wx = P[c * 3] - P[a * 3], wy = P[c * 3 + 1] - P[a * 3 + 1], wz = P[c * 3 + 2] - P[a * 3 + 2];
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    for (const k of [a, b, c]) { N[k * 3] += nx; N[k * 3 + 1] += ny; N[k * 3 + 2] += nz; }
+  }
+  for (let v = 0; v < n; v++) { const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1; N[v * 3] /= l; N[v * 3 + 1] /= l; N[v * 3 + 2] /= l; }
+  const cells = (r: number, of: Iterable<number>, at: ArrayLike<number>) => { const g = new Map<string, number[]>(); for (const v of of) { const k = `${Math.floor(at[v * 3] / r)},${Math.floor(at[v * 3 + 1] / r)},${Math.floor(at[v * 3 + 2] / r)}`; (g.get(k) ?? g.set(k, []).get(k)!).push(v); } return g; };
+  const around = (g: Map<string, number[]>, r: number, at: ArrayLike<number>, v: number, f: (u: number, w: number) => void) => {
+    const ci = Math.floor(P[v * 3] / r), cj = Math.floor(P[v * 3 + 1] / r), ck = Math.floor(P[v * 3 + 2] / r);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) for (const u of g.get(`${ci + i},${cj + j},${ck + k}`) ?? []) { const e = Math.hypot(at[u * 3] - P[v * 3], at[u * 3 + 1] - P[v * 3 + 1], at[u * 3 + 2] - P[v * 3 + 2]); if (e <= r) f(u, 1 - e / r); }
+  };
+  const near: number[] = []; for (let v = 0; v < n; v++) if (dist(v, mx, my, mz) < T.reach + 0.02) near.push(v);
+  const gN = cells(T.facing, near, P), gL = cells(T.way, lipMove.keys(), before);
+  const W = new Float64Array(n * 3);
+  for (let v = 0; v < n; v++) {
+    if (!share[v]) continue;
+    let sx = 0, sy = 0, sz = 0; around(gN, T.facing, P, v, (u, w) => { sx += w * N[u * 3]; sy += w * N[u * 3 + 1]; sz += w * N[u * 3 + 2]; });
+    let l = Math.hypot(sx, sy, sz) || 1; let wx = sx / l, wy = sy / l, wz = sz / l;
+    let lx = 0, ly = 0, lz = 0; around(gL, T.way, before, v, (u, w) => { const m = lipMove.get(u)!; lx += w * m[0]; ly += w * m[1]; lz += w * m[2]; });
+    const ll = Math.hypot(lx, ly, lz);
+    if (ll > 1e-6) { const a = Math.min(1, ll / T.wayFull); wx = a * (lx / ll) + (1 - a) * wx; wy = a * (ly / ll) + (1 - a) * wy; wz = a * (lz / ll) + (1 - a) * wz; l = Math.hypot(wx, wy, wz) || 1; wx /= l; wy /= l; wz /= l; }
+    W[v * 3] = wx; W[v * 3 + 1] = wy; W[v * 3 + 2] = wz;
+  }
+  // points at one place as one
+  const rep = new Int32Array(n), at = new Map<string, number>(), members = new Map<number, number[]>();
+  for (let v = 0; v < n; v++) { const k = `${Math.round(P[v * 3] * 1e6)},${Math.round(P[v * 3 + 1] * 1e6)},${Math.round(P[v * 3 + 2] * 1e6)}`; const r = at.get(k); if (r === undefined) { at.set(k, v); rep[v] = v; } else { rep[v] = r; (members.get(r) ?? members.set(r, [r]).get(r)!).push(v); } }
+  for (const [r, ms] of members) { let s = 0, x = 0, y = 0, z = 0; for (const m of ms) { s = Math.max(s, share[m]); if (share[m]) { x += W[m * 3]; y += W[m * 3 + 1]; z += W[m * 3 + 2]; } } share[r] = s; const l = Math.hypot(x, y, z); if (l > 0) { W[r * 3] = x / l; W[r * 3 + 1] = y / l; W[r * 3 + 2] = z / l; } }
+  const nb: number[][] = Array.from({ length: n }, () => []);
+  { const seen = new Set<number>(); for (let q = 0; q < tris.length; q += 3) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (a !== b) { const x = rep[tris[q + a]], y = rep[tris[q + b]]; if (x === y) continue; const k = x * n + y; if (!seen.has(k)) { seen.add(k); nb[x].push(y); } } }
+  const zone: number[] = []; for (let v = 0; v < n; v++) if (share[v] && rep[v] === v && nb[v].length) zone.push(v);
+  const inZone = new Uint8Array(n); for (const v of zone) inZone[v] = 1;
+  for (let it = 0; it < T.passes; it++) {
+    const Q = Float64Array.from(P);
+    for (const v of zone) {
+      let sx = 0, sy = 0, sz = 0; for (const b of nb[v]) { sx += Q[b * 3]; sy += Q[b * 3 + 1]; sz += Q[b * 3 + 2]; }
+      const c = nb[v].length, out = (sx / c - Q[v * 3]) * W[v * 3] + (sy / c - Q[v * 3 + 1]) * W[v * 3 + 1] + (sz / c - Q[v * 3 + 2]) * W[v * 3 + 2];
+      if (out <= 0) continue;
+      const g = T.lambda * share[v] * out; P[v * 3] += g * W[v * 3]; P[v * 3 + 1] += g * W[v * 3 + 1]; P[v * 3 + 2] += g * W[v * 3 + 2];
+    }
+  }
+  if (T.even) {
+    const ev = new Float64Array(n);
+    for (const v of zone) if (Math.hypot(P[v * 3] - before[v * 3], P[v * 3 + 1] - before[v * 3 + 1], P[v * 3 + 2] - before[v * 3 + 2]) > T.evenFrom) { ev[v] = 1; for (const b of nb[v]) if (inZone[b]) ev[b] = Math.max(ev[b], 0.5); }
+    for (const v of zone) ev[v] *= share[v];
+    const step = (lam: number) => { const Q = Float64Array.from(P); for (const v of zone) { if (!ev[v]) continue; let sx = 0, sy = 0, sz = 0; for (const b of nb[v]) { sx += Q[b * 3]; sy += Q[b * 3 + 1]; sz += Q[b * 3 + 2]; } const c = nb[v].length, w = lam * ev[v]; P[v * 3] += w * (sx / c - Q[v * 3]); P[v * 3 + 1] += w * (sy / c - Q[v * 3 + 1]); P[v * 3 + 2] += w * (sz / c - Q[v * 3 + 2]); } };
+    for (let r = 0; r < T.even; r++) { step(0.5); step(-0.53); }
+  }
+  for (const [r, ms] of members) for (const m of ms) for (let k = 0; k < 3; k++) P[m * 3 + k] = P[r * 3 + k];
+  let most = 0, filled = 0;
+  for (let v = 0; v < n; v++) {
+    const d = [P[v * 3] - before[v * 3], P[v * 3 + 1] - before[v * 3 + 1], P[v * 3 + 2] - before[v * 3 + 2]], l = Math.hypot(d[0], d[1], d[2]);
+    if (l < 1e-7) continue;
+    filled++; most = Math.max(most, l);
+    const m = lipMove.get(v) ?? [0, 0, 0]; lipMove.set(v, [m[0] + d[0], m[1] + d[1], m[2] + d[2]]);
+  }
+  const index = [...lipMove.keys()].sort((a, b) => a - b), move = new Float32Array(index.length * 3);
+  index.forEach((v, i) => { const m = lipMove.get(v)!; move[i * 3] = m[0]; move[i * 3 + 1] = m[1]; move[i * 3 + 2] = m[2]; });
+  return { index: Uint32Array.from(index), move, most, filled };
 }

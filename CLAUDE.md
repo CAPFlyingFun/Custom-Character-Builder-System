@@ -4675,13 +4675,32 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     meeting her lips' outer flank); seated a few more mild folds in the strip than before (more than 30 degrees, 368 -> 400).
   - `tests/openingStrip.test.ts`; then the lay, `scratch`-style folds in the strip in five poses, and the three views legs apart in
     one skin colour.
+- **THE CREASE BETWEEN HER LIPS' OUTER SIDES AND HER THIGHS, FILLED FROM ITS BOTTOM** (Joshua, 2026-12-23, of the soft groove left
+  down each side: "Fix the one issue"; on `claude-work`, NOT ON `main`; `lips.ts` `fillLipCrease`, `LIP_CREASE`, laid by `trunk.mts`
+  straight after her lips, its moves added to theirs). MEASURED first (sections square to her split, lay of 2026-12-23): her lips
+  stand up to 14 mm out of a crotch floor 11 to 13 mm wide each side of her middle, and their outer flank rose straight into the
+  corner where the floor turns down into her thigh -- a V 5 to 7 mm deep, some 50 degrees open at its bottom, drawn as a sharp dark
+  line down each side. Each pass a point in a hollow goes half way out to its neighbours' middle, out along THE WAY HER LIPS ARE
+  LIFTED THERE (their moves within 1 cm summed), 40 passes, then Taubin 5 rounds over what moved; ridges never move; points at one
+  place move as one; the zone her opening's rings out from ring 7, the gusset and her legs' first 4 rings, eased over 3 rings, none
+  near her split's tips. TRIED AND TAKEN OUT, each in sections: `fillValleys` along each point's own facing (the V's two sides,
+  0.3 mm apart and facing each other, ran into each other); along her facing evened over 6 mm (the lip's flank carried sideways
+  into a cliff 1.4 mm high); a rolling ball (both sides projected onto it in a tangle); evening along the evened facing (it rounded
+  the corner where the opening meets her thigh inward and folded the leg's first quad there).
+  - MEASURED 2026-12-23 (lay17 against lay16, her 0%): 902 points filled, 2.9 mm at the most; legs apart, the crease's bottom
+    against her lip's crest 5.4 mm deep at 2 cm behind her split's front tip and 3.6 at 3.5 cm, now 3.7 and 1.6, its bottom
+    rounded. Folds in the strip (>100 / >60 / >30 degrees): rest 61/133/234 -> 51/104/201, standing 40/107/227 -> 33/80/190,
+    legs apart 9/44/126 -> 8/18/89, seated 75/176/412 -> 77/172/374, squatting 4/22/185 -> 3/15/127. Posed at the most and folds
+    as before (standing 1.58, 7; T-pose 8.11, 2; legs apart 2.09, 6; seated 5.60, 15; squatting 7.31, 24). PICTURED in one skin
+    colour, legs apart and standing, before and after: the line along each lip's outer side softened into a rounded valley.
+  - `tests/lipCrease.test.ts`.
 - NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
   3D wearing it, posed and at her belly's sizes (light: 3,279 points); then the garment as a mesh of its own (its quads lifted
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils), `tests/ownSkinMouth.test.ts`, `tests/ownSkinTeeth.test.ts`,
-  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 
