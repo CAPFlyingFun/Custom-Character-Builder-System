@@ -6523,7 +6523,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           const b = bodyOf(), tri = b?.mesh.geometry.index ? b.mesh.geometry.index.count / 3 : 0, n = b?.mesh.geometry.getAttribute('position').count ?? 0;
           if (!gameSkin) return `${his ? 'His' : 'Her'} own skin: ${n.toLocaleString('en-US')} points, ${tri.toLocaleString('en-US')} triangles. 20K and 8K are ${his ? 'him' : 'her'} as a game draws ${his ? 'him' : 'her'}, over ${his ? 'his' : 'her'} own skin and following it.`;
           const g = gameSkin, gg = g.mesh.geometry, places = g.follow.link.corners.length / 3, pic = (g.material.map?.image as { width?: number } | undefined)?.width;
-          return `${g.size === 'own' ? 'Our own skin' : `The ${g.size.toUpperCase()} game skin`}: ${places.toLocaleString('en-US')} points, ${((gg.index?.count ?? 0) / 3).toLocaleString('en-US')} triangles${pic ? `, its picture ${pic} px` : ''}. ${g.hole ? 'Round her opening her own skin and her opening are drawn, so a birth plays as on her full skin. ' : ''}Painted clothes are not on it yet.`;
+          return `${g.size === 'own' ? 'Our own skin' : `The ${g.size.toUpperCase()} game skin`}: ${places.toLocaleString('en-US')} points, ${((gg.index?.count ?? 0) / 3).toLocaleString('en-US')} triangles${pic ? `, its picture ${pic} px` : ''}. ${g.hole ? 'Round her opening her own skin and her opening are drawn, so a birth plays as on her full skin. ' : ''}What ${his ? 'he wears' : 'she wears'} is drawn into its picture a little after each change.`;
         },
       },
     });
