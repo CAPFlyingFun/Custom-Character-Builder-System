@@ -17,6 +17,7 @@ import { openEnds, trunkTemplate, templateTriangles, type TrunkPlan } from '../.
 import { insertOpening, insertPatches, type PatchAt, navelMove } from '../../src/sarahlab/ownSkin/patches';
 import { insertBands, type BandSpec } from '../../src/sarahlab/ownSkin/bands';
 import { ownWeights } from '../../src/sarahlab/ownSkin/weights';
+import { fineWeights } from '../../src/sarahlab/ownSkin/bodyFine';
 import { findToes, toeFrame } from '../../src/sarahlab/ownSkin/toes';
 import { ownToeBones, toeJoints } from '../../src/sarahlab/ownSkin/toeBones';
 import { linearSkin } from '../../src/sarahlab/ownSkin/strain';
@@ -31,12 +32,23 @@ export const her = await loadPosable('female'), body = await loadBody({ picture:
 export const saved = JSON.parse(readFileSync(`${IN}/own-trunk.json`, 'utf8')) as { plan: TrunkPlan; navel?: { normal: number[]; out: number[]; bowl: number[] }; patches?: PatchAt[]; chart?: (number | null)[]; gusset?: (number | null)[]; opening?: { rows: [number, number] }; lips?: { index: number[]; move: number[] }; bands?: BandSpec[]; band?: (number | null)[]; flat?: number[]; pos: number[]; quads: number[]; tri: number[]; bary: number[] };
 /** the trunk's template, her navel and nipples set into it as `trunk.mts` laid them (`patches.ts`) */
 const patched = insertBands(insertPatches(trunkTemplate(saved.plan), saved.patches ?? []), saved.bands ?? []);
-export const template = saved.opening ? insertOpening(patched, saved.opening.rows) : { ...patched, gusset: new Float32Array(patched.count * 2).fill(NaN) };
+const coarse = saved.opening ? insertOpening(patched, saved.opening.rows) : { ...patched, gusset: new Float32Array(patched.count * 2).fill(NaN) };
+/** her body cut as fine as her own skin (`bodyFine.ts`), as the lay cut it: its fine points' labels and places in their quads
+ *  read from the file (the lay cut its quads as laid, a part laid the other way turned over: cut here unturned, a part's fine
+ *  points came out numbered another way) */
+const savedFine = (saved as { fine?: { coarseCount: number; a: number[]; b: number[]; c: number[]; d: number[]; u: number[]; v: number[] } }).fine;
+export const fine = savedFine ? { coarseCount: savedFine.coarseCount, a: Int32Array.from(savedFine.a), b: Int32Array.from(savedFine.b), c: Int32Array.from(savedFine.c), d: Int32Array.from(savedFine.d), u: Float32Array.from(savedFine.u), v: Float32Array.from(savedFine.v) } : null;
+if (fine && fine.coarseCount !== coarse.count) throw new Error(`stage: the template rebuilt has ${coarse.count} points, the file's coarse ${fine.coarseCount}`);
+const savedLabels = saved as unknown as { part: number[]; ring: number[]; col: number[] };
+export const template = fine ? { ...coarse, count: saved.pos.length / 3, part: Uint8Array.from(savedLabels.part), ring: Int16Array.from(savedLabels.ring), col: Int16Array.from(savedLabels.col), quads: Uint32Array.from(saved.quads), quadPart: new Uint8Array(saved.quads.length / 4), chart: new Float32Array(saved.pos.length / 3 * 2).fill(NaN), gusset: new Float32Array(saved.pos.length / 3 * 2).fill(NaN) } as typeof coarse : coarse;
+if (fine) (template as { fine?: unknown }).fine = fine;
 // (her creases' islands: each point's place between its loop and its stub's first ring, `bands.ts`)
 (template as { band?: Float32Array }).band = Float32Array.from(saved.band ?? [], (x) => x ?? NaN);
+if (fine) { (coarse as { band?: Float32Array }).band = (template as { band?: Float32Array }).band!.slice(0, fine.coarseCount * 3); }
 if (template.count !== saved.pos.length / 3) throw new Error(`stage: the template rebuilt has ${template.count} points, the file ${saved.pos.length / 3}`);
 if (saved.chart) saved.chart.forEach((x, i) => { template.chart[i] = x ?? NaN; });
 if (saved.gusset) saved.gusset.forEach((x, i) => { template.gusset[i] = x ?? NaN; });
+if (fine) { coarse.chart.set(template.chart.subarray(0, coarse.chart.length)); coarse.gusset.set(template.gusset.subarray(0, coarse.gusset.length)); }
 /** each point's shape under cloth at her 0%: a patch's point on her skin bridged, every other where it lies */
 export const flat0 = Float32Array.from(saved.flat ?? saved.pos);
 export const laid: Laid = { pos: Float64Array.from(saved.pos), quads: Uint32Array.from(saved.quads), tri: Int32Array.from(saved.tri ?? new Array(template.count).fill(-1)), bary: Float64Array.from(saved.bary ?? new Array(template.count * 3).fill(0)), off: new Float64Array(template.count) };
@@ -90,7 +102,7 @@ export function toeTurns(curl?: { root: number; middle: number }) {
     { joint: toeRig.middle[f][k], ax: j.axis[0], ay: j.axis[1], az: j.axis[2], radians: (curl.middle * Math.PI) / 180 },
   ]));
 }
-export const { joints: oJ, weights: oW } = ownWeights(own, laid.pos, {
+const weighed = ownWeights(fine ? coarse : own, laid.pos, {
   pelvis: J.pelvis, spine: J.spine, chest: J.chest, neck: J.neck, shoulderL: J.shoulderL, shoulderR: J.shoulderR, hipL: J.hipL, hipR: J.hipR,
   spineY: her.bind[J.spine].y, chestY: her.bind[J.chest].y,
   bend: Object.fromEntries((['L', 'R'] as const).flatMap((s) => {
@@ -107,6 +119,8 @@ export const { joints: oJ, weights: oW } = ownWeights(own, laid.pos, {
   // our toes' bones, where the template has toes
   ...(toeRig ? { toes: { legL: { bones: toeRig.root[0].map((r, k) => [r, toeRig.middle[0][k]] as [number, number]), joints: toeRig.feet[0]}, legR: { bones: toeRig.root[1].map((r, k) => [r, toeRig.middle[1][k]] as [number, number]), joints: toeRig.feet[1]} } } : {}),
 }, JSON.parse(process.env.OWN_TUNE ?? '{}'));
+/** each point's bones and weights: the coarse points' solved (`ownWeights`), each fine point's its corners' mixed (`bodyFine.ts`) */
+export const { joints: oJ, weights: oW } = fine ? fineWeights(fine, weighed.joints, weighed.weights) : weighed;
 
 /**
  * HER AT A SIZE OF HER BELLY, AS THE ROOM DRAWS HER: the room's 0% (`scripts/data/sarah-v2-shaped-0.bin`, the shape our trunk

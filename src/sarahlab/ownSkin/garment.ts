@@ -228,6 +228,21 @@ export function gridPlaces(t: OwnTemplate, tris: ArrayLike<number>): { part: Uin
   for (let i = 0; i < t.loops.front.length; i++) charts[t.loops.front[i]].set(OWN_PART.crotch, [i, 0]);
   for (let i = 0; i < t.loops.back.length; i++) charts[t.loops.back[i]].set(OWN_PART.crotch, [i, M]);
   const loopLength: Record<number, number> = { [OWN_PART.armL]: t.loops.armL.length, [OWN_PART.armR]: t.loops.armR.length, [OWN_PART.legL]: t.loops.legL.length, [OWN_PART.legR]: t.loops.legR.length };
+  // HER BODY CUT FINER (`bodyFine.ts`): each fine point in every chart all four of its coarse corners are in, at its place in its
+  // quad (its corners' places mixed; round her trunk, and round a limb's loop, each taken to the side of the first's nearest it).
+  // Read by its nearest corner's labels, a garment's edge stepped half a coarse quad at a time.
+  const fine = (t as { fine?: { coarseCount: number; a: Int32Array; b: Int32Array; c: Int32Array; d: Int32Array; u: Float32Array; v: Float32Array } }).fine;
+  if (fine) for (let i = 0; i < fine.a.length; i++) {
+    const C = [fine.a[i], fine.b[i], fine.c[i], fine.d[i]], u = fine.u[i], w = fine.v[i], wt = [(1 - u) * (1 - w), u * (1 - w), u * w, (1 - u) * w], m = new Map<number, [number, number]>();
+    for (const [key, first] of charts[C[0]]) {
+      if (!C.every((v) => charts[v].has(key))) continue;
+      const P = key === OWN_PART.trunk ? 360 : loopLength[key] ?? 0;
+      let x = 0, y = 0;
+      C.forEach((v, k) => { let a = charts[v].get(key)![0]; if (P > 0) { while (a - first[0] > P / 2) a -= P; while (first[0] - a > P / 2) a += P; } x += wt[k] * a; y += wt[k] * charts[v].get(key)![1]; });
+      m.set(key, [P > 0 ? ((x % P) + P) % P : x, y]);
+    }
+    if (m.size) charts[fine.coarseCount + i] = m;
+  }
   const nt = tris.length / 3, part = new Uint8Array(nt), around = new Float32Array(nt * 3), along = new Float32Array(nt * 3);
   const LIMBS = [OWN_PART.armL, OWN_PART.armR, OWN_PART.legL, OWN_PART.legR], prefer = [...LIMBS, OWN_PART.crotch, OWN_PART.trunk];
   for (let f = 0; f < nt; f++) {

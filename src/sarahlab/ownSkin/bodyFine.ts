@@ -1,0 +1,291 @@
+/**
+ * OUR OWN SKIN CUT AS FINE AS HER APPROVED SKIN OVER HER BODY (Joshua, 2026-12-22: "raise the head and anything lower than the
+ * original at the same or a touch higher as needed... so the end goal is this model skin will replace the original"). MEASURED
+ * 2026-12-22, points a square centimetre of her skin, ours (the lay of 2026-12-22, head on, no hands or feet) against her body
+ * file's at her 0%: her trunk 0.38 to 0.42 against 4.1 to 4.4, her upper arms 0.54 against 4.5, her forearms 0.84 against 5.6,
+ * her thighs 0.38 against 2.6, her shins 0.62 against 2.9, her neck 3.4 against 9.9 -- her body ten times as fine as ours; her
+ * head, her face's parts, her breasts and her opening near hers already.
+ *
+ * So after everything is laid (her patches, her creases' islands, her opening), each coarse quad of her trunk, her limbs, the
+ * gusset and her neck is cut into a grid of its own, `around` x `along` (`BODY_FINE`), and its fine points laid on her between
+ * its corners. Every point laid before is kept where it is, with its index: the fine points come after all of them, so what
+ * was read by index (her lips, her navel, her islands, her opening) reads as before. Each EDGE is cut as finely as the least of
+ * the quads on it ask (a quad not cut asks 1): a cut quad whose two opposite sides come out the same is a plain grid; whose one
+ * side is a third of its opposite, takes that side in threes by a band (`template.ts` `refineQuads`' way: each coarse edge's two
+ * ends and two points half a row in, four quads); any other is left uncut and the counts worked out again, until none is.
+ * Every face stays a quad. Pure.
+ */
+
+import type { OwnTemplate } from './template';
+import { OWN_PART } from './template';
+
+/** How a part's quads are cut, round it and along it. */
+export type Cut = readonly [around: number, along: number];
+export interface BodyFine {
+  readonly trunk: Cut;
+  readonly arm: Cut;
+  /** a leg's quads to ring `kneeRing`, and past it */
+  readonly legUpper: Cut;
+  readonly legLower: Cut;
+  readonly kneeRing: number;
+  readonly crotch: Cut;
+  readonly neck: Cut;
+}
+
+/**
+ * GAME TUNING, to her density (MEASURED above): her trunk 3 x 3 (9 times ours, hers 10.5); her arms 3 x 3 (hers 8.3 her upper
+ * arm, 6.6 her forearm); her thighs 3 x 3 (hers 6.8) and below her knee 3 round and 2 along (hers 4.7): ring 25 of 46 is 4
+ * cm under her knee joint (MEASURED, ring 21 at it, 15 mm a ring); the gusset as her trunk; her neck along it 3 (hers 2.9), round
+ * it as it was -- its columns meet her trunk's top ring in threes (a band), and over its band 112 her head's.
+ */
+export const BODY_FINE: BodyFine = Object.freeze({
+  trunk: [3, 3] as Cut, arm: [3, 3] as Cut, legUpper: [3, 3] as Cut, legLower: [3, 2] as Cut, kneeRing: 25, crotch: [3, 3] as Cut, neck: [1, 3] as Cut,
+});
+
+/** What `refineBody` gives: the template with its fine points after its own and its quads cut, and where each fine point lies. */
+export interface BodyFineResult<T extends OwnTemplate> {
+  readonly template: T;
+  /** points before it (every point laid before) */
+  readonly coarseCount: number;
+  /** each fine point (index - coarseCount): its coarse quad's corners and its place in it (u from a to b, v from a to d) */
+  readonly a: Int32Array; readonly b: Int32Array; readonly c: Int32Array; readonly d: Int32Array;
+  readonly u: Float32Array; readonly v: Float32Array;
+  /** quads left uncut that were asked to be (a side neither the same as its opposite nor a third of it) */
+  readonly leftUncut: number;
+}
+
+const ownCut = (plan: BodyFine, part: number, rings: number[], parts: number[]): Cut | null => {
+  if (part === OWN_PART.trunk) return plan.trunk;
+  if (part === OWN_PART.armL || part === OWN_PART.armR) return plan.arm;
+  if (part === OWN_PART.legL || part === OWN_PART.legR) {
+    let r = Infinity; rings.forEach((x, k) => { if (parts[k] === part) r = Math.min(r, x); });
+    return Number.isFinite(r) && r >= plan.kneeRing ? plan.legLower : plan.legUpper;
+  }
+  if (part === OWN_PART.crotch) return plan.crotch;
+  if (part === OWN_PART.neck) return plan.neck;
+  return null;
+};
+
+/**
+ * Its quads cut (`BODY_FINE`): the template given back with its fine points appended (part its quad's, ring and column its
+ * nearest coarse corner's) and every quad cut replaced by its fine ones. Deterministic: the same template, the same points.
+ */
+export function refineBody<T extends OwnTemplate>(t: T, plan: BodyFine = BODY_FINE): BodyFineResult<T> {
+  const n0 = t.count, nq = t.quadPart.length, Q = t.quads;
+  const part: number[] = Array.from(t.part), ring: number[] = Array.from(t.ring), col: number[] = Array.from(t.col);
+  const corners = (q: number) => [Q[q * 4], Q[q * 4 + 1], Q[q * 4 + 2], Q[q * 4 + 3]];
+  // each quad's ask by side: its side s from corner s to s + 1 is ROUND its part (its two corners on one ring of it, or both
+  // another part's: a loop's) or ALONG it (one ring to the next); a side opposite takes the same
+  const asked: (number[] | null)[] = [];
+  for (let q = 0; q < nq; q++) {
+    const C = corners(q), p = t.quadPart[q], cut = ownCut(plan, p, C.map((v) => ring[v]), C.map((v) => part[v]));
+    if (!cut || (cut[0] === 1 && cut[1] === 1)) { asked.push(null); continue; }
+    const round = (s: number) => { const x = C[s], y = C[(s + 1) % 4], ox = part[x] === p, oy = part[y] === p; return ox && oy ? ring[x] === ring[y] : !ox && !oy; };
+    const k0 = round(0) ? cut[0] : cut[1], k1 = round(1) ? cut[0] : cut[1];
+    asked.push([k0, k1]);
+  }
+  const key = (x: number, y: number) => (x < y ? x * 4294967296 + y : y * 4294967296 + x);
+  const counts = () => {
+    const want = new Map<number, number>();
+    for (let q = 0; q < nq; q++) {
+      const C = corners(q), f = asked[q] ?? [1, 1];
+      for (let s = 0; s < 4; s++) { const k = key(C[s], C[(s + 1) % 4]), m = f[s % 2]; want.set(k, Math.min(want.get(k) ?? Infinity, m)); }
+    }
+    return want;
+  };
+  // (left uncut where its sides can not be filled with quads, and the counts worked out again, until none is)
+  let want = counts(), leftUncut = 0;
+  const sides = (q: number) => { const C = corners(q); return [0, 1, 2, 3].map((s) => want.get(key(C[s], C[(s + 1) % 4]))!); };
+  const fits = (n: number[]) => {
+    const pair = (x: number, y: number) => (x === y ? 0 : x * 3 === y || y * 3 === x ? 1 : 2);
+    const a = pair(n[0], n[2]), b = pair(n[1], n[3]);
+    return a + b <= 1;
+  };
+  for (let round = 0; round < 50; round++) {
+    let changed = false;
+    for (let q = 0; q < nq; q++) if (asked[q] && !fits(sides(q))) { asked[q] = null; leftUncut++; changed = true; }
+    if (!changed) break;
+    want = counts();
+  }
+  // the fine points and quads
+  const fa: number[] = [], fb: number[] = [], fc: number[] = [], fd: number[] = [], fu: number[] = [], fv: number[] = [];
+  const add = (p: number, C: number[], u: number, v: number) => {
+    const near = C[u < 0.5 ? (v < 0.5 ? 0 : 3) : v < 0.5 ? 1 : 2], i = part.length;
+    part.push(p); ring.push(ring[near]); col.push(col[near]);
+    fa.push(C[0]); fb.push(C[1]); fc.push(C[2]); fd.push(C[3]); fu.push(u); fv.push(v);
+    return i;
+  };
+  const edges = new Map<string, number[]>(), kept: number[] = [], keptPart: number[] = [], fine: number[] = [], finePart: number[] = [];
+  for (let q = 0; q < nq; q++) {
+    const Qc = corners(q), p = t.quadPart[q];
+    if (!asked[q]) { kept.push(...Qc); keptPart.push(p); continue; }
+    const n = sides(q);
+    if (n.every((x) => x === 1)) { kept.push(...Qc); keptPart.push(p); continue; }
+    // turned so its coarser side (if any) is its bottom
+    const low = [0, 1, 2, 3].filter((s) => n[s] * 3 === n[(s + 2) % 4]), s0 = low.length ? low[0] : 0;
+    const a4 = [0, 1, 2, 3].map((k) => Qc[(k + s0) % 4]), fuN = n[(s0 + 2) % 4], fvN = n[(s0 + 1) % 4];
+    const orig = (u: number, v: number): [number, number] => (s0 === 0 ? [u, v] : s0 === 1 ? [1 - v, u] : s0 === 2 ? [1 - u, 1 - v] : [v, 1 - u]);
+    const make = (u: number, v: number) => { const [ou, ov] = orig(u, v); return add(p, Qc, ou, ov); };
+    const edge = (x: number, y: number, m: number, uv: (s: number) => [number, number]): number[] => {
+      const there = edges.get(`${x}>${y}`); if (there) return there;
+      const back = edges.get(`${y}>${x}`); if (back) return [...back].reverse();
+      const out = [x]; for (let k = 1; k < m; k++) out.push(make(...uv(k / m))); out.push(y);
+      edges.set(`${x}>${y}`, out); return out;
+    };
+    const [A, B, C, D] = a4, bottomN = n[s0];
+    const left = edge(A, D, fvN, (s) => [0, s]), right = edge(B, C, fvN, (s) => [1, s]), top = edge(D, C, fuN, (s) => [s, 1]);
+    const bottom = edge(A, B, bottomN, (s) => [s, 0]);
+    const G: number[][] = [];
+    for (let j = 0; j <= fvN; j++) {
+      if (j === fvN) { G.push(top); continue; }
+      if (j === 0) { G.push(low.length ? [] : bottom); continue; }
+      const row = [left[j]]; for (let i = 1; i < fuN; i++) row.push(make(i / fuN, j / fvN)); row.push(right[j]); G.push(row);
+    }
+    const fq = (w: number, x: number, y: number, z: number) => { fine.push(w, x, y, z); finePart.push(p); };
+    if (low.length) {
+      // the band: each coarse edge of its bottom to its three fine ones over it, by two points half way to its first row
+      const R1 = G[1];
+      for (let i = 0; i < bottomN; i++) {
+        const m1 = make((3 * i + 1) / fuN, 0.5 / fvN), m2 = make((3 * i + 2) / fuN, 0.5 / fvN), b0 = bottom[i], b1 = bottom[i + 1];
+        fq(b0, b1, m2, m1); fq(b0, m1, R1[3 * i + 1], R1[3 * i]); fq(m1, m2, R1[3 * i + 2], R1[3 * i + 1]); fq(m2, b1, R1[3 * i + 3], R1[3 * i + 2]);
+      }
+    }
+    for (let j = low.length ? 1 : 0; j < fvN; j++) for (let i = 0; i < fuN; i++) fq(G[j][i], G[j][i + 1], G[j + 1][i + 1], G[j + 1][i]);
+  }
+  const template = {
+    ...t, count: part.length, part: Uint8Array.from(part), ring: Int16Array.from(ring), col: Int16Array.from(col),
+    quads: Uint32Array.from([...kept, ...fine]), quadPart: Uint8Array.from([...keptPart, ...finePart]),
+  } as T;
+  return { template, coarseCount: n0, a: Int32Array.from(fa), b: Int32Array.from(fb), c: Int32Array.from(fc), d: Int32Array.from(fd), u: Float32Array.from(fu), v: Float32Array.from(fv), leftUncut };
+}
+
+/** A per-point value at each fine point, its coarse corners' bilinear mix (`size` numbers a point; `period`, the ones that wrap round:
+ *  each corner's taken to the side of corner a's nearest it). NaN where any corner's is. */
+export function fineMix(r: Pick<BodyFineResult<OwnTemplate>, 'coarseCount' | 'a' | 'b' | 'c' | 'd' | 'u' | 'v'>, values: Float32Array | Float64Array, size: number, period: (k: number, corners: number[]) => number = () => 0): void {
+  const n0 = r.coarseCount;
+  for (let i = 0; i < r.a.length; i++) {
+    const C = [r.a[i], r.b[i], r.c[i], r.d[i]], u = r.u[i], v = r.v[i], w = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v];
+    for (let k = 0; k < size; k++) {
+      const P = period(k, C), x0 = values[C[0] * size + k];
+      let s = 0;
+      for (let j = 0; j < 4; j++) {
+        let x = values[C[j] * size + k];
+        if (P > 0) { while (x - x0 > P / 2) x -= P; while (x0 - x > P / 2) x += P; }
+        s += w[j] * x;
+      }
+      values[(n0 + i) * size + k] = P > 0 ? ((s % P) + P) % P : s;
+    }
+  }
+}
+
+/** GAME TUNING: how a fine point is laid on her (`layBodyFine`): no further from where its quad puts it than `reach` (metres);
+ *  only on her skin facing within `gate` (a cosine) of its quad's way; read `phong` of the way smooth between her points (her
+ *  flat triangles are coarser than ours there); evened `rounds` times, `step` of the way to the middle of its neighbours; and
+ *  taken no deeper into a crease of hers than `deep` past where its quad puts it (the coarse quad spans the crease: taken to her
+ *  skin, the fine points either side of a crease went to its floor together, two of them 0.1 mm apart at the front corner of
+ *  each armpit, and her T-pose drew that edge out to 5 mm -- MEASURED 2026-12-22). */
+export const BODY_FINE_LAY = Object.freeze({ reach: 0.02, gate: 0.2, phong: 0.75, rounds: 8, step: 0.5, deep: 0.0015, slide: 0.0015, tight: 0.3, untangle: 40 });
+
+/**
+ * Each fine point laid on her: at its coarse quad's bilinear mix of its corners as they were laid (`pos`, the coarse points'),
+ * taken to the nearest of her skin facing its quad's way, then evened along her skin (each toward the middle of its neighbours
+ * on its quads, square to her facing) and taken to her again, `BODY_FINE_LAY.rounds` times. The coarse points stay where they
+ * are. Gives every point's place (`pos`, the coarse points' as given) and, for the fine ones, the triangle of hers it lies on and
+ * its weights there (`tri`, `bary`: -1 where none was found).
+ */
+export function layBodyFine(r: BodyFineResult<OwnTemplate>, pos: ArrayLike<number>, skin: { pos: ArrayLike<number>; index: ArrayLike<number>; normal: ArrayLike<number> }, grid: { closest(x: number, y: number, z: number, reach?: number, way?: readonly [number, number, number] | null, gate?: number): { tri: number; u: number; v: number; w: number; x: number; y: number; z: number; d2: number } | null; readonly faceNormal: ArrayLike<number> }, tune: Partial<typeof BODY_FINE_LAY> = {}): { pos: Float64Array; tri: Int32Array; bary: Float64Array } {
+  const F = { ...BODY_FINE_LAY, ...tune }, t = r.template, n = t.count, n0 = r.coarseCount, nf = n - n0;
+  const P = new Float64Array(n * 3), N = new Float64Array(n * 3), tri = new Int32Array(n).fill(-1), bary = new Float64Array(n * 3);
+  for (let i = 0; i < n0 * 3; i++) P[i] = pos[i];
+  // each coarse quad's way out: its diagonals' cross (its corners as given), turned the way her skin faces at its middle
+  const ways = new Map<string, [number, number, number]>();
+  const wayOf = (i: number): [number, number, number] => {
+    const C = [r.a[i], r.b[i], r.c[i], r.d[i]], k = C.join(','), had = ways.get(k); if (had) return had;
+    const at = (v: number) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
+    const [A, B, Cc, D] = C.map(at), e = [Cc[0] - A[0], Cc[1] - A[1], Cc[2] - A[2]], f = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
+    let w: [number, number, number] = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    const l = Math.hypot(...w) || 1; w = [w[0] / l, w[1] / l, w[2] / l];
+    const mid = [0, 1, 2].map((c) => (A[c] + B[c] + Cc[c] + D[c]) / 4), h = grid.closest(mid[0], mid[1], mid[2], F.reach);
+    if (h && w[0] * grid.faceNormal[h.tri * 3] + w[1] * grid.faceNormal[h.tri * 3 + 1] + w[2] * grid.faceNormal[h.tri * 3 + 2] < 0) w = [-w[0], -w[1], -w[2]];
+    ways.set(k, w); return w;
+  };
+  const toHer = (v: number, x: number, y: number, z: number, way: [number, number, number]) => {
+    const h = grid.closest(x, y, z, F.reach, way, F.gate) ?? grid.closest(x, y, z, F.reach);
+    if (!h) { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; N[v * 3] = way[0]; N[v * 3 + 1] = way[1]; N[v * 3 + 2] = way[2]; return; }
+    // (into a crease no deeper than `deep`, nor along her further than `slide`: the move scaled back, the point spanning the crease
+    // as its quad does -- in the crease at the front of her armpit the fine points either side slid along her to its floor)
+    { const din = (h.x - x) * way[0] + (h.y - y) * way[1] + (h.z - z) * way[2], all = Math.hypot(h.x - x, h.y - y, h.z - z);
+      const k = Math.min(din < -F.deep ? F.deep / -din : 1, all > F.slide ? F.slide / all : 1);
+      if (k < 1) { P[v * 3] = x + k * (h.x - x); P[v * 3 + 1] = y + k * (h.y - y); P[v * 3 + 2] = z + k * (h.z - z); N[v * 3] = way[0]; N[v * 3 + 1] = way[1]; N[v * 3 + 2] = way[2]; tri[v] = h.tri; bary[v * 3] = h.u; bary[v * 3 + 1] = h.v; bary[v * 3 + 2] = h.w; return; } }
+    const c = [skin.index[h.tri * 3], skin.index[h.tri * 3 + 1], skin.index[h.tri * 3 + 2]], b = [h.u, h.v, h.w];
+    // her facing at her three points mixed, and the point taken to each one's tangent plane and those mixed (Phong)
+    let qx = 0, qy = 0, qz = 0, mx = 0, my = 0, mz = 0;
+    for (let k = 0; k < 3; k++) {
+      const i = c[k] * 3, ax = skin.normal[i], ay = skin.normal[i + 1], az = skin.normal[i + 2], d = (h.x - skin.pos[i]) * ax + (h.y - skin.pos[i + 1]) * ay + (h.z - skin.pos[i + 2]) * az;
+      qx += b[k] * (h.x - d * ax); qy += b[k] * (h.y - d * ay); qz += b[k] * (h.z - d * az); mx += b[k] * ax; my += b[k] * ay; mz += b[k] * az;
+    }
+    P[v * 3] = h.x + F.phong * (qx - h.x); P[v * 3 + 1] = h.y + F.phong * (qy - h.y); P[v * 3 + 2] = h.z + F.phong * (qz - h.z);
+    const l = Math.hypot(mx, my, mz) || 1; N[v * 3] = mx / l; N[v * 3 + 1] = my / l; N[v * 3 + 2] = mz / l;
+    tri[v] = h.tri; bary[v * 3] = h.u; bary[v * 3 + 1] = h.v; bary[v * 3 + 2] = h.w;
+  };
+  for (let i = 0; i < nf; i++) {
+    const v = n0 + i, u = r.u[i], w = r.v[i], wt = [(1 - u) * (1 - w), u * (1 - w), u * w, (1 - u) * w], C = [r.a[i], r.b[i], r.c[i], r.d[i]];
+    let x = 0, y = 0, z = 0; for (let k = 0; k < 4; k++) { x += wt[k] * P[C[k] * 3]; y += wt[k] * P[C[k] * 3 + 1]; z += wt[k] * P[C[k] * 3 + 2]; }
+    toHer(v, x, y, z, wayOf(i));
+  }
+  // evened along her skin: each fine point's neighbours on the quads
+  const nb: number[][] = Array.from({ length: nf }, () => []);
+  const Q = t.quads;
+  for (let q = 0; q < Q.length; q += 4) for (let s = 0; s < 4; s++) {
+    const a = Q[q + s], b = Q[q + ((s + 1) % 4)];
+    if (a >= n0 && !nb[a - n0].includes(b)) nb[a - n0].push(b);
+    if (b >= n0 && !nb[b - n0].includes(a)) nb[b - n0].push(a);
+  }
+  const next = new Float64Array(nf * 3);
+  for (let round = 0; round < F.rounds; round++) {
+    for (let i = 0; i < nf; i++) {
+      const v = n0 + i, L = nb[i]; let x = 0, y = 0, z = 0;
+      for (const j of L) { x += P[j * 3]; y += P[j * 3 + 1]; z += P[j * 3 + 2]; }
+      const m = L.length || 1, dx = x / m - P[v * 3], dy = y / m - P[v * 3 + 1], dz = z / m - P[v * 3 + 2];
+      const dn = dx * N[v * 3] + dy * N[v * 3 + 1] + dz * N[v * 3 + 2];
+      next[i * 3] = P[v * 3] + F.step * (dx - dn * N[v * 3]); next[i * 3 + 1] = P[v * 3 + 1] + F.step * (dy - dn * N[v * 3 + 1]); next[i * 3 + 2] = P[v * 3 + 2] + F.step * (dz - dn * N[v * 3 + 2]);
+    }
+    for (let i = 0; i < nf; i++) toHer(n0 + i, next[i * 3], next[i * 3 + 1], next[i * 3 + 2], wayOf(i));
+  }
+  // A COARSE QUAD FOLDED IN ON ITSELF (at the front corner of each armpit one corner lies on the line between two others: a dart,
+  // and its fine points came out on top of one another -- two 0.1 mm apart, which her T-pose drew out to 5 mm, MEASURED
+  // 2026-12-22): where any of its fine points is nearer another of its own than `tight` of its quad's fine spacing, its points
+  // inside it (not on its sides, which its neighbours share) are spread evenly between its sides, `untangle` rounds, and not
+  // taken to her skin -- they span the fold as its coarse quad does.
+  const byQuad = new Map<string, number[]>();
+  for (let i = 0; i < nf; i++) { const k = `${r.a[i]},${r.b[i]},${r.c[i]},${r.d[i]}`; (byQuad.get(k) ?? byQuad.set(k, []).get(k)!).push(i); }
+  const dist = (p: number, q: number) => Math.hypot(P[p * 3] - P[q * 3], P[p * 3 + 1] - P[q * 3 + 1], P[p * 3 + 2] - P[q * 3 + 2]);
+  for (const list of byQuad.values()) {
+    const i0 = list[0], C = [r.a[i0], r.b[i0], r.c[i0], r.d[i0]];
+    const side = (dist(C[0], C[1]) + dist(C[1], C[2]) + dist(C[2], C[3]) + dist(C[3], C[0])) / 4, cut = Math.max(1, Math.round(Math.sqrt(list.length + 4)) - 1);
+    const near = F.tight * side / cut, pts = [...C, ...list.map((i) => n0 + i)];
+    let tangled = false;
+    for (let x = 0; x < pts.length && !tangled; x++) for (let y = x + 1; y < pts.length; y++) if (dist(pts[x], pts[y]) < near) { tangled = true; break; }
+    if (!tangled) continue;
+    const inner = list.filter((i) => r.u[i] > 1e-6 && r.u[i] < 1 - 1e-6 && r.v[i] > 1e-6 && r.v[i] < 1 - 1e-6);
+    for (let round = 0; round < F.untangle; round++) for (const i of inner) {
+      const L = nb[i]; let x = 0, y = 0, z = 0; for (const j of L) { x += P[j * 3]; y += P[j * 3 + 1]; z += P[j * 3 + 2]; }
+      const m = L.length || 1, v = n0 + i; P[v * 3] = x / m; P[v * 3 + 1] = y / m; P[v * 3 + 2] = z / m;
+    }
+  }
+  return { pos: P, tri, bary };
+}
+
+/** Each fine point's bones and weights: its four coarse corners' (four bones each, `joints` / `weights` of the coarse points),
+ *  mixed by where it lies in its quad, the four heaviest kept and summed to 1. Every coarse point keeps its own. */
+export function fineWeights(r: Pick<BodyFineResult<OwnTemplate>, 'coarseCount' | 'a' | 'b' | 'c' | 'd' | 'u' | 'v'>, joints: ArrayLike<number>, weights: ArrayLike<number>): { joints: Uint16Array; weights: Float32Array } {
+  const n0 = r.coarseCount, n = n0 + r.a.length, J = new Uint16Array(n * 4), W = new Float32Array(n * 4);
+  for (let i = 0; i < n0 * 4; i++) { J[i] = joints[i]; W[i] = weights[i]; }
+  for (let i = 0; i < r.a.length; i++) {
+    const C = [r.a[i], r.b[i], r.c[i], r.d[i]], u = r.u[i], v = r.v[i], wt = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v], share = new Map<number, number>();
+    for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) { const w = wt[k] * weights[C[k] * 4 + j]; if (w > 0) share.set(joints[C[k] * 4 + j], (share.get(joints[C[k] * 4 + j]) ?? 0) + w); }
+    const top = [...share.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((s, e) => s + e[1], 0) || 1;
+    top.forEach(([bone, w], k) => { J[(n0 + i) * 4 + k] = bone; W[(n0 + i) * 4 + k] = w / sum; });
+  }
+  return { joints: J, weights: W };
+}

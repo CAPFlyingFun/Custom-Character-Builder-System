@@ -4511,6 +4511,42 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   ring LINE it lies, and her triangles across a ring are cut along it a pixel at a time, 1.5 mm under ours (`herMesh`'s `keep`).
   Left out by distance, a grey line a triangle wide showed round her neck and each stub. The test piece's alone: once every part
   of her is ours there is no seam to her skin.
+- **HER BODY CUT AS FINE AS HER APPROVED SKIN** (Joshua, 2026-12-22: "raise the head and anything lower than the original at the
+  same or a touch higher as needed... so the end goal is this model skin will replace the original, and then, we will have two
+  copies of this model until we lower and optimize again"; on `claude-work`, NOT ON `main`; `ownSkin/bodyFine.ts`, laid by
+  `trunk.mts` unless OWN_BODY_FINE=0). MEASURED first, points a cm² of her skin at her 0%, ours against her body file's (each of her
+  points given the region of our nearest point; `/home/claude/scratch/dens/dens.py`): her trunk 0.38 to 0.42 against 4.1 to 4.4,
+  her upper arm 0.54 against 4.5, forearm 0.84 against 5.6, thigh 0.38 against 2.6, shin 0.62 against 2.9, neck 3.4 against 9.9;
+  her head 4.6 against 5.5 (back) and 4.8 against 7.0 (cheeks), her ears 21 against 33, her nose 40 against 49, her navel's patch
+  4.7 against 14.8; her eyes, lips, breasts and opening at or over hers.
+  - CUT ONCE EVERYTHING IS LAID (`refineBody`): each coarse quad of her trunk, limbs, gusset and neck a grid of its own (`BODY_FINE`:
+    trunk, arms, gusset and thighs 3 round by 3 along; her legs from ring 25, 4 cm under her knee, 3 by 2; her neck 1 by 3), each
+    edge cut as finely as the least of its quads ask (a quad not cut asks 1), a side a third of its opposite taken in threes by a
+    band (`template.ts` `refineQuads`' way), any other quad left uncut and the counts worked out again (none is). Every point laid
+    before keeps its index: the fine ones come after (her lips, navel, islands and opening read by index as before). Her lips are
+    laid after it (a fine point beside her opening takes their move).
+  - LAID ON HER (`layBodyFine`): at its coarse quad's bilinear mix, taken to the nearest of her skin facing its quad's way (Phong's
+    way, 0.75), evened along her 8 rounds; no deeper into a crease than 1.5 mm past where its quad puts it, nor along her further
+    than 1.5 mm (`BODY_FINE_LAY`): taken to her skin, the fine points either side of a crease went to its floor together. A COARSE
+    QUAD FOLDED IN ON ITSELF (the front corner of each armpit, r24-25 c41-42 and c11-12: one corner on the line between two others)
+    has its inner fine points spread between its sides and not taken to her (`tight`, `untangle`): there two were 0.1 mm apart and
+    her T-pose drew the edge out 64 times (MEASURED).
+  - ITS NUMBERS: each fine point's charts, gusset, island place, navel numbers and shape under cloth its corners' mixed (`fineMix`,
+    round her trunk the short way); its bones and weights its corners' mixed, the four heaviest (`fineWeights`; the coarse points'
+    solved as before). The lay writes where each fine point lies in its coarse quad (`fine` in `own-trunk.json`): the stage reads it,
+    as cut afresh on the coarse quads unturned a part laid the other way (`fit.ts` turns its quads) numbered its fine points another
+    way (MEASURED: her right arm folded all round its first six rings). A garment reads a fine point in every chart all four corners
+    are in, mixed (`garment.ts` `gridPlaces`).
+  - MEASURED 2026-12-22 (body and head, no hands or feet: 79,622 points, 45,652 of them fine; the original's same parts 71,117 at
+    distinct places): points a cm², ours / hers -- trunk back 3.75 / 4.29, front 3.47 / 4.24, upper arm 4.61 / 4.63, forearm 7.17 /
+    5.57, thigh 3.33 / 2.32, shin 3.90 / 2.93, neck 10.3 / 9.9. Posed (`--skip 10`), at the most and folds, now / coarse: standing
+    1.58, 4 / 1.32, 0; T-pose 8.11, 4 / 3.57, 0; seated 3.67, 25 / 2.97, 9; squatting 5.57, 31 / 3.42, 20 (nine times the triangles).
+    PICTURED: the grid close on her hips and her shoulder, before and after.
+  - NOT RIGHT YET: in her T-pose a crease or two at the front corner of each armpit (her skin's own fold there, which the coarse grid
+    spanned); folds where the gusset meets her legs beside her opening and behind her knees seated and squatting; her trunk a little
+    under hers (3 by 3 for her 10.5 times); her face's cheeks, her ears, her nose and her navel's patch under hers (next).
+  - `tests/bodyFine.test.ts`; the density measure `/home/claude/scratch/dens/dens.py <lay>/own-trunk.json`; a lay's fine points laid
+    again alone (no 9-minute lay) `/home/claude/scratch/fine/relay.mts <in> <out>` (TUNE='{...}' for `BODY_FINE_LAY`).
 - NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
   3D wearing it, posed and at her belly's sizes (light: 3,279 points); then the garment as a mesh of its own (its quads lifted
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body

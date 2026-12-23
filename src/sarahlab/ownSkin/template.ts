@@ -186,6 +186,8 @@ export interface TrunkPlan {
   readonly hand?: HandPlan;
   /** her neck and head (`HeadPlan`), on from the trunk's neck ring; absent, our skin ends open round the base of her neck */
   readonly head?: HeadPlan;
+  /** her body cut as fine as her own skin once all of it is laid (`bodyFine.ts` `refineBody`); absent, as laid */
+  readonly bodyFine?: import('./bodyFine').BodyFine;
 }
 
 /**
