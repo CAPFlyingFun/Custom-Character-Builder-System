@@ -126,6 +126,12 @@ const CLOSE: Record<string, { at: () => number[]; yaw: number; pitch: number; sp
   opening: (JSON.parse(process.env.OPENING_VIEWS ?? '[[0, -40], [0, -85], [40, -60]]') as [number, number][]).map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === 10 && openingNear(v)), yaw, pitch, span: Number(process.env.OPENING_SPAN ?? 0.16) })),
   // (CLOSE=mouth, and the jaw poses: her mouth from her front, her three-quarter, her side and below; MOUTH_VIEWS others, [yaw, pitch])
   mouth: (JSON.parse(process.env.MOUTH_VIEWS ?? '[[0, 0], [35, 0], [90, 0], [0, -35]]') as [number, number][]).map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.lips), yaw, pitch, span: Number(process.env.MOUTH_SPAN ?? 0.09) })),
+  // (CLOSE=head: her head from her front, her three-quarter, her side and behind; HEAD_VIEWS others, [yaw, pitch])
+  head: (JSON.parse(process.env.HEAD_VIEWS ?? '[[0, 0], [35, 0], [90, 0], [180, 0]]') as [number, number][]).map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.head || template.part[v] === OWN_PART.eyeL || template.part[v] === OWN_PART.eyeR), yaw, pitch, span: Number(process.env.HEAD_SPAN ?? 0.26) })),
+  // (CLOSE=ear: her left ear from her side, behind and in front; her nose from below and her three-quarter)
+  ear: [[90, 0], [140, 0], [40, 0]].map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.earL), yaw, pitch, span: 0.09 })),
+  nose: [[0, -40], [35, 0]].map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === OWN_PART.nose), yaw, pitch, span: 0.07 })),
+  navel: [[0, 0], [30, -20]].map(([yaw, pitch]) => ({ at: () => Array.from({ length: template.count }, (_, v) => v).filter((v) => template.part[v] === 7), yaw, pitch, span: 0.1 })),
   stand: [
     { at: () => [...template.loops.legL, ...template.loops.legR], yaw: 0, pitch: -20, span: 0.36 },
     { at: () => Array.from(template.loops.armL), yaw: 60, pitch: -20, span: 0.3 },

@@ -83,7 +83,23 @@ const R = (r: number, m: number, mc?: number): RingSpec => Object.freeze({ kind:
 const ON = (o: number, mc: number): RingSpec => Object.freeze({ kind: 'crease', v: o * MM, m: 4, mc });
 const OUT = (t: number, m: number, mc?: number): RingSpec => Object.freeze({ kind: 'out', v: t, m, mc });
 export const PATCHES: Readonly<Record<'navel' | 'nipple', PatchConfig>> = Object.freeze({
-  navel: Object.freeze({ box: Object.freeze({ inward: 2, outward: 2, down: 2, up: 2 }), radii: Object.freeze([1.5, 3, 4.5, 6, 8, 11, 15].map((x) => x * MM)), shares: Object.freeze([0.62, 0.82]), bridge: 0.022, reach: 0.07 }),
+  // HER NAVEL AS FINE AS HER APPROVED SKIN'S (Joshua, 2026-12-22: "raise the head and anything lower than the original at the
+  // same or a touch higher"): MEASURED on her at 0%, her navel's patch 4.7 points a square centimetre to her body file's 14.8 (its
+  // rings at 1.5, 3, 4.5, 6, 8, 11 and 15 mm and at 0.62 and 0.82 of the loop's distance, 16 points each). Now a ring a millimetre
+  // apart down her pit's walls to 6 mm out, its points as many as the loop's (2.4 mm round at 6 mm), then twice as many (32) from
+  // 7.5 mm out, 1.5 to 2 mm apart out to 20 mm, and four rings to 0.82 of the loop's distance, 4 to 6.5 mm round there; laid as
+  // they are to 12 mm out and the rest stretched to the loop. MEASURED after: 13.5 points a square centimetre against her 13.5
+  // (with rings to 19 mm, 11.8). GAME TUNING.
+  navel: Object.freeze({
+    box: Object.freeze({ inward: 2, outward: 2, down: 2, up: 2 }),
+    plan: Object.freeze([
+      R(1, 1), R(2, 1), R(3, 1), R(4, 1), R(5, 1), R(6, 1),
+      R(7.5, 2), R(9, 2), R(10.5, 2), R(12, 2), R(14, 2), R(16, 2), R(18, 2), R(20, 2),
+      Object.freeze({ kind: 'share' as const, v: 0.6, m: 2 }), Object.freeze({ kind: 'share' as const, v: 0.67, m: 2 }),
+      Object.freeze({ kind: 'share' as const, v: 0.74, m: 2 }), Object.freeze({ kind: 'share' as const, v: 0.82, m: 2 }),
+    ]),
+    trueTo: 0.012, bridge: 0.022, reach: 0.07,
+  }),
   // A NIPPLE'S BLOCK IS ITS BREAST (Joshua, 2026-12-20, of its first one, two quads each way: "Can it be a little smoother and
   // not look so pixelated/gridded around the nipple… also the breast profile shape?"), and the crease under it with room under
   // that (his, of the crease drawn in steps: "make around the creases at 1mm"): MEASURED on her at 0%, along her skin from her

@@ -52,9 +52,9 @@ describe('our own skin: her navel and nipples set into the trunk', () => {
     expect(t.quads.length / 4).toBe(quadsNow);
     // his spacing (option C, 2026-12-20) and 1 mm about her crease: 5,202 points a breast (1,351 with option C alone, 399
     // before), its loop's edges from straight in from her middle and a little under, down round under her breast, to straight
-    // out at her side the crease's section (19 of its 34); her navel's 153 as they were
+    // out at her side the crease's section (19 of its 34); her navel's 537 (its rings finer since 2026-12-22)
     for (const p of t.patches) {
-      expect(p.points.length).toBe(p.kind === 'navel' ? 153 : 5202);
+      expect(p.points.length).toBe(p.kind === 'navel' ? 537 : 5202);
       expect(Array.from(p.section).reduce((s, x) => s + x, 0)).toBe(p.kind === 'navel' ? 0 : 19);
     }
     const uses = new Map<string, number>();

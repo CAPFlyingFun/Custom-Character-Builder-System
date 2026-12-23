@@ -4547,6 +4547,35 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     under hers (3 by 3 for her 10.5 times); her face's cheeks, her ears, her nose and her navel's patch under hers (next).
   - `tests/bodyFine.test.ts`; the density measure `/home/claude/scratch/dens/dens.py <lay>/own-trunk.json`; a lay's fine points laid
     again alone (no 9-minute lay) `/home/claude/scratch/fine/relay.mts <in> <out>` (TUNE='{...}' for `BODY_FINE_LAY`).
+- **HER HEAD, EARS, NOSE AND NAVEL AS FINE AS HER APPROVED SKIN, A TOUCH OVER** (the same request; on `claude-work`, NOT ON
+  `main`). MEASURED first (points a cm², ours / hers): her face 4.8 / 7.0, the back and top of her head 4.6 / 5.5, her ears 21 / 33,
+  her nose 40 / 49, her navel's patch 4.7 / 14.8. Her head's quads 3.8 mm round by 5.4 along it over her face (from one ring to the
+  next), 4.1 by 4.7 behind.
+  - CUT IN TWOS (`bodyFine.ts` `BODY_FINE.head`, `.ear`, `.nose`: each [1, 2], from one ring to the next): her head's columns (not
+    its cap), her ears' cups and her nose's grid. A cut of three would be nine or three times as many; in twos a side of a quad may
+    be two where its opposite is one only if another side is two as well (a quad's sides add up to an even number of edges): beside
+    her eyes', nose's, lips' and ears' blocks (not cut) a quad of her head's columns has its side there one and its far side two, and
+    is PAIRED with the next such quad (`refineBody`'s `parity`: across quads cut in twos, each side on the way taken from one to two
+    or two to one), each then two sides in two meeting at a corner -- THREE QUADS (from the end of one to its middle, the quad's
+    middle and the far corner; round the corner between the two middles; from the quad's middle by the other's middle to the far
+    corner). Every block's rings are an even number, so every quad beside one pairs. Her eyes, lips, nostrils, mouth and teeth as
+    they were.
+  - HER NAVEL'S RINGS (`patches.ts` `PATCHES.navel`, now a `plan`): a millimetre apart to 6 mm out (16 points, as its loop), 32
+    points from 7.5 mm out, 1.5 to 2 mm apart to 20 mm, and four rings to 0.82 of the loop's distance; laid true to 12 mm out. 537
+    points (153).
+  - MEASURED 2026-12-22 (the lay of that evening, ours / hers, points a cm²): her face 9.7 / 7.0, the back and top of her head 8.1 /
+    5.5, her ears 39 / 32, her nose 63 / 49, her navel 13.3 / 13.5; body and head (no hands or feet) 86,778 points, the original's
+    same parts 71,117; our head and neck 19,585 without the inside of her mouth (22,404 with it) to her 15,496. Posed, at the most and
+    folds, as before her head was cut: standing 1.58, 4; T-pose 8.11, 3; seated 3.67, 25; squatting 5.57, 31; her head turned 2.87,
+    7 (all seven at the back of her neck's band, which the body cut cut in threes; hers 196); her jaw half open 3.21, 8 and all the
+    way 5.58, 9 (her mouth's corners and its pocket's far corners, and the armpits' four). PICTURED, her head from her
+    three-quarter and side, with wires and without, and her ear and navel close, before and after: no shade where the corners of
+    three are, beside her ears or her nose.
+  - NOT DONE: the gusset's ends round her opening (her mound and her perineum) are 2.0 points a cm² to her body file's 18.7 -- the
+    room's sculpted detail there; to be raised with her opening's own rings when the room's opening is carried onto ours. Her trunk is
+    still a little under hers (back 3.8 / 4.3, front 3.5 / 4.2). Her cap (her crown) is not cut.
+  - `tests/bodyFine.test.ts` ("her head, ears and nose cut in twos": no quad left uncut, each fine quad inside its coarse quad the
+    same way round and convex), `tests/ownSkinPatches.test.ts` (the navel's 537).
 - NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
   3D wearing it, posed and at her belly's sizes (light: 3,279 points); then the garment as a mesh of its own (its quads lifted
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body

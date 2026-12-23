@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OWN_PART, TRUNK_PLAN, trunkTemplate } from '../src/sarahlab/ownSkin/template';
+import { HEAD_PLAN, OWN_PART, TRUNK_PLAN, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 import { BODY_FINE, fineMix, fineWeights, refineBody } from '../src/sarahlab/ownSkin/bodyFine';
 
 // edges and how many quads each is a side of
@@ -56,5 +56,60 @@ describe('her body cut as fine as her own skin (bodyFine.ts)', () => {
     const out = fineWeights(r, J, W);
     for (let v = 0; v < f.count; v++) { const s = out.weights[v * 4] + out.weights[v * 4 + 1] + out.weights[v * 4 + 2] + out.weights[v * 4 + 3]; expect(s).toBeCloseTo(1, 5); }
     for (let v = 0; v < t.count * 4; v++) { expect(out.joints[v]).toBe(J[v]); expect(out.weights[v]).toBe(W[v]); }
+  });
+});
+
+describe('her head, ears and nose cut in twos (bodyFine.ts)', () => {
+  const t = trunkTemplate({ ...TRUNK_PLAN, head: HEAD_PLAN }), r = refineBody(t, BODY_FINE), f = r.template, n0 = r.coarseCount;
+  const count = (tt: typeof t, p: number) => Array.from(tt.quadPart).filter((x) => x === p).length;
+
+  it('leaves no quad uncut and every edge a side of one or two quads', () => {
+    expect(r.leftUncut).toBe(0);
+    expect([...edgeUse(f.quads).values()].every((x) => x === 1 || x === 2)).toBe(true);
+  });
+
+  it('doubles her head\'s rings but its cap, and her ears\' and nose\'s, the corners of three quads beside the parts not cut', () => {
+    const fineOf = (p: number) => { let k = 0; for (let v = n0; v < f.count; v++) if (f.part[v] === p) k++; return k; };
+    expect(fineOf(OWN_PART.head)).toBeGreaterThan(2500);
+    for (const p of [OWN_PART.earL, OWN_PART.earR, OWN_PART.nose]) expect(fineOf(p)).toBeGreaterThan(400);
+    // her eyes, lips, nostrils, mouth and teeth as they were
+    for (const p of [OWN_PART.eyeL, OWN_PART.lips, OWN_PART.nostrilL, OWN_PART.mouth, OWN_PART.teethUpper]) expect(count(f, p)).toBe(count(t, p));
+    // her head's quads: two for each coarse one in its columns, three where two sides in two meet at a corner
+    expect(count(f, OWN_PART.head)).toBeGreaterThan(count(t, OWN_PART.head) * 1.6);
+  });
+
+  it('lays every fine quad inside its coarse quad the same way round, convex', () => {
+    // each fine quad's corners at their places in its coarse quad (a coarse corner at its own; a fine point a quad beside it made
+    // on an edge they share, by its place between that edge's two ends), its area the coarse quad's way
+    const Q = f.quads, nq = Q.length / 4, unit = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const weightsOf = (k: number) => { const u = r.u[k], v = r.v[k]; return [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v]; };
+    const placeIn = (abcd: number[], v: number): number[] | null => {
+      if (v < n0) { const j = abcd.indexOf(v); return j < 0 ? null : unit[j]; }
+      const k = v - n0, own = [r.a[k], r.b[k], r.c[k], r.d[k]], w = weightsOf(k), out = [0, 0];
+      for (let j = 0; j < 4; j++) { if (w[j] < 1e-9) continue; const at = abcd.indexOf(own[j]); if (at < 0) return null; out[0] += w[j] * unit[at][0]; out[1] += w[j] * unit[at][1]; }
+      return out;
+    };
+    const quadsAt = new Map<number, number[][]>();
+    for (let q = 0; q < t.quads.length; q += 4) { const cq = [t.quads[q], t.quads[q + 1], t.quads[q + 2], t.quads[q + 3]]; for (const v of cq) (quadsAt.get(v) ?? quadsAt.set(v, []).get(v)!).push(cq); }
+    let checked = 0;
+    for (let q = 0; q < nq; q++) {
+      const C = [Q[q * 4], Q[q * 4 + 1], Q[q * 4 + 2], Q[q * 4 + 3]], fineOnes = C.filter((v) => v >= n0);
+      if (!fineOnes.length) continue;
+      let uv: number[][] | null = null;
+      // the coarse quads it may lie in: those at its first fine point's own corners (on an edge, the quads either side of it)
+      const k0 = fineOnes[0] - n0, own0 = [r.a[k0], r.b[k0], r.c[k0], r.d[k0]], w0 = weightsOf(k0);
+      const keep = own0.filter((_, j) => w0[j] > 1e-9), cands = (quadsAt.get(keep[0]) ?? []).filter((cq) => keep.every((v) => cq.includes(v)));
+      for (const abcd of cands) {
+        const got = C.map((v) => placeIn(abcd, v));
+        if (got.every((x) => x)) { uv = got as number[][]; break; }
+      }
+      expect(uv).not.toBeNull();
+      for (let k = 0; k < 4; k++) {
+        const [a, b, c] = [uv![k], uv![(k + 1) % 4], uv![(k + 2) % 4]];
+        expect((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])).toBeGreaterThan(0);
+      }
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(30000);
   });
 });

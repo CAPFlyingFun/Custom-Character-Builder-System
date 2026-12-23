@@ -14,6 +14,15 @@
  * side is a third of its opposite, takes that side in threes by a band (`template.ts` `refineQuads`' way: each coarse edge's two
  * ends and two points half a row in, four quads); any other is left uncut and the counts worked out again, until none is.
  * Every face stays a quad. Pure.
+ *
+ * HER HEAD, HER EARS AND HER NOSE ARE CUT IN TWOS (2026-12-22: MEASURED, her face 4.8 points a square centimetre to her 7.0, the
+ * back of her head 4.6 to 5.5, her ears 21 to 33, her nose 40 to 49). A quad cut in ones and twos fits with an even number of
+ * sides in two (the sides of a quad add up to an even number of edges): none, two opposite (a strip), all four (a grid), or TWO
+ * MEETING AT A CORNER, three quads -- from the end of one to its middle, the quad's middle and the far corner; round the corner
+ * between the two middles; and from the quad's middle by the other's middle to the far corner. Beside a part not cut (her eyes',
+ * her nose's, her lips', her ears') a quad of her head's columns has one side in two: it is paired with the nearest such quad
+ * across quads cut in twos and each side on the way taken from one to two or two to one (`refineBody`'s `parity`), so each comes
+ * out a corner of three.
  */
 
 import type { OwnTemplate } from './template';
@@ -30,16 +39,24 @@ export interface BodyFine {
   readonly kneeRing: number;
   readonly crotch: Cut;
   readonly neck: Cut;
+  /** her head's columns (not its cap), her ears' cups and her nose's grid: each side cut in 1 or 2, so a quad of them may take a
+   *  side in two where its opposite is one (`refineBody`'s corner of three quads) */
+  readonly head?: Cut;
+  readonly ear?: Cut;
+  readonly nose?: Cut;
 }
 
 /**
  * GAME TUNING, to her density (MEASURED above): her trunk 3 x 3 (9 times ours, hers 10.5); her arms 3 x 3 (hers 8.3 her upper
  * arm, 6.6 her forearm); her thighs 3 x 3 (hers 6.8) and below her knee 3 round and 2 along (hers 4.7): ring 25 of 46 is 4
  * cm under her knee joint (MEASURED, ring 21 at it, 15 mm a ring); the gusset as her trunk; her neck along it 3 (hers 2.9), round
- * it as it was -- its columns meet her trunk's top ring in threes (a band), and over its band 112 her head's.
+ * it as it was -- its columns meet her trunk's top ring in threes (a band), and over its band 112 her head's. Her head's columns
+ * (not its cap) along them 2, its rings 5.4 mm apart over her face and 3.8 round it (MEASURED); her ears' cups and her nose's grid
+ * along them 2 (from one ring to the next): each about twice as many points, a touch over hers.
  */
 export const BODY_FINE: BodyFine = Object.freeze({
   trunk: [3, 3] as Cut, arm: [3, 3] as Cut, legUpper: [3, 3] as Cut, legLower: [3, 2] as Cut, kneeRing: 25, crotch: [3, 3] as Cut, neck: [1, 3] as Cut,
+  head: [1, 2] as Cut, ear: [1, 2] as Cut, nose: [1, 2] as Cut,
 });
 
 /** What `refineBody` gives: the template with its fine points after its own and its quads cut, and where each fine point lies. */
@@ -54,7 +71,7 @@ export interface BodyFineResult<T extends OwnTemplate> {
   readonly leftUncut: number;
 }
 
-const ownCut = (plan: BodyFine, part: number, rings: number[], parts: number[]): Cut | null => {
+const ownCut = (plan: BodyFine, part: number, rings: number[], parts: number[], headRings = Infinity): Cut | null => {
   if (part === OWN_PART.trunk) return plan.trunk;
   if (part === OWN_PART.armL || part === OWN_PART.armR) return plan.arm;
   if (part === OWN_PART.legL || part === OWN_PART.legR) {
@@ -63,6 +80,10 @@ const ownCut = (plan: BodyFine, part: number, rings: number[], parts: number[]):
   }
   if (part === OWN_PART.crotch) return plan.crotch;
   if (part === OWN_PART.neck) return plan.neck;
+  // her head's columns, not its cap (whose points are its rings past the head's last)
+  if (part === OWN_PART.head) return rings.some((x, k) => parts[k] === part && x > headRings) ? null : plan.head ?? null;
+  if (part === OWN_PART.earL || part === OWN_PART.earR) return plan.ear ?? null;
+  if (part === OWN_PART.nose) return plan.nose ?? null;
   return null;
 };
 
@@ -78,7 +99,7 @@ export function refineBody<T extends OwnTemplate>(t: T, plan: BodyFine = BODY_FI
   // another part's: a loop's) or ALONG it (one ring to the next); a side opposite takes the same
   const asked: (number[] | null)[] = [];
   for (let q = 0; q < nq; q++) {
-    const C = corners(q), p = t.quadPart[q], cut = ownCut(plan, p, C.map((v) => ring[v]), C.map((v) => part[v]));
+    const C = corners(q), p = t.quadPart[q], cut = ownCut(plan, p, C.map((v) => ring[v]), C.map((v) => part[v]), t.plan?.head?.rings ?? Infinity);
     if (!cut || (cut[0] === 1 && cut[1] === 1)) { asked.push(null); continue; }
     const round = (s: number) => { const x = C[s], y = C[(s + 1) % 4], ox = part[x] === p, oy = part[y] === p; return ox && oy ? ring[x] === ring[y] : !ox && !oy; };
     const k0 = round(0) ? cut[0] : cut[1], k1 = round(1) ? cut[0] : cut[1];
@@ -96,16 +117,49 @@ export function refineBody<T extends OwnTemplate>(t: T, plan: BodyFine = BODY_FI
   // (left uncut where its sides can not be filled with quads, and the counts worked out again, until none is)
   let want = counts(), leftUncut = 0;
   const sides = (q: number) => { const C = corners(q); return [0, 1, 2, 3].map((s) => want.get(key(C[s], C[(s + 1) % 4]))!); };
-  const fits = (n: number[]) => {
+  // a quad cut in ones and twos (`two`) fits with an even number of sides in two: none, two opposite (a strip), two meeting at a
+  // corner (three quads) or all four (a grid); any other with opposite sides the same, or one a third of its opposite
+  const two = asked.map((f) => !!f && Math.max(f[0], f[1]) === 2 && Math.min(f[0], f[1]) >= 1);
+  const fits = (n: number[], q: number) => {
+    if (two[q]) return n.every((x) => x === 1 || x === 2) && n.filter((x) => x === 2).length % 2 === 0;
     const pair = (x: number, y: number) => (x === y ? 0 : x * 3 === y || y * 3 === x ? 1 : 2);
     const a = pair(n[0], n[2]), b = pair(n[1], n[3]);
     return a + b <= 1;
   };
+  // A QUAD IN ONES AND TWOS WITH AN ODD NUMBER OF SIDES IN TWO (beside a part not cut: her eyes', her nose's, her lips', her ears')
+  // is paired with the nearest other such quad across quads of its own kind, and each side crossed on the way taken from one to
+  // two or two to one: every quad on the way keeps its count's evenness, the two at its ends come out even
+  const parity = () => {
+    const sideOf = new Map<number, number[]>();
+    for (let q = 0; q < nq; q++) if (asked[q] && two[q]) { const C = corners(q); for (let s = 0; s < 4; s++) { const k = key(C[s], C[(s + 1) % 4]); (sideOf.get(k) ?? sideOf.set(k, []).get(k)!).push(q); } }
+    const odd = (q: number) => sides(q).filter((x) => x === 2).length % 2 === 1;
+    const flip = (k: number) => want.set(k, want.get(k) === 2 ? 1 : 2);
+    for (let q0 = 0; q0 < nq; q0++) {
+      if (!asked[q0] || !two[q0] || !odd(q0)) continue;
+      const from = new Map<number, [number, number]>([[q0, [-1, -1]]]), queue = [q0];
+      let end = -1;
+      for (let h = 0; h < queue.length && end < 0; h++) {
+        const q = queue[h], C = corners(q);
+        for (let s = 0; s < 4 && end < 0; s++) {
+          const k = key(C[s], C[(s + 1) % 4]), on = sideOf.get(k)!;
+          if (on.length !== 2) continue;
+          const o = on[0] === q ? on[1] : on[0];
+          if (from.has(o)) continue;
+          from.set(o, [q, k]); queue.push(o);
+          if (odd(o)) end = o;
+        }
+      }
+      if (end < 0) continue;
+      for (let o = end; o !== q0; o = from.get(o)![0]) flip(from.get(o)![1]);
+    }
+  };
+  parity();
   for (let round = 0; round < 50; round++) {
     let changed = false;
-    for (let q = 0; q < nq; q++) if (asked[q] && !fits(sides(q))) { asked[q] = null; leftUncut++; changed = true; }
+    for (let q = 0; q < nq; q++) if (asked[q] && !fits(sides(q), q)) { asked[q] = null; leftUncut++; changed = true; }
     if (!changed) break;
     want = counts();
+    parity();
   }
   // the fine points and quads
   const fa: number[] = [], fb: number[] = [], fc: number[] = [], fd: number[] = [], fu: number[] = [], fv: number[] = [];
@@ -121,6 +175,23 @@ export function refineBody<T extends OwnTemplate>(t: T, plan: BodyFine = BODY_FI
     if (!asked[q]) { kept.push(...Qc); keptPart.push(p); continue; }
     const n = sides(q);
     if (n.every((x) => x === 1)) { kept.push(...Qc); keptPart.push(p); continue; }
+    const corner = two[q] && n.filter((x) => x === 2).length === 2 ? [0, 1, 2, 3].find((s) => n[s] === 2 && n[(s + 1) % 4] === 2) : undefined;
+    if (corner !== undefined) {
+      // TWO SIDES IN TWO MEETING AT A CORNER: turned so they are its bottom and its right (they meet at B), three quads -- from A
+      // to the bottom's middle, the middle of the quad and D; from the bottom's middle round B to the right's middle and the
+      // quad's middle; and from the quad's middle by the right's middle round C to D
+      const s0 = corner, a4 = [0, 1, 2, 3].map((k) => Qc[(k + s0) % 4]);
+      const orig = (u: number, v: number): [number, number] => (s0 === 0 ? [u, v] : s0 === 1 ? [1 - v, u] : s0 === 2 ? [1 - u, 1 - v] : [v, 1 - u]);
+      const make = (u: number, v: number) => { const [ou, ov] = orig(u, v); return add(p, Qc, ou, ov); };
+      const mid = (x: number, y: number, uv: [number, number]) => {
+        const there = edges.get(`${x}>${y}`); if (there) return there[1];
+        const back = edges.get(`${y}>${x}`); if (back) return back[1];
+        const m = make(...uv); edges.set(`${x}>${y}`, [x, m, y]); return m;
+      };
+      const [A, B, C, D] = a4, Mb = mid(A, B, [0.5, 0]), Mr = mid(B, C, [1, 0.5]), Pm = make(0.5, 0.5);
+      fine.push(A, Mb, Pm, D, Mb, B, Mr, Pm, Pm, Mr, C, D); finePart.push(p, p, p);
+      continue;
+    }
     // turned so its coarser side (if any) is its bottom
     const low = [0, 1, 2, 3].filter((s) => n[s] * 3 === n[(s + 2) % 4]), s0 = low.length ? low[0] : 0;
     const a4 = [0, 1, 2, 3].map((k) => Qc[(k + s0) % 4]), fuN = n[(s0 + 2) % 4], fvN = n[(s0 + 1) % 4];
