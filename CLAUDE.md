@@ -4644,13 +4644,44 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     - NOT RIGHT YET: a soft rounded edge across her perineum where her lips' ends fall off, 1.5 to 2 cm behind her back tip.
   - `tests/bodyFine.test.ts` ("her trunk, her gusset and her opening with her patches set in": none uncut, the trunk a fifth finer,
     the gusset's back row 3 x 3, the opening's inner rings not cut, each fine quad convex in its coarse quad).
+- **HER INNER THIGHS BESIDE HER OPENING, AND THEIR WEIGHTS, SMOOTH** (Joshua, 2026-12-23, his yellow circles round her inner thighs and
+  under them on "Opening whole before after", legs apart: "check that the upper thigh and around underneath is smooth, looks like
+  the lines are not even"; on `claude-work`, NOT ON `main`). TWO CAUSES, EACH MEASURED, drawn in one skin colour (the part colours
+  hide it) and as a map of each point's height over its neighbours' middle, posed against at rest:
+  - THE STRIP BETWEEN HER LIPS AND HER THIGHS FOLDED: two and three thin sharp lines down each side, legs apart, her lips left off as
+    well. Her opening's outer rings, the gusset round them and her legs' first rows meet in the corner of her bridged crotch, each
+    laid its own way, and her leg's first row stood 3 mm up over her opening's last band in a Z (a section square to her split).
+    Taubin's evening over that strip after the body cut, before her lips (`bodyFine.ts` `evenOpeningStrip`, `OPENING_STRIP`; the
+    lay's "the strip from her opening to her thighs evened"), not round her split's back tip (evened there, its rounded edge stood
+    sharp with a chevron of folds over it from behind: pictured). Quads in the strip whose neighbour faces more than 100 / 30
+    degrees away, the lay of 2026-12-23 against the lay with it (her lips laid again on each): legs apart 31 / 214 -> 9 / 126,
+    standing 75 / 267 -> 40 / 227, seated 74 / 368 -> 75 / 412, squatting 4 / 203 -> 4 / 185; its points moved up to 5 mm.
+    TRIED AND TAKEN OUT: untangled along her bridged skin at each point's height over it (more folds at the corner: 73 -> 95
+    quads facing against her); only the folded quads and two rings round them.
+  - DOTS AND RINGS ACROSS HER THIGHS POSED: a fine point's weights were mixed at the cut's (u, v) in its coarse quad, and it lies up
+    to 1.5 mm from there (`layBodyFine` evens it along her) -- posed, moved as if it lay elsewhere, a dimple or bump at every
+    coarse corner; and her thighs' share solved over the coarse quads creased at every coarse edge and at the eighth ring where it
+    stops (a line round each thigh 12 cm down, legs apart). Now `fineWeights` mixes at where each fine point lies (`placeInQuad`)
+    and `evenHipWeights` evens her pelvis's, spine's and thighs' shares over her skin as it lies (one over the length a
+    neighbour, `HIP_WEIGHTS`), both NOT for her opening's points and the gusset's (folded and twisted at the corner of her
+    crotch: found again there, legs apart its folds 4 -> 62; evened, 4 -> 10), and a point's place not found again in a quad bent
+    or folded on itself (`FINE_PLACE`: at the back of each armpit two points 2 mm apart took 0.55 and 0.66 of the arm's bone and
+    her T-pose drew them out ten times). The sketches' stage (`stage.mts`) weighs so. Posed, at the most and folds (`--skip 10`),
+    the lay before / the lay with both: standing 1.58, 6 / 1.58, 7; T-pose 8.11, 3 / 8.11, 2; legs apart 1.83, 4 / 2.09, 6 (a
+    0.7 mm edge of the gusset behind her back tip); seated 5.53, 18 / 5.60, 14; squatting 7.22, 33 / 7.31, 24.
+  - PICTURED 2026-12-23 (the sketches, legs apart, her lips on, part colours and one skin colour): from in front low, below and
+    her three-quarter, before and after; close on her split's back tip from below, her three-quarter, behind and in front;
+    the map of the posed change legs apart and seated. NOT RIGHT YET: one soft groove down each side remains (her inner thigh
+    meeting her lips' outer flank); seated a few more mild folds in the strip than before (more than 30 degrees, 368 -> 400).
+  - `tests/openingStrip.test.ts`; then the lay, `scratch`-style folds in the strip in five poses, and the three views legs apart in
+    one skin colour.
 - NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
   3D wearing it, posed and at her belly's sizes (light: 3,279 points); then the garment as a mesh of its own (its quads lifted
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils), `tests/ownSkinMouth.test.ts`, `tests/ownSkinTeeth.test.ts`,
-  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 

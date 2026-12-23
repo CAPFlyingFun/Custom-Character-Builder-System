@@ -17,7 +17,7 @@ import { openEnds, trunkTemplate, templateTriangles, type TrunkPlan } from '../.
 import { insertOpening, insertPatches, type PatchAt, navelMove } from '../../src/sarahlab/ownSkin/patches';
 import { insertBands, type BandSpec } from '../../src/sarahlab/ownSkin/bands';
 import { ownWeights } from '../../src/sarahlab/ownSkin/weights';
-import { fineWeights } from '../../src/sarahlab/ownSkin/bodyFine';
+import { evenHipWeights, fineWeights } from '../../src/sarahlab/ownSkin/bodyFine';
 import { findToes, toeFrame } from '../../src/sarahlab/ownSkin/toes';
 import { ownToeBones, toeJoints } from '../../src/sarahlab/ownSkin/toeBones';
 import { linearSkin } from '../../src/sarahlab/ownSkin/strain';
@@ -119,8 +119,9 @@ const weighed = ownWeights(fine ? coarse : own, laid.pos, {
   // our toes' bones, where the template has toes
   ...(toeRig ? { toes: { legL: { bones: toeRig.root[0].map((r, k) => [r, toeRig.middle[0][k]] as [number, number]), joints: toeRig.feet[0]}, legR: { bones: toeRig.root[1].map((r, k) => [r, toeRig.middle[1][k]] as [number, number]), joints: toeRig.feet[1]} } } : {}),
 }, JSON.parse(process.env.OWN_TUNE ?? '{}'));
-/** each point's bones and weights: the coarse points' solved (`ownWeights`), each fine point's its corners' mixed (`bodyFine.ts`) */
-export const { joints: oJ, weights: oW } = fine ? fineWeights(fine, weighed.joints, weighed.weights) : weighed;
+/** each point's bones and weights: the coarse points' solved (`ownWeights`), each fine point's its corners' mixed where it lies
+ *  (`bodyFine.ts` `fineWeights`), and her hips' evened over her skin as it lies (`evenHipWeights`) */
+export const { joints: oJ, weights: oW } = fine ? (() => { const f = fineWeights(fine, weighed.joints, weighed.weights, { pos: laid.pos, part: template.part }); return evenHipWeights(laid.quads, laid.pos, f.joints, f.weights, { pelvis: J.pelvis, spine: J.spine, hipL: J.hipL, hipR: J.hipR }, {}, template.part); })() : weighed;
 
 /**
  * HER AT A SIZE OF HER BELLY, AS THE ROOM DRAWS HER: the room's 0% (`scripts/data/sarah-v2-shaped-0.bin`, the shape our trunk

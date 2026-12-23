@@ -424,16 +424,179 @@ export function layBodyFine(r: BodyFineResult<OwnTemplate>, pos: ArrayLike<numbe
   return { pos: P, tri, bary };
 }
 
+/**
+ * THE STRIP FROM HER OPENING'S OUTER RINGS TO HER THIGHS, EVENED (Joshua, 2026-12-23, his circles round her inner thighs beside her
+ * opening, legs apart: "check that the upper thigh and around underneath is smooth, looks like the lines are not even"). Her
+ * opening's outer rings, the gusset left round them and her legs' first rows all meet in the corner of her bridged crotch, where
+ * its floor turns down her inner thighs' walls, each laid its own way (the opening's outer fine points where their quads put them,
+ * `BODY_FINE_LAY.span`; the legs' on her skin): MEASURED on the lay of 2026-12-23, her leg's first row stood 3 mm up over her
+ * opening's last band there in a Z (a section square to her split), and drawn as one skin, legs apart, two and three thin sharp
+ * lines ran down each side between her lips and her thighs -- with her lips left off as well. Taubin's evening (`lambda`, `mu`,
+ * `rounds` pairs) over the points of her opening out to its `openingRings`th ring, the gusset and her legs out to their
+ * `legRings`th row, all of it within `full` of her opening's middle and none from `reach`, points at one place as one: the folds
+ * go and the corner is one soft groove; her lips are laid on it after. NOT ROUND HER SPLIT'S BACK TIP (`backTip`: none within
+ * `backFrom`, all of it from `backTo`): evened there too, the rounded edge across her perineum where her lips end stood sharp, a
+ * chevron of folds over it from behind (pictured). MEASURED (that lay, her lips laid again on it; quads in the strip whose
+ * neighbour faces more than 100 / 30 degrees away): legs apart 31 / 214 -> 9 / 126, standing 75 / 267 -> 40 / 227, seated 74 /
+ * 368 -> 75 / 412, squatting 4 / 203 -> 4 / 185. Its points moved up to 5 mm -- off the corner, not into her. GAME TUNING. Returns
+ * the points moved and the most any moved. Pure: `pos` is changed.
+ */
+export const OPENING_STRIP = Object.freeze({ openingRings: 8, legRings: 6, full: 0.06, reach: 0.09, rounds: 40, lambda: 0.5, mu: -0.53, backFrom: 0.01, backTo: 0.025 });
+export function evenOpeningStrip(t: { count: number; quads: ArrayLike<number>; part: ArrayLike<number>; ring: ArrayLike<number> }, pos: Float64Array, tune: Partial<typeof OPENING_STRIP> = {}, backTip?: readonly [number, number, number]): { moved: number[]; most: number } {
+  const S = { ...OPENING_STRIP, ...tune }, n = t.count;
+  let mx = 0, my = 0, mz = 0, mc = 0;
+  for (let v = 0; v < n; v++) if (t.part[v] === OWN_OPENING_PART) { mx += pos[v * 3]; my += pos[v * 3 + 1]; mz += pos[v * 3 + 2]; mc++; }
+  if (!mc) return { moved: [], most: 0 };
+  mx /= mc; my /= mc; mz /= mc;
+  // points at one place (her split's two sides) as one
+  const key = new Map<string, number>(), node = new Int32Array(n), first: number[] = [], members: number[][] = [];
+  for (let v = 0; v < n; v++) {
+    const k = `${Math.round(pos[v * 3] * 1e6)},${Math.round(pos[v * 3 + 1] * 1e6)},${Math.round(pos[v * 3 + 2] * 1e6)}`;
+    let id = key.get(k); if (id === undefined) { id = first.length; key.set(k, id); first.push(v); members.push([]); }
+    node[v] = id; members[id].push(v);
+  }
+  const m = first.length, share = new Float64Array(m);
+  const smooth = (e0: number, e1: number, x: number) => { const s = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return s * s * (3 - 2 * s); };
+  const inStrip = (v: number) => { const p = t.part[v], r = t.ring[v]; return (p === OWN_OPENING_PART && r <= S.openingRings) || p === OWN_PART.crotch || ((p === OWN_PART.legL || p === OWN_PART.legR) && r <= S.legRings); };
+  for (let i = 0; i < m; i++) {
+    if (!members[i].every(inStrip)) continue;
+    const v = first[i], d = Math.hypot(pos[v * 3] - mx, pos[v * 3 + 1] - my, pos[v * 3 + 2] - mz);
+    share[i] = 1 - smooth(S.full, S.reach, d);
+    if (backTip) share[i] *= smooth(S.backFrom, S.backTo, Math.hypot(pos[v * 3] - backTip[0], pos[v * 3 + 1] - backTip[1], pos[v * 3 + 2] - backTip[2]));
+  }
+  const nb: Set<number>[] = Array.from({ length: m }, () => new Set());
+  for (let q = 0; q < t.quads.length; q += 4) for (let k = 0; k < 4; k++) { const a = node[t.quads[q + k]], b = node[t.quads[q + ((k + 1) % 4)]]; if (a !== b && (share[a] > 0 || share[b] > 0)) { nb[a].add(b); nb[b].add(a); } }
+  const free: number[] = []; for (let i = 0; i < m; i++) if (share[i] > 0 && nb[i].size) free.push(i);
+  const P = new Float64Array(m * 3); for (let i = 0; i < m; i++) for (let c = 0; c < 3; c++) P[i * 3 + c] = pos[first[i] * 3 + c];
+  const start = Float64Array.from(P), next = new Float64Array(free.length * 3);
+  const step = (lam: number) => {
+    free.forEach((i, k) => { let x = 0, y = 0, z = 0; for (const u of nb[i]) { x += P[u * 3]; y += P[u * 3 + 1]; z += P[u * 3 + 2]; } const s = nb[i].size, w = lam * share[i]; next[k * 3] = P[i * 3] + w * (x / s - P[i * 3]); next[k * 3 + 1] = P[i * 3 + 1] + w * (y / s - P[i * 3 + 1]); next[k * 3 + 2] = P[i * 3 + 2] + w * (z / s - P[i * 3 + 2]); });
+    free.forEach((i, k) => { P[i * 3] = next[k * 3]; P[i * 3 + 1] = next[k * 3 + 1]; P[i * 3 + 2] = next[k * 3 + 2]; });
+  };
+  for (let r = 0; r < S.rounds; r++) { step(S.lambda); step(S.mu); }
+  const moved: number[] = []; let most = 0;
+  for (const i of free) {
+    const d = Math.hypot(P[i * 3] - start[i * 3], P[i * 3 + 1] - start[i * 3 + 1], P[i * 3 + 2] - start[i * 3 + 2]); if (d < 1e-9) continue;
+    most = Math.max(most, d);
+    for (const v of members[i]) { for (let c = 0; c < 3; c++) pos[v * 3 + c] = P[i * 3 + c]; moved.push(v); }
+  }
+  return { moved, most };
+}
+
+/**
+ * Where a point lies in its coarse quad: the (u, v) whose bilinear mix of the quad's corners (a, b, c, d; u along a to b, v along a
+ * to d) is nearest `p`, from (u0, v0), held to the quad.
+ */
+export function placeInQuad(A: ArrayLike<number>, B: ArrayLike<number>, C: ArrayLike<number>, D: ArrayLike<number>, p: ArrayLike<number>, u0: number, v0: number): [number, number] {
+  let u = u0, v = v0;
+  for (let it = 0; it < 8; it++) {
+    let a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0;
+    for (let k = 0; k < 3; k++) {
+      const at = A[k] * (1 - u) * (1 - v) + B[k] * u * (1 - v) + C[k] * u * v + D[k] * (1 - u) * v;
+      const du = (B[k] - A[k]) * (1 - v) + (C[k] - D[k]) * v, dv = (D[k] - A[k]) * (1 - u) + (C[k] - B[k]) * u, r = p[k] - at;
+      a11 += du * du; a12 += du * dv; a22 += dv * dv; b1 += du * r; b2 += dv * r;
+    }
+    const det = a11 * a22 - a12 * a12; if (Math.abs(det) < 1e-24) break;
+    u = Math.max(-0.3, Math.min(1.3, u + (a22 * b1 - a12 * b2) / det)); v = Math.max(-0.3, Math.min(1.3, v + (a11 * b2 - a12 * b1) / det));
+  }
+  return [Math.max(0, Math.min(1, u)), Math.max(0, Math.min(1, v))];
+}
+
+export const FINE_PLACE = Object.freeze({ skew: 0.25, most: 0.25 });
 /** Each fine point's bones and weights: its four coarse corners' (four bones each, `joints` / `weights` of the coarse points),
- *  mixed by where it lies in its quad, the four heaviest kept and summed to 1. Every coarse point keeps its own. */
-export function fineWeights(r: Pick<BodyFineResult<OwnTemplate>, 'coarseCount' | 'a' | 'b' | 'c' | 'd' | 'u' | 'v'>, joints: ArrayLike<number>, weights: ArrayLike<number>): { joints: Uint16Array; weights: Float32Array } {
+ *  mixed by where it lies in its quad, the four heaviest kept and summed to 1. Every coarse point keeps its own.
+ *
+ *  WHERE IT LIES, given `pos` (every point's place as laid): its (u, v) found again from its place (`placeInQuad`), not the cut's
+ *  own. The fine points are evened along her skin after the cut (`layBodyFine`), up to a millimetre and a half, and their weights
+ *  mixed at the cut's (u, v) were not the weights of where they lie: posed, the skin moved by its bones as if it lay elsewhere, a
+ *  dimple or a bump at every coarse corner -- MEASURED 2026-12-23, her inner thighs legs apart, seated and squatting, a point's
+ *  height over its neighbours' middle changed by up to 0.16 mm at the coarse corners where the points between moved 0.05, in
+ *  rows of dots across her thighs (a map of the change, pictured), gone with this. 11,490 of the 57,044 points cut moved their
+ *  (u, v) by more than 0.02. */
+export function fineWeights(r: Pick<BodyFineResult<OwnTemplate>, 'coarseCount' | 'a' | 'b' | 'c' | 'd' | 'u' | 'v'>, joints: ArrayLike<number>, weights: ArrayLike<number>, lies?: { pos: ArrayLike<number>; part: ArrayLike<number> }): { joints: Uint16Array; weights: Float32Array } {
   const n0 = r.coarseCount, n = n0 + r.a.length, J = new Uint16Array(n * 4), W = new Float32Array(n * 4);
   for (let i = 0; i < n0 * 4; i++) { J[i] = joints[i]; W[i] = weights[i]; }
+  const at = (v: number) => [lies!.pos[v * 3], lies!.pos[v * 3 + 1], lies!.pos[v * 3 + 2]];
+  // (not her opening's points nor the gusset's, nor any of a quad with a corner of theirs: her opening's outer fine points stay
+  // where their quads put them, and its quads and the gusset's round it are twisted and folded at the corner of her crotch, where
+  // where a point lies in its quad has no one answer -- found again there, her opening's outer rings posed stood in folds,
+  // legs apart 4 -> 62 of them, MEASURED 2026-12-23)
+  const strip = (v: number) => lies!.part[v] === OWN_OPENING_PART || lies!.part[v] === OWN_PART.crotch;
+  // (nor a quad bent or folded on itself, its corners' turn of u to v against its middle's way under `FINE_PLACE.skew` of the most
+  // of them, or one any of whose points it would move more than `FINE_PLACE.most` of the quad: its points are mixed as cut. At the
+  // back of each armpit the arm's first rings lie along its armscye, and found again there, two points 2 mm apart took 0.55 and 0.66
+  // of the arm's bone and her T-pose drew them out ten times, MEASURED 2026-12-23)
+  const placed = new Map<string, [number, number][] | null>();
+  const placesOf = (i: number) => {
+    const C = [r.a[i], r.b[i], r.c[i], r.d[i]], k = C.join(',');
+    if (placed.has(k)) return placed.get(k)!;
+    const X = C.map(at), sub = (p: number[], q: number[]) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]], cr = (p: number[], q: number[]) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const N = cr(sub(X[2], X[0]), sub(X[3], X[1])), turns = [0, 1, 2, 3].map((j) => { const c = cr(sub(X[(j + 1) % 4], X[j]), sub(X[(j + 3) % 4], X[j])); return c[0] * N[0] + c[1] * N[1] + c[2] * N[2]; });
+    let out: [number, number][] | null = null;
+    if (Math.min(...turns) > FINE_PLACE.skew * Math.max(...turns)) {
+      const list = (byQuad.get(k) ?? []).map((m) => placeInQuad(X[0], X[1], X[2], X[3], at(n0 + m), r.u[m], r.v[m]));
+      out = (byQuad.get(k) ?? []).every((m, j) => Math.abs(list[j][0] - r.u[m]) <= FINE_PLACE.most && Math.abs(list[j][1] - r.v[m]) <= FINE_PLACE.most) ? list : null;
+    }
+    placed.set(k, out); return out;
+  };
+  const byQuad = new Map<string, number[]>();
+  if (lies) for (let i = 0; i < r.a.length; i++) { const k = `${r.a[i]},${r.b[i]},${r.c[i]},${r.d[i]}`; (byQuad.get(k) ?? byQuad.set(k, []).get(k)!).push(i); }
   for (let i = 0; i < r.a.length; i++) {
-    const C = [r.a[i], r.b[i], r.c[i], r.d[i]], u = r.u[i], v = r.v[i], wt = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v], share = new Map<number, number>();
+    const C = [r.a[i], r.b[i], r.c[i], r.d[i]], list = lies && !strip(n0 + i) && !C.some(strip) ? placesOf(i) : null;
+    const [u, v] = list ? list[byQuad.get(C.join(','))!.indexOf(i)] : [r.u[i], r.v[i]];
+    const wt = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v], share = new Map<number, number>();
     for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) { const w = wt[k] * weights[C[k] * 4 + j]; if (w > 0) share.set(joints[C[k] * 4 + j], (share.get(joints[C[k] * 4 + j]) ?? 0) + w); }
     const top = [...share.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((s, e) => s + e[1], 0) || 1;
     top.forEach(([bone, w], k) => { J[(n0 + i) * 4 + k] = bone; W[(n0 + i) * 4 + k] = w / sum; });
   }
   return { joints: J, weights: W };
+}
+
+/**
+ * HER HIPS' WEIGHTS EVENED OVER HER SKIN AS IT LIES (the same request as `evenOpeningStrip`). Her legs' shares of their thighs'
+ * bones are solved over the coarse quads (`weights.ts`, a harmonic solve to all of a thigh's from its eighth ring) and mixed
+ * across each coarse quad (`fineWeights`): each coarse edge a crease in them, and the eighth ring, where the solve stops, a crease
+ * of its own. Posed, every crease in a point's weights is one in its skin: legs apart, a line round each thigh 12 cm down it and
+ * faint bands at every coarse ring between (a map of each point's height over its neighbours' middle, posed against at rest,
+ * pictured 2026-12-23). So where a point's bones are her pelvis's, her spine's and her thighs' alone, two or more and one of them a
+ * thigh's, and `grow` rings round that (points of those bones alone), its weights are evened `rounds` times, `step` of the way to
+ * its neighbours' middle, each neighbour weighed by one over how far it is (so the weights come out even over her skin where it
+ * lies, not over the quads' numbering), points at one place as one; the rest are its edge and are held. MEASURED (that lay, legs
+ * apart, seated, squatting): the line round each thigh and the bands gone; its strain and folds as before. GAME TUNING.
+ */
+export const HIP_WEIGHTS = Object.freeze({ rounds: 20, step: 0.5, grow: 4 });
+export function evenHipWeights(quads: ArrayLike<number>, pos: ArrayLike<number>, joints: Uint16Array, weights: Float32Array, bones: { pelvis: number; spine: number; hipL: number; hipR: number }, tune: Partial<typeof HIP_WEIGHTS> = {}, part?: ArrayLike<number>): { joints: Uint16Array; weights: Float32Array; evened: number } {
+  const H = { ...HIP_WEIGHTS, ...tune }, n = pos.length / 3, zoneBones = new Set([bones.pelvis, bones.spine, bones.hipL, bones.hipR]);
+  const key = new Map<string, number>(), node = new Int32Array(n), first: number[] = [];
+  for (let v = 0; v < n; v++) { const k = `${Math.round(pos[v * 3] * 1e6)},${Math.round(pos[v * 3 + 1] * 1e6)},${Math.round(pos[v * 3 + 2] * 1e6)}`; let id = key.get(k); if (id === undefined) { id = first.length; key.set(k, id); first.push(v); } node[v] = id; }
+  const m = first.length, nb: Set<number>[] = Array.from({ length: m }, () => new Set());
+  for (let q = 0; q < quads.length; q += 4) for (let k = 0; k < 4; k++) { const a = node[quads[q + k]], b = node[quads[q + ((k + 1) % 4)]]; if (a !== b) { nb[a].add(b); nb[b].add(a); } }
+  let W: Map<number, number>[] = Array.from({ length: m }, (_, i) => { const s = new Map<number, number>(), v = first[i]; for (let j = 0; j < 4; j++) if (weights[v * 4 + j] > 0) s.set(joints[v * 4 + j], (s.get(joints[v * 4 + j]) ?? 0) + weights[v * 4 + j]); return s; });
+  // (her opening's points and the gusset's held, with `part`: their weights are their own, and evened with the rest's the strip
+  // round her opening stood in more folds posed -- legs apart 4 -> 10, seated 68 -> 84, MEASURED 2026-12-23)
+  const held = new Uint8Array(m); if (part) for (let v = 0; v < n; v++) if (part[v] === OWN_OPENING_PART || part[v] === OWN_PART.crotch) held[node[v]] = 1;
+  const ownBones = (i: number) => !held[i] && [...W[i].keys()].every((b) => zoneBones.has(b));
+  const zone = new Uint8Array(m);
+  for (let i = 0; i < m; i++) { const b = [...W[i].entries()].filter(([, w]) => w > 1e-4).map(([x]) => x); zone[i] = b.length >= 2 && ownBones(i) && b.some((x) => x === bones.hipL || x === bones.hipR) ? 1 : 0; }
+  for (let g = 0; g < H.grow; g++) { const add: number[] = []; for (let i = 0; i < m; i++) if (!zone[i] && ownBones(i) && [...nb[i]].some((u) => zone[u])) add.push(i); for (const i of add) zone[i] = 1; }
+  const free: number[] = []; for (let i = 0; i < m; i++) if (zone[i] && nb[i].size) free.push(i);
+  const near = free.map((i) => { const v = first[i], list = [...nb[i]].map((u) => { const w = first[u]; return [u, 1 / (Math.hypot(pos[v * 3] - pos[w * 3], pos[v * 3 + 1] - pos[w * 3 + 1], pos[v * 3 + 2] - pos[w * 3 + 2]) || 1e-6)] as [number, number]; }), s = list.reduce((a, e) => a + e[1], 0); return list.map(([u, w]) => [u, w / s] as [number, number]); });
+  for (let r = 0; r < H.rounds; r++) {
+    const next = W.slice();
+    free.forEach((i, k) => {
+      const mid = new Map<number, number>(); for (const [u, w] of near[k]) for (const [b, x] of W[u]) mid.set(b, (mid.get(b) ?? 0) + w * x);
+      const out = new Map<number, number>(); for (const b of new Set([...mid.keys(), ...W[i].keys()])) { const x = (W[i].get(b) ?? 0) + H.step * ((mid.get(b) ?? 0) - (W[i].get(b) ?? 0)); if (x > 1e-6) out.set(b, x); }
+      next[i] = out;
+    });
+    W = next;
+  }
+  const J = Uint16Array.from(joints), Wt = Float32Array.from(weights);
+  let evened = 0;
+  for (let v = 0; v < n; v++) {
+    const i = node[v]; if (!zone[i]) continue;
+    const top = [...W[i].entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), s = top.reduce((a, e) => a + e[1], 0) || 1;
+    for (let j = 0; j < 4; j++) { J[v * 4 + j] = top[j]?.[0] ?? 0; Wt[v * 4 + j] = top[j] ? top[j][1] / s : 0; }
+    evened++;
+  }
+  return { joints: J, weights: Wt, evened };
 }

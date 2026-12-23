@@ -22,7 +22,7 @@ import { SurfaceGrid } from '../../src/sarahlab/gameSkin/surfaceGrid';
 import { navelHeight } from '../../src/sarahlab/navelPiece';
 import { parseZeroRefine, ZERO_REFINE_PATH } from '../../src/sarahlab/zeroRefine';
 import { lipSeed, lipsByRule, lipsOn, readLips } from '../../src/sarahlab/ownSkin/lips';
-import { BODY_FINE, fineMix, layBodyFine, refineBody } from '../../src/sarahlab/ownSkin/bodyFine';
+import { BODY_FINE, evenOpeningStrip, fineMix, layBodyFine, refineBody } from '../../src/sarahlab/ownSkin/bodyFine';
 
 const option = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const OUT = option('out', '/home/claude/scratch/ret'), SIZE = Number(option('size', '420'));
@@ -252,6 +252,18 @@ if (process.env.OWN_BODY_FINE !== '0') {
   const by = new Map<number, number>(); for (let v = n0; v < n1; v++) by.set(template.part[v], (by.get(template.part[v]) ?? 0) + 1);
   let missed = 0; for (let v = n0; v < n1; v++) if (tri[v] < 0) missed++;
   console.log(`her body cut finer: ${n1 - n0} points (${[...by].map(([p, c]) => `part ${p} ${c}`).join(', ')}), ${r.leftUncut} quads left uncut, ${missed} not on her; ${n1} in all (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+}
+// ---- the strip from her opening's outer rings to her thighs evened (`bodyFine.ts` `evenOpeningStrip`), before her lips are laid on
+// it: each point moved, its shape under cloth with it and the triangle of hers under it found again
+{
+  // (her split's back tip: the furthest of its own points along it)
+  const back = [...splitAlong].filter(([, [x]]) => x === 0).reduce((a, b) => (b[1][1] > a[1][1] ? b : a))[0];
+  const was = Float64Array.from(pos), e = evenOpeningStrip(template, pos, {}, [pos[back * 3], pos[back * 3 + 1], pos[back * 3 + 2]]), g = new SurfaceGrid(herLaid, body.index);
+  for (const v of e.moved) {
+    for (let k = 0; k < 3; k++) flat[v * 3 + k] += pos[v * 3 + k] - was[v * 3 + k];
+    const h = g.closest(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], 0.02); if (h) { tri[v] = h.tri; bary[v * 3] = h.u; bary[v * 3 + 1] = h.v; bary[v * 3 + 2] = h.w; }
+  }
+  console.log(`the strip from her opening to her thighs evened: ${e.moved.length} points, ${(e.most * 1000).toFixed(1)} mm at the most`);
 }
 const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) };
 // her outer lips by the room's own rule (`lips.ts` `lipsByRule`), along her bridged skin's facing where each point lies on her, the
