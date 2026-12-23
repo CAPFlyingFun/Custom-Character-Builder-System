@@ -196,6 +196,8 @@ for (const patch of patched.patches) {
 const cleft = herCleft(herLaid, body.index);
 /** her opening's points, each with its place in the chart of her skin about her split (across it, along it from her front) */
 const splitAlong = new Map<number, [number, number]>();
+/** its loop's points (the gusset's), each with its place in that chart */
+const loopAlong = new Map<number, [number, number]>();
 const W = plain.plan.bridgeWidth;
 // the split's ends in the gusset's chart: where each lies along the gusset's middle column as the trunk laid it (its row)
 const ends = cleftRows(plain, laid0.pos, cleft);
@@ -215,6 +217,7 @@ for (let v = 0; v < n; v++) {
   for (let j = 0; j < L; j++) { const v = op.loop[j]; lt[j] = tri[v]; lb.set(bary.subarray(v * 3, v * 3 + 3), j * 3); }
   const o = layOpening(op, { tri: lt, bary: lb }, skin, her0, cleft, ends, W, welded);
   op.points.forEach((v, i) => splitAlong.set(v, [o.chart[i * 2], o.chart[i * 2 + 1]]));
+  Array.from(op.loop).forEach((v, j) => loopAlong.set(v, [o.loopChart[j * 2], o.loopChart[j * 2 + 1]]));
   op.points.forEach((v, i) => {
     pos.set(o.pos.subarray(i * 3, i * 3 + 3), v * 3); flat.set(o.flat.subarray(i * 3, i * 3 + 3), v * 3); tri[v] = o.tri[i]; bary.set(o.bary.subarray(i * 3, i * 3 + 3), v * 3);
     template.gusset[v * 2] = o.gusset[i * 2]; template.gusset[v * 2 + 1] = o.gusset[i * 2 + 1];
@@ -224,6 +227,9 @@ for (let v = 0; v < n; v++) {
 // ---- HER BODY CUT AS FINE AS HER OWN SKIN (`bodyFine.ts`, unless OWN_BODY_FINE=0): her trunk's, limbs', gusset's and neck's quads
 // cut into grids, their fine points after every point laid so far and laid on her between them
 let fineInfo: ReturnType<typeof refineBody> | null = null;
+// (her opening's chart, its loop's too, carried to the points the body cut makes in its quads: its corners' mixed)
+let openingChart = new Float64Array(n * 2).fill(NaN);
+for (const [v, [x, y]] of [...splitAlong, ...loopAlong]) { openingChart[v * 2] = x; openingChart[v * 2 + 1] = y; }
 if (process.env.OWN_BODY_FINE !== '0') {
   const r = refineBody(template, BODY_FINE), n0 = n, n1 = r.template.count;
   const laidF = layBodyFine(r, pos, { pos: herLaid, index: body.index, normal: laidN }, new SurfaceGrid(herLaid, body.index));
@@ -237,6 +243,7 @@ if (process.env.OWN_BODY_FINE !== '0') {
   const N = template.plan.columns, chart1 = grow(template.chart, 2, (k) => new Float32Array(k).fill(NaN)), gusset1 = grow(template.gusset, 2, (k) => new Float32Array(k).fill(NaN));
   fineMix(r, chart1, 2, (k) => (k === 0 ? N : 0)); fineMix(r, gusset1, 2);
   const band1 = grow(bandArr, 3, (k) => new Float32Array(k).fill(NaN)); fineMix(r, band1, 3);
+  openingChart = grow(openingChart, 2, (k) => new Float64Array(k).fill(NaN)); fineMix(r, openingChart, 2);
   const nOut1 = grow(navelOut, 1, (k) => new Float64Array(k)), nBowl1 = grow(navelBowl, 1, (k) => new Float64Array(k)); fineMix(r, nOut1, 1); fineMix(r, nBowl1, 1);
   template = { ...r.template, chart: chart1, gusset: gusset1 } as typeof template;
   n = n1; pos = pos1; tri = tri1; bary = bary1; flat = flat1; bandArr = band1; navelOut = nOut1; navelBowl = nBowl1;
@@ -253,7 +260,14 @@ const laid = { pos, tri, bary, quads: template.quads, off: new Float64Array(n) }
 const lipsAt = (() => {
   // (her split's length: the furthest of its own points along it, which lie on it)
   const length = Math.max(...[...splitAlong.values()].filter(([x]) => x === 0).map(([, y]) => y));
-  const seeds = [...splitAlong].map(([v, [x, y]]) => ({ v, ...lipSeed(x, y, length), y, side: Math.sign(x) }));
+  // (EVERY POINT OF HER OPENING A SEED, by its place in the chart: the points the body cut makes in its outer rings, its corners'
+  // places mixed, and its loop's own. Left to take theirs over our quads from its coarse points, a point the body cut made took
+  // the nearest coarse point's distance and the path to it: behind her split's back tip, where her opening's outer rings are
+  // pressed into a few millimetres, her lips there stood in pleats a ring at a time -- the crumple there, MEASURED 2026-12-23:
+  // gone with her lips left off. Its side: none on her middle line (a ring's point straight behind or ahead of a tip lies at a
+  // hair's breadth either side of it, and its lip was kept apart one way or the other at random: a seam down the middle there))
+  const seeds: { v: number; q: number; d: number; y: number; side: number }[] = [];
+  for (let v = 0; v < n; v++) { const x = openingChart[v * 2], y = openingChart[v * 2 + 1]; if (!Number.isFinite(x) || !Number.isFinite(y)) continue; seeds.push({ v, ...lipSeed(x, y, length), y, side: Math.abs(x) < 1e-6 ? 0 : Math.sign(x) }); }
   // (her split itself, from its front tip back, a point for each place along it: its two sides lie at one place)
   const onSplit = [...splitAlong].filter(([, [x]]) => x === 0).sort((a, b) => a[1][1] - b[1][1]), split: [number, number][] = [];
   for (const [v, [, y]] of onSplit) if (!split.length || y - split[split.length - 1][1] > 1e-6) split.push([v, y]);
@@ -291,7 +305,7 @@ writeFileSync(`${OUT}/own-trunk.json`, JSON.stringify({
   plan: fineInfo ? { ...template.plan, bodyFine: BODY_FINE } : template.plan,
   // (her body cut finer: where each fine point lies in its coarse quad, as cut here -- the stage reads them, as its own cut of
   // the coarse quads unturned would number the fine points of a part laid the other way, turned over, another way)
-  ...(fineInfo ? { fine: { coarseCount: fineInfo.coarseCount, a: Array.from(fineInfo.a), b: Array.from(fineInfo.b), c: Array.from(fineInfo.c), d: Array.from(fineInfo.d), u: Array.from(fineInfo.u, (x) => +x.toFixed(6)), v: Array.from(fineInfo.v, (x) => +x.toFixed(6)) } } : {}), patches: patchAt, bands: bandSpecs, band: Array.from(bandArr, (x) => (Number.isFinite(x) ? +x.toFixed(5) : null)), opening: { rows: OPENING.rows, chart: [...splitAlong].flatMap(([v, [x, y]]) => [v, +x.toFixed(6), +y.toFixed(6)]) }, creases, lips: { index: Array.from(lipsAt.index), move: Array.from(lipsAt.move, (x) => +x.toFixed(5)) },
+  ...(fineInfo ? { fine: { coarseCount: fineInfo.coarseCount, a: Array.from(fineInfo.a), b: Array.from(fineInfo.b), c: Array.from(fineInfo.c), d: Array.from(fineInfo.d), u: Array.from(fineInfo.u, (x) => +x.toFixed(6)), v: Array.from(fineInfo.v, (x) => +x.toFixed(6)) } } : {}), patches: patchAt, bands: bandSpecs, band: Array.from(bandArr, (x) => (Number.isFinite(x) ? +x.toFixed(5) : null)), opening: { rows: OPENING.rows, chart: [...splitAlong].flatMap(([v, [x, y]]) => [v, +x.toFixed(6), +y.toFixed(6)]), loop: [...loopAlong].flatMap(([v, [x, y]]) => [v, +x.toFixed(6), +y.toFixed(6)]) }, creases, lips: { index: Array.from(lipsAt.index), move: Array.from(lipsAt.move, (x) => +x.toFixed(5)) },
   navel: { normal: navelNormal.map((x) => +x.toFixed(5)), out: Array.from(navelOut, (x) => +x.toFixed(5)), bowl: Array.from(navelBowl, (x) => +x.toFixed(5)) }, gusset: Array.from(template.gusset, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), chart: Array.from(template.chart, (x) => (Number.isFinite(x) ? +x.toFixed(4) : null)), flat: Array.from(flat, (x) => +x.toFixed(5)), count: template.count, pos: Array.from(laid.pos, (x) => +x.toFixed(5)), quads: Array.from(laid.quads),
   part: Array.from(template.part), ring: Array.from(template.ring), col: Array.from(template.col), tri: Array.from(laid.tri), bary: Array.from(laid.bary, (x) => +x.toFixed(5)),
   loops: Object.fromEntries(Object.entries(template.loops).map(([k, v]) => [k, Array.from(v as Uint32Array)])),

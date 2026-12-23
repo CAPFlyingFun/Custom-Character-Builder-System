@@ -12,7 +12,7 @@ import { SurfaceGrid } from '../src/sarahlab/gameSkin/surfaceGrid';
 import { trunkAnchors, type HerJoints } from '../src/sarahlab/ownSkin/anchors';
 import { bridgedNear, layOnHer } from '../src/sarahlab/ownSkin/fit';
 import { OWN_GARMENTS, detailShares, garmentKeep } from '../src/sarahlab/ownSkin/garment';
-import { OPENING, OWN_OPENING_PART, OWN_PATCH, cleftRows, herCleft, insertOpening, insertPatches, layOpening, splitWay, weldedEdges, type PatchAt } from '../src/sarahlab/ownSkin/patches';
+import { OPENING, OWN_OPENING_PART, OWN_PATCH, cleftRows, herCleft, insertOpening, insertPatches, layOpening, splitChart, splitWay, weldedEdges, type PatchAt } from '../src/sarahlab/ownSkin/patches';
 import { OWN_PART, openEnds, stubChains, trunkTemplate } from '../src/sarahlab/ownSkin/template';
 
 const plain = trunkTemplate();
@@ -61,6 +61,7 @@ describe('our own skin: her opening set into the gusset', () => {
 
 describe('our own skin on her: her opening laid', () => {
   let her0: Float32Array, bridged: Float32Array, idx: Uint32Array, pos: Float64Array, flat: Float64Array, cleft: [number, number, number][], t: ReturnType<typeof insertOpening>;
+  let laidChart: ReturnType<typeof layOpening>, herChart: ReturnType<typeof splitChart>;
   beforeAll(async () => {
     const body = await loadBody({ picture: false });
     const raw = readFileSync('scripts/data/sarah-v2-shaped-0.bin'), mesh0 = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
@@ -80,9 +81,58 @@ describe('our own skin on her: her opening laid', () => {
     for (let v = 0; v < t.count; v++) { const o = t.from[v]; if (o < 0) continue; pos.set(laid0.pos.subarray(o * 3, o * 3 + 3), v * 3); flat.set(laid0.pos.subarray(o * 3, o * 3 + 3), v * 3); tri[v] = laid0.tri[o]; bary.set(laid0.bary.subarray(o * 3, o * 3 + 3), v * 3); }
     const op = t.opening, lt = new Int32Array(op.loop.length), lb = new Float64Array(op.loop.length * 3);
     for (let j = 0; j < op.loop.length; j++) { const v = op.loop[j]; lt[j] = tri[v]; lb.set(bary.subarray(v * 3, v * 3 + 3), j * 3); }
-    const o = layOpening(op, { tri: lt, bary: lb }, skin, her0, cleft, cleftRows(plain, laid0.pos, cleft), plain.plan.bridgeWidth, weldedEdges(herLaid, body.index));
+    const welded = weldedEdges(herLaid, body.index);
+    const o = layOpening(op, { tri: lt, bary: lb }, skin, her0, cleft, cleftRows(plain, laid0.pos, cleft), plain.plan.bridgeWidth, welded);
     op.points.forEach((v, i) => { pos.set(o.pos.subarray(i * 3, i * 3 + 3), v * 3); flat.set(o.flat.subarray(i * 3, i * 3 + 3), v * 3); });
+    laidChart = o; herChart = splitChart(skin, cleft, welded);
   }, 180_000);
+
+  it('charts her skin about her split with none of her triangles turned over or flat in it, within 3 cm of her cleft', () => {
+    // MEASURED 2026-12-23: by each point's nearest sample of her cleft (2 mm apart along it), 1,381 of her triangles lay flat in
+    // the chart's middle and 29 turned over there (a sample's reach missing between two others), and 16 behind her split's back
+    // tip (the way across her read off her skin's facing at the cleft's end, which leans 0.38 across her); now 1 turned over of
+    // 3,154, at her split's front tip
+    const { cx, cy, d } = herChart, I = idx;
+    let plus = 0, minus = 0, flatOnes = 0;
+    for (let k = 0; k < I.length; k += 3) {
+      const a = I[k], b = I[k + 1], c = I[k + 2];
+      if (![a, b, c].every((v) => Number.isFinite(cx[v]) && d[v] < 0.03)) continue;
+      const s = (cx[b] - cx[a]) * (cy[c] - cy[a]) - (cy[b] - cy[a]) * (cx[c] - cx[a]);
+      if (s > 0) plus++; else if (s < 0) minus++; else flatOnes++;
+    }
+    expect(flatOnes).toBe(0);
+    expect(Math.min(plus, minus)).toBeLessThanOrEqual(3);
+    expect(Math.max(plus, minus)).toBeGreaterThan(2500);
+  });
+
+  it('has its rings untangled in its chart: none of its quads folded over there but a few at her split\'s tips and in its loop\'s band', () => {
+    // MEASURED 2026-12-23: behind her split's back tip, where the gusset's back row came within 12 mm of it at her middle and ran
+    // 23 mm down each cheek, the rings pressed into a few millimetres folded over in the doubling bands and the loop's band. With
+    // the opening to row 6 and its rings behind her split at their side distances (`OPENING.back`): 9 left, 4 at her split's tips
+    // and 5 in the band between its loop and its outer ring (2 at the loop's front corners, 3 down her cheeks behind her split),
+    // none between
+    const op = t.opening, Q = op.quads!, at = new Map<number, number>(), lp = new Map<number, number>();
+    op.points.forEach((v, i) => at.set(v, i)); Array.from(op.loop).forEach((v, j) => lp.set(v, j));
+    const xy = (v: number) => { const i = at.get(v); if (i !== undefined) return [laidChart.chart[i * 2], laidChart.chart[i * 2 + 1]]; const j = lp.get(v)!; return [laidChart.loopChart[j * 2], laidChart.loopChart[j * 2 + 1]]; };
+    const turn = (a: number[], b: number[], c: number[]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let way = 0; for (let q = 0; q < Q.length; q += 4) { const p = [0, 1, 2, 3].map((k) => xy(Q[q + k])); way += Math.sign(turn(p[0], p[1], p[2]) + turn(p[0], p[2], p[3])); }
+    way = Math.sign(way);
+    const tipsAt = [0, Math.max(...Array.from(op.points, (_, i) => (op.share[i] === 0 ? laidChart.chart[i * 2 + 1] : -Infinity)))];
+    let folded = 0, atTips = 0, inBand = 0;
+    for (let q = 0; q < Q.length; q += 4) {
+      const p = [0, 1, 2, 3].map((k) => xy(Q[q + k]));
+      if (![turn(p[0], p[1], p[2]), turn(p[0], p[2], p[3]), turn(p[0], p[1], p[3]), turn(p[1], p[2], p[3])].some((x) => x * way <= 0)) continue;
+      folded++;
+      const c = [p.reduce((s, x) => s + x[0], 0) / 4, p.reduce((s, x) => s + x[1], 0) / 4];
+      if (Math.min(...tipsAt.map((y) => Math.hypot(c[0], c[1] - y))) <= 0.003) atTips++;
+      else if ([0, 1, 2, 3].some((k) => lp.has(Q[q + k]))) inBand++;
+    }
+    expect(tipsAt[1]).toBeGreaterThan(0.05);
+    expect(laidChart.untangled.moved).toBeGreaterThan(0);
+    expect(folded).toBeLessThanOrEqual(9);
+    expect(atTips).toBeLessThanOrEqual(4);
+    expect(folded - atTips - inBand).toBe(0);
+  });
 
   it('lies on her own skin, every one of its points', () => {
     // MEASURED 2026-12-20: within 0.5 mm of her (the rings outside the split eased from her bridged skin to her own)

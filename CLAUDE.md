@@ -4609,9 +4609,39 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     seated 3.67, 25 / 4.93, 18; squatting 5.57, 31 / 7.86, 34; legs apart 1.88, 0 / 2.50, 4 -- the worst now the gusset's quads
     behind her opening by her right leg's seam (slivers, a side 1.7 mm: 0.4 mm across once cut); hers 10.96 / 15.19 / 10.26 / 13.94
     / 12.18. PICTURED from below with her legs apart, close on her split's back tip, squatting from behind and in front.
-  - FOUND, NOT FIXED (shown to him): a small crumple at her split's back tip, where her opening meets the gusset. Her opening's
+  - FOUND (shown to him), THEN FIXED: a small crumple at her split's back tip, where her opening meets the gusset. Her opening's
     rings all squeeze into the 3 to 4 mm between her split's back tip and the gusset's back row at the top of the arch between her
     cheeks, and its first ring stands 3 mm above the loop there: a coarse quad twisted 82 degrees, which cut in nine shows.
+    FIXED 2026-12-23 (Joshua: "Yes, fix the issue with the opening and crumping up"; on `claude-work`, NOT ON `main`): "HER SPLIT'S
+    BACK TIP, UNCRUMPLED", next.
+  - HER SPLIT'S BACK TIP, UNCRUMPLED (`patches.ts` `splitChart`, `untangleChart`, `OPENING.rows`, `OPENING.back`; `trunk.mts`'s lips).
+    FOUR THINGS, each MEASURED on her at 0% and pictured with her legs apart from below, her three-quarter and behind:
+    - HER CHART ABOUT HER SPLIT (`splitChart`, taken out of `layOpening`): each of her points at its own distance along her skin
+      from her cleft's LINE (seeded by her points within 5 mm of it at their exact distance), its place along her cleft its
+      nearest point of the line among the 3 segments either side of the one its distance came from, its side by her middle;
+      each end's frame from her facing with its x taken out. Before, its place along her cleft was the nearest cleft sample's (2 mm
+      apart) and her back cap's frame leaned 0.38 across her: 1,381 of her triangles within 3 cm of her cleft were flat in the
+      chart and 29 + 16 turned over (her right cheek's points laid on the chart's middle line behind her back tip); now 1 of 3,154.
+    - ITS RINGS UNTANGLED IN THE CHART (`untangleChart`): a folded quad's free points half way to their neighbours' middle, 60
+      rounds at the most. 9 left: 4 at her split's tips, 5 in the band from its loop to its outer ring (2 at the loop's front
+      corners, 3 down her cheeks behind her split).
+    - EVERY POINT OF THE OPENING SEEDS HER LIPS (`trunk.mts` `lipsAt`, its body cut's points' chart places mixed from their
+      corners'): seeded by its coarse points alone, the cut points of its outer rings took their lips by the way along our quads
+      from the coarse ones, and stood in pleats behind her back tip.
+    - ITS LOOP TO THE GUSSET'S ROW 6 (`OPENING.rows`: to row 5 the loop was 12 mm behind her back tip at her middle, 38 mm now), and
+      behind her back tip its rings at their distances as at her split's sides, stretched to the loop by the square of their share
+      (`OPENING.back`, `backPow`): each ring its share of the way to the loop there, her lips' ends lay on its outer rings 4 to 6 mm
+      apart in a crisp crescent; at its side distances alone, its outer band 17 mm long and a sharp V where it met the loop; by the
+      square or the cube, a soft rounded edge (the two alike). 1,353 of its points before the body cut (1,230); 91,516 in all.
+    - TRIED AND NOT TAKEN, each pictured: her lips' keep-apart faded past the tips (folds 66 and 96 for 48); her lips' facing evened
+      over 12 to 24 mm; the opening's outer fine points laid on her skin (`BODY_FINE_LAY.span` empty: folds in slits along its
+      sides by her leg seams); its rings evened in from 0.5 of the way out (blocky ledges); its outer rings relaxed in the chart;
+      her own shape eased out by distance behind the back tip (no change seen).
+    - MEASURED (`posed.mts --measure --skip 10`), at the most and folds: standing 1.58, 6; legs apart 1.83, 4; seated 5.53, 18;
+      squatting 7.22, 33. Folds near her back tip (neighbours' facings over 100 degrees apart, `folds.py`) 21 before, 45 now: 36 of
+      them without her lips, in the opening's two outer bands 5 to 8 mm either side of her middle, behind her back tip (the soft
+      edge); none seen as a crumple.
+    - NOT RIGHT YET: a soft rounded edge across her perineum where her lips' ends fall off, 1.5 to 2 cm behind her back tip.
   - `tests/bodyFine.test.ts` ("her trunk, her gusset and her opening with her patches set in": none uncut, the trunk a fifth finer,
     the gusset's back row 3 x 3, the opening's inner rings not cut, each fine quad convex in its coarse quad).
 - NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
