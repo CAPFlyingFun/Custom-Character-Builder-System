@@ -558,8 +558,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   same bump on both, its lower edge a little sharper on the 8K (its triangles); the 20K not pictured (the same code). Its
   exported file has none of them (they are the room's live body): a game draws its own.
 - **THE 9K AND 20K POSTPONED** (Joshua, 2026-12-02: "Let's stop and postpone the 9K and 20 K models"), part-way through
-  finishing four parts of the dressed files ("finishing up the shoes, poses, cloth swing, and opening"). ON `claude-work`,
-  NOT ON `main`, NOT YET SHOWN TO HIM:
+  finishing four parts of the dressed files ("finishing up the shoes, poses, cloth swing, and opening"). IN `main` BUT
+  SWITCHED OFF ON THE SITE (`GAME_PARKED_ON`: the work preview's alone), NOT YET SHOWN TO HIM:
   - HER SHOES: `<stem>-shoes.glb` (`shoesGameFile`, `gameSkin/meshesFile.ts`, `shoeCut.ts`), simplified to some 2,470 points
     a shoe (`GAME_SHOES`); their lift in `asset.extras.ccbs.shoes`; the game skin's triangles under them left out (1,616 on
     the 9K). MEASURED 2026-12-02 (her 0%, the crew tee over the A-line): read back 0.00 mm at full size; pictured beside her.
@@ -595,7 +595,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   normal is 100% like the belly)"; `actor/bodyShape.ts`, the breasts' group; kept with her body). `sarahlab/nippleShape.ts`.
 - **0% FLUSH, 200% A TEST TUBE, LAID WHERE HER SKIN IS** (Joshua, 2026-12-23: "0% should be flush with the breasts so nothing
   protruding out… or if it needs a little bit to not look weird, 0.1mm"; "Does the nipples when bigger just turn into a
-  wedge?"; "it should stay close to the same general dome shape, but more like a test tube"; on `claude-work`, NOT ON `main`).
+  wedge?"; "it should stay close to the same general dome shape, but more like a test tube"; in `main` since v0.9.96).
   - HER SCULPT IS A CONE THERE (MEASURED on her body file, over a quadric fitted to her breast 18 to 40 mm out: 5.3 mm at its
     middle, 4.1 at 3 to 6 mm out, 2.3 at 6 to 9, 1.7, 1.1, 0.7, none from 18 mm). Until then 0% eased off only her normal map
     (the cone poked out from her side) and over 100% a 4.5 mm bump (`shape:nipples`) was stacked on its tip; and her shapes
@@ -972,7 +972,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   mock neck's collar is its bound edge alone; a camisole whose top edge is taken lower has no band from its peak to
   its armscye past its limit; the tank's neck opening is the scoop's, with the scoop's chip at its corner at her
   smallest bust.
-- **A COLLAR'S SHADOW ENDS BESIDE ITS RIM** (a fault found 2026-12-17 on his polo, fixed on `claude-work`, NOT YET ON `main`;
+- **A COLLAR'S SHADOW ENDS BESIDE ITS RIM** (a fault found 2026-12-17 on his polo, fixed, in `main` since v0.9.96;
   `topDetails.ts` `collarRimReach`, the pack's slot 31). A pixel's distance from the neck opening is read off the cut's
   picture, which holds it to `TOP_CUT.range` (30 mm); the polo's and the button-up's collar is 28 mm wide and its shadow reached
   `shadowReach` (8 mm) past it, so where the distance stops at 30 mm the shadow was 84% of its full and never ended: ALL OF BOTH
@@ -981,7 +981,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   Both shirts are their fabric's colour now: a little lighter than they were (pictured for him, before and after, his polo's
   back and his button-up's front). Their cards and style pictures are to be baked again once he has seen it.
   `tests/topDetails.test.ts` ("a collar's shadow ends beside its rim").
-- **AN OUTLINE'S ARMHOLE ON HIM** (Joshua, 2026-12-16: "Yes, fix the back and tank"; on `claude-work`, NOT YET ON `main`;
+- **AN OUTLINE'S ARMHOLE ON HIM** (Joshua, 2026-12-16: "Yes, fix the back and tank"; in `main` since v0.9.96;
   `topCut.ts` `OUTLINE_ROW`, `outlineStretch`). Her armscyes (`ARMSCYES`) end 17.9 cm under her neck joint and the row joining her
   arm's skin to her trunk's ends 18.7 cm under it, so all of that row is in the opening. His arm's skin is told by his arm's
   bones' reach (`MALE_ARM_REACH`) and its row runs down his side to 25.6 and 26.4 cm under his neck joint (MEASURED on his rest
@@ -2168,7 +2168,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 
 - **DENIM, A SEVENTH FABRIC FAMILY, AND SKINNY JEANS FOR BOTH BODIES** (Joshua, 2026-12-16: "add more clothing options for the
   male model… but, there was also other clothes both can share like cargo type pants 👖 blue jeans (skin tight/loose),
-  jackets/coat, 🧥 etc…"; asked which first, "Skinny jeans (painted)"). ON `claude-work`, NOT ON `main`, NOT YET SHOWN TO HIM
+  jackets/coat, 🧥 etc…"; asked which first, "Skinny jeans (painted)"). IN `main` SINCE v0.9.96, NOT YET SHOWN TO HIM
   BUT IN PICTURES.
 - **DENIM** (`fabricLibrary.ts`, `scripts/makeDenimFabric.mjs`): a 3/1 right-hand twill drawn thread by thread at the pack's
   1536 px -- an indigo (or dyed) warp over three rows of an undyed weft, each warp yarn its own shade with lighter slubs along
@@ -2197,7 +2197,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   + jeans`, `his polo shirt + jeans`, `his button-up shirt + jeans`, `his raglan tee + athletic shorts`. NOT THE TANK (yet): on
   him its armhole was ragged down his side ("An outline's armhole on him", "A painted top, drawn").
 - THE LIGHTER BLOTCH ON HIS LOWER BACK OVER A PAINTED SHIRT'S HEM SPAN WAS THE POLO'S, NOT THE SPAN'S (Joshua, 2026-12-16: "Yes, fix
-  the back and tank"; found 2026-12-17, fixed on `claude-work`, NOT YET ON `main`): the polo and the button-up were 15% darker all
+  the back and tank"; found 2026-12-17, fixed, in `main` since v0.9.96): the polo and the button-up were 15% darker all
   over than their fabric, their collar's shadow never ending (`topDetails.collarRimReach`, "A painted top, drawn"); the hem band,
   drawn without the collar, showed the true colour over its span's ease. MEASURED after, his forest polo from his back: the band
   48.9 / 72.9 / 61.1 of 255 where the shirt beside it is 49.1 / 73.8 / 60.0 (18 to 26% lighter in linear light before). What
@@ -2219,7 +2219,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   start the rest"; 2026-12-17: "what's next? Pants?"; of stage 2's pictures: "Looking good! Go ahead and fix the issues you
   see"). `garment/trousers.ts`: her legs measured, a pattern drafted from them, meshed and sewn by the tee's own `mesh.ts`
   and `sew.ts`, laid round her and bound; `garment/roomTrousers.ts` wears them as the procedural tee is worn (`GarmentCloth`).
-  ON `claude-work`, NOT ON `main`, A PROBE'S ONLY (`joggers(on, colour, tune)`, `joggersState`, `joggersMaps`,
+  IN `main` SINCE v0.9.96, A PROBE'S ONLY (`joggers(on, colour, tune)`, `joggersState`, `joggersMaps`,
   `joggersPoints`, `joggersContacts`, `joggersWorst`, `joggersCapsuleList`, `joggersCarry`, `joggersCapsules`): NOT AN
   OUTFIT YET, so no fabric choice (the outfit editor's fabrics are an outfit's pieces').
   - HER LEGS (`measureLegs`): her crotch -- the highest level under her pelvis where nothing of her crosses her middle -- and
@@ -2274,7 +2274,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   before and after, four strides, seated; him walking and seated.
 - **ITS WAISTBAND LATCHED AT HER HIPS, GIVING WAY UNDER HER BELLY AS IT GROWS** (Joshua, 2026-12-17, of its front in a pouch
   under her belly at 100% and a flap at 200%, cut for her 0% and let out over her bump: "Lock the pants top like how you did
-  the skirt that as the belly grows it gives way"). On her, ON `claude-work`, NOT ON `main`, a probe's still (`joggers`,
+  the skirt that as the belly grows it gives way"). On her, IN `main` SINCE v0.9.96, a probe's still (`joggers`,
   `latch: false` as it was; `lock: false` held by her skin; `backPin`). His are as they were.
   - ITS LINE (`trousers.ts` `JOGGERS_LATCH`, `joggerLine`): at her 0% its own level waist (18.7 cm over her hip joints); from
     her 50% (`full`) the skirt's latched line in front (`latchedHeights` on the under-belly leggings' hoop: straight from her
@@ -2372,7 +2372,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - a speck of her skin a moment at the side of a hip under its waistband in some strides; a phone NOT MEASURED.
 - **FIT 0: AN EXTRA SKIN, NOT CLOTH** (Joshua, 2026-12-18: "Can you not make the pants cloth and like an extra skin, or maybe
   between skin and cloth?"; of FIT as the skirt has it, 0 a shell on her and 1 the cloth, FIT 0 first: "Sounds good. Go
-  ahead"). ON `claude-work`, NOT ON `main`, a probe's: `joggers(on, colour, { fit: 0 })`, `joggersState().shell`,
+  ahead"). IN `main` SINCE v0.9.96, a probe's: `joggers(on, colour, { fit: 0 })`, `joggersState().shell`,
   `joggersMesh()`. `garment/roomShell.ts` `RoomShell`, `garment/shellSpans.ts`; `trousers.ts` `shellParams`, `clearCrotch`,
   `pushOut`, `shellAreaExtra`; `roomTrousers.ts` (`fit` ≤ 0). NOTHING OF IT IS SIMULATED.
   - ITS PATTERN AND ITS PLACE: the joggers' own pattern with no ease but its offset round (`shellParams`: 2π·8 mm everywhere,
@@ -2728,7 +2728,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   her leg creases).
 - `tests/birthBulge.test.ts`, `tests/skinOpening.test.ts`; then the room: RECLINE at 0, 50 and 100%, shut and open, from a
   still camera (the probe's `clipPlane` cuts a section).
-- **ONE HILL, HER SKIN AND HER OPENING'S AREA TOGETHER** (ON `claude-work`, NOT ON `main`; Joshua, 2026-12-22: "Fix the upper
+- **ONE HILL, HER SKIN AND HER OPENING'S AREA TOGETHER** (IN `main` SINCE v0.9.96; Joshua, 2026-12-22: "Fix the upper
   leg/thigh first and blend it around the opening and rest of her body"; of the area's own hill, his smooth curve drawn from
   thigh to thigh over it: "part of her bulge isn't drawn… can the vertices be smoother and not look so wrinkly"; "the
   opening is in the bulge, and they share the same skin, so it's two-in-one"). His reference photographs (from the web,
@@ -2774,7 +2774,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - `tests/birthBulgeHill.test.ts`, `tests/areaPosedSkin.test.ts`, `tests/skinOpening.test.ts`; then the room, fresh: RECLINE
     at 0, 50 and 100%, shut and wide open, from her three-quarter, her front and down her split.
 
-## The skin round her opening, smooth as she is posed (ON `claude-work`, NOT ON `main`)
+## The skin round her opening, smooth as she is posed (IN `main` SINCE v0.9.96)
 
 - **NO SPIKE BESIDE THE FRONT CORNERS OF HER OPENING** (Joshua, 2026-12-22, his marks on RECLINE at every BIRTH BULGE, shut
   and open: "the skin around the opening has spikes and not smooth… it's hard to tell if the dome is working… fix the skin
@@ -2808,7 +2808,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - The probe's `areaPosedSkin({ on, from, to, reach, domeSkin })` switches and tunes it (lays it again); `vulva…debug().posedFix`
   says what it moved. `tests/areaPosedSkin.test.ts`; then the room: RECLINE at 0, 50 and 100%, shut and open, from his camera.
 
-## Her opening's skin blended into her legs, in RECLINE and SQUAT (ON `claude-work`, NOT ON `main`)
+## Her opening's skin blended into her legs, in RECLINE and SQUAT (IN `main` SINCE v0.9.96)
 
 - **THE FLAT FLOOR BETWEEN HER THIGHS ROUNDED INTO THEM** (Joshua, 2026-12-22, of RECLINE seen down her split: "always looks flat
   and weird from the middle and legs… can we blend the opening skin more into the legs so it doesn't look so flat"; of the first
@@ -2868,7 +2868,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - The probes: `areaPosedSkin({ iron })` (and `laid.folds`, `foldsLeft`, `ironed`), `birthBlend(1, { keepNearLow, keepFarLow })`,
     `lights({ hemi, key, rim, under })`, `meshVisible(name, on, nth)`. `tests/birthThighRound.test.ts`.
 
-## Her opening's skin round a wide-open rim (ON `claude-work`, NOT ON `main`)
+## Her opening's skin round a wide-open rim (IN `main` SINCE v0.9.96)
 
 - **NOTHING OF HER SKIN LEANS OVER HER RIM** (Joshua, 2026-12-22, his circle round a lump over the top corner of her rim wide
   open in RECLINE, three-quarter: "what is that skin over the opening? If the opening is sharing the same skin, there
@@ -3701,7 +3701,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   neck along the next rings was drawn wavy -- Joshua, of the pictures: "a few issues with the neck collar and edgings"); each
   armscye (`ACCENT_ARMSCYE`'s loop); each stub's end.
 - **ITS LEG LOOPS ON HER CREASES** (Joshua, 2026-12-20, of the crotch and under the arms after the breasts: "Both, doesn't
-  matter which order"; shown her creases found beside our loops: "Looks good so far"; on `claude-work`, NOT ON `main`).
+  matter which order"; shown her creases found beside our loops: "Looks good so far"; in `main` since v0.9.96).
   `ownSkin/creases.ts` `creaseAcross`: a line on her walked a millimetre at a time ACROSS itself on her skin, 3 cm either side,
   at each 2 mm along it; her bend toward her facing over 3 mm either side of each millimetre (a valley bends toward her facing);
   the one smooth line of most bend (dynamic programming, as under a breast); followed all where she bends past 10 degrees over
@@ -3734,15 +3734,14 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   (FOUND, NOT FIXED: shown to him). Her left arm's second column under it is 19.4 mm from the loop to its first ring and 11.3
   on down (0.59; `tests/ownSkin.test.ts`). The tank's shoulders a little narrower, the crop tee's sleeves a little longer
   (pictured).
-- **THE TRUNK'S COLUMNS UNDER EACH ARM HOLE EVENED BY THEIR HEIGHT** (the same request -- "fix the armpit issue"; on
-  `claude-work`, NOT ON `main`; `template.ts` `underArmChains`, laid with the stubs' chains): the hole's own columns, not its
+- **THE TRUNK'S COLUMNS UNDER EACH ARM HOLE EVENED BY THEIR HEIGHT** (the same request -- "fix the armpit issue"; in `main` since v0.9.96; `template.ts` `underArmChains`, laid with the stubs' chains): the hole's own columns, not its
   corners', 8 rows down from it. Relaxed alone, the trunk's ring 24 at her left armpit's front corner (columns 13 and 14) sat
   9 mm OVER ring 25, the armscye's underside: the fold there standing. Evened with the corners' columns too, or 4 rows, her
   T-pose drew it 5.4 to 6.2 times out. MEASURED 2026-12-20: her left armpit's fold gone (pictured from in front and below);
   HER RIGHT'S STAYED (ring 25 column 44 against her right arm's first ring: the stub's first ring lies along her armscye there):
   fixed by the next.
 - **A SLEEVE'S FIRST RINGS WALKED SQUARE ACROSS FROM ITS ARMSCYE** (Joshua, 2026-12-20: "Go ahead and self fix any issues you
-  see, but keep me updated"; on `claude-work`, NOT ON `main`; `bands.ts` `squareRings`, `squareShare`, `OWN_SQUARE`; held as
+  see, but keep me updated"; in `main` since v0.9.96; `bands.ts` `squareRings`, `squareShare`, `OWN_SQUARE`; held as
   `anchors.ts` `OWN_RING1_SQUARE`; laid by `trunk.mts` on her arm's own skin). Unrolled round her arm, a stub's rings are its
   loop moved straight down it; where the loop runs steeply down beside its columns -- the front and back of her armpit, its U
   45 mm deep -- each ring lay ALONG the loop (MEASURED under her arm: the first ring 1 to 7 mm across it, up to 18 mm along),
@@ -3763,7 +3762,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     at the front corner of her armpit the second
     and third rings are still sheared (2 to 3 mm across, 10 to 15 along: the stub below them runs along the loop as laid).
 - **HER SEAT'S FOLDS IN ISLANDS OF RINGS A MILLIMETRE APART** (Joshua, 2026-12-20, of rings a millimetre apart at her legs' and
-  arms' creases: "go with C, sorry… want it smoother"; on `claude-work`, NOT ON `main`). `ownSkin/bands.ts` (its header has each
+  arms' creases: "go with C, sorry… want it smoother"; in `main` since v0.9.96). `ownSkin/bands.ts` (its header has each
   part and why): where a leg's loop follows her crease, the loop is moved up to 8 mm onto her trunk and the stub's first ring
   held where the plain trunk laid it (`trunkAnchors`' `bands.natural`, a second laying), and a run of the strip between them
   (the loop's edges whose middle follows her crease 0.3 and more, never through a loop's corner) is an ISLAND: her crease a
@@ -3835,8 +3834,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   her seat's cleft is shallow (a column round her every 1.9 cm, narrower than her cleft); seated and squatting, a fold or two
   at the side of each hip on her leg's loop; the back of her armpit in her T-pose still stretched 5 times (one edge); the
   stubs' ends and the neck ring meet her own skin within 3 mm when posed (it is a test piece: her own limbs and head).
-- **HER WHOLE ARMS AND LEGS** (Joshua, 2026-12-21, of the next body part offered: "Sounds good. Keep working:)"; on `claude-work`,
-  NOT ON `main`). Each stub carried on: an arm 27 rings to her wrist joint, a leg 46 rings to 4 cm over her ankle joint
+- **HER WHOLE ARMS AND LEGS** (Joshua, 2026-12-21, of the next body part offered: "Sounds good. Keep working:)"; in `main` since v0.9.96). Each stub carried on: an arm 27 rings to her wrist joint, a leg 46 rings to 4 cm over her ankle joint
   (`TRUNK_PLAN` `armRings`, `legRings`; `OWN_LIMB_END`), its rings about 15 mm apart down it as the stubs' are. 6,183 points
   plain, 18,036 laid with her patches and islands (15,132 before). Her hands and feet are parts of their own, to come: our skin
   meets hers at her wrists and over her ankles.
@@ -3864,7 +3862,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - NOT RIGHT YET, AND NAMED: squatting, the front of her knee pinches in a notch and the sides of her knees fold (plain bones'
     weights: the room lays pose fields on her own knees, `BIRTH_KNEES_FIELD`); a forearm's quads 7 by 16 mm (24 columns round
     it, as round her upper arm); the hem of the briefs by her crotch (the leg loop's corner there, its points 3 cm apart).
-- **HER FEET, TO THE ROOT OF HER TOES** (the same night, "Keep working:)"; on `claude-work`, NOT ON `main`). Each foot its own part
+- **HER FEET, TO THE ROOT OF HER TOES** (the same night, "Keep working:)"; in `main` since v0.9.96). Each foot its own part
   (`OWN_PART.footL`, `footR`; `FOOT_LEG` its leg), 18 rings of its leg's 30 columns on from the leg's end ring (`footRings`), its
   end ring 8 mm behind the joint at the root of her toes (`anchors.ts` `OWN_FOOT`, `layFoot`; her toes' joints `HerJoints.toesL`,
   `toesR`: Bone_011, Bone_006). 540 points a foot; our skin 19,116 in all. Her toes are her own, to come (a part like her hands'
@@ -3897,7 +3895,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     of their length 300 edges, 233 coarse: the front of her ankle); her head turned 2.46; the fist as the hands'. PICTURED from
     her sides and below beside the coarse foot.
 - **HER FIVE TOES, CUT APART AND RIGGED, OFF BY DEFAULT** (Joshua, 2026-12-21, of one piece or five: "5 and if we can rig the toes
-  that would be cool… 😎"; on `claude-work`, NOT ON `main`; `trunk.mts` OWN_TOES=1 with OWN_FOOT_FINE=1). Before it, one piece
+  that would be cool… 😎"; in `main` since v0.9.96; `trunk.mts` OWN_TOES=1 with OWN_FOOT_FINE=1). Before it, one piece
   (part `toesL` 29, `toesR` 30) whose tip lay in flat lids across her toes' fronts.
   - HER TOES FOUND (`toes.ts` `findToes`): their tips by her foot's front outline (her big toe the furthest along, each next where
     the outline turns forward), each traced back slice by slice (2 mm), each two parted at the groove over and under them; each
@@ -4012,7 +4010,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     is); a sliver under her little toe's root by her fourth toe; under her fourth toe's root, a notch
     along her deep crease there; curled, crumpling where the small toes' clefts close; our foot shows less of her tendons than hers
     (3 mm); the room does not wear it.
-- **HER HANDS, IN PROGRESS, OFF BY DEFAULT** (the same night; on `claude-work`, NOT ON `main`; `scripts/ownSkin/trunk.mts` lays them
+- **HER HANDS, IN PROGRESS, OFF BY DEFAULT** (the same night; in `main` since v0.9.96; `scripts/ownSkin/trunk.mts` lays them
   with OWN_HANDS=1, `template.ts` `HAND_PLAN`, not in `TRUNK_PLAN`). Each hand its own part (`OWN_PART.handL`, `handR`; `HAND_ARM`):
   its palm 7 rings on from its arm's wrist ring (24 points: each finger three on her palm's side and three on its back, the last
   ring the WEB RING at her fingers' roots), a six-point hole for her thumb on her palm by her index finger (`thumbRows` 4 to 5,
@@ -4086,8 +4084,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     square to its bones meet there), and 85 of its fine edges are under 0.1 mm there (freeing those coarse points into the evening
     changed nothing: her crest draws them back); a tip's three quads meet its tube at a corner of 180 degrees (9 folds a tip); her
     thumb's tip a little pointed; not in any garment's chart; the room does not wear it.
-- **HER NECK AND HEAD, IN PROGRESS, OFF BY DEFAULT** (2026-12-21, the next part after her hands: "Sounds good. Keep working:)"; on
-  `claude-work`, NOT ON `main`; `trunk.mts` lays them with OWN_HEAD=1, `template.ts` `HEAD_PLAN`, `anchors.ts` `OWN_HEAD`,
+- **HER NECK AND HEAD, IN PROGRESS, OFF BY DEFAULT** (2026-12-21, the next part after her hands: "Sounds good. Keep working:)"; in `main` since v0.9.96; `trunk.mts` lays them with OWN_HEAD=1, `template.ts` `HEAD_PLAN`, `anchors.ts` `OWN_HEAD`,
   `headAnchors`). Her neck `neck` (19) eight rings on from the trunk's neck ring, its last where her neck meets her head, a band
   doubling its 56 columns to 112 half way up it (under ring 5: `HeadPlan.band`); her head `head` (20) 40 rings of 112; a cap over her crown, a 28 x 28 grid whose edge is her head's last ring
   (its corners on her crown's diagonals); each eye's block (rings 21..29, columns 3..19, mirrored) twice as fine each way (`eyeL`,
@@ -4289,7 +4286,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     way put its outer rings over the crease under her breast and drew spokes of shade (pictured).
   - A BREAST'S RINGS BY HIS SPACING (Joshua, 2026-12-20: "1mm for the nipple, 2mm within a 6mm radius, go to 4mm spacing from
     6.1-12mm, etc…"; of three ways past that, "Build C": 5 mm out to 7.5 cm, then widening to the body's grid at the block's
-    edge; on `claude-work`, NOT ON `main`). `PATCHES.nipple.plan`: rings 1 mm apart to 4 mm out, 2 to 6, 3 to 12, 5 to 77 mm,
+    edge; in `main` since v0.9.96). `PATCHES.nipple.plan`: rings 1 mm apart to 4 mm out, 2 to 6, 3 to 12, 5 to 77 mm,
     laid at their own distance to 2.5 cm and past it stretched or squeezed toward the loop's own distance that way
     (`ringDistance`: the loop is 79 to 117 mm from the tip); the points round a ring doubled from the loop's 28 to 56 past 3 cm
     and 112 past 6.5 cm, halved back over the last 2 cm, by a band of quads that doubles a ring's points (`joinBand`: three
@@ -4301,7 +4298,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     The crease under her breast was then drawn in steps (the dense rings crossed it on a slant: the crease is a U and the
     block's bottom edge, the trunk's ring 19, lay level in it under her nipple): pictured, and fixed next.
   - AND ON HER CREASE, RINGS 1 MM APART ACROSS IT AND ITS POINTS 1 MM APART ALONG IT (Joshua, 2026-12-20: "make around the
-    creases at 1mm"; "I'm good with 1mm and okay with the extra budget"; on `claude-work`, NOT ON `main`). Her crease is FOUND
+    creases at 1mm"; "I'm good with 1mm and okay with the extra budget"; in `main` since v0.9.96). Her crease is FOUND
     ON HER SKIN as the patch is laid (`PatchCrease`, `layPatch`): along each way round from 90 to 290 degrees (0 up her, 90 toward
     her middle for her left breast, mirrored for her right), her skin's bend toward her facing over 3 mm either side of each
     millimetre from 45 to 160 mm out, and the one smooth line of most bend through the ways (dynamic programming), followed all
@@ -4335,7 +4332,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     "trying to map out like a bra area or something else would be challenging because the vertices are not evenly spaced much
     and rounded around the breasts. We haven't done the bellybutton yet, but the same…"; of the fix put to him: "Yeah, go ahead
     and fix it… the hardest areas are the breast, navel, crouch, and any creases like under the arms… the rest is easier";
-    `patches.ts` `patchOutline`, `outlineAnchors`, `PatchOutline`; on `claude-work`, NOT ON `main`). Along each way round her
+    `patches.ts` `patchOutline`, `outlineAnchors`, `PatchOutline`; in `main` since v0.9.96). Along each way round her
     nipple the loop is `gap` (25 mm) past her crease where her rings follow it, elsewhere the block as the trunk first laid it
     with its corners rounded (`round` 18 degrees), the two mixed by how much her rings follow her crease evened over 10 degrees,
     the line evened over 10 more; never nearer her front's middle than 22 mm across her (`middle`: kept off it by nothing, 30 mm past her
@@ -4353,7 +4350,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     (3.0 to 4.5 before). Her points as many as before (13,860).
   - AND ITS BOTTOM IS FLAT, ONE LEVEL LINE UNDER BOTH BREASTS, THE STRIP BETWEEN THEM STRAIGHT DOWN TO IT (Joshua, 2026-12-20,
     his marks on the rows' picture: a curve down each breast's inner outline and one straight line under both: "can we also have
-    the mesh follow the same general shape and keep everything straight or curved?"; on `claude-work`, NOT ON `main`). Following
+    the mesh follow the same general shape and keep everything straight or curved?"; in `main` since v0.9.96). Following
     her crease's U all the way, the loop's bottom rose toward her middle: the strip between her breasts split into a peak under
     her cleavage, and the trunk's rows under them ran in a W. Now (`patchOutline`): under her nipple, wherever going on out
     along a way takes the line down, it goes on until it reaches `floor` (one height for both breasts: the mean of their lowest,
@@ -4534,7 +4531,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   of her is ours there is no seam to her skin.
 - **HER BODY CUT AS FINE AS HER APPROVED SKIN** (Joshua, 2026-12-22: "raise the head and anything lower than the original at the
   same or a touch higher as needed... so the end goal is this model skin will replace the original, and then, we will have two
-  copies of this model until we lower and optimize again"; on `claude-work`, NOT ON `main`; `ownSkin/bodyFine.ts`, laid by
+  copies of this model until we lower and optimize again"; in `main` since v0.9.96; `ownSkin/bodyFine.ts`, laid by
   `trunk.mts` unless OWN_BODY_FINE=0). MEASURED first, points a cm² of her skin at her 0%, ours against her body file's (each of her
   points given the region of our nearest point; `/home/claude/scratch/dens/dens.py`): her trunk 0.38 to 0.42 against 4.1 to 4.4,
   her upper arm 0.54 against 4.5, forearm 0.84 against 5.6, thigh 0.38 against 2.6, shin 0.62 against 2.9, neck 3.4 against 9.9;
@@ -4599,7 +4596,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - `tests/bodyFine.test.ts` ("her head, ears and nose cut in twos": no quad left uncut, each fine quad inside its coarse quad the
     same way round and convex), `tests/ownSkinPatches.test.ts` (the navel's 537).
 - **HER TRUNK AND THE SKIN ROUND HER OPENING AS FINE AS HER APPROVED SKIN** (Joshua, 2026-12-23: "The skin around the opening and
-  the last 15% of the trunk first"; on `claude-work`, NOT ON `main`; `bodyFine.ts`, its header has the why). MEASURED first: her
+  the last 15% of the trunk first"; in `main` since v0.9.96; `bodyFine.ts`, its header has the why). MEASURED first: her
   trunk's fine edges 4.6 mm round her and 5.3 along her; from below (her edges coloured by length, ours beside them), her mound in
   front of her split 9 to 12 mm and more where hers is 3 to 5 (the gusset's front row, 2.5 cm front to back cut in three, and her
   opening's rings of 20 and 40 points at its front end), behind her opening 7 to 12 mm where hers is 3 to 6 with a 1 to 2 mm line
@@ -4633,7 +4630,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - FOUND (shown to him), THEN FIXED: a small crumple at her split's back tip, where her opening meets the gusset. Her opening's
     rings all squeeze into the 3 to 4 mm between her split's back tip and the gusset's back row at the top of the arch between her
     cheeks, and its first ring stands 3 mm above the loop there: a coarse quad twisted 82 degrees, which cut in nine shows.
-    FIXED 2026-12-23 (Joshua: "Yes, fix the issue with the opening and crumping up"; on `claude-work`, NOT ON `main`): "HER SPLIT'S
+    FIXED 2026-12-23 (Joshua: "Yes, fix the issue with the opening and crumping up"; in `main` since v0.9.96): "HER SPLIT'S
     BACK TIP, UNCRUMPLED", next.
   - HER SPLIT'S BACK TIP, UNCRUMPLED (`patches.ts` `splitChart`, `untangleChart`, `OPENING.rows`, `OPENING.back`; `trunk.mts`'s lips).
     FOUR THINGS, each MEASURED on her at 0% and pictured with her legs apart from below, her three-quarter and behind:
@@ -4667,7 +4664,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     the gusset's back row 3 x 3, the opening's inner rings not cut, each fine quad convex in its coarse quad).
 - **HER INNER THIGHS BESIDE HER OPENING, AND THEIR WEIGHTS, SMOOTH** (Joshua, 2026-12-23, his yellow circles round her inner thighs and
   under them on "Opening whole before after", legs apart: "check that the upper thigh and around underneath is smooth, looks like
-  the lines are not even"; on `claude-work`, NOT ON `main`). TWO CAUSES, EACH MEASURED, drawn in one skin colour (the part colours
+  the lines are not even"; in `main` since v0.9.96). TWO CAUSES, EACH MEASURED, drawn in one skin colour (the part colours
   hide it) and as a map of each point's height over its neighbours' middle, posed against at rest:
   - THE STRIP BETWEEN HER LIPS AND HER THIGHS FOLDED: two and three thin sharp lines down each side, legs apart, her lips left off as
     well. Her opening's outer rings, the gusset round them and her legs' first rows meet in the corner of her bridged crotch, each
@@ -4697,7 +4694,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - `tests/openingStrip.test.ts`; then the lay, `scratch`-style folds in the strip in five poses, and the three views legs apart in
     one skin colour.
 - **THE CREASE BETWEEN HER LIPS' OUTER SIDES AND HER THIGHS, FILLED FROM ITS BOTTOM** (Joshua, 2026-12-23, of the soft groove left
-  down each side: "Fix the one issue"; on `claude-work`, NOT ON `main`; `lips.ts` `fillLipCrease`, `LIP_CREASE`, laid by `trunk.mts`
+  down each side: "Fix the one issue"; in `main` since v0.9.96; `lips.ts` `fillLipCrease`, `LIP_CREASE`, laid by `trunk.mts`
   straight after her lips, its moves added to theirs). MEASURED first (sections square to her split, lay of 2026-12-23): her lips
   stand up to 14 mm out of a crotch floor 11 to 13 mm wide each side of her middle, and their outer flank rose straight into the
   corner where the floor turns down into her thigh -- a V 5 to 7 mm deep, some 50 degrees open at its bottom, drawn as a sharp dark
@@ -4716,8 +4713,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     colour, legs apart and standing, before and after: the line along each lip's outer side softened into a rounded valley.
   - `tests/lipCrease.test.ts`.
 - **THE STRIP'S FOLDS UNTANGLED: NO DASHED LINE ALONG HER THIGH'S CREASE, NO SPECKS BY HER SPLIT'S BACK** (Joshua, 2026-12-23, his
-  marks on the standing views: "can you fix the seems and looks like a line that's missing skin or not joined?"; on `claude-work`,
-  NOT ON `main`; `bodyFine.ts` `untangleStrip`, `STRIP_UNTANGLE`, run by `trunk.mts` on her base shape after the strip's evening and
+  marks on the standing views: "can you fix the seems and looks like a line that's missing skin or not joined?"; in `main` since v0.9.96; `bodyFine.ts` `untangleStrip`, `STRIP_UNTANGLE`, run by `trunk.mts` on her base shape after the strip's evening and
   again with her lips on, its moves added to theirs). WHAT IT WAS, MEASURED (lay17, our points read at rest and posed, part colours
   and wires close on the marked places): not a crack -- no two copies of a point there come apart posed (79 places have copies, all
   at her mouth) -- but the strip's own folds: where her opening's outermost rings, the gusset's narrow sides and her legs' first rings
@@ -4734,13 +4730,20 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - **OUR OWN SKIN AS A GAME FILE, ITS OWN PICTURE'S LAYOUT AND HER LOOK BAKED ON, WORN IN THE ROOM** (Joshua, 2026-12-23: "start on
   steps 1 & 2" -- of the plan put to him: our skin's own texture layout with her colour, roughness, normal and height baked onto it,
   as the 20K and 8K are, then worn in the room through the link as a GAME BODY choice; the swap for her HD skin and the room's
-  features on it, after; on `claude-work`, NOT ON `main`). `scripts/gameSkin/make.mts --own <lay dir>` (`ownSkinFile`): our skin as
+  features on it, after; in `main` since v0.9.96). `scripts/gameSkin/make.mts --own <lay dir>` (`ownSkinFile`): our skin as
   `trunk.mts` laid it (her lips and navel as laid; her teeth and tongue left out, they want a material of their own), each of its
   points linked to her skin where it lies on her (the nearest of her drawn skin facing its way, within 4 cm: `drawn.expand`, a carry
   where it stands off her), and written by stage 2 as a game skin is: `public/models/game/sarah-own.glb`, `-link.bin`, `-height.png`,
   `-her-uv.bin`. Its picture's layout by xatlas A GROUP OF ITS PARTS AT A TIME (xatlasjs takes 16-bit indices: its head, its trunk,
   each leg with its foot and toes, each arm with its hand -- `stageTwo`'s `groups`), packed into one picture of 2048. The room wears
   it as the game skins (`wearGameSkin('own')`, base `models/game/sarah-own`; SETTINGS › GAME BODY › OWN, hers alone: `offers`).
+  - **ON THE SITE SINCE v0.9.96, A SWAP IN THE BODY TAB** (Joshua, 2026-12-23: "add to the Body tab like where pregnancy on/off is as
+    a skin swap"; of it on `main` and what went with it, "B": all of `claude-work`): SKIN · MESHY / SKIN · LOADING NEW… / SKIN · NEW
+    beside PREGNANT (`SARAH_LAB_ACTION.ownSkin`), hers alone; the same swap as GAME BODY's OWN (`chooseGameBody`, one way in for
+    both). A PREVIEW, NOT YET THE BODY: the plan (his: "one dynamic model that looks good from like 1-100% and we figure out how to
+    make the detail dynamic like GDM, Anthill Airways, TOTL") is our skin made the body file the room loads (her HD file left in the
+    archive, not loaded), then live DETAIL over its points ("Running smoother"), the visible fixes, and his phone's check. The bake
+    room stays for large batches.
   - MEASURED 2026-12-23 (the full lay, `OWN_HEAD=1 OWN_HANDS=1 OWN_FOOT_FINE=1 OWN_TOES=1`, full18): 165,542 places of its 167,894
     points (teeth and tongue out), 330,994 triangles, 222,999 points drawn (its picture's 9,006 pieces' edges doubled), 66 shapes;
     linked within 39 mm of her (2,335 places further than 5 mm: her lips, the gusset over her crotch, her mouth's pocket); her skin
