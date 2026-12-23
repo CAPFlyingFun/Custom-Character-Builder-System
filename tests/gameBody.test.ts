@@ -28,9 +28,9 @@ function room(offered = true, withGame = true) {
 const on = (b: HTMLButtonElement) => b.getAttribute('aria-pressed') === 'true';
 
 describe('GAME BODY in SETTINGS', () => {
-  it('offers her own skin, the 20k and the 8k, FULL pressed as the room opens', () => {
+  it('offers her own skin, the 20k, the 8k and our own skin, FULL pressed as the room opens', () => {
     const r = room();
-    expect(GAME_BODIES.map((g) => g[0])).toEqual(['full', '20k', '8k']);
+    expect(GAME_BODIES.map((g) => g[0])).toEqual(['full', '20k', '8k', 'own']);
     expect(on(r.button('full'))).toBe(true);
     expect(on(r.button('20k')) || on(r.button('8k'))).toBe(false);
     expect(r.line().textContent).toBe('drawn: full');
@@ -55,6 +55,20 @@ describe('GAME BODY in SETTINGS', () => {
     expect(r.line().textContent).toContain('once the body is in');
     r.offer(true);
     expect(r.button('8k').disabled).toBe(false);
+  });
+
+  it('hides a chip the body has not got (OWN is hers alone)', () => {
+    let asked: GameBody = 'full';
+    const panel = settingsPanel(document, {
+      settings: () => GRAPHICS_DEFAULT, inForce: () => graphicsInForce(GRAPHICS_DEFAULT, pc), wouldBe: (g) => graphicsInForce(g, pc),
+      change: () => {}, apply: () => {}, theme: () => 'light', setTheme: () => {},
+      deviceLine: () => '', notice: () => '', skinLine: () => '', version: '0.9.95',
+      gameBody: { asked: () => asked, set: (b) => { asked = b; }, offered: () => true, line: () => '', offers: (b) => b !== 'own' },
+    });
+    panel.refresh();
+    const chip = (id: GameBody) => panel.element.querySelector<HTMLButtonElement>(`[data-action="${SETTINGS_ACTION.gameBody}${id}"]`)!;
+    expect(chip('own').style.display).toBe('none');
+    expect(chip('20k').style.display).toBe('');
   });
 
   it('is not shown where the room gives it no hooks', () => {

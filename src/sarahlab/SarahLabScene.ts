@@ -2056,7 +2056,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * So what differs from her full skin in a picture is the game skin and nothing else. Her own skin and her opening's
    * area are left undrawn while it is shown. (Not a game's way of drawing it: a game reads the file alone.)
    */
-  type GameSkinSize = '8k' | '20k';
+  type GameSkinSize = '8k' | '20k' | 'own';
   interface GameFileShape { readonly position: Float32Array; readonly normal: Float32Array | null; readonly morphs: readonly Float32Array[]; readonly morphNormals: readonly (Float32Array | null)[]; readonly names: readonly string[]; readonly toFile: THREE.Matrix4 }
   /** An attribute's values as numbers, three a point: a quantised file's as it reads them (normalised), interleaved or not. */
   const floatsOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): Float32Array => { const out = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { out[i * 3] = a.getX(i); out[i * 3 + 1] = a.getY(i); out[i * 3 + 2] = a.getZ(i); } return out; };
@@ -3339,7 +3339,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // (hers on her approved body; his on the male base model: scripts/gameSkin/make.mts --body male)
     const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
     if (!size || !b || !(recovered || male)) return null;
-    const base = from ?? `models/game/${male ? 'male' : 'sarah'}-game-${size}`, t0 = performance.now();
+    // (OWN: our own skin, hers alone -- scripts/gameSkin/make.mts --own)
+    if (size === 'own' && male && !from) return null;
+    const base = from ?? (size === 'own' ? 'models/game/sarah-own' : `models/game/${male ? 'male' : 'sarah'}-game-${size}`), t0 = performance.now();
     const [root, linkBytes, height, herUvBytes] = await Promise.all([
       assets.loadModel(`${base}.glb`, () => new THREE.Object3D()),
       fetch(assets.assetUrl(`${base}-link.bin`)).then((r) => (r.ok ? r.arrayBuffer() : null)),
@@ -6494,6 +6496,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       gameBody: {
         asked: () => gameBodyLoading ?? gameSkin?.size ?? 'full',
         offered: () => loaded && !!bodyOf() && (!!recovered || isMaleModel(SARAH_LAB_MODELS[modelIndex].id)),
+        offers: (body) => body !== 'own' || !isMaleModel(SARAH_LAB_MODELS[modelIndex].id),
         set: (body) => {
           if (body === 'full') { gameBodyLoading = null; gameBodySaid = null; void wearGameSkin(null); refresh(); return; }
           gameBodyLoading = body; gameBodySaid = null;
@@ -6511,13 +6514,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return `Exported ${r.name} (${(data.length / 1048576).toFixed(1)} MB): ${r.said}.`;
         },
         line: () => {
-          if (gameBodyLoading) return `Loading the ${gameBodyLoading.toUpperCase()} game skin…`;
+          if (gameBodyLoading) return gameBodyLoading === 'own' ? 'Loading our own skin…' : `Loading the ${gameBodyLoading.toUpperCase()} game skin…`;
           const his = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
           if (gameBodySaid === 'failed') return `The game skin could not be loaded: ${his ? 'his' : 'her'} own skin is drawn.`;
           const b = bodyOf(), tri = b?.mesh.geometry.index ? b.mesh.geometry.index.count / 3 : 0, n = b?.mesh.geometry.getAttribute('position').count ?? 0;
           if (!gameSkin) return `${his ? 'His' : 'Her'} own skin: ${n.toLocaleString('en-US')} points, ${tri.toLocaleString('en-US')} triangles. 20K and 8K are ${his ? 'him' : 'her'} as a game draws ${his ? 'him' : 'her'}, over ${his ? 'his' : 'her'} own skin and following it.`;
           const g = gameSkin, gg = g.mesh.geometry, places = g.follow.link.corners.length / 3, pic = (g.material.map?.image as { width?: number } | undefined)?.width;
-          return `The ${g.size.toUpperCase()} game skin: ${places.toLocaleString('en-US')} points, ${((gg.index?.count ?? 0) / 3).toLocaleString('en-US')} triangles${pic ? `, its picture ${pic} px` : ''}. ${g.hole ? 'Round her opening her own skin and her opening are drawn, so a birth plays as on her full skin. ' : ''}Painted clothes are not on it yet.`;
+          return `${g.size === 'own' ? 'Our own skin' : `The ${g.size.toUpperCase()} game skin`}: ${places.toLocaleString('en-US')} points, ${((gg.index?.count ?? 0) / 3).toLocaleString('en-US')} triangles${pic ? `, its picture ${pic} px` : ''}. ${g.hole ? 'Round her opening her own skin and her opening are drawn, so a birth plays as on her full skin. ' : ''}Painted clothes are not on it yet.`;
         },
       },
     });

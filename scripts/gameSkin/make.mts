@@ -53,6 +53,15 @@ const PICTURE_SIDE = (points: number) => (points <= 10000 ? 1024 : 2048);
 const SITE_OUT = arg2('site', 'public/models/game');
 /** Whose skin: hers (the female base model's) or his (the male base model's). */
 const MALE = arg2('body', 'female') === 'male';
+/**
+ * OUR OWN SKIN AS A GAME FILE (`--own <lay dir>`, 2026-12-23; Joshua, of the skin we lay ourselves: "start on steps 1 & 2" --
+ * its own picture's layout and her look baked onto it, and worn in the room through the link): our skin as `trunk.mts` laid
+ * it (`own-trunk.json`, her lips and navel as laid; her teeth and tongue left out: they want their own material), each of
+ * its points linked to her skin where it lies on her (the nearest of her facing its way), and written by stage 2 as a game
+ * skin is (`<site>/sarah-own.glb`, `-link.bin`, `-height.png`, `-her-uv.bin`). The room wears it as the game skins
+ * (`gameSkin('own')`, GAME BODY › OWN). Hers alone.
+ */
+const OWN = arg2('own', '');
 const BODY = MALE
   ? { file: 'public/models/male-base.glb', name: 'male-game', midX: MALE_BELLY.midX, colour: 'public/models/skins/male-base-skin-even-2048.webp', rough: null as string | null, height: 'public/models/skins/male-base-skin-height-2048.png' }
   : { file: BODY_FILE, name: 'sarah-game', midX: 0.0033, colour: 'public/models/skins/sarah-v2-skin-even-2048.webp', rough: 'public/models/skins/sarah-v2-skin-rough-2048.webp' as string | null, height: 'public/models/skins/sarah-v2-skin-height-2048.png' };
@@ -123,7 +132,7 @@ const repPlace = Uint32Array.from(w.pointAt, (q) => w.placeOf[drawn.rep[q]]);
 // it afresh at every size: her file's is a hole), and her fingers are not moved by her belly.
 const BELLY_SIZED = Object.freeze({ shapes: ['belly150', 'belly200'], moved: 0.002, navelClear: 0.05 });
 /** (his: none -- his belly is the room's field, an egg with no crease) */
-const bellyRadius = (() => {
+const bellyRadius = OWN ? new Float64Array(0) : (() => {
   const n = body.rest.length / 3, P = w.pos.length / 3, out = new Float64Array(P).fill(Infinity);
   if (MALE) return out;
   const m = doc.getRoot().listMeshes()[0], tn: string[] = (m.getExtras() as { targetNames?: string[] })?.targetNames ?? [];
@@ -177,7 +186,8 @@ const HANDS_FINER: Readonly<Record<number, number>> = Object.freeze({ 8000: 0.3 
  * none (his belly has no crease: `bellyRadius` is none on him).
  */
 const BELLY_FINER: Readonly<Record<number, number>> = Object.freeze({ 8000: 0.6 });
-for (const asked of sizes) {
+if (OWN) await ownSkinFile(OWN);
+else for (const asked of sizes) {
   const t1 = Date.now();
   // (the closing laid round a finger's side is cut fine and its facing is the room's straight closing's, worked out again:
   // its curvature read off it is a few millimetres -- MEASURED 2026-11-28, the 8k skin gave its hands 3,031 of its 8,000
@@ -477,8 +487,8 @@ function fillSkin(pics: { colour: Picture; height: Picture }): FillSkin {
 }
 
 // ================================================================ stage 2: its picture's layout, her numbers, her look, the file
-async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32Array, hits: LinkPoint[]) {
-  const t2 = Date.now(), side = PICTURE_SIDE(asked);
+async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32Array, hits: LinkPoint[], opts: { name?: string; side?: number; groups?: Uint8Array } = {}) {
+  const t2 = Date.now(), side = opts.side ?? PICTURE_SIDE(asked);
   let herUv: Uint16Array | null = null;
   const prim = mesh.listPrimitives().find((p) => p.getMaterial()?.getName() === 'Material_0')!;
   // each place linked to three points of HER FILE (a place on the closing round a finger's side to the three of hers its
@@ -572,10 +582,23 @@ async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32A
   const wasm = createRequire(import.meta.url).resolve('xatlasjs/dist/node/xatlas.wasm');
   const xa: any = await new Promise((done) => { const a: any = new XA(() => done(a), (p: string, d: string) => (p === 'xatlas.wasm' ? wasm : d + p)); });
   xa.createAtlas();
-  xa.addMesh(Uint16Array.from(restIndex), Float32Array.from(restPos), Float32Array.from(restNormal), null, undefined, true, false, 1);
+  // (xatlas here takes 16-bit indices: a skin of more points is laid out a group of its places at a time, `opts.groups` -- each
+  // triangle in the group of its first corner, a group's points its own, so a group's edge is a seam of the picture -- and the
+  // groups' pieces packed into one picture)
+  const groupOf = opts.groups ?? new Uint8Array(restPos.length / 3), groupIds = [...new Set(groupOf)].sort((a, b) => a - b), groupPlaces: Uint32Array[] = [];
+  for (const g of groupIds) {
+    const local = new Map<number, number>(), places: number[] = [], tri: number[] = [];
+    for (let t = 0; t < restIndex.length; t += 3) { if (groupOf[restIndex[t]] !== g) continue; for (let c = 0; c < 3; c++) { const v = restIndex[t + c]; let l = local.get(v); if (l === undefined) { l = places.length; local.set(v, l); places.push(v); } tri.push(l); } }
+    if (places.length > 65535) throw new Error(`a group of the picture's layout has ${places.length} points; xatlas takes 65535`);
+    const pick3 = (src: ArrayLike<number>) => Float32Array.from({ length: places.length * 3 }, (_, i) => src[places[Math.floor(i / 3)] * 3 + (i % 3)]);
+    xa.addMesh(Uint16Array.from(tri), pick3(restPos), pick3(restNormal), null, undefined, true, false, 1);
+    groupPlaces.push(Uint32Array.from(places));
+  }
   const atlas = xa.generateAtlas({ maxCost: 8, maxIterations: 4, normalSeamWeight: 4, roundnessWeight: 0.05 }, { resolution: side, padding: 4, bilinear: true, rotateCharts: true, bruteForce: false });
-  const am = atlas.meshes[0], old: Uint16Array = am.oldIndexes, n = am.vertexCount, index = Uint32Array.from(am.index);
-  const uv = Float32Array.from(am.vertex.coords1);
+  if (atlas.atlasCount > 1) throw new Error(`its picture's layout took ${atlas.atlasCount} pictures`);
+  const n = atlas.meshes.reduce((s: number, m: any) => s + m.vertexCount, 0), old = new Uint32Array(n), uv = new Float32Array(n * 2), allIndex: number[] = [];
+  { let at = 0; atlas.meshes.forEach((am: any, k: number) => { for (let i = 0; i < am.vertexCount; i++) { old[at + i] = groupPlaces[k][am.oldIndexes[i]]; uv[(at + i) * 2] = am.vertex.coords1[i * 2]; uv[(at + i) * 2 + 1] = am.vertex.coords1[i * 2 + 1]; } for (const v of am.index) allIndex.push(at + v); at += am.vertexCount; }); }
+  const index = Uint32Array.from(allIndex);
   xa.destroyAtlas();
   const pick = (src: ArrayLike<number>, size: number) => { const o = new Float32Array(n * size); for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) o[i * size + c] = src[old[i] * size + c]; return o; };
   const R = { pos: pick(restPos, 3), normal: pick(restNormal, 3) };
@@ -669,7 +692,7 @@ async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32A
   if (new Set(finalOrder).size !== n) throw new Error('the packing lost or doubled a drawn point');
   gPrim.setAttribute('_DRAWN', null); drawnAt.dispose();
   mkdirSync(SITE_OUT, { recursive: true });
-  const name = `${BODY.name}-${Math.round(asked / 1000)}k`;
+  const name = opts.name ?? `${BODY.name}-${Math.round(asked / 1000)}k`;
   const bytes = await (await gltfIo()).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).writeBinary(game);
   writeFileSync(`${SITE_OUT}/${name}.glb`, bytes);
   writeFileSync(`${SITE_OUT}/${name}-height.png`, heightPng);
@@ -678,6 +701,42 @@ async function stageTwo(asked: number, restPos: Float64Array, restIndex: Uint32A
   // place, and each place's three points of her file and its weights on them (link.ts `encodeLink`)
   writeFileSync(`${SITE_OUT}/${name}-link.bin`, Buffer.from(encodeLink({ ...gameLinkOf(link, herIndex, Uint32Array.from(finalOrder, (j) => old[j]), offsets), turns })));
   console.log(`  wrote ${SITE_OUT}/${name}.glb: ${(bytes.length / 1048576).toFixed(2)} MB (${n} points, ${index.length / 3} triangles, ${shapes.length} shapes); ${((Date.now() - t2) / 1000).toFixed(1)} s`);
+}
+
+/**
+ * OUR OWN SKIN read from its lay (`--own`): its places at her 0% as laid (her lips' and navel's moves on), its triangles (the
+ * template's quads split as `templateTriangles` splits them), her teeth and tongue left out, each place linked to the nearest of
+ * her skin facing its way (within 4 cm), and its picture's layout grouped by its parts (her head, her trunk, each leg and
+ * foot, each arm and hand).
+ */
+async function ownSkinFile(dir: string) {
+  if (MALE) throw new Error('our own skin is hers alone');
+  const { templateTriangles } = await import('../../src/sarahlab/ownSkin/template');
+  const d = JSON.parse(readFileSync(`${dir}/own-trunk.json`, 'utf8')) as { pos: number[]; quads: number[]; part: number[]; lips?: { index: number[]; move: number[] } };
+  const all = d.pos.length / 3, P = Float64Array.from(d.pos);
+  d.lips?.index.forEach((v, i) => { for (let c = 0; c < 3; c++) P[v * 3 + c] += d.lips!.move[i * 3 + c]; });
+  const tris = templateTriangles({ count: all, quads: Uint32Array.from(d.quads), part: Uint8Array.from(d.part) } as never, P);
+  const OUT_PARTS = new Set([32, 33, 34]), keep = new Int32Array(all).fill(-1), kept: number[] = [];
+  for (let v = 0; v < all; v++) if (!OUT_PARTS.has(d.part[v])) { keep[v] = kept.length; kept.push(v); }
+  const index: number[] = [];
+  for (let t = 0; t < tris.length; t += 3) { const a = keep[tris[t]], b = keep[tris[t + 1]], c = keep[tris[t + 2]]; if (a >= 0 && b >= 0 && c >= 0) index.push(a, b, c); }
+  const m = kept.length, pos = new Float64Array(m * 3);
+  kept.forEach((v, i) => { for (let c = 0; c < 3; c++) pos[i * 3 + c] = P[v * 3 + c]; });
+  const restIndex = Uint32Array.from(index), nrm = vertexNormals(pos, restIndex), hits: LinkPoint[] = [];
+  let far = 0, most = 0;
+  for (let p = 0; p < m; p++) {
+    const x = pos[p * 3], y = pos[p * 3 + 1], z = pos[p * 3 + 2];
+    const h = surface.closest(x, y, z, 0.04, [nrm[p * 3], nrm[p * 3 + 1], nrm[p * 3 + 2]], 0.1) ?? surface.closest(x, y, z, 0.04) ?? surface.closest(x, y, z);
+    if (!h) throw new Error(`our point ${kept[p]} is nowhere near her`);
+    const dd = Math.sqrt(h.d2); most = Math.max(most, dd); if (dd > 0.005) far++;
+    hits.push({ tri: h.tri, u: h.u, v: h.v, w: h.w });
+  }
+  // (its picture's layout by groups of its parts: her head and its parts, her trunk and its patches, each leg with its foot and
+  // toes, each arm with its hand)
+  const GROUP: Record<number, number> = { 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0, 28: 0, 31: 0, 4: 2, 15: 2, 29: 2, 5: 3, 16: 3, 30: 3, 2: 4, 17: 4, 3: 5, 18: 5 };
+  const groups = Uint8Array.from(kept, (v) => GROUP[d.part[v]] ?? 1);
+  console.log(`our own skin (${dir}): ${m} points of its ${all} (its teeth and tongue left out), ${restIndex.length / 3} triangles; linked to her within ${(most * 1000).toFixed(1)} mm (${far} further than 5 mm)`);
+  await stageTwo(m, pos, restIndex, hits, { name: 'sarah-own', side: Number(arg2('side', '2048')), groups });
 }
 
 /**

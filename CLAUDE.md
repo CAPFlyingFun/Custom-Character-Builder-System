@@ -4710,6 +4710,26 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     split, folded), p90 2.3. PICTURED standing (his three views) and legs apart, and close from below on her split's back tip: the
     dashed line and the specks gone; the ridge across her perineum a little softer.
   - `tests/untangleStrip.test.ts`.
+- **OUR OWN SKIN AS A GAME FILE, ITS OWN PICTURE'S LAYOUT AND HER LOOK BAKED ON, WORN IN THE ROOM** (Joshua, 2026-12-23: "start on
+  steps 1 & 2" -- of the plan put to him: our skin's own texture layout with her colour, roughness, normal and height baked onto it,
+  as the 20K and 8K are, then worn in the room through the link as a GAME BODY choice; the swap for her HD skin and the room's
+  features on it, after; on `claude-work`, NOT ON `main`). `scripts/gameSkin/make.mts --own <lay dir>` (`ownSkinFile`): our skin as
+  `trunk.mts` laid it (her lips and navel as laid; her teeth and tongue left out, they want a material of their own), each of its
+  points linked to her skin where it lies on her (the nearest of her drawn skin facing its way, within 4 cm: `drawn.expand`, a carry
+  where it stands off her), and written by stage 2 as a game skin is: `public/models/game/sarah-own.glb`, `-link.bin`, `-height.png`,
+  `-her-uv.bin`. Its picture's layout by xatlas A GROUP OF ITS PARTS AT A TIME (xatlasjs takes 16-bit indices: its head, its trunk,
+  each leg with its foot and toes, each arm with its hand -- `stageTwo`'s `groups`), packed into one picture of 2048. The room wears
+  it as the game skins (`wearGameSkin('own')`, base `models/game/sarah-own`; SETTINGS › GAME BODY › OWN, hers alone: `offers`).
+  - MEASURED 2026-12-23 (the full lay, `OWN_HEAD=1 OWN_HANDS=1 OWN_FOOT_FINE=1 OWN_TOES=1`, full18): 165,542 places of its 167,894
+    points (teeth and tongue out), 330,994 triangles, 222,999 points drawn (its picture's 9,006 pieces' edges doubled), 66 shapes;
+    linked within 39 mm of her (2,335 places further than 5 mm: her lips, the gusset over her crotch, her mouth's pocket); her skin
+    under each baked pixel p50 0.03 mm, p95 0.17; the file 14.6 MB, its link 8.8 MB, made in 9 min on the build machine. Worn in the
+    room (software renderer, Sarah's probe at her 73%): 274 s to wear, no error on the page; PICTURED from her front, side and back
+    in her bikini.
+  - NOT RIGHT YET, AND NAMED: its picture is cut in some 9,000 pieces (xatlas on a skin this fine): what she wears drawn onto it
+    showed flecks on her leggings (its seams), and a layout of our own from our grid's rings and columns would cut it in far fewer;
+    the room's navel piece and her opening's region are laid on it as on the game skins (round her navel a notch, close); her face's
+    rig on our mouth not looked at; a phone NOT MEASURED. Its files are made again whenever our skin is laid again.
 - NEXT, NOT BEGUN: THE BUILDER'S PAGE -- the chart with its handles to drag, a garment's own numbers beside it, and our trunk in
   3D wearing it, posed and at her belly's sizes (light: 3,279 points); then the garment as a mesh of its own (its quads lifted
   off her) for a cloth sim and a GLB. FIRST, THE REST OF HER (Joshua, 2026-12-20: "fix them, and then work on the remaining body

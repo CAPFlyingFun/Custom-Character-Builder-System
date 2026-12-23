@@ -37,8 +37,9 @@ export const SETTINGS_ACTION = Object.freeze({
 export const SETTINGS_FIELD = Object.freeze({ mode: 'sarahlab-settings-mode', pending: 'sarahlab-settings-pending', skin: 'sarahlab-settings-skin', about: 'sarahlab-settings-about', update: 'sarahlab-settings-update', notice: 'sarahlab-settings-notice', gameBody: 'sarahlab-settings-game-body', gameExport: 'sarahlab-settings-game-export' });
 
 /** Which body is drawn: her own full skin, or one of the game skins over it. */
-export type GameBody = 'full' | '20k' | '8k';
-export const GAME_BODIES: readonly (readonly [GameBody, string, string])[] = Object.freeze([['full', 'FULL', 'her own'], ['20k', '20K', 'main character'], ['8k', '8K', 'crowd']] as const);
+export type GameBody = 'full' | '20k' | '8k' | 'own';
+/** (OWN: our own skin, laid by us over her approved shape -- `scripts/gameSkin/make.mts --own`; hers alone, `offers`) */
+export const GAME_BODIES: readonly (readonly [GameBody, string, string])[] = Object.freeze([['full', 'FULL', 'her own'], ['20k', '20K', 'main character'], ['8k', '8K', 'crowd'], ['own', 'OWN', 'our new skin']] as const);
 /** In a row's `data-action`: the chip that gives the row back to the mode. */
 export const BY_MODE = 'mode';
 
@@ -78,7 +79,7 @@ export interface SettingsPanelHooks {
    * whether this body has game skins (the female base model's only), `line` what is drawn in words. Without it the card is
    * not shown.
    */
-  gameBody?: { asked(): GameBody; set(body: GameBody): void; offered(): boolean; line(): string; exportDressed?(): Promise<string> };
+  gameBody?: { asked(): GameBody; set(body: GameBody): void; offered(): boolean; line(): string; exportDressed?(): Promise<string>; /** whether this body has that one (a chip it has not is not shown) */ offers?(body: GameBody): boolean };
 }
 
 export interface SettingsPanel { readonly element: HTMLElement; refresh(): void }
@@ -257,7 +258,7 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
       }
       if (hooks.gameBody) {
         const g = hooks.gameBody, on = g.offered(), asked = on ? g.asked() : 'full';
-        for (const [id, b] of gamePicks) { pressed(b, id === asked); b.disabled = !on && id !== 'full'; }
+        for (const [id, b] of gamePicks) { pressed(b, id === asked); b.disabled = !on && id !== 'full'; b.style.display = !g.offers || g.offers(id) ? '' : 'none'; }
         text(gameLine, on ? g.line() : 'The game skins are drawn once the body is in.');
         const worn = on && asked !== 'full' && !!g.exportDressed;
         gameExport.style.display = worn ? '' : 'none'; gameExport.disabled = exporting;
