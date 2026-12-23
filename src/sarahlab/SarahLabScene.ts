@@ -2104,6 +2104,17 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   /** GAME BODY in SETTINGS: the size pressed while it loads, and what the last wearing said (or that it failed). */
   let gameBodyLoading: GameSkinSize | null = null;
   let gameBodySaid: Record<string, unknown> | 'failed' | null = null;
+  /**
+   * Which body is drawn: hers ('full'), a game skin, or ours ('own'). One way in, for SETTINGS' GAME BODY and the Body
+   * tab's SKIN button alike: what it loads is said while it loads, and what the wearing said (or that it failed) after.
+   */
+  function chooseGameBody(body: 'full' | GameSkinSize): void {
+    if (body === 'full') { gameBodyLoading = null; gameBodySaid = null; void wearGameSkin(null); refresh(); return; }
+    gameBodyLoading = body; gameBodySaid = null;
+    void wearGameSkin(body).then((said) => { if (gameBodyLoading === body) gameBodySaid = said ?? (gameSkin ? null : 'failed'); }, (error) => { console.error('[sarahlab] the game skin could not be worn', error); if (gameBodyLoading === body) gameBodySaid = 'failed'; })
+      .finally(() => { if (gameBodyLoading === body) gameBodyLoading = null; refresh(); });
+    refresh();
+  }
   /** The region's numbers: her own skin's material and the game skin's are told by the same set. */
   const gameHoleU = openingHoleUniforms();
   /** (a probe's: the region switched off, to tell what is the game skin's and what her own) */
@@ -4332,6 +4343,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // (the male base model: nothing of a pregnancy offered -- PREGNANT, her babies, KICK)
     { const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
       for (const b of [buttons.pregnant, buttons.baby, buttons.babies, buttons.babyLie, buttons.babyKick]) if (b) b.style.display = male ? 'none' : ''; }
+    // SKIN: ours is hers alone; while ours loads it says so (the first time some 20 MB)
+    if (buttons.ownSkin) {
+      const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id), ours = gameSkin?.size === 'own';
+      buttons.ownSkin.style.display = male ? 'none' : '';
+      buttons.ownSkin.textContent = gameBodyLoading === 'own' ? 'SKIN · LOADING NEW…' : gameBodySaid === 'failed' && !gameSkin ? 'SKIN · MESHY (NEW FAILED)' : ours ? 'SKIN · NEW' : 'SKIN · MESHY';
+      lit(buttons.ownSkin, ours);
+    }
     if (buttons.opening) { buttons.opening.textContent = openingLine(skeletonOpening); buttons.opening.style.display = v2OrganBones ? '' : 'none'; lit(buttons.opening, skeletonOpening); }
     if (buttons.baby) { buttons.baby.textContent = !carrying() ? 'SEE BABY · not pregnant' : babyShown ? (babyCount > 1 ? 'HIDE BABIES' : 'HIDE BABY') : (babyCount > 1 ? 'SEE BABIES' : 'SEE BABY'); lit(buttons.baby, babyShown); }
     // (an unavailable action never looks like one that works: a baby's controls dimmed while she is not pregnant)
@@ -5934,6 +5952,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     buttons.pregnant = btn(pregnantLine(pregnancy), SARAH_LAB_ACTION.pregnant, () => {
       setPregnancy({ ...pregnancy, pregnant: !pregnancy.pregnant });
     });
+    // SKIN (Joshua, 2026-12-23: "add to the Body tab like where pregnancy on/off is as a skin swap"): her skin as she
+    // has it (Meshy's), or our own laid over her -- SETTINGS' GAME BODY OWN, the same swap; hers alone
+    buttons.ownSkin = btn('SKIN · MESHY', SARAH_LAB_ACTION.ownSkin, () => {
+      if (gameBodyLoading) return;
+      chooseGameBody(gameSkin?.size === 'own' ? 'full' : 'own');
+    });
     buttons.baby = btn('SEE BABY', SARAH_LAB_ACTION.baby, () => { showBaby(!babyShown); refresh(); });
     // OPENING: her skeleton's doors at her opening, or v2's own as it was (until Joshua approves the new one)
     buttons.opening = btn(openingLine(skeletonOpening), SARAH_LAB_ACTION.opening, () => { skeletonOpening = !skeletonOpening; if (doorsOpening()) layOrgansV2(false); applyOpening(); applyLook(); });
@@ -5941,8 +5965,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     buttons.babyLie = btn('LIE · AUTO', SARAH_LAB_ACTION.babyLie, () => { babyLie = LIE_MODES[(LIE_MODES.indexOf(babyLie) + 1) % LIE_MODES.length]; if (babyLie === 'random') babyLieSeed = Math.floor(Math.random() * 1e6) + 1; babyDirty = true; babyFitAt = -Infinity; refresh(); });
     // KICK: one of them kicks now (as BABY KICKS makes them on their own)
     buttons.babyKick = btn('KICK', SARAH_LAB_ACTION.babyKick, () => { const roots = babyRoots(); if (!roots.length) return; const i = Math.floor(Math.random() * roots.length); startMove(babyMoveOf(i, roots[i]), 'kick'); });
-    for (const b of [buttons['base-female'], buttons['base-male'], buttons.maleNavel, buttons.model, buttons.refine, buttons.bellyCurve, buttons.outfit, buttons.armSide, buttons.bounce, buttons.pregnant, buttons.baby, buttons.babies, buttons.babyLie, buttons.babyKick]) { b.style.padding = '8px 10px'; b.style.fontSize = '12px'; row.appendChild(b); }
-    for (const [b, tab] of [[buttons['base-female'], 'body'], [buttons['base-male'], 'body'], [buttons.maleNavel, 'body'], [buttons.model, 'body'], [buttons.refine, 'body'], [buttons.bellyCurve, 'body'], [buttons.outfit, 'outfit'], [buttons.armSide, 'pose'], [buttons.bounce, 'pose'], [buttons.pregnant, 'body'], [buttons.baby, 'body'], [buttons.babies, 'body'], [buttons.babyLie, 'body'], [buttons.babyKick, 'body']] as const) b.dataset.tab = tab;
+    for (const b of [buttons['base-female'], buttons['base-male'], buttons.maleNavel, buttons.model, buttons.refine, buttons.bellyCurve, buttons.outfit, buttons.armSide, buttons.bounce, buttons.pregnant, buttons.ownSkin, buttons.baby, buttons.babies, buttons.babyLie, buttons.babyKick]) { b.style.padding = '8px 10px'; b.style.fontSize = '12px'; row.appendChild(b); }
+    for (const [b, tab] of [[buttons['base-female'], 'body'], [buttons['base-male'], 'body'], [buttons.maleNavel, 'body'], [buttons.model, 'body'], [buttons.refine, 'body'], [buttons.bellyCurve, 'body'], [buttons.outfit, 'outfit'], [buttons.armSide, 'pose'], [buttons.bounce, 'pose'], [buttons.pregnant, 'body'], [buttons.ownSkin, 'body'], [buttons.baby, 'body'], [buttons.babies, 'body'], [buttons.babyLie, 'body'], [buttons.babyKick, 'body']] as const) b.dataset.tab = tab;
     right.appendChild(row);
     // the baby's week, length and weight, while it is shown
     babyNote = document.createElement('div');
@@ -6500,13 +6524,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         asked: () => gameBodyLoading ?? gameSkin?.size ?? 'full',
         offered: () => loaded && !!bodyOf() && (!!recovered || isMaleModel(SARAH_LAB_MODELS[modelIndex].id)),
         offers: (body) => body !== 'own' || !isMaleModel(SARAH_LAB_MODELS[modelIndex].id),
-        set: (body) => {
-          if (body === 'full') { gameBodyLoading = null; gameBodySaid = null; void wearGameSkin(null); refresh(); return; }
-          gameBodyLoading = body; gameBodySaid = null;
-          void wearGameSkin(body).then((said) => { if (gameBodyLoading === body) gameBodySaid = said ?? (gameSkin ? null : 'failed'); }, (error) => { console.error('[sarahlab] the game skin could not be worn', error); if (gameBodyLoading === body) gameBodySaid = 'failed'; })
-            .finally(() => { if (gameBodyLoading === body) gameBodyLoading = null; refresh(); });
-          refresh();
-        },
+        set: (body) => chooseGameBody(body),
         exportDressed: async () => {
           const r = await dressedGameFiles();
           if (!r) return 'Put on the 20K or the 8K game skin first, and wait for it to be drawn.';

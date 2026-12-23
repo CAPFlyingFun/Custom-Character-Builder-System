@@ -198,6 +198,9 @@ export const SARAH_LAB_ACTION = Object.freeze({
   bounce: 'sarahlab:bounce',
   /** PREGNANT on or off (P5): on or off and nothing else -- her weeks are typed, each its own box (pregnancy.ts) */
   pregnant: 'sarahlab:pregnant',
+  /** SKIN · MESHY / SKIN · NEW (Joshua, 2026-12-23: "add to the Body tab like where pregnancy on/off is as a skin swap"):
+   *  her skin as she has it, or our own skin laid over her (Settings › GAME BODY's OWN, the same swap) */
+  ownSkin: 'sarahlab:own-skin',
   /** `${pregnancyClear}week` / `first` / `delivery` / `deliveryWeek` / `after` / `births`: one of HER PREGNANCY's boxes back to nothing typed (her baby counter's, or with no count the chart's) */
   pregnancyClear: 'sarahlab:pregnancy-clear-',
   /** `${lungsClear}<lungs|heart>-<key>`: one of LUNGS & HEART's numbers back to the body's own (actor/vitals.ts); `lungsReset`, all of them */
