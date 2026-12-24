@@ -112,6 +112,8 @@ import * as THREE from 'three';
 import { MALE_OWN_HEIGHT, SKIN_DETAIL, SKIN_DETAIL_MAP, SKIN_OWN_HEIGHT, patchSkinDetail, wearOwnHeight, prepareSkinDetailMap, skinDetailUniforms, type SkinDetailUniforms } from './skinDetail';
 import { decodeLink, GameFollow } from './gameSkin/link';
 import { relinkToDrawn, type Relinked } from './gameSkin/relink';
+import { ironFolds, relaxMeshOf, type RelaxMesh } from '../actor/skinRelax';
+import { armpitShares, evenPosed, evenWeights, GAME_EVEN_WEIGHTS, GAME_POSED_EVEN, placeGraph, posedZone, raisedShare, weightJumps, type PlaceGraph, type PosedZone } from './gameSkin/evenWeights';
 import { GAME_REST_ATTRIBUTE, openingHole, openingHoleUniforms, patchOpeningHole, setOpeningHole, type OpeningHole } from './gameSkin/openingHole';
 import { cutInside, patchLayout, patchOf, restFrame, sinkBand } from './gameSkin/openingFile';
 import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, markCuts, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
@@ -2093,6 +2095,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     hole: OpeningHole | null; holeFor: VulvaPatch | null;
     /** her bones' weights as last carried to it (their versions) */
     weightsSeen: string;
+    /** its places' neighbours over its own triangles, its places at her rest (metres), and what the last evening of its weights
+     * round her armpits did (gameSkin/evenWeights.ts) */
+    graph: PlaceGraph | null; restM: Float32Array | null; even: Record<string, unknown> | null;
+    /** round her armpits, evened again as her bones pose it (`posedGameArmpits`): its places there, each drawn point of theirs
+     * (drawn point, zone place: two a pair), what it moves each at rest (three a zone place), what it was worked out for */
+    posedZone: PosedZone | null; posedMesh: RelaxMesh | null; posedDrawn: Int32Array | null; posedDelta: Float32Array | null; posedSig: string; posed: Record<string, unknown> | null;
     /** her pose's smoothings of her facing carried to its places (3 a place, her geometry's frame), and what they were for */
     facing: Float32Array | null; facingSeen: string;
   } | null = null;
@@ -2111,7 +2119,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    */
   const GAME_TURN = Object.freeze({ moved: [0.001, 0.003] as const, bump: [25, 75] as const });
   /**
-   * WHERE A GAME SKIN'S CARRY IS LET GO (gameSkin/relink.ts): her rest metres, her armpits -- from 1.0 to 1.35 m off the floor
+   * (a probe's, `gameArmpitDrop`) WHERE A GAME SKIN'S CARRY IS LET GO (gameSkin/relink.ts): her rest metres, her armpits -- from 1.0 to 1.35 m off the floor
    * and 7 to 30 cm out from her middle (GAME TUNING round what was MEASURED 2026-12-23: our own skin's places that stand off her
    * there, 19 to 25 mm, lie at 1.13 to 1.19 m and 12 to 17 cm out; her hands and their fingers' carries hang far under it).
    */
@@ -3309,10 +3317,139 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       const top = [...sum].sort((a, b) => b[1] - a[1]).slice(0, 4), total = top.reduce((a, e) => a + e[1], 0) || 1;
       for (let b = 0; b < 4; b++) { PJ[p * 4 + b] = top[b]?.[0] ?? 0; PW[p * 4 + b] = (top[b]?.[1] ?? 0) / total; }
     }
+    evenGameArmpits(g, PJ, PW);
     const OJ = gj.array as Uint16Array, OW = gw.array as Float32Array;
     for (let i = 0; i < n; i++) { const p = placeOf[i]; for (let b = 0; b < 4; b++) { OJ[i * 4 + b] = PJ[p * 4 + b]; OW[i * 4 + b] = PW[p * 4 + b]; } }
     gj.needsUpdate = true; gw.needsUpdate = true;
   }
+  /**
+   * ITS WEIGHTS EVENED OVER ITS OWN SKIN ROUND HER ARMPITS (gameSkin/evenWeights.ts; Joshua, 2026-12-24: "Fix the armpits then
+   * push"): where our own skin spans her armpit's hollow, of two neighbouring places one is linked to her arm's skin and the
+   * next to her side's, and raised, her arm drew the triangles between them out into a fin. `PJ`, `PW` four a place.
+   */
+  function evenGameArmpits(g: NonNullable<typeof gameSkin>, PJ: Uint16Array, PW: Float32Array): void {
+    g.even = null;
+    const apexes = armpits && armpits.mesh === g.her ? armpits.relax.apexes : null;
+    if (!gameEvenOn || !apexes || !babyFrame) return;
+    const { placeOf, corners } = g.follow.link, m = corners.length / 3;
+    g.graph ??= placeGraph(g.mesh.geometry.index!.array, placeOf, m);
+    if (!g.restM) {
+      const fr = g.her.geometry.getAttribute('fabricRest') as THREE.BufferAttribute | undefined;
+      if (!fr) return;
+      const places = new Float32Array(m * 3), v = new THREE.Vector3();
+      g.follow.placeValues(packedOf(fr), places);
+      for (let p = 0; p < m; p++) v.fromArray(places, p * 3).applyMatrix4(babyFrame.meshToRest).toArray(places, p * 3);
+      g.restM = places;
+    }
+    const t0 = performance.now(), T = { ...GAME_EVEN_WEIGHTS, ...gameEvenTune };
+    const share = armpitShares(g.restM, apexes, PJ, PW, g.graph, T);
+    let taking = 0; for (let p = 0; p < m; p++) if (share[p] > 0) taking++;
+    const before = weightJumps(PJ, PW, g.graph, share);
+    const done = evenWeights(PJ, PW, g.graph, share, T.rounds, T.lambda);
+    const after = weightJumps(PJ, PW, g.graph, share);
+    const over = (a: Float32Array, x: number) => { let c = 0; for (let p = 0; p < m; p++) if (share[p] > 0 && a[p] > x) c++; return c; };
+    g.even = { taking, bones: done.bones, ms: Math.round(performance.now() - t0), jumpsOver05: [over(before, 0.5), over(after, 0.5)], jumpsOver1: [over(before, 1), over(after, 1)], tune: T };
+  }
+  /** what her arms are now against her chest, each arm's way from its shoulder to its elbow in her chest's frame (to a
+   * degree or so), in a pose she holds; '' walking, on a clip's moment or on the way to a seat */
+  function gamePosedSig(g: NonNullable<typeof gameSkin>): string {
+    if (!gamePosedOn || !armpits || armpits.mesh !== g.her || !measure || !model) return '';
+    if (pose === 'walk' || sitMoving || (pose === 'library' && libraryId === CLIP_ID)) return '';
+    // (her bones as the last frame left them: a change shows a frame late, and is worked out then with them current)
+    const J = measure.joints, B = g.her.skeleton.bones;
+    const chestInv = new THREE.Matrix4().copy(B[J.chest].matrixWorld).invert(), a = new THREE.Vector3(), b = new THREE.Vector3();
+    let sig = pose;
+    for (const [s, e] of [[J.shoulderL, J.elbowL], [J.shoulderR, J.elbowR]] as const) {
+      a.setFromMatrixPosition(B[s].matrixWorld).applyMatrix4(chestInv); b.setFromMatrixPosition(B[e].matrixWorld).applyMatrix4(chestInv);
+      b.sub(a).normalize();
+      sig += `|${Math.round(b.x * 50)},${Math.round(b.y * 50)},${Math.round(b.z * 50)}`;
+    }
+    return sig;
+  }
+  /**
+   * ITS ARMPITS EVENED AGAIN AS HER BONES POSE THEM (gameSkin/evenWeights.ts `evenPosed`): after its weights are evened
+   * (`evenGameArmpits`) a crumple was left at the top of each armpit in her T-pose -- our own skin's corners there, spanning her
+   * fold. Its places within `GAME_POSED_EVEN.far` of each armpit's top are posed on the CPU as the graphics card poses them,
+   * evened by Taubin's passes, and what that moves each is taken back to her rest through its blended bones and added to its
+   * places as written (`on` false: nothing added).
+   */
+  function posedGameArmpits(g: NonNullable<typeof gameSkin>, on: boolean): void {
+    if (!on) { g.posed = null; return; }
+    const apexes = armpits!.relax.apexes;
+    if (!g.graph || !g.restM) return;
+    const t0 = performance.now(), { placeOf } = g.follow.link;
+    model?.updateMatrixWorld(true);
+    if (!g.posedZone) {
+      g.posedZone = posedZone(g.restM, apexes, g.graph, gamePosedTune);
+      const z = g.posedZone, pairs: number[] = [];
+      for (let i = 0; i < placeOf.length; i++) { const k = z.local[placeOf[i]]; if (k >= 0) pairs.push(i, k); }
+      g.posedDrawn = Int32Array.from(pairs);
+    }
+    const z = g.posedZone, D = g.posedDrawn!, K = z.places.length;
+    // each arm's share by how far it is raised from hanging, in her chest's frame (her apexes left then right: armpitRelax.ts)
+    const J = measure!.joints, B = g.her.skeleton.bones, ja = new THREE.Vector3(), jb = new THREE.Vector3(), chestUp = new THREE.Vector3();
+    chestUp.set(0, 1, 0).applyMatrix4(new THREE.Matrix4().extractRotation(B[J.chest].matrixWorld)).normalize();
+    const raisedDeg = ([[J.shoulderL, J.elbowL], [J.shoulderR, J.elbowR]] as const).map(([s0, e0]) => {
+      ja.setFromMatrixPosition(B[s0].matrixWorld); jb.setFromMatrixPosition(B[e0].matrixWorld);
+      return Math.acos(Math.max(-1, Math.min(1, -jb.sub(ja).normalize().dot(chestUp)))) * 180 / Math.PI;
+    }), armShare = raisedDeg.map((deg) => raisedShare(deg, gamePosedTune));
+    if (!(armShare[0] > 0) && !(armShare[1] > 0)) { g.posed = { armShare, raisedDeg: raisedDeg.map(Math.round) }; return; }
+    const shares = new Float32Array(K); for (let k = 0; k < K; k++) shares[k] = z.share[k] * armShare[z.side[k]];
+    // each zone place's first drawn point: its weights and its place as written
+    const firstOf = new Int32Array(K).fill(-1); for (let t = 0; t < D.length; t += 2) if (firstOf[D[t + 1]] < 0) firstOf[D[t + 1]] = D[t];
+    const sk = g.mesh.skeleton, S = sk.bones.map((bone, q) => new THREE.Matrix4().multiplyMatrices(g.mesh.bindMatrixInverse, new THREE.Matrix4().multiplyMatrices(bone.matrixWorld, sk.boneInverses[q])).multiply(g.mesh.bindMatrix));
+    const gj = g.mesh.geometry.getAttribute('skinIndex') as THREE.BufferAttribute, gw = g.mesh.geometry.getAttribute('skinWeight') as THREE.BufferAttribute;
+    const P = new Float64Array(K * 3), L = new Float64Array(K * 9), e = new Float64Array(16);
+    for (let k = 0; k < K; k++) {
+      const i = firstOf[k]; if (i < 0) continue;
+      e.fill(0);
+      for (let c = 0; c < 4; c++) { const w = gw.getComponent(i, c); if (!(w > 0)) continue; const se = S[gj.getComponent(i, c)].elements; for (let q = 0; q < 16; q++) e[q] += w * se[q]; }
+      const x = g.pos[i * 3], y = g.pos[i * 3 + 1], zz = g.pos[i * 3 + 2];
+      P[k * 3] = e[0] * x + e[4] * y + e[8] * zz + e[12]; P[k * 3 + 1] = e[1] * x + e[5] * y + e[9] * zz + e[13]; P[k * 3 + 2] = e[2] * x + e[6] * y + e[10] * zz + e[14];
+      L[k * 9] = e[0]; L[k * 9 + 1] = e[1]; L[k * 9 + 2] = e[2]; L[k * 9 + 3] = e[4]; L[k * 9 + 4] = e[5]; L[k * 9 + 5] = e[6]; L[k * 9 + 6] = e[8]; L[k * 9 + 7] = e[9]; L[k * 9 + 8] = e[10];
+    }
+    const Q = Float64Array.from(P);
+    // its folds ironed first (actor/skinRelax.ts: two of its triangles turned against each other, a fold its rest shape has
+    // not got), then evened
+    const T = { ...GAME_POSED_EVEN, ...gamePosedTune };
+    let folds: [number, number] | null = null;
+    if (T.iron) {
+      if (!g.posedMesh) {
+        const I = g.mesh.geometry.index!.array, byPlace = new Int32Array(I.length);
+        for (let t = 0; t < I.length; t++) byPlace[t] = placeOf[I[t]];
+        g.posedMesh = relaxMeshOf(g.restM, byPlace, (q) => { const k = z.local[q]; return k >= 0 && z.share[k] > 0; });
+      }
+      const rm = g.posedMesh, keyPlace = new Int32Array(rm.keys).fill(-1);
+      for (let q = 0; q < rm.keyOf.length; q++) if (rm.keyOf[q] >= 0) keyPlace[rm.keyOf[q]] = q;
+      const PK = new Float64Array(rm.keys * 3), SK = new Float32Array(rm.keys), RK = new Float64Array(rm.keys * 3);
+      for (let k = 0; k < rm.keys; k++) { const q = keyPlace[k], j = q >= 0 ? z.local[q] : -1; if (j < 0) continue; for (let c = 0; c < 3; c++) { PK[k * 3 + c] = Q[j * 3 + c]; RK[k * 3 + c] = g.restM[q * 3 + c]; } SK[k] = shares[j]; }
+      const r = ironFolds(rm, PK, SK, T.iron.rounds, T.iron.lambda, T.iron.foldAt, RK);
+      folds = [r.first, r.left];
+      for (let k = 0; k < rm.keys; k++) { const q = keyPlace[k], j = q >= 0 ? z.local[q] : -1; if (j < 0) continue; for (let c = 0; c < 3; c++) Q[j * 3 + c] = PK[k * 3 + c]; }
+    }
+    evenPosed(z, g.graph, Q, gamePosedTune, shares);
+    g.posedDelta ??= new Float32Array(K * 3);
+    const Dl = g.posedDelta, m3 = new THREE.Matrix3(), d = new THREE.Vector3();
+    let most = 0;
+    for (let k = 0; k < K; k++) {
+      Dl[k * 3] = Dl[k * 3 + 1] = Dl[k * 3 + 2] = 0;
+      if (!(shares[k] > 0) || firstOf[k] < 0) continue;
+      m3.set(L[k * 9], L[k * 9 + 3], L[k * 9 + 6], L[k * 9 + 1], L[k * 9 + 4], L[k * 9 + 7], L[k * 9 + 2], L[k * 9 + 5], L[k * 9 + 8]);
+      if (Math.abs(m3.determinant()) < 1e-12) continue;
+      d.set(Q[k * 3] - P[k * 3], Q[k * 3 + 1] - P[k * 3 + 1], Q[k * 3 + 2] - P[k * 3 + 2]).applyMatrix3(m3.invert());
+      Dl[k * 3] = d.x; Dl[k * 3 + 1] = d.y; Dl[k * 3 + 2] = d.z;
+      most = Math.max(most, d.length());
+    }
+    for (let t = 0; t < D.length; t += 2) { const i = D[t] * 3, k = D[t + 1] * 3; g.pos[i] += Dl[k]; g.pos[i + 1] += Dl[k + 1]; g.pos[i + 2] += Dl[k + 2]; }
+    gamePosedRuns++;
+    g.posed = { runs: gamePosedRuns, folds, armShare: armShare.map((x) => +x.toFixed(2)), raisedDeg: raisedDeg.map(Math.round), zone: K, taking: z.share.reduce((c, x) => c + (x > 0 ? 1 : 0), 0), mostMm: +(most / GEOMETRY_PER_METRE * 1000).toFixed(1), ms: Math.round(performance.now() - t0), sig: g.posedSig };
+  }
+  /** (a probe's) round her armpits evened again as posed (`posedGameArmpits`), and how */
+  let gamePosedOn = true, gamePosedTune: Partial<typeof GAME_POSED_EVEN> = {}, gamePosedRuns = 0;
+  /** (a probe's) its weights evened round her armpits (`evenGameArmpits`), and how */
+  let gameEvenOn = true, gameEvenTune: Partial<typeof GAME_EVEN_WEIGHTS> = {};
+  /** (a probe's) its armpits' carries let go as it is put on (`GAME_ARMPIT_CARRY`) */
+  let gameArmpitDrop = false;
   /** Her pose's smoothings of her facing (`GAME_FACING_FIELDS`) as laid on her now, carried to its places. */
   const GAME_FACING_FIELDS = [BIRTH_NORMALS_FIELD, BIRTH_KNEES_FIELD] as const;
   function followGameFacing(g: NonNullable<typeof gameSkin>): void {
@@ -3392,6 +3529,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       for (let p = 0; p < g.share.length; p++) g.share[p] = bumpShare * g.bellyMask![p];
       g.shareFor = bumpShare; g.version = -1;
     }
+    // ROUND HER ARMPITS, EVENED AGAIN AS POSED (`posedGameArmpits`): worked out again whenever her arms stand otherwise against
+    // her chest in a held pose; not walking, not on a clip's moment, not on the way to a seat (her bones move each frame)
+    const posedSig = gamePosedSig(g);
+    if (posedSig !== g.posedSig) { g.posedSig = posedSig; g.version = -1; }
     if (version === g.version && hp === g.attr && out === g.navelOut && (!turned || versionOf(hn) === g.normalSeen)) return;
     g.version = version; g.attr = hp; g.navelOut = out; g.normalSeen = versionOf(hn);
     const gg = g.mesh.geometry;
@@ -3422,6 +3563,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // her facing more than they move her, and its facing worked out on its own triangles did not turn with them -- in RECLINE
     // the 20k shone on the insides of her thighs where her own skin does not (MEASURED 2026-11-29). So what they turn hers by
     // is added where its own facing is kept (where her facing turned is drawn, hers has them already: GAME_TURN).
+    posedGameArmpits(g, !!posedSig);
     if (g.facing) { const F = g.facing, P = g.follow.link.placeOf, N = g.nrm, sh = turned ? g.share : null; for (let i = 0; i < P.length; i++) { const q = P[i] * 3, o = sh ? 1 - sh[P[i]] : 1; if (o <= 0) continue; let x = N[i * 3] + o * F[q], y = N[i * 3 + 1] + o * F[q + 1], z = N[i * 3 + 2] + o * F[q + 2]; const l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; } }
     gg.getAttribute('position').needsUpdate = true; gg.getAttribute('normal').needsUpdate = true;
     for (const [name, attr] of [[JIGGLE_ATTRIBUTE, jig], [PUSH_ATTRIBUTE, push]] as const) {
@@ -3473,14 +3615,15 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // her own skin round her opening: her skin's program on her (her rest place to each pixel) and the region laid on it once
     ensureSkinFabric(her, b.material, { layers: PAINT_LAYER_COUNT, rest: shaped.find((x) => x.mesh === her)?.fields ?? null });
     if (!b.material.userData.openingHole) { patchOpeningHole(b.material, gameHoleU, 'inside'); b.material.userData.openingHole = true; }
-    // LAID ONLY ON POINTS OF HERS SHE IS DRAWN BY, AND ITS ARMPITS' CARRIES LET GO (gameSkin/relink.ts): on her light list 35,085
-    // of her points are in no triangle she is drawn by, and her pose's corrections never move them; and in each armpit some
-    // twenty of our own skin's places bridge her armpit's hollow up to 2.5 cm off her, their carry swung out with her arm
-    // (MEASURED 2026-12-23: the roughest places SQUATTING and in her T-pose, 50 to 68 mm off their neighbours' mean)
+    // LAID ONLY ON POINTS OF HERS SHE IS DRAWN BY (gameSkin/relink.ts): on her light list 35,085 of her points are in no
+    // triangle she is drawn by, and her pose's corrections never move them. ITS ARMPITS' CARRIES ARE KEPT since its weights are
+    // evened there (`evenGameArmpits`): let go (v0.9.99), the twenty places in each armpit that bridge her hollow up to 2.5 cm
+    // off her lay in it, 24 to 26 mm off their neighbours' mean standing where kept they are 8.6 (MEASURED 2026-12-24); the
+    // probe's `gameSkinEven(on, tune, drop)` lets them go again (worn afresh)
     let relink: Relinked | null = null;
     { const frA = her.geometry.getAttribute('fabricRest') as THREE.BufferAttribute | undefined;
       const restAt = packedOf(frA ?? hp) as ArrayLike<number>, toRest = babyFrame?.meshToRest ?? null, at = new THREE.Vector3(), [ylo, yhi] = GAME_ARMPIT_CARRY.y, [xlo, xhi] = GAME_ARMPIT_CARRY.x;
-      const drop = toRest ? (_p: number, x: number, y: number, z: number) => { at.set(x, y, z).applyMatrix4(toRest); const ax = Math.abs(at.x); return at.y > ylo && at.y < yhi && ax > xlo && ax < xhi; } : null;
+      const drop = toRest && gameArmpitDrop ? (_p: number, x: number, y: number, z: number) => { at.set(x, y, z).applyMatrix4(toRest); const ax = Math.abs(at.x); return at.y > ylo && at.y < yhi && ax > xlo && ax < xhi; } : null;
       const t1 = performance.now();
       const frN = her.geometry.getAttribute('fabricRestNormal') as THREE.BufferAttribute | undefined;
       relink = relinkToDrawn(link, restAt, her.geometry.index!.array, GEOMETRY_PER_METRE, drop, vulva?.bake.area ?? null, frA && frN ? (packedOf(frN) as ArrayLike<number>) : null);
@@ -3539,7 +3682,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     mesh.visible = true;
     // (its bounds hers: three would otherwise work them out over its bones before its weights are hers)
     { if (!her.geometry.boundingSphere) her.geometry.computeBoundingSphere(); const bs = (her.boundingSphere ?? her.geometry.boundingSphere)!.clone(); bs.radius *= 2; mesh.boundingSphere = bs; }
-    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, added: new Float32Array(link.corners.length), weighed: '', addedNormal: new Float32Array(link.corners.length), herSum: null, herSumNormal: null, normalSeen: -1, herNormal: null, herPos: null, bellyMask: null, share: null, shareFor: -1, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '', dress, file: fileShape, relink };
+    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, added: new Float32Array(link.corners.length), weighed: '', addedNormal: new Float32Array(link.corners.length), herSum: null, herSumNormal: null, normalSeen: -1, herNormal: null, herPos: null, bellyMask: null, share: null, shareFor: -1, hole: null, holeFor: null, weightsSeen: '', graph: null, restM: null, even: null, posedZone: null, posedMesh: null, posedDrawn: null, posedDelta: null, posedSig: '', posed: null, facing: null, facingSeen: '', dress, file: fileShape, relink };
     stepGameSkin();
     return {
       size, points: n, places: link.corners.length / 3, relink, triangles: gg.index!.count / 3, morphs: gg.morphAttributes.position?.length ?? 0,
@@ -14625,6 +14768,44 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           const pc = (q: number) => +all[Math.min(all.length - 1, Math.floor(q * all.length))].toFixed(2);
           return { places: n, over, overMm, p50: pc(0.5), p99: pc(0.99), p999: pc(0.999), most: pc(1), worst: rows.slice(0, worst) };
         },
+        // (a probe's) its places within `radiusM` of an armpit's top: at rest and posed (metres, her rest frame and the room's),
+        // their three points of hers, carry, weights, and its triangles among them; and her points under them posed
+        gameSkinZone: (radiusM = 0.2, side = 0) => {
+          const g = gameSkin, ap = armpits?.relax.apexes?.[side]; if (!g || !ap || !babyFrame) return null;
+          g.her.updateMatrixWorld(true); g.mesh.updateMatrixWorld(true);
+          const { placeOf, corners: C, weights: W, offsets: O } = g.follow.link, m = C.length / 3, M = GEOMETRY_PER_METRE;
+          if (!g.restM) { const fr = g.her.geometry.getAttribute('fabricRest') as THREE.BufferAttribute; const pl = new Float32Array(m * 3), v = new THREE.Vector3(); g.follow.placeValues(packedOf(fr), pl); for (let p = 0; p < m; p++) v.fromArray(pl, p * 3).applyMatrix4(babyFrame.meshToRest).toArray(pl, p * 3); g.restM = pl; }
+          const first = new Int32Array(m).fill(-1); for (let i = 0; i < placeOf.length; i++) if (first[placeOf[i]] < 0) first[placeOf[i]] = i;
+          const ids: number[] = [], local = new Map<number, number>();
+          for (let p = 0; p < m; p++) { const d = Math.hypot(g.restM[p * 3] - ap[0], g.restM[p * 3 + 1] - ap[1], g.restM[p * 3 + 2] - ap[2]); if (d < radiusM && first[p] >= 0) { local.set(p, ids.length); ids.push(p); } }
+          const a = new THREE.Vector3(), gj = g.mesh.geometry.getAttribute('skinIndex'), gw = g.mesh.geometry.getAttribute('skinWeight');
+          const rest: number[] = [], posed: number[] = [], corners: number[] = [], carry: number[] = [], wts: number[] = [], herPosed: number[] = [];
+          for (const p of ids) {
+            const i = first[p];
+            for (let c = 0; c < 3; c++) rest.push(+g.restM[p * 3 + c].toFixed(5));
+            g.mesh.getVertexPosition(i, a); posed.push(+(a.x / M).toFixed(5), +(a.y / M).toFixed(5), +(a.z / M).toFixed(5));
+            for (let k = 0; k < 3; k++) { corners.push(C[p * 3 + k], +W[p * 3 + k].toFixed(4)); }
+            carry.push(+(Math.hypot(O[p * 3], O[p * 3 + 1], O[p * 3 + 2]) / M * 1000).toFixed(2));
+            for (let k = 0; k < 4; k++) wts.push(gj.getComponent(i, k), +gw.getComponent(i, k).toFixed(3));
+            let sx = 0, sy = 0, sz = 0; for (let k = 0; k < 3; k++) { g.her.getVertexPosition(C[p * 3 + k], a); const w = W[p * 3 + k]; sx += w * a.x; sy += w * a.y; sz += w * a.z; }
+            herPosed.push(+(sx / M).toFixed(5), +(sy / M).toFixed(5), +(sz / M).toFixed(5));
+          }
+          const I = g.mesh.geometry.index!.array, tris: number[] = [];
+          for (let t = 0; t < I.length; t += 3) { const x = local.get(placeOf[I[t]]), y = local.get(placeOf[I[t + 1]]), z = local.get(placeOf[I[t + 2]]); if (x !== undefined && y !== undefined && z !== undefined) tris.push(x, y, z); }
+          // her own drawn skin there: her points at rest within the radius, posed, and her drawn triangles among them
+          const fr = g.her.geometry.getAttribute('fabricRest') as THREE.BufferAttribute, hn = fr.count, hLocal = new Map<number, number>(), herIds: number[] = [], herRest: number[] = [], herPos: number[] = [];
+          for (let v = 0; v < hn; v++) { a.fromBufferAttribute(fr, v).applyMatrix4(babyFrame.meshToRest); if (a.distanceTo(new THREE.Vector3(ap[0], ap[1], ap[2])) < radiusM) { hLocal.set(v, herIds.length); herIds.push(v); herRest.push(+a.x.toFixed(5), +a.y.toFixed(5), +a.z.toFixed(5)); g.her.getVertexPosition(v, a); herPos.push(+(a.x / M).toFixed(5), +(a.y / M).toFixed(5), +(a.z / M).toFixed(5)); } }
+          const HI = g.her.geometry.index!.array, herTris: number[] = [];
+          for (let t = 0; t < HI.length; t += 3) { const x = hLocal.get(HI[t]), y = hLocal.get(HI[t + 1]), z = hLocal.get(HI[t + 2]); if (x !== undefined && y !== undefined && z !== undefined) herTris.push(x, y, z); }
+          // for posing it again off the room: its rest places as written (her mesh's units), her corners' own weights, her bones
+          const pos: number[] = [], herW: number[] = [], hj = g.her.geometry.getAttribute('skinIndex'), hw = g.her.geometry.getAttribute('skinWeight');
+          for (const p of ids) { const i = first[p]; for (let c = 0; c < 3; c++) pos.push(g.pos[i * 3 + c]); for (let k = 0; k < 3; k++) { const c = C[p * 3 + k]; for (let q = 0; q < 4; q++) herW.push(hj.getComponent(c, q), hw.getComponent(c, q)); } }
+          g.mesh.skeleton.update();
+          const bones = Array.from(g.mesh.skeleton.boneMatrices ?? []), bind = g.mesh.bindMatrix.toArray(), bindInv = g.mesh.bindMatrixInverse.toArray(), offsets: number[] = []; for (const p of ids) for (let c = 0; c < 3; c++) offsets.push(O[p * 3 + c]);
+          return { apex: ap, ids, rest, posed, corners, carry, wts, herPosed, tris, herIds, herRest, herPos, herTris, pos, herW, bones, bind, bindInv, offsets, M };
+        },
+        gameSkinPosed: (on?: boolean, tune?: Partial<typeof GAME_POSED_EVEN>) => { if (on !== undefined) gamePosedOn = on; if (tune) { gamePosedTune = tune; if (gameSkin) { gameSkin.posedZone = null; gameSkin.posedMesh = null; } } if (gameSkin) { gameSkin.posedSig = '-'; } return { on: gamePosedOn, runs: gamePosedRuns, sig: gameSkin?.posedSig ?? null, posed: gameSkin?.posed ?? null }; },
+        gameSkinEven: (on?: boolean,tune?: Partial<typeof GAME_EVEN_WEIGHTS>, drop?: boolean) => { if (on !== undefined) gameEvenOn = on; if (tune) gameEvenTune = tune; if (drop !== undefined) gameArmpitDrop = drop; if (gameSkin) { gameSkin.weightsSeen = ''; followGameWeights(gameSkin); } return { on: gameEvenOn, drop: gameArmpitDrop, even: gameSkin?.even ?? null, apexes: armpits?.relax.apexes ?? null }; },
         gameSkinTurnAll: (on?: boolean) => { if (on !== undefined) { gameTurnAll = on; if (gameSkin) { gameSkin.shareFor = -1; gameSkin.version = -1; } } return { all: gameTurnAll, turns: !!gameSkin?.follow.link.turns }; },
         // (a probe's) the game skin as her bones pose it: how rough its places are (each off the mean of its neighbours) and how
         // far its facing, as the graphics card turns it, is from the facing of its posed triangles

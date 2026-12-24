@@ -587,7 +587,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   off) and its colour picture (off: the glints white on white) -- the same in each; its roughness picture is not low there
   (its lowest texels, 78 to 94 of 255 against 106 over her, all on her fingers). Most likely its own coarse triangles at
   the crease, seen at a grazing angle, their facing away from the eye, with her skin's relief tile on them: not measured.
-- After anything changes it: `tests/gameSkin.test.ts`, `tests/gameSkinRelink.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`,
+- After anything changes it: `tests/gameSkin.test.ts`, `tests/gameSkinRelink.test.ts`, `tests/gameSkinEvenWeights.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`,
   `tests/clothFile.test.ts`, `tests/dressedFile.test.ts`, `tests/bakeWeave.test.ts`; then the generator, and the room: the
   three skins side by side, under her breast at 0 and 100%, her opening's region from in front and behind, a birth on both,
   and EXPORT DRESSED read back (`gameClothCheck` with the dressed file) and drawn beside her (`gameFilesShow`).
@@ -4815,14 +4815,39 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
        squatting on her full skin too. While any of her pose's corrections is laid (`POSE_SHAPE_FIELDS`) its facing is hers
        turned by its own over ALL of it (`stepGameSkin`'s `poseLaid`; standing and walking as before: only over her belly's
        shapes, `GAME_TURN`). Pictured: squatting clean on the full skin and the light; standing the same as before.
-    3. ITS ARMPITS, NOT FIXED: in T-POSE (and squatting, hands on her knees) a flap at the back of each armpit (the roughest
-       places, 55 to 74 mm off their neighbours, 127586, 132770, 121131 and those round them). Its carry there (up to 25 mm,
-       bridging her armpit's hollow) is let go now (`GAME_ARMPIT_CARRY`, `CARRY_DROP_LEAST_M`: 39 places) and it changed
-       nothing seen: its places lie on her points there, and her own points there are folded in T-POSE (each 15 to 22 mm off
-       her own neighbours' mean, MEASURED) -- her drawn skin folds them out of sight, our skin spans the fold. Asked of him.
+    3. ITS ARMPITS: v0.9.100, below (here its carry there was let go, `GAME_ARMPIT_CARRY`: it changed nothing seen).
     PICTURED (light skin, 1x, the bikini, her 73%): squatting, legs apart and T-POSE before and after; squatting and reclining
     after. Its places relinked once as it is put on: a change of her drawn triangles after (a probe's `ownFingers`) is not
     followed. `tests/gameSkinRelink.test.ts`.
+  - **v0.9.100: ITS ARMPITS IN HER T-POSE, THE FINS GONE** (Joshua, 2026-12-24: "Fix the armpits then push").
+    `gameSkin/evenWeights.ts`, the room's `evenGameArmpits` and `posedGameArmpits`. WHAT THEY WERE, MEASURED (its places round
+    each armpit read out of the room, `gameSkinZone(radius, side)`, and posed again off the room as the room poses them, to 0.01
+    mm): in each armpit our own skin spans her hollow, and of two places a centimetre apart one is linked to her arm's skin and
+    the next to her side's (her two sheets touch there at rest) -- the one all her arm's bones, the next all her shoulder's.
+    Raised, her arm drew the triangles between them out into fins hanging from the armpit (its places 50 to 68 mm off their
+    neighbours' mean). Her side lock stretches her own skin there into long thin triangles as well; her drawn skin hides its fold.
+    1. ITS WEIGHTS EVENED OVER ITS OWN SKIN where they jump against a neighbour's (`armpitShares`: within 8 cm of an armpit's
+       top, none past 14; a jump of 0.4 (none) to 1 (all) in weights summing to one; `evenWeights`: 40 Jacobi passes half way to
+       its neighbours' mean, four bones each). TWO RINGS ROUND THE JUMPS AS WELL WERE TRIED AND NOT TAKEN: as smooth, and twice
+       the places moved off her skin across her bikini top's strap -- under her left arm the strap broken for 2 cm, pictured.
+    2. ITS ARMPITS' CARRIES KEPT (v0.9.99 let them go): let go, its twenty places bridging each hollow lay in it, 24 to 26 mm off
+       their neighbours' mean standing; kept, 8.6 (MEASURED).
+    3. THEN ITS PLACES THERE EVENED AS POSED (`posedGameArmpits`, `GAME_POSED_EVEN`): within 8 cm of each armpit's top, posed on
+       the CPU as the graphics card poses them, its folds ironed (actor/skinRelax.ts `ironFolds`: two of its triangles turned
+       against each other where its rest shape has no such fold) and Taubin's passes over it, what that moves each taken back
+       to her rest through its own blended bones and added to its places. ONLY AS FAR AS AN ARM IS RAISED from hanging (none to
+       35 degrees, all from 60: standing hers hang 18 degrees out, MEASURED, and nothing is moved); worked out again when her
+       arms stand otherwise against her chest in a held pose (each arm's way from shoulder to elbow in her chest's frame, a
+       degree or so), not walking, not on a clip's moment, not on the way to a seat. 6 to 130 ms on the build machine.
+    MEASURED in the room 2026-12-24 (light skin, 1x, the bikini, her 73%; `gameSkinSurface`, its places more than 2 mm off the
+    mean of their neighbours and the most): T-POSE 2,377 and 67.5 mm before, 1,962 and 8.6 after (standing's own 8.6);
+    squatting 6,073 and 58.3 before, 5,627 and 19.0 after (its roughest now not at her armpits); standing 1,891 and 26.1 before (the carries let go),
+    1,844 and 12.5 after; its ARMS slider at 45 degrees 8.7. PICTURED (T-POSE from below, both sides and behind; standing from
+    behind and the side): the hanging fins gone. NOT RIGHT YET, AND NAMED: under her left arm in T-POSE her bikini top's strap
+    is broken for about 2 cm (the strap follows her skin into her fold; ours lies over it now); a small nub at the top of each
+    armpit; her armpit's colour stretched into faint streaks down the band her side lock stretches (with its pictures off the
+    surface there is smooth: it is its picture, baked at rest). The probes' `gameSkinEven(on, tune, drop)`,
+    `gameSkinPosed(on, tune)`, `gameSkinZone(radius, side)`. `tests/gameSkinEvenWeights.test.ts`.
   - MEASURED 2026-12-23 (the full lay, `OWN_HEAD=1 OWN_HANDS=1 OWN_FOOT_FINE=1 OWN_TOES=1`, full18): 165,542 places of its 167,894
     points (teeth and tongue out), 330,994 triangles, 222,999 points drawn (its picture's 9,006 pieces' edges doubled), 66 shapes;
     linked within 39 mm of her (2,335 places further than 5 mm: her lips, the gusset over her crotch, her mouth's pocket); her skin
@@ -4879,7 +4904,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils), `tests/ownSkinMouth.test.ts`, `tests/ownSkinTeeth.test.ts`,
-  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`, `tests/ownUvLayout.test.ts`, `tests/dressCuts.test.ts`, `tests/gameSkinSeams.test.ts`, `tests/newSkinDownload.test.ts`, `tests/dressBakeLean.test.ts`, `tests/gameSkinRelink.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`, `tests/ownUvLayout.test.ts`, `tests/dressCuts.test.ts`, `tests/gameSkinSeams.test.ts`, `tests/newSkinDownload.test.ts`, `tests/dressBakeLean.test.ts`, `tests/gameSkinRelink.test.ts`, `tests/gameSkinEvenWeights.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 
