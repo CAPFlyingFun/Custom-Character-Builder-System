@@ -310,6 +310,9 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   and her skin's relief; her own skin left out of the picture. A game's way of drawing it is its file alone. Its files are
   not fetched ahead (`keepList.ts`). The probe's `gameSkinNavel()` measures it round her navel against her own skin there,
   `gameSkinMaps(colour, relief)` switches its pictures, `gameSkin()` says which is worn and its region (below).
+  ON THE LIGHT SKIN ITS PLACES ARE LAID AGAIN ON HER DRAWN TRIANGLES AS IT IS PUT ON, AND IN HER POSES ITS FACING IS HERS TURNED
+  OVER ALL OF IT (v0.9.99: our own skin's section, "IN HER POSES IT NO LONGER CRUMPLES"; `gameSkin/relink.ts`): its places leaned
+  on points of hers her light list draws in no triangle, which her pose's corrections never move.
 - **GAME BODY, IN SETTINGS** (Phase B; `settingsPanel.ts` `GAME_BODIES`, the room's `gameBody` hooks): FULL · 20K · 8K, at
   once and not kept (a look at her as a game draws her; the room opens on FULL); the line under it says what is drawn
   (its points, triangles and picture); the female base model's alone. The status line says it (`data-game-body`).
@@ -584,7 +587,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   off) and its colour picture (off: the glints white on white) -- the same in each; its roughness picture is not low there
   (its lowest texels, 78 to 94 of 255 against 106 over her, all on her fingers). Most likely its own coarse triangles at
   the crease, seen at a grazing angle, their facing away from the eye, with her skin's relief tile on them: not measured.
-- After anything changes it: `tests/gameSkin.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`,
+- After anything changes it: `tests/gameSkin.test.ts`, `tests/gameSkinRelink.test.ts`, `tests/gameBody.test.ts`, `tests/settingsPanel.test.ts`,
   `tests/clothFile.test.ts`, `tests/dressedFile.test.ts`, `tests/bakeWeave.test.ts`; then the generator, and the room: the
   three skins side by side, under her breast at 0 and 100%, her opening's region from in front and behind, a birth on both,
   and EXPORT DRESSED read back (`gameClothCheck` with the dressed file) and drawn beside her (`gameFilesShow`).
@@ -4790,6 +4793,36 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       go (77 in 10 s, none deleted; small: the graphics' allocations do not grow), from geometries' attributes replaced or
       geometries not disposed, uploaded in render.
     - `tests/dressBakeLean.test.ts`.
+  - **v0.9.99: IN HER POSES IT NO LONGER CRUMPLES** (Joshua, 2026-12-23, on his phone after v0.9.98 stayed on: "a few areas need
+    some help like under the arms, under the breasts, and biggest problem is the legs"; his pictures in T-POSE, LEGS APART, SQUAT
+    and RECLINE: bark-like shards down her thighs and knees, a ragged band under each cup, fins under each arm). The same on the
+    20K, and on her full skin smaller; her own HD skin clean in each. THREE CAUSES, MEASURED in the room (the probes
+    `gameSkinFollow()`: its points skinned on the CPU against her skin under them, `gameSkinSurface()`: how rough its places are
+    posed and which of her points they lean on):
+    1. ON THE LIGHT SKIN (a phone's) 35,085 of her 115,710 points are in NO triangle she is drawn by, and the room's pose
+       corrections (her groin's and knees' smoothings, her hips' turn, her folds' repair) are worked out over those triangles
+       and never move them; 43% of our own skin's places leaned on one. Squatting 12,072 of its places stood 2 mm and more off
+       their neighbours' mean (68 mm at the most), 72% of them on such a point; standing 1,826 (14 mm). Each place is now laid
+       again, as it is put on, on the nearest of her DRAWN triangles facing its way on her rest skin (`gameSkin/relink.ts`
+       `relinkToDrawn`; her opening's area counts as drawn: its own meshes draw it): 68,124 places, moved 0.05 mm at the middle,
+       0.3 at the 99th percentile, 0.8 at the most, in 1.3 s on the build machine (a phone NOT MEASURED). The way a place faces is
+       hers at its corners (`fabricRestNormal`): a link's corners are in no order of their own, and by its corners' triangle half
+       the places of a forearm or an ankle were laid on the far side of it (a first try, pictured: specks down her forearms).
+       After, on the light skin: squatting 5,790 (the full skin's 4,755), legs apart 4,901 (8,377), reclining 5,770, standing 1,892.
+       On her full skin nothing leans on such a point.
+    2. ITS FACING IN HER POSES. Her pose's corrections slide her points along her skin and lay her facing for the surface they
+       make; its own facing, worked out over its triangles at rest from points so slid, drew a crumpled patch down each thigh
+       squatting on her full skin too. While any of her pose's corrections is laid (`POSE_SHAPE_FIELDS`) its facing is hers
+       turned by its own over ALL of it (`stepGameSkin`'s `poseLaid`; standing and walking as before: only over her belly's
+       shapes, `GAME_TURN`). Pictured: squatting clean on the full skin and the light; standing the same as before.
+    3. ITS ARMPITS, NOT FIXED: in T-POSE (and squatting, hands on her knees) a flap at the back of each armpit (the roughest
+       places, 55 to 74 mm off their neighbours, 127586, 132770, 121131 and those round them). Its carry there (up to 25 mm,
+       bridging her armpit's hollow) is let go now (`GAME_ARMPIT_CARRY`, `CARRY_DROP_LEAST_M`: 39 places) and it changed
+       nothing seen: its places lie on her points there, and her own points there are folded in T-POSE (each 15 to 22 mm off
+       her own neighbours' mean, MEASURED) -- her drawn skin folds them out of sight, our skin spans the fold. Asked of him.
+    PICTURED (light skin, 1x, the bikini, her 73%): squatting, legs apart and T-POSE before and after; squatting and reclining
+    after. Its places relinked once as it is put on: a change of her drawn triangles after (a probe's `ownFingers`) is not
+    followed. `tests/gameSkinRelink.test.ts`.
   - MEASURED 2026-12-23 (the full lay, `OWN_HEAD=1 OWN_HANDS=1 OWN_FOOT_FINE=1 OWN_TOES=1`, full18): 165,542 places of its 167,894
     points (teeth and tongue out), 330,994 triangles, 222,999 points drawn (its picture's 9,006 pieces' edges doubled), 66 shapes;
     linked within 39 mm of her (2,335 places further than 5 mm: her lips, the gusset over her crotch, her mouth's pocket); her skin
@@ -4846,7 +4879,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils), `tests/ownSkinMouth.test.ts`, `tests/ownSkinTeeth.test.ts`,
-  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`, `tests/ownUvLayout.test.ts`, `tests/dressCuts.test.ts`, `tests/gameSkinSeams.test.ts`, `tests/newSkinDownload.test.ts`, `tests/dressBakeLean.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`, `tests/ownUvLayout.test.ts`, `tests/dressCuts.test.ts`, `tests/gameSkinSeams.test.ts`, `tests/newSkinDownload.test.ts`, `tests/dressBakeLean.test.ts`, `tests/gameSkinRelink.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 
