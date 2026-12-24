@@ -25,7 +25,7 @@
 import { MeshoptEncoder } from 'meshoptimizer';
 import { copyToDocument, dequantize } from '@gltf-transform/functions';
 import type { Document, Texture } from '@gltf-transform/core';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { decodeLink } from '../../src/sarahlab/gameSkin/link';
 import { evenWeights, placeGraph, weightJumps } from '../../src/sarahlab/gameSkin/evenWeights';
 import * as THREE from 'three';
@@ -93,9 +93,22 @@ const jointsArr = Uint8Array.from(ourPrim.getAttribute('JOINTS_0')!.getArray() a
   for (let p = 0; p < n; p++) if (first[link.placeOf[p]] < 0) first[link.placeOf[p]] = p;
   const PJ = new Uint16Array(m * 4), PW = new Float32Array(m * 4);
   for (let q = 0; q < m; q++) for (let c = 0; c < 4; c++) { PJ[q * 4 + c] = jointsArr[first[q] * 4 + c]; PW[q * 4 + c] = weights[first[q] * 4 + c] / 255; }
-  const g = placeGraph(index, link.placeOf, m), jumps = weightJumps(PJ, PW, g), share = Float32Array.from(jumps, (j) => { const t = Math.min(1, Math.max(0, (j - 0.4) / 0.6)); return t * t * (3 - 2 * t); });
+  // OUR OWN WEIGHTS BY RULE, ONLY WITH `--rule-weights` (`ruleWeights.mts`: `<lay>/own-weights.bin`). TRIED 2026-12-24 AND
+  // NOT THE DEFAULT: in T-POSE its armpit streaked as hers evened does, and her bikini top -- her file's, on her weights --
+  // parted from our skin under her arm, its string broken there (MEASURED in the room, pictured beside hers evened).
+  const RULE = `${LAY}/own-weights.bin`, rule = process.argv.includes('--rule-weights') && existsSync(RULE);
+  if (rule) {
+    const rb = readFileSync(RULE), lay = JSON.parse(readFileSync(`${LAY}/own-trunk.json`, 'utf8')) as { part: number[] };
+    if (rb.toString('latin1', 0, 4) !== 'OWW1') throw new Error(`${RULE}: not our weights`);
+    const kept: number[] = []; lay.part.forEach((p, v) => { if (!new Set([32, 33, 34]).has(p)) kept.push(v); });
+    if (rb.readUInt32LE(4) !== lay.part.length || kept.length !== m) throw new Error(`${RULE}: ${rb.readUInt32LE(4)} points for a lay of ${lay.part.length} (${kept.length} kept, the link ${m})`);
+    for (let q = 0; q < m; q++) for (let c = 0; c < 4; c++) { PJ[q * 4 + c] = rb.readUInt16LE(8 + kept[q] * 24 + c * 2); PW[q * 4 + c] = rb.readFloatLE(8 + kept[q] * 24 + 8 + c * 4); }
+  }
+  const g = placeGraph(index, link.placeOf, m), jumps = weightJumps(PJ, PW, g);
+  const share = rule && !process.argv.includes('--even') ? new Float32Array(m) : Float32Array.from(jumps, (j) => { const t = Math.min(1, Math.max(0, (j - 0.4) / 0.6)); return t * t * (3 - 2 * t); });
   const count = (a: Float32Array, x: number) => a.reduce((c, v) => c + (v > x ? 1 : 0), 0);
   const was = [count(jumps, 0.5), count(jumps, 1)];
+  console.log(`  its weights ${rule ? 'ours by rule' : 'hers, carried by the link'}`);
   const done = evenWeights(PJ, PW, g, share, 40, 0.5), after = weightJumps(PJ, PW, g);
   for (let p = 0; p < n; p++) {
     const q = link.placeOf[p], b = [0, 1, 2, 3].map((c) => Math.round(PW[q * 4 + c] * 255));
@@ -159,6 +172,33 @@ herMat.setBaseColorTexture(copied.get(ourMat.getBaseColorTexture()!) as Texture)
 herMat.setNormalTexture(copied.get(ourMat.getNormalTexture()!) as Texture).setNormalScale(ourMat.getNormalScale());
 herMat.setMetallicRoughnessTexture(copied.get(ourMat.getMetallicRoughnessTexture()!) as Texture);
 for (const t of old) if (t && !t.listParents().some((p) => p.propertyType === 'Material')) t.dispose();
+// ITS NORMAL MAP LAID FLAT WHERE HER RAISED ARMS STRETCH IT (`armpitFlat.mts`: `<lay>/own-armpit-flat.bin`, a share a point):
+// in T-POSE her armpit's hollow, baked in it, streaked over our stretched triangles. Each texel the share of the triangle it
+// is drawn in, grown 4 texels past its pieces' edges; its normal that share of the way to flat.
+{ const FLAT = `${LAY}/own-armpit-flat.bin`;
+  if (existsSync(FLAT) && !process.argv.includes('--no-flat')) {
+    const fb = readFileSync(FLAT); if (fb.toString('latin1', 0, 4) !== 'OAF1' || fb.readUInt32LE(4) !== n) throw new Error(`${FLAT}: not a share for our ${n} points`);
+    const share = new Float32Array(fb.buffer.slice(fb.byteOffset + 8, fb.byteOffset + 8 + n * 4));
+    const tex = herMat.getNormalTexture()!, img = Buffer.from(tex.getImage()!), sharp = (await import('sharp')).default;
+    const { data, info } = await sharp(img).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), Wd = info.width, Ht = info.height;
+    const s8 = new Float32Array(Wd * Ht), index = ourPrim.getIndices()!.getArray() as ArrayLike<number>;
+    for (let t = 0; t < index.length; t += 3) {
+      const a = index[t], b = index[t + 1], c = index[t + 2]; if (!(share[a] > 0.01 || share[b] > 0.01 || share[c] > 0.01)) continue;
+      const ax = uvF[a * 2] * Wd, ay = uvF[a * 2 + 1] * Ht, bx = uvF[b * 2] * Wd, by = uvF[b * 2 + 1] * Ht, cx = uvF[c * 2] * Wd, cy = uvF[c * 2 + 1] * Ht;
+      const d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(d) < 1e-9) continue;
+      for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y <= Math.min(Ht - 1, Math.ceil(Math.max(ay, by, cy))); y++)
+        for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x <= Math.min(Wd - 1, Math.ceil(Math.max(ax, bx, cx))); x++) {
+          const px = x + 0.5, py = y + 0.5, u = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / d, v2 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / d, w = 1 - u - v2;
+          if (u < -0.02 || v2 < -0.02 || w < -0.02) continue;
+          s8[y * Wd + x] = Math.max(s8[y * Wd + x], u * share[a] + v2 * share[b] + w * share[c]);
+        }
+    }
+    let grown = s8; for (let r = 0; r < 4; r++) { const nx = grown.slice(); for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) { const i = y * Wd + x; if (grown[i] > 0) continue; let m = 0; if (x > 0) m = Math.max(m, grown[i - 1]); if (x < Wd - 1) m = Math.max(m, grown[i + 1]); if (y > 0) m = Math.max(m, grown[i - Wd]); if (y < Ht - 1) m = Math.max(m, grown[i + Wd]); nx[i] = m; } grown = nx; }
+    let laid = 0;
+    for (let i = 0; i < Wd * Ht; i++) { const k = Math.min(1, grown[i]); if (!(k > 0)) continue; laid++; data[i * 4] = Math.round(data[i * 4] + (128 - data[i * 4]) * k); data[i * 4 + 1] = Math.round(data[i * 4 + 1] + (128 - data[i * 4 + 1]) * k); data[i * 4 + 2] = Math.round(data[i * 4 + 2] + (255 - data[i * 4 + 2]) * k); }
+    tex.setImage(new Uint8Array(await sharp(data, { raw: { width: Wd, height: Ht, channels: 4 } }).removeAlpha().png().toBuffer())).setMimeType('image/png');
+    console.log(`  its normal map laid flat where her raised arms stretch it: ${laid} of its ${Wd}x${Ht} texels`);
+  } }
 { const buf = her.getRoot().listBuffers()[0]; for (const a of her.getRoot().listAccessors()) a.setBuffer(buf); for (const b of her.getRoot().listBuffers()) if (b !== buf) b.dispose(); }
 for (const a of her.getRoot().listAccessors()) if (a.listParents().length <= 1) a.dispose();
 

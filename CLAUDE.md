@@ -4975,6 +4975,23 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - PICTURED in the room 2026-12-24 (light skin's device, 1x, her 73% unless said): in her bikini from her front, side,
   three-quarter and back; at 0 and 200%; T-POSE, SQUAT, seated; close on her navel; undressed from below and behind -- each as
   she is, but as named below. No error on the page.
+- **ITS ARMPITS IN T-POSE** (2026-12-24, Joshua: "keep working… we are almost done"). Two things, each MEASURED in the room
+  beside her Meshy skin in T-POSE (pictured from her front and under her arm):
+  - ITS WEIGHTS EVENED WHERE THEY JUMP (`bodyFile.mts`, gameSkin/evenWeights.ts as the game skins' at her armpits): her weights
+    carried by the link are her two sheets' at her armpit, and raised, her arm drew the triangles between them out in fins. Every
+    place whose bones jump against a neighbour's by 0.4 (none) to 1 (all), 40 passes half way: 3,248 places; jumps over 0.5
+    2,094 -> 327, over 1 318 -> 2. The fins gone; streaks left.
+  - ITS NORMAL MAP LAID FLAT WHERE T-POSE STRETCHES IT (`armpitFlat.mts` writes `<lay>/own-armpit-flat.bin` from the room's
+    `bodyPoints('shaped')` standing and `bodyPoints('posed')` in T-POSE; `bodyFile.mts` lays each texel that share of the way to
+    flat, grown 4 texels past its pieces' edges): the streaks were its normal map alone -- off, smooth; its colour off, the
+    streaks (its normal map has her armpit's hollow baked in it). Share: each point's most stretched edge through 1.6 to 2.6, grown
+    3 rings, evened 4 (GAME TUNING); over half on 2,204 points, any on 5,828 (its armpits and the tops of its shoulders); 161,773
+    of its 2048 x 2048 texels. Standing, no flat patch seen. Make it again when the body's weights change.
+  - TRIED AND NOT TAKEN, each pictured: our own weights by rule (`ruleWeights.mts`, `bodyFile.mts --rule-weights`) -- the
+    armpit streaked as before and her bikini top, her file's on her weights, parted from our skin under her arm (its string
+    broken there); her armpits' relax (armpitRelax.ts) laid in T-POSE on our body -- dark creases added.
+  - FOUND, NOT LOOKED INTO: from below in T-POSE her bikini bottom's crotch ragged in red patches (her designed bottom's field
+    on our opening's area).
 - NOT DONE, AND NAMED: a birth, BIRTH OPENING, the legs opening her, BIRTH BULGE (her area); a phone NOT MEASURED (331k
   triangles, all drawn; the planned DETAIL); her face's rig on our mouth not looked at; close-ups of her armpits, hands, feet and
   seat in her poses not looked at; faint dark specks beside her navel; undressed, a change of tone along her bikini's line on her
