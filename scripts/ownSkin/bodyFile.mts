@@ -27,6 +27,7 @@ import { copyToDocument, dequantize } from '@gltf-transform/functions';
 import type { Document, Texture } from '@gltf-transform/core';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { decodeLink } from '../../src/sarahlab/gameSkin/link';
+import { evenWeights, placeGraph, weightJumps } from '../../src/sarahlab/gameSkin/evenWeights';
 import * as THREE from 'three';
 import { gltfIo } from '../preview/body.mjs';
 
@@ -82,6 +83,27 @@ for (let i = 0; i < n; i++) {
   for (let c = 0; c < 4; c++) weights[i * 4 + c] = b[c];
 }
 const jointsArr = Uint8Array.from(ourPrim.getAttribute('JOINTS_0')!.getArray() as ArrayLike<number>);
+// ITS WEIGHTS EVENED WHERE THEY JUMP (gameSkin/evenWeights.ts, as the room evens the game skins' at her armpits, v0.9.100):
+// our skin spans hollows of hers -- her armpits, the creases of her groin -- and of two places of ours a centimetre apart one
+// is carried by her arm's (or thigh's) skin and the next by her side's; raised, her arm drew the triangles between them out
+// into fins. Wherever a place's bones jump against a neighbour's by 0.4 (none) to 1 (all of each pass: `weightDistance`),
+// evened over our skin, 40 passes half way to the mean of its neighbours, its four heaviest kept.
+{ const lb = readFileSync(LINK), link = decodeLink(lb.buffer.slice(lb.byteOffset, lb.byteOffset + lb.byteLength)), m = link.corners.length / 3;
+  const index = ourPrim.getIndices()!.getArray() as ArrayLike<number>, first = new Int32Array(m).fill(-1);
+  for (let p = 0; p < n; p++) if (first[link.placeOf[p]] < 0) first[link.placeOf[p]] = p;
+  const PJ = new Uint16Array(m * 4), PW = new Float32Array(m * 4);
+  for (let q = 0; q < m; q++) for (let c = 0; c < 4; c++) { PJ[q * 4 + c] = jointsArr[first[q] * 4 + c]; PW[q * 4 + c] = weights[first[q] * 4 + c] / 255; }
+  const g = placeGraph(index, link.placeOf, m), jumps = weightJumps(PJ, PW, g), share = Float32Array.from(jumps, (j) => { const t = Math.min(1, Math.max(0, (j - 0.4) / 0.6)); return t * t * (3 - 2 * t); });
+  const count = (a: Float32Array, x: number) => a.reduce((c, v) => c + (v > x ? 1 : 0), 0);
+  const was = [count(jumps, 0.5), count(jumps, 1)];
+  const done = evenWeights(PJ, PW, g, share, 40, 0.5), after = weightJumps(PJ, PW, g);
+  for (let p = 0; p < n; p++) {
+    const q = link.placeOf[p], b = [0, 1, 2, 3].map((c) => Math.round(PW[q * 4 + c] * 255));
+    let top = 0; for (let c = 1; c < 4; c++) if (b[c] > b[top]) top = c;
+    b[top] += 255 - (b[0] + b[1] + b[2] + b[3]);
+    for (let c = 0; c < 4; c++) { jointsArr[p * 4 + c] = PJ[q * 4 + c]; weights[p * 4 + c] = b[c]; }
+  }
+  console.log(`  its weights evened where they jump: ${done.places} places (${done.bones} bones); jumps over 0.5 ${was[0]} -> ${count(after, 0.5)}, over 1 ${was[1]} -> ${count(after, 1)}`); }
 const coverF = ourPrim.getAttribute('_CLOTH_COVER')?.getArray() as Float32Array | undefined;
 
 for (const sem of herPrim.listSemantics()) herPrim.setAttribute(sem, null);
