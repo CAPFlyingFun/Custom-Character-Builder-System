@@ -4990,14 +4990,43 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - TRIED AND NOT TAKEN, each pictured: our own weights by rule (`ruleWeights.mts`, `bodyFile.mts --rule-weights`) -- the
     armpit streaked as before and her bikini top, her file's on her weights, parted from our skin under her arm (its string
     broken there); her armpits' relax (armpitRelax.ts) laid in T-POSE on our body -- dark creases added.
-  - FOUND, NOT LOOKED INTO: from below in T-POSE her bikini bottom's crotch ragged in red patches (her designed bottom's field
-    on our opening's area).
+  - (FOUND then: from below her bikini bottom's crotch ragged in red patches -- next.)
+- **ITS OPENING UNDER HER BOTTOMS, AND WHERE OUR SKIN LAID IT** (2026-12-24, keep working). Her bikini bottom from below:
+  ragged red patches over our opening, her skin through them, black strands of its edging; legs apart and squatting, a gap
+  down the middle. FOUR CAUSES, EACH MEASURED in the room (`?bakeroom&herbody=own`, the field read on the CPU where the room
+  looks it up: `bodyPoints('rest')` + `('slip')`, its PNG's slices) before it was mended:
+  1. OUR LIPS IN THE FILE'S POINTS: what is painted on her is looked up at its rest place (`fabricRest`, the file's points),
+     and our lips stand 15 mm off her. The file's points are our skin WITHOUT them (their move taken out by the lay's frame,
+     fitted on her shins: `bodyFile.mts`), and the room lays them as a shape, `shape:ownLips` (`sarah-own-lips.bin`, 'OLC2'):
+     all of them bare, VULVA DETAIL's share under her bottoms (`ownLipsShown`).
+  2. HER NUMBERS CARRIED FROM HER CLEFT'S FOLDS: within our opening our points are linked to her points in its folds -- the skin
+     the room draws her own area over -- one of ours to a fold's one face, the next to its other. Her bikini's lookups were drawn
+     1.8 times as far apart as our points at the middle (10 at the 99th percentile), 545 of the 4,841 triangles there crossing its
+     outline; her carried shapes laid our opening 11 mm off our lay at the middle, 34 at the most. Within OUR OPENING'S ZONE (our
+     lips' points, 2,515 places) every number carried from her is filled in from round it, harmonic over our places (ownBody.ts
+     `setOurZone`, `fillZone`: her 0% shapes, the space between her legs, her womb's, a designed garment's legs-apart places),
+     and in the file her weights and her 43 shapes the same (`bodyFile.mts`).
+  3. THE FILE'S POINTS THERE: her file's three points carried, with a carry worked out on her as the room shaped her with her own
+     area's fields (off on our body): at the base model's 0% (bare, not pregnant, the space between her legs off) the zone 6 mm off
+     our lay at the middle, 19 at the most; outside it 0.08 mm, ring after ring. The room's miss is added to the file's points
+     there (`scripts/data/own-opening-fix.bin`, 'OOF1'; measured on a file made with `--no-fix`, written by `--fix-shaped`), their
+     facing worked out afresh. After: 0.02 mm at the middle, 0.05 at the most.
+  4. OUR SPLIT'S TWO SIDES (44 pairs of points at one place, joined by no triangle) parted: her morphs on them 2.4 mm at the
+     middle and 7.3 at the most LEGS APART, her poses handing each side to another thigh (birthWeights.ts) 2.9 mm. Each pair's
+     numbers are one in the fill, its weights and shapes in the file, its points and facings after the room's fields
+     (`tiePost`) and its weights after her poses' (`tieSplitWeights`). After: 0 mm, standing and LEGS APART.
+  PICTURED (light skin's device, 1x), her bikini from below standing, LEGS APART, SQUAT, RECLINE, and bare from below, front and
+  LEGS APART: the bottom whole over our opening; bare, our lips without the pale strands they had. NOT RIGHT YET: its black
+  edging ragged along the walls of her groin LEGS APART and reclining; a faint pink line down the middle from below standing; a
+  few dark nicks along our lips bare LEGS APART. The probe's `ownLips()`.
 - NOT DONE, AND NAMED: a birth, BIRTH OPENING, the legs opening her, BIRTH BULGE (her area); a phone NOT MEASURED (331k
   triangles, all drawn; the planned DETAIL); her face's rig on our mouth not looked at; close-ups of her armpits, hands, feet and
   seat in her poses not looked at; faint dark specks beside her navel; undressed, a change of tone along her bikini's line on her
   back (cause NOT LOOKED INTO); her teeth and tongue not in the file.
-- After anything changes it: `tests/ownBody.test.ts`; then `bodyFile.mts`, and the room with `?herbody=own`: her bikini from
-  four sides, 0 and 200%, T-POSE, SQUAT, seated, her navel close.
+- After anything changes it: `tests/ownBody.test.ts`; then `bodyFile.mts` (after a change of what the room carries into our
+  opening: with `--no-fix`, the room measured bare at the base model's 0%, the space between her legs off, then `--fix-shaped`),
+  and the room with `?herbody=own`: her bikini from four sides and from below, LEGS APART, 0 and 200%, T-POSE, SQUAT, seated,
+  her navel close.
 
 ## Settings
 

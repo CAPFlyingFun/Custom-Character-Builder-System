@@ -200,7 +200,7 @@ import { formFingers, handBack, OWN_FINGERS } from '../actor/ownFingers';
 import { roundFills, type RoundFills } from '../actor/fingerFillShape';
 import { betterTris } from '../actor/betterTris';
 import { createOwnFingers, type OwnFingers, type OwnFingersHand } from './ownFingersMesh';
-import { legGapFromHer, ourLink, readOurLink, setOurLink, wombFromHer, zeroFromHer } from './ownBody';
+import { legGapFromHer, ourLink, ourSplitGroups, ourZoneSize, OWN_LIPS_PATH, readOurLink, readOwnLips, setOurLink, setOurZone, wombFromHer, zeroFromHer } from './ownBody';
 import { createFingerFills, type FingerFills } from './fingerFills';
 import { BIRTH_ROOM, BIRTH_ROOM_FIELD, createBirthRoom, type BirthRoom } from './birthRoom';
 import { BIRTH_BLEND, BIRTH_NORMALS_FIELD, createBirthNormals, type BirthNormals } from './birthNormals';
@@ -1126,6 +1126,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   const fingersJoined = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fingers') === 'joined';
   /** Whether the body shown is OUR OWN SKIN (`hooks.herBody`, `SARAH_OWN_BODY_MODEL`): her model, our points. Set as she is loaded. */
   let ourBody = false;
+  /**
+   * How much of our lips is laid on our body (OWN_LIPS_FIELD; `bodyFile.mts`: our file's points are our skin without them,
+   * so what is painted on her is looked up on her skin): all of them bare, VULVA DETAIL's share under her bottoms.
+   */
+  let ownLipsShown = 1;
+  const OWN_LIPS_FIELD = 'shape:ownLips';
   /** HER OWN FINGERS past her webbing, on her bones (ownFingers.ts; Joshua, 2026-11-05: "hide the MeshyAI fingers, and
    * instead create your own cylinder fingers"; then, still not meeting her hand: "try not doing your fingers, try again the
    * default fingers and fix the weights") -- off: her file's fingers are drawn, weighted again (fingerWeights.ts);
@@ -4938,7 +4944,42 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   }
 
   /** The step after her shape fields that lays her build on one mesh (nothing for the approved build). */
-  function buildPost(mesh: THREE.SkinnedMesh, fields: ShapeFields, build: ReturnType<typeof currentBuild>): ShapePost | null {
+  /**
+   * OUR SPLIT'S TWO SIDES KEPT AT ONE PLACE (ownBody.ts `ourSplitGroups`): our opening's split is two rows of our points at
+   * one place, joined by no triangle, and a pose's fields worked out over our skin (her groin's smoothing, LEGS APART's)
+   * moved each side its own way -- MEASURED 2026-12-24, our body in LEGS APART: its sides 2.3 mm apart at the middle, 5.8
+   * at the most, her skin seen through the gap under her bikini bottom. Each pair's points and facings are given their mean.
+   */
+  let ourSplitTies: Uint32Array[] | null = null;
+  function tiePost(mesh: THREE.SkinnedMesh, inner: ShapePost | null): ShapePost | null {
+    if (!ourBody || mesh !== bodyOf()?.mesh) return inner;
+    const groups = ourSplitTies ?? (ourSplitTies = ourSplitGroups());
+    if (!groups.length) return inner;
+    const tie = (A: Float32Array, unit: boolean) => { for (const g of groups) { let x = 0, y = 0, z = 0; for (const p of g) { x += A[p * 3]; y += A[p * 3 + 1]; z += A[p * 3 + 2]; } if (unit) { const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; } else { x /= g.length; y /= g.length; z /= g.length; } for (const p of g) { A[p * 3] = x; A[p * 3 + 1] = y; A[p * 3 + 2] = z; } } };
+    return { key: `${inner?.key ?? ''}|split`, apply: (position, normal, normalized) => { inner?.apply(position, normal, normalized); tie(position, false); if (normal) tie(normal, normalized); } };
+  }
+  function buildPost(mesh: THREE.SkinnedMesh, fields: ShapeFields, build: ReturnType<typeof currentBuild>): ShapePost | null { return tiePost(mesh, buildPostOf(mesh, fields, build)); }
+  /**
+   * And their bones' weights one (ownBody.ts `ourSplitGroups`): her poses hand her skin to other bones (birthWeights.ts: each
+   * leg its thigh's by its side of her middle), and our split's two sides, at her middle, were handed to two thighs --
+   * MEASURED 2026-12-24, LEGS APART: a pair 2.9 mm apart as posed, its third bone her left thigh's on one side and her right's
+   * on the other. Each pair's weights are given their mean, the four heaviest kept.
+   */
+  function tieSplitWeights(): void {
+    const b = bodyOf(); if (!ourBody || !b) return;
+    const groups = ourSplitTies ?? (ourSplitTies = ourSplitGroups()); if (!groups.length) return;
+    const g = b.mesh.geometry, si = g.getAttribute('skinIndex') as THREE.BufferAttribute, sw = g.getAttribute('skinWeight') as THREE.BufferAttribute;
+    if (!si || !sw) return;
+    let changed = false;
+    for (const grp of groups) {
+      const sum = new Map<number, number>();
+      for (const p of grp) for (let c = 0; c < 4; c++) { const w = sw.getComponent(p, c); if (w > 0) sum.set(si.getComponent(p, c), (sum.get(si.getComponent(p, c)) ?? 0) + w); }
+      const top = [...sum].sort((x, y) => y[1] - x[1]).slice(0, 4), t = top.reduce((u, x) => u + x[1], 0) || 1;
+      for (const p of grp) for (let c = 0; c < 4; c++) { const j = top[c]?.[0] ?? 0, w = (top[c]?.[1] ?? 0) / t; if (si.getComponent(p, c) !== j || Math.abs(sw.getComponent(p, c) - w) > 1e-4) { si.setComponent(p, c, j); sw.setComponent(p, c, w); changed = true; } }
+    }
+    if (changed) { si.needsUpdate = true; sw.needsUpdate = true; }
+  }
+  function buildPostOf(mesh: THREE.SkinnedMesh, fields: ShapeFields, build: ReturnType<typeof currentBuild>): ShapePost | null {
     const rig = buildRig, amounts = build.amounts;
     if (!rig || !amounts || !build.key) return null;
     return {
@@ -5032,6 +5073,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     out[BIRTH_THIGHS_FIELD] = isBirthPose(pose) ? 1 : 0;
     // the space between her legs (legGap.ts), but in a birth position, where birthGap.ts holds her inner thighs 7.25 cm apart
     out[LEG_GAP_FIELD] = legGapOn && !isBirthPose(pose) ? 1 : 0;
+    // our lips laid back under her bottoms, as VULVA DETAIL says (our own skin as her body: ownBody.ts `readOwnLips`)
+    out[OWN_LIPS_FIELD] = ownLipsShown;
     // and BIRTH BULGE, her skin round her opening carried out with it (birthBulge.ts)
     out[BIRTH_BULGE_FIELD] = bulgeLaid = vulva?.bulgeShown ?? 0;
     // her fingers round where her mesh joined them (fingerSplit.ts) -- while her own fingers are drawn, only the ring where
@@ -5133,6 +5176,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // forward into two hollows with her middle pinched between, Joshua 2026-10-31; RECLINE keeps them with her thighs)
     // (seated, the side and the back of her hips keep her own weights: `SIT_KEEP`)
     if (birthWeights?.apply(birthMaskOverride ?? (isBirthPose(pose) ? BIRTH_WEIGHTS.share : sitWeightsShare()), pose === 'squat' ? squatBack : BIRTH_WEIGHTS.backShare, sitKeepOn && !isBirthPose(pose))) vulva?.resyncWeights();
+    tieSplitWeights();
     // and her heels with her feet, not half with her shins (ankleWeights.ts; Joshua, 2026-11-04: pointed flat on the mat
     // sat back, the back of her ankle crumpled)
     ankleWeights?.apply(isBirthPose(pose) && ankleWeightsOn ? 1 : 0);
@@ -5221,6 +5265,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // her rebuilt birth area drawn as her own skin under what she wears (painted leggings and all), bare where she is not
     vulva?.setDressedLips(vulvaKeepNow());
     vulva?.setDressed(vulvaDressed(view));
+    // (our own skin as her body: its lips are its points', laid back as her area's are -- once more if that changed)
+    if (ourBody) { const w = vulvaDressed(view) ? vulvaKeepNow() : 1; if (Math.abs(w - ownLipsShown) > 1e-3) { ownLipsShown = w; queueMicrotask(() => { if (!disposed) applyLook(); }); } }
     if (organs && !organsGrowWomb) organs.doorsShown = doorsSeen();
     layBalloonWomb();
     layCrease();
@@ -12090,6 +12136,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // (our own skin as her body: its link to her, which carries her numbers kept a point of hers to ours -- ownBody.ts)
     setOurLink(null);
     const ourLinkData = ourBody ? fetch(assets.assetUrl(SARAH_OWN_LINK)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null);
+    const ourLipsData = ourBody ? fetch(assets.assetUrl(OWN_LIPS_PATH)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null);
     void assets.loadModel(path, () => new THREE.Object3D(), { meter, onDownloaded: askForClothes }).then(async (loadedModel) => {
       if (disposed || path !== sarahModelPath(SARAH_LAB_MODELS[modelIndex], skin, ourBody ? 'own' : null)) { release(loadedModel); return; }
       if (loadedModel.userData.isPlaceholder === true) { failed = true; failLoad('the model', () => loadSarah()); refresh(); return; }
@@ -12097,6 +12144,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         const buf = await ourLinkData;
         if (disposed || path !== sarahModelPath(SARAH_LAB_MODELS[modelIndex], skin, ourBody ? 'own' : null)) { release(loadedModel); return; }
         try { if (buf) setOurLink(readOurLink(buf)); } catch (error) { console.error('[sarahlab] our own skin\'s link could not be read: her numbers kept a point of hers are not carried to it', error); }
+        // (and our opening's zone, where what is carried from her is filled in from round it: ownBody.ts `setOurZone`)
+        try { const lipsBuf = await ourLipsData, ours = findSkinnedMesh(loadedModel); ourSplitTies = null; if (lipsBuf && ours?.geometry.index) { const lp = readOwnLips(lipsBuf); setOurZone(lp.index, ours.geometry.index.array, lp.pairs); } } catch (error) { console.error('[sarahlab] our opening\'s zone could not be laid: her numbers carried to it as they are', error); }
       }
       try {
         rig = new HumanRig(loadedModel);
@@ -12237,7 +12286,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       model = loadedModel;
       // her refined 0% shape and her navel as its own piece (zeroRefine.ts), put on her approved body when the file is
       // in -- fetched beside her body file and almost always there first; it never holds up her loading
-      if (recovered) void Promise.all([zeroData, legGapData]).then(([zeroHers, legGapHers]) => {
+      if (recovered) void Promise.all([zeroData, legGapData, ourLipsData]).then(([zeroHers, legGapHers, ourLipsBytes]) => {
         let zero = zeroHers, legGap = legGapHers;
         const b = bodyOf(), s = b ? shaped.find((x) => x.mesh === b.mesh) : undefined;
         if (!zero || disposed || model !== loadedModel || !b || !s) return;
@@ -12254,6 +12303,16 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           const fromRest = new THREE.Matrix3().setFromMatrix4(restOfMesh(b.mesh, loadedModel)).invert(), v = new THREE.Vector3(), pos = new Float32Array(legGap.move.length);
           for (let k = 0; k < legGap.index.length; k++) { v.fromArray(legGap.move, k * 3).applyMatrix3(fromRest); v.toArray(pos, k * 3); }
           addShapeField(z.fields, LEG_GAP_FIELD, { index: legGap.index, pos, nrm: legGap.normal });
+        }
+        // OUR LIPS (ownBody.ts `readOwnLips`): their move, laid by `ownLipsShown`
+        if (ourBody && ourLipsBytes) {
+          try {
+            const lips = readOwnLips(ourLipsBytes);
+            loadedModel.updateMatrixWorld(true);
+            const fromRest = new THREE.Matrix3().setFromMatrix4(restOfMesh(b.mesh, loadedModel)).invert(), v = new THREE.Vector3(), pos = new Float32Array(lips.move.length);
+            for (let k = 0; k < lips.index.length; k++) { v.fromArray(lips.move, k * 3).applyMatrix3(fromRest); v.toArray(pos, k * 3); }
+            addShapeField(z.fields, OWN_LIPS_FIELD, { index: lips.index, pos, nrm: lips.normal });
+          } catch (error) { console.error('[sarahlab] our lips under cloth could not be read', error); }
         }
         s.fields = z.fields; navel = { mesh: b.mesh, piece: z.navel };
         // (her navel drawn as part of her soft belly: laid in and out, blended by the shaders)
@@ -13412,6 +13471,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         legSpread: () => ({ deg: +legSpread().toFixed(1), natural: +naturalNow.toFixed(3), given: +legsOpenSet.toFixed(3), drawn: vulva ? +vulva.drawnOpen.toFixed(3) : null, hand: vulva ? +vulva.open.toFixed(3) : null, line: fields[SARAH_LAB_FIELD.birthOpen]?.textContent ?? null, sliderOff: birthOpenInput?.disabled ?? null }),
         bellySettle: (on?: boolean) => { if (on !== undefined) { bellySettleOn = on; if (!on) { bellySettle = 0; applyLook(); } } return { on: bellySettleOn, settle: +bellySettle.toFixed(3), tiltDeg: +torsoTilt().toFixed(1), uprightDeg: +uprightTilt.toFixed(1), drawn: +shownBump().toFixed(1), bump }; },
         birthGap: (on: boolean) => { birthGapOn = on; applyLook(); return { on, ...birthGapInfo }; },
+        /** our lips on our body (OWN_LIPS_FIELD): what is laid, its weight now, why */
+        ownLips: () => { const s = bodyOf() ? shaped.find((x) => x.mesh === bodyOf()!.mesh) : undefined; return { ourBody, zone: ourZoneSize(), laid: !!s?.fields.fields.has(OWN_LIPS_FIELD), points: s?.fields.fields.get(OWN_LIPS_FIELD)?.index.length ?? 0, weight: ownLipsShown, dressed: vulvaDressed(garmentView), keep: vulvaKeepNow() }; },
         legGap: (on?: boolean) => { if (on !== undefined) { legGapOn = on; applyLook(); } const s = bodyOf() ? shaped.find((x) => x.mesh === bodyOf()!.mesh) : undefined; return { on: legGapOn, laid: !!s?.fields.fields.has(LEG_GAP_FIELD), points: s?.fields.fields.get(LEG_GAP_FIELD)?.index.length ?? 0 }; },
         birthSeat: (on: boolean, squat?: number) => { birthSeatOn = on; if (typeof squat === 'number') birthSeatSquat = squat; applyLook(); return on; },
         birthTweak: (t: Partial<BirthSpec> | null) => { birthTweak = t; applyLook(); return true; },

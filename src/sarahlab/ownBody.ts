@@ -24,7 +24,84 @@ let link: GameLink | null = null;
 const carried = new Map<string, Float32Array>();
 
 /** Our skin's link while it is her body; null when it is not. */
-export function setOurLink(l: GameLink | null): void { link = l; carried.clear(); }
+export function setOurLink(l: GameLink | null): void { link = l; zone = null; carried.clear(); }
+
+/**
+ * OUR OPENING, FILLED FROM ROUND IT (`setOurZone`). Our skin spans her cleft, and its points there are linked to her points
+ * in its folds -- the skin the room draws her own opening's area over (vulvaMesh.ts) and never shows -- one of ours to a
+ * fold's one face, the next to its other: carried from them, her numbers jumped from one of our points to the next
+ * (MEASURED in the room 2026-12-24, our body standing in her bikini: the places her bikini bottom's field is looked up at
+ * drawn 1.8 times as far apart as our points are at the middle, 10 times at the 99th percentile, 545 of the 4,841
+ * triangles of our opening crossing its outline -- black strands of its edging and her skin through it from below; and
+ * our opening as her carried shapes laid it 11 mm off where our skin laid it at the middle, 34 at the most). So within
+ * our opening's zone (our lips' points, `sarah-own-lips.bin`), every number carried from her is the smooth fill of what it
+ * is round the zone (harmonic, over our skin's places), as our skin itself spans her cleft.
+ */
+interface Zone { readonly inZone: Uint8Array; readonly list: Int32Array; readonly start: Int32Array; readonly nbr: Int32Array; readonly first: Int32Array; readonly ties: Int32Array }
+let zone: Zone | null = null;
+/**
+ * Our opening's zone: our skin's points `points` (drawn), over our triangles `index`, and the two sides of our split (`pairs`,
+ * two of our points a pair: each pair's numbers kept one, its two places neighbours); null takes it off.
+ */
+export function setOurZone(points: ArrayLike<number> | null, index: ArrayLike<number> | null, pairs: ArrayLike<number> = []): void {
+  zone = null; carried.clear();
+  const l = link;
+  if (!l || !points || !index) return;
+  const places = l.corners.length / 3, inZone = new Uint8Array(places), first = new Int32Array(places).fill(-1);
+  for (let p = 0; p < l.placeOf.length; p++) if (first[l.placeOf[p]] < 0) first[l.placeOf[p]] = p;
+  for (let i = 0; i < points.length; i++) inZone[l.placeOf[points[i]]] = 1;
+  const nb = new Map<number, Set<number>>();
+  for (let t = 0; t < index.length; t += 3) for (let e = 0; e < 3; e++) {
+    const a = l.placeOf[index[t + e]], b = l.placeOf[index[t + (e + 1) % 3]];
+    if (a === b) continue;
+    if (inZone[a]) { let s = nb.get(a); if (!s) nb.set(a, (s = new Set())); s.add(b); }
+    if (inZone[b]) { let s = nb.get(b); if (!s) nb.set(b, (s = new Set())); s.add(a); }
+  }
+  const ties: number[] = [];
+  for (let i = 0; i + 1 < pairs.length; i += 2) {
+    const a = l.placeOf[pairs[i]], b = l.placeOf[pairs[i + 1]];
+    if (a === b || !inZone[a] || !inZone[b]) continue;
+    ties.push(a, b); nb.get(a)?.add(b); nb.get(b)?.add(a);
+  }
+  const list: number[] = [], start: number[] = [0], nbr: number[] = [];
+  for (const [q, s] of nb) { list.push(q); nbr.push(...s); start.push(nbr.length); }
+  zone = { inZone, list: Int32Array.from(list), start: Int32Array.from(start), nbr: Int32Array.from(nbr), first, ties: Int32Array.from(ties) };
+}
+/**
+ * The two sides of our split, each pair as all of our drawn points at its two places (its copies at its picture's seams
+ * among them): the room keeps them at one place whatever its pose's fields do to each side (`SarahLabScene` `tiePost`).
+ */
+export function ourSplitGroups(): Uint32Array[] {
+  const z = zone, l = link;
+  if (!z || !l || !z.ties.length) return [];
+  const at = new Map<number, number>(); for (let i = 0; i < z.ties.length; i += 2) { at.set(z.ties[i], i >> 1); at.set(z.ties[i + 1], i >> 1); }
+  const groups: number[][] = Array.from({ length: z.ties.length / 2 }, () => []);
+  for (let p = 0; p < l.placeOf.length; p++) { const g = at.get(l.placeOf[p]); if (g !== undefined) groups[g].push(p); }
+  return groups.map((g) => Uint32Array.from(g));
+}
+/** Our opening's zone's places (for a probe), or null. */
+export function ourZoneSize(): number { return zone ? zone.list.length : 0; }
+/** `size` numbers a place, filled in over the zone from round it (successive over-relaxation, ZONE_FILL rounds). */
+const ZONE_FILL = { rounds: 600, over: 1.9 } as const;
+function fillZone(v: Float32Array, size: number): void {
+  const z = zone;
+  if (!z) return;
+  for (let r = 0; r < ZONE_FILL.rounds; r++) for (let i = 0; i < z.list.length; i++) {
+    const q = z.list[i], a = z.start[i], b = z.start[i + 1], d = b - a;
+    if (!d) continue;
+    for (let k = 0; k < size; k++) { let t = 0; for (let j = a; j < b; j++) t += v[z.nbr[j] * size + k]; v[q * size + k] += ZONE_FILL.over * (t / d - v[q * size + k]); }
+  }
+  for (let i = 0; i < z.ties.length; i += 2) { const a = z.ties[i], b = z.ties[i + 1]; for (let k = 0; k < size; k++) { const m = (v[a * size + k] + v[b * size + k]) / 2; v[a * size + k] = m; v[b * size + k] = m; } }
+}
+/** Carried numbers, `size` a drawn point: filled in over the zone, in place. */
+function fillZoneDrawn(out: Float32Array, size: number): void {
+  const z = zone, l = link;
+  if (!z || !l) return;
+  const places = z.first.length, v = new Float32Array(places * size);
+  for (let q = 0; q < places; q++) { const p = z.first[q]; if (p >= 0) for (let k = 0; k < size; k++) v[q * size + k] = out[p * size + k]; }
+  fillZone(v, size);
+  for (let p = 0; p < l.placeOf.length; p++) { const q = l.placeOf[p]; if (z.inZone[q]) for (let k = 0; k < size; k++) out[p * size + k] = v[q * size + k]; }
+}
 export function ourLink(): GameLink | null { return link; }
 /** Read a link file (link.ts `decodeLink`). */
 export function readOurLink(buf: ArrayBuffer): GameLink { return decodeLink(buf); }
@@ -45,6 +122,7 @@ export function fromHer(src: ArrayLike<number>, size: number): Float32Array {
       for (let k = 0; k < size; k++) out[p * size + k] += w * src[v * size + k];
     }
   }
+  fillZoneDrawn(out, size);
   return out;
 }
 
@@ -85,7 +163,13 @@ export function partFromHer<T extends Record<string, Float32Array>>(index: Array
       for (const k of keys) { const src = values[k], dst = out[k]; for (let s = 0; s < size; s++) dst[i * size + s] += w * src[j * size + s]; }
     }
   });
-  return { index: Uint32Array.from(mine), values: out as T };
+  if (!zone) return { index: Uint32Array.from(mine), values: out as T };
+  // (filled in over our opening's zone: the field on all of our points, filled, and kept where it is not nothing)
+  const full = Object.fromEntries(keys.map((k) => { const f = new Float32Array(n * size); mine.forEach((p, i) => { for (let s = 0; s < size; s++) f[p * size + s] = out[k][i * size + s]; }); fillZoneDrawn(f, size); return [k, f]; })) as Record<string, Float32Array>;
+  const kept: number[] = [];
+  for (let p = 0; p < n; p++) { let any = false; for (const k of keys) { for (let s = 0; s < size && !any; s++) if (full[k][p * size + s] !== 0) any = true; if (any) break; } if (any) kept.push(p); }
+  const vals = Object.fromEntries(keys.map((k) => { const f = new Float32Array(kept.length * size); kept.forEach((p, i) => { for (let s = 0; s < size; s++) f[i * size + s] = full[k][p * size + s]; }); return [k, f]; })) as Record<string, Float32Array>;
+  return { index: Uint32Array.from(kept), values: vals as T };
 }
 
 // ---------------------------------------------------------------- her files of numbers, carried whole
@@ -194,4 +278,22 @@ export function wombFromHer(w: WombFile): WombFile & Ours {
 export function legGapFromHer(g: { index: Uint32Array; move: Float32Array; normal: Float32Array }): { index: Uint32Array; move: Float32Array; normal: Float32Array } {
   const c = partFromHer(g.index, { move: g.move, normal: g.normal });
   return { index: c.index, move: c.values.move, normal: c.values.normal };
+}
+
+/**
+ * OUR LIPS, A SHAPE OF THEIR OWN ON OUR BODY (`scripts/ownSkin/bodyFile.mts` writes `models/sarah-own-lips.bin`): our body
+ * file's points are our skin without them, so what is painted on her is looked up where her skin is; the room lays them all
+ * bare and VULVA DETAIL's share under her bottoms, as her rebuilt area's are (`vulvaMesh.ts` `setDressedLips`). Each point of
+ * ours the lips move: its index, the lips' move and how they turn its facing (with them less without), in her rest metres.
+ * 'OLC1', the count, Uint32 points, Float32 moves, Float32 facings.
+ */
+export interface OwnLips { readonly index: Uint32Array; readonly move: Float32Array; readonly normal: Float32Array; readonly pairs: Uint32Array }
+export const OWN_LIPS_PATH = 'models/sarah-own-lips.bin';
+/** 'OLC1' as above; 'OLC2' then the count of our split's pairs and the pairs (two of our points a pair, at one place). */
+export function readOwnLips(buffer: ArrayBuffer): OwnLips {
+  const dv = new DataView(buffer), tag = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+  if (tag !== 'OLC1' && tag !== 'OLC2') throw new Error(`readOwnLips: not our lips (${tag})`);
+  const k = dv.getUint32(4, true), pc = tag === 'OLC2' ? dv.getUint32(8 + k * 28, true) : 0;
+  if (buffer.byteLength !== 8 + k * 28 + (tag === 'OLC2' ? 4 + pc * 8 : 0)) throw new Error(`readOwnLips: ${buffer.byteLength} bytes for ${k} points`);
+  return { index: new Uint32Array(buffer.slice(8, 8 + k * 4)), move: new Float32Array(buffer.slice(8 + k * 4, 8 + k * 16)), normal: new Float32Array(buffer.slice(8 + k * 16, 8 + k * 28)), pairs: tag === 'OLC2' ? new Uint32Array(buffer.slice(12 + k * 28, 12 + k * 28 + pc * 8)) : new Uint32Array(0) };
 }

@@ -67,3 +67,31 @@ describe('her numbers carried to our skin as her body', () => {
     expect(z.splits[z.splitStart[z.seed]]).toBe(3);
   });
 });
+
+describe('our opening filled in from round it (setOurZone)', () => {
+  // a strip of 7 places in a row (0 .. 6), our points one a place; places 2..4 our opening's zone, and places 3 and 7 a pair of
+  // our split's two sides (place 7 beside 3 only through the pair)
+  const n = 8;
+  const strip: GameLink = {
+    placeOf: Uint32Array.from({ length: n }, (_, i) => i),
+    corners: Uint32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 0 ? 100 + i / 3 : 0)),
+    weights: Float32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 0 ? 1 : 0)),
+    offsets: new Float32Array(n * 3),
+  };
+  // triangles along the strip, and one from place 7 to 6 and 5 so it has neighbours of its own
+  const index = [0, 1, 0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5, 4, 5, 6, 5, 7, 6, 5];
+  it('fills each number in the zone smoothly from round it, and keeps a pair one', async () => {
+    const { setOurZone } = await import('../src/sarahlab/ownBody');
+    setOurLink(strip);
+    setOurZone([2, 3, 4, 7], index, [3, 7]);
+    const hers = new Float32Array(HER_POINTS);
+    // round the zone a straight line (10 a place); in the zone her folds' numbers, nothing like it
+    for (let q = 0; q < n; q++) hers[100 + q] = q * 10;
+    hers[102] = 500; hers[103] = -400; hers[104] = 900; hers[107] = 77;
+    const ours = fromHer(hers, 1);
+    expect(ours[1]).toBeCloseTo(10); expect(ours[5]).toBeCloseTo(50);
+    for (const q of [2, 4]) expect(Math.abs(ours[q] - q * 10)).toBeLessThan(15);
+    expect(ours[3]).toBeCloseTo(ours[7], 5);
+    expect(Math.abs(ours[3])).toBeLessThan(80);
+  });
+});

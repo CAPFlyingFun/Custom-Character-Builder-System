@@ -60,7 +60,7 @@ export const NOT_AHEAD: readonly RegExp[] = Object.freeze([
   // the game skins (gameSkin/, Joshua, 2026-11-28), their links and heights: a game's, and a probe's in the room
   /^models\/game\//,
   // our own skin as her body (`SARAH_OWN_BODY_MODEL`): asked for only while it is chosen, her Meshy skin the default
-  /^models\/sarah-own-body\.glb$/,
+  /^models\/sarah-own-(body\.glb|lips\.bin)$/,
   // Space outfit cards are fetched when browsing the outfit catalog.
   /^sarahlab\/outfits\/(?:crimson-relay|polar-courier|latchwing|shadow-operative|orbit-heroine|star-knight|cobalt-vanguard|tideglass|amber-eva|violet-signal|dawn-medic|glacier-skiff|dust-meridian|dock-lantern|deep-array|solar-sprint)\.jpg$/,
   // the Home Screen's own (the browser asks for them when it wants them, without a revision)
