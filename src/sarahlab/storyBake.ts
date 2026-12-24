@@ -613,16 +613,7 @@ export function bakeUV(renderer: THREE.WebGLRenderer, mesh: THREE.Mesh, size: nu
   }
   const geometry = sharedGeometry(mesh.geometry, new THREE.BufferAttribute(triangles, 1));
   const matrix = options.matrix ?? restSkinMatrix(mesh as THREE.SkinnedMesh).matrix;
-  const material = captureMaterial(original, `uv-${options.channel}-${uvName}${options.weave ? '-weave' : ''}`, (shader) => {
-    // (an attribute of its own, not one three declares for its maps, is declared here)
-    const own = !/^uv\d?$/.test(uvName);
-    shader.vertexShader = atEndOfMain((own ? `attribute vec2 ${uvName};\n` : '') + shader.vertexShader, `gl_Position = vec4(${uvName} * 2.0 - 1.0, 0.0, 1.0);`);
-    const frame = THREE.ShaderChunk.normalmap_pars_fragment;
-    if (!frame.includes(ORIENTED_FRAME)) throw new Error('story bake: three\'s getTangentFrame is not the one this was written against');
-    const cover = options.channel === 'cover' && /float fabricMatte\b/.test(shader.fragmentShader) ? '#define FABRIC_COVER_BAKE 1\n' : '';
-    shader.fragmentShader = cover + atEndOfMain(shader.fragmentShader.replace('#include <normalmap_pars_fragment>', () => frame.replace(ORIENTED_FRAME, ORIENTED_FRAME_FIX)), UV_TAIL[options.channel]);
-    if (options.weave) shader.fragmentShader = averagedWeave(shader.fragmentShader);
-  }, {}, THREE.DoubleSide);
+  const material = uvCaptureMaterial(original, options, uvName);
   const flat = options.skinned && (mesh as THREE.SkinnedMesh).isSkinnedMesh ? skinnedStandIn(geometry, material, mesh as THREE.SkinnedMesh) : standIn(new THREE.Mesh(geometry, material), mesh, matrix);
   const target = new THREE.WebGLRenderTarget(size, size, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
   try {
@@ -636,6 +627,92 @@ export function bakeUV(renderer: THREE.WebGLRenderer, mesh: THREE.Mesh, size: nu
     material.dispose();
     // the index is this bake's own: it goes with the geometry, her attributes do not
     releaseShared(geometry);
+  }
+}
+
+/** The material a UV bake draws with: a clone of the mesh's own, drawn flat in `uvName`, giving the channel asked for. */
+function uvCaptureMaterial(original: THREE.Material, options: UvBakeOptions, uvName: string): THREE.Material {
+  return captureMaterial(original, `uv-${options.channel}-${uvName}${options.weave ? '-weave' : ''}`, (shader) => {
+    // (an attribute of its own, not one three declares for its maps, is declared here)
+    const own = !/^uv\d?$/.test(uvName);
+    shader.vertexShader = atEndOfMain((own ? `attribute vec2 ${uvName};\n` : '') + shader.vertexShader, `gl_Position = vec4(${uvName} * 2.0 - 1.0, 0.0, 1.0);`);
+    const frame = THREE.ShaderChunk.normalmap_pars_fragment;
+    if (!frame.includes(ORIENTED_FRAME)) throw new Error('story bake: three\'s getTangentFrame is not the one this was written against');
+    const cover = options.channel === 'cover' && /float fabricMatte\b/.test(shader.fragmentShader) ? '#define FABRIC_COVER_BAKE 1\n' : '';
+    shader.fragmentShader = cover + atEndOfMain(shader.fragmentShader.replace('#include <normalmap_pars_fragment>', () => frame.replace(ORIENTED_FRAME, ORIENTED_FRAME_FIX)), UV_TAIL[options.channel]);
+    if (options.weave) shader.fragmentShader = averagedWeave(shader.fragmentShader);
+  }, {}, THREE.DoubleSide);
+}
+
+/**
+ * MANY UV BAKES OF ONE SKINNED MESH AT ONE SIZE, ONE AFTER ANOTHER (what she wears drawn onto a game skin: gameSkin/dress.ts,
+ * a bake for her triangles in one piece and two for each pass of her triangles across a seam, SarahLabScene's
+ * `stepGameDress`). Each `bakeUV` makes its own render target, its own capture program and its own geometry -- and three
+ * gives every geometry its own morph texture (WebGLMorphtargets: for her, 72.5 MB of numbers made in JS, filled and sent
+ * to the graphics). MEASURED 2026-12-23, our own skin worn as a phone opens the room: 78 bakes in one frame, 78 programs
+ * compiled and 78 morph textures made, 109 s on the build machine; on his iPhone the page was closed by the phone.
+ * This keeps one render target, one program a channel, and draws HER OWN GEOMETRY (its morph texture, three's own, is
+ * used again) with each bake's triangles in an index of its own, swapped in for the draw and put back at once.
+ * Drawn as `bakeUV` draws a skinned mesh (`skinned: true`), undilated, into the caller's array.
+ */
+// (one index a renderer, kept from bake to bake: three keeps an index's buffer until the geometry that drew it is let go,
+// and her geometry is not; made again only for a body with more triangles)
+const BAKE_INDEX = new WeakMap<THREE.WebGLRenderer, THREE.BufferAttribute>();
+function bakeIndex(renderer: THREE.WebGLRenderer, most: number): THREE.BufferAttribute {
+  let index = BAKE_INDEX.get(renderer);
+  if (!index || index.count < most) {
+    index = new THREE.BufferAttribute(new Uint32Array(most), 1);
+    index.setUsage(THREE.DynamicDrawUsage);
+    BAKE_INDEX.set(renderer, index);
+  }
+  return index;
+}
+export class UvBaker {
+  private readonly materials = new Map<string, THREE.Material>();
+  private readonly target: THREE.WebGLRenderTarget;
+  private readonly index: THREE.BufferAttribute;
+  private readonly standIn: THREE.SkinnedMesh;
+  constructor(private readonly renderer: THREE.WebGLRenderer, private readonly mesh: THREE.SkinnedMesh, readonly size: number, private readonly camera: THREE.Camera) {
+    this.target = new THREE.WebGLRenderTarget(size, size, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
+    const most = Math.max(mesh.geometry.index?.count ?? 0, ((mesh.userData.allIndices as ArrayLike<number> | undefined)?.length ?? 0), 3);
+    this.index = bakeIndex(renderer, most);
+    this.standIn = skinnedStandIn(mesh.geometry, singleMaterial(mesh), mesh);
+  }
+  /** One bake of `options.triangles` (all of the mesh's if none) into `out` (size x size RGBA), returned. */
+  bake(options: UvBakeOptions, out: Uint8Array): Uint8Array {
+    const mesh = this.mesh, geo = mesh.geometry, original = singleMaterial(mesh);
+    if (out.length !== this.size * this.size * 4) throw new Error(`uv baker: ${out.length} bytes is not ${this.size}x${this.size} RGBA`);
+    const channel = mapFor(original as THREE.MeshStandardMaterial, options.channel)?.channel ?? 0;
+    const uvName = options.uvName ?? (channel === 0 ? 'uv' : `uv${channel}`);
+    const uv = geo.getAttribute(uvName);
+    if (!uv) throw new Error(`uv baker: ${mesh.name} has no ${uvName} to bake over`);
+    const key = `${options.channel}|${uvName}|${options.weave ? 1 : 0}`;
+    let material = this.materials.get(key);
+    if (!material) { material = uvCaptureMaterial(original, options, uvName); this.materials.set(key, material); }
+    // its triangles into the index, each the right way round in the picture (as `bakeUV` turns them)
+    const src = options.triangles ?? allTriangles(mesh), tri = this.index.array as Uint32Array;
+    let count = 0;
+    for (let t = 0; t + 2 < src.length && count + 2 < tri.length; t += 3) {
+      const a = src[t], b = src[t + 1], c = src[t + 2];
+      const area = (uv.getX(b) - uv.getX(a)) * (uv.getY(c) - uv.getY(a)) - (uv.getY(b) - uv.getY(a)) * (uv.getX(c) - uv.getX(a));
+      tri[count] = a; tri[count + 1] = area < 0 ? c : b; tri[count + 2] = area < 0 ? b : c; count += 3;
+    }
+    this.index.clearUpdateRanges(); this.index.addUpdateRange(0, Math.max(count, 3)); this.index.needsUpdate = true;
+    const s = this.standIn;
+    s.material = material;
+    mesh.updateMatrixWorld(true);
+    s.matrix.copy(mesh.matrixWorld); s.matrixWorld.copy(mesh.matrixWorld);
+    if (mesh.morphTargetInfluences) s.morphTargetInfluences = mesh.morphTargetInfluences.slice();
+    const wasIndex = geo.index, wasStart = geo.drawRange.start, wasCount = geo.drawRange.count;
+    geo.setIndex(this.index); geo.setDrawRange(0, count);
+    try { drawAndRead(this.renderer, s, this.camera, this.target, out); }
+    finally { geo.setIndex(wasIndex); geo.setDrawRange(wasStart, wasCount); }
+    return out;
+  }
+  dispose(): void {
+    this.target.dispose();
+    for (const m of this.materials.values()) m.dispose();
+    this.materials.clear();
   }
 }
 

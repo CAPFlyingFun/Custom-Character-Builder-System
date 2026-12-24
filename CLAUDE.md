@@ -4764,6 +4764,32 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
       leggings drawn onto it (pictured); BACK TO MESHY. The page's array buffers (CDP `Runtime.getHeapUsage`, after a
       collection), on one probe's page: her own skin 390 MB, ours from its full file 1,077 MB, ours from the room copy 562 MB
       (both with her morphs summed; on the plain page 387 and 544).
+  - **v0.9.98: WHAT SHE WEARS DRAWN ONTO IT WITHOUT A STORM OF WORK** (Joshua, 2026-12-23, on v0.9.97: "It said it downloaded, but
+    when I tried to 'Put it on' it restarted the app and crashed the second time"). MEASURED on the build machine, the room's
+    resident memory and the graphics' own allocations every quarter second while it is put on (WebGL wrapped: `/tmp`'s script,
+    not kept): the file read and linked in 12 to 17 s, and then, in ONE frame, what she wears drawn onto it (`stepGameDress`):
+    her triangles in one piece, and 19 passes across its picture's seams and 19 patch passes (our own skin's 573 pieces), two
+    bakes each -- 78 `bakeUV`s, each with its own capture program (78 of her skin's program compiled) and its own geometry, to
+    which three gives its own morph texture (her 20 shapes, 72.5 MB of numbers made in JS and sent to the graphics each time),
+    and 46 MB of pictures made in JS each. 96 to 118 s on the build machine.
+    - NOW one `UvBaker` a drawing (`storyBake.ts`): one render target, one program a channel, and HER OWN GEOMETRY drawn with each
+      bake's triangles in an index of its own (one a renderer, kept: `bakeIndex`), swapped in for the draw and put back, so her
+      morph texture is three's own; the pictures and `mergeSeams`' work made once a drawing; ONE attribute for all the passes'
+      places, each pass kept for the points it draws (`seams.ts` `compactPass`, `layPass`: 0.9 MB a pass and as much on the
+      graphics, 38 of them, before). The same pictures to the byte but her irises (they move with her clock held: compared,
+      the live build and this, a probe page as a phone, her clock held -- 0 pixels of the cover picture differ, 170 to 318 of the
+      colour, all inside her two irises). `bakeUV` itself is as it was (the story bake, EXPORT DRESSED).
+    - MEASURED after (the same page, 430 x 932, touch): the drawing 5.5 to 6.1 s (96 to 118); programs made 36 (112); the graphics'
+      own allocations at the most 174 MB (258); the page's array buffers once worn 498 MB (562); the renderer and GPU processes
+      together at the most while it is put on 2,314 to 2,354 MB (2,429), settled 2,115 (2,185), her own skin 1,782 to 1,808.
+      His flow on the built site (its worker in charge): DOWNLOAD, then WEAR with the connection off -- worn in 21 s (144), her
+      tee and leggings drawn on it (pictured), BACK TO MESHY, no error. An iPhone NOT MEASURED: the skin still adds some 330 MB
+      over hers settled (its four pictures at 2048, what she wears drawn at 2048, its link); the next step if a phone can not
+      hold it is its pictures at 1024 on a phone (asked of him, not done).
+    - FOUND, NOT LOOKED INTO (pre-existing, on her own skin too): three makes some 6 WebGL buffers a second and never lets them
+      go (77 in 10 s, none deleted; small: the graphics' allocations do not grow), from geometries' attributes replaced or
+      geometries not disposed, uploaded in render.
+    - `tests/dressBakeLean.test.ts`.
   - MEASURED 2026-12-23 (the full lay, `OWN_HEAD=1 OWN_HANDS=1 OWN_FOOT_FINE=1 OWN_TOES=1`, full18): 165,542 places of its 167,894
     points (teeth and tongue out), 330,994 triangles, 222,999 points drawn (its picture's 9,006 pieces' edges doubled), 66 shapes;
     linked within 39 mm of her (2,335 places further than 5 mm: her lips, the gusset over her crotch, her mouth's pocket); her skin
@@ -4820,7 +4846,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils), `tests/ownSkinMouth.test.ts`, `tests/ownSkinTeeth.test.ts`,
-  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`, `tests/ownUvLayout.test.ts`, `tests/dressCuts.test.ts`, `tests/gameSkinSeams.test.ts`, `tests/newSkinDownload.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`, `tests/ownUvLayout.test.ts`, `tests/dressCuts.test.ts`, `tests/gameSkinSeams.test.ts`, `tests/newSkinDownload.test.ts`, `tests/dressBakeLean.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 

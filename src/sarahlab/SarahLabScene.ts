@@ -75,7 +75,7 @@ import { PAINT_LAYER_COUNT, paintAt } from './bodyPaint';
 import { lookOpenedOn } from './sarahLook';
 import { attachLookup } from './valueLookup';
 import { BIRTH_KINDS, PREGNANCY_OPENING, carryingFor, PREGNANCY_RANGE, PREGNANCY_RULE, bellySize, numbersLine, pregnancyOf, pregnantLine, typeBirths, typedNumber, typeWeek, weekIsFor, weekText, nothingTyped, type Pregnancy } from './pregnancy';
-import { bakeUV, collectStoryBake, dilate, type StoryBake } from './storyBake';
+import { bakeUV, collectStoryBake, dilate, UvBaker, type StoryBake } from './storyBake';
 import { BUILD_INFO } from '../ui/buildInfo';
 import { graphicsNote, pictureLost } from './lostPictures';
 import { eyesLine, mouthLine, nextEyeMode } from './faceChoices';
@@ -114,7 +114,7 @@ import { decodeLink, GameFollow } from './gameSkin/link';
 import { GAME_REST_ATTRIBUTE, openingHole, openingHoleUniforms, patchOpeningHole, setOpeningHole, type OpeningHole } from './gameSkin/openingHole';
 import { cutInside, patchLayout, patchOf, restFrame, sinkBand } from './gameSkin/openingFile';
 import { decodeHerUv, dressTexture, dressTriangles, gameDressUniforms, markCuts, patchGameDress, type GameDressUniforms, type HerUv } from './gameSkin/dress';
-import { coverageOf, fillByPiece, herPieces, mergePatch, mergeSeams, patchPasses, piecePixels, seamPasses, trianglesDrawn, type GameLayout, type PatchPass, type SeamPass } from './gameSkin/seams';
+import { compactPass, coverageOf, fillByPiece, layPass, herPieces, mergePatch, mergeSeams, patchPasses, piecePixels, seamPasses, trianglesDrawn, type CompactPass, type GameLayout, type PatchPass, type SeamPass } from './gameSkin/seams';
 import { encodePng, growUnder } from './gameSkin/png';
 import { addMorphTarget, bothSidesLit, composeDressedColour, composeDressedNormal, composeDressedRoughness, parseGlb, readGlbImage, recolourHair, replaceGlbImages, replaceIndices, setDefaultWeights, setJointTransforms } from './gameSkin/dressedFile';
 import { CLOTH_BEHIND, CLOTH_SHAPE_LEAST_UNITS, bellyStates, clothClear, clothShapes, cutMask, easeToTop, gridLayout, maskAlpha, packPieces, skinBehind, spotsMixed, unskin, weightsFromBinding, writeClothGlb, type ClothClearStats, type HerShape } from './gameSkin/clothFile';
@@ -2219,7 +2219,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   // left slivers of its bare picture down the side of her thigh, the 8k's none)
   const GAME_DRESS = Object.freeze({ every: 700, dilate: 6 });
   /** Her triangles across a seam of the game skin's picture (gameSkin/seams.ts): their passes, each with its places as an attribute, and the picture's pieces. */
-  interface GameSeams { passes: { pass: SeamPass; attr: THREE.BufferAttribute }[]; patches: { pass: PatchPass; attr: THREE.BufferAttribute }[]; layout: GameLayout; pixels: Int16Array; pieceOf: Map<number, number>; copies: number; patched: number; ms: number }
+  // (`attr`: ONE attribute of her points' places for all the passes, filled with each pass's before it is drawn -- an
+  // attribute a pass was 0.9 MB of numbers and as much of the graphics' memory each, 38 of them for our own skin)
+  // (each pass kept compact, `compactPass` in gameSkin/seams.ts: its own array over all her points was the other 0.9 MB a pass)
+  interface GameSeams { passes: CompactPass<SeamPass>[]; patches: CompactPass<PatchPass>[]; attr: THREE.BufferAttribute; layout: GameLayout; pixels: Int16Array; pieceOf: Map<number, number>; copies: number; patched: number; ms: number }
   function gameSeams(all: ArrayLike<number>, h: HerUv, her: THREE.SkinnedMesh, gg: THREE.BufferGeometry, size: number): GameSeams {
     const t0 = performance.now();
     const fr = (her.geometry.getAttribute('fabricRest') ?? her.geometry.getAttribute('position')) as THREE.BufferAttribute;
@@ -2231,9 +2234,10 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const gr = gg.getAttribute(GAME_REST_ATTRIBUTE) as THREE.BufferAttribute | undefined;
     const layout: GameLayout = { rest: gr ? (gr.array as Float32Array) : new Float32Array(0), uv, index: gg.index!.array };
     const patches = gr ? patchPasses(all, packedOf(fr), layout, trianglesDrawn(layout, coverageOf(all, h, passes, size), size)) : [];
-    const attr = (uvs: Float32Array) => new THREE.BufferAttribute(Float32Array.from(uvs, (x) => (Number.isFinite(x) ? x : 0)), 2);
+    const attr = new THREE.BufferAttribute(new Float32Array(her.geometry.getAttribute('position').count * 2), 2);
+    attr.setUsage(THREE.DynamicDrawUsage);
     return {
-      passes: passes.map((pass) => ({ pass, attr: attr(pass.uv) })), patches: patches.map((pass) => ({ pass, attr: attr(pass.uv) })), layout,
+      passes: passes.map(compactPass), patches: patches.map(compactPass), attr, layout,
       pixels, pieceOf: herPieces(h, pixels, size), copies: passes.reduce((a, p) => a + p.piece.length, 0), patched: patches.reduce((a, p) => a + [...p.needy.values()].reduce((b, l) => b + l.length, 0), 0), ms: performance.now() - t0,
     };
   }
@@ -2251,26 +2255,32 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // (all of her drawn: the region round her opening, where her own skin is drawn in its place, is off for the drawing)
     const holeWas = gameHoleU.gameHoleOn.value;
     gameHoleU.gameHoleOn.value = 0;
+    // (one baker for all of this drawing's bakes, and its pictures made once: storyBake.ts `UvBaker`)
+    const baker = new UvBaker(ctx.renderer.gl, g.her, d.size, camera);
     try {
       if (hg.getAttribute(GAME_DRESS_UV) !== d.uv) hg.setAttribute(GAME_DRESS_UV, d.uv);
-      const gl = ctx.renderer.gl, rings = Math.round((GAME_DRESS.dilate * d.size) / 1024);
+      const rings = Math.round((GAME_DRESS.dilate * d.size) / 1024), n4 = d.size * d.size * 4;
       // her triangles in one piece, then those across a seam in each piece they touch, then the rest grown past each piece's edge
-      const colour = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0, weave: gameWeaveOn }).rgba;
-      const cover = bakeUV(gl, g.her, d.size, camera, { channel: 'cover', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }).rgba;
+      const colour = baker.bake({ channel: 'albedo', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0, weave: gameWeaveOn }, new Uint8Array(n4));
+      const cover = baker.bake({ channel: 'cover', triangles: d.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }, new Uint8Array(n4));
       d.seamsTaken = 0;
       if (d.seams && gameSeamsOn) {
+        const z = d.seams, pa = z.attr.array as Float32Array;
+        const pc = new Uint8Array(n4), pv = new Uint8Array(n4), owner = new Int32Array(d.size * d.size);
+        // (a pass's places laid into the one attribute, 0 where it draws none, as each pass's own attribute had them)
+        const lay = (p: CompactPass<unknown>) => { layPass(p, pa); z.attr.needsUpdate = true; hg.setAttribute(GAME_DRESS_UV, z.attr); };
         try {
-          for (const p of d.seams.passes) {
-            hg.setAttribute(GAME_DRESS_UV, p.attr);
-            const pc = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0, weave: gameWeaveOn }).rgba;
-            const pv = bakeUV(gl, g.her, d.size, camera, { channel: 'cover', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }).rgba;
-            d.seamsTaken += mergeSeams(colour, pc, p.pass, d.seams.pixels, d.seams.pieceOf, d.size, cover, pv);
+          for (const p of z.passes) {
+            lay(p);
+            baker.bake({ channel: 'albedo', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0, weave: gameWeaveOn }, pc);
+            baker.bake({ channel: 'cover', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }, pv);
+            d.seamsTaken += mergeSeams(colour, pc, { ...p.pass, uv: pa }, z.pixels, z.pieceOf, d.size, cover, pv, owner);
           }
-          for (const p of d.seams.patches) {
-            hg.setAttribute(GAME_DRESS_UV, p.attr);
-            const pc = bakeUV(gl, g.her, d.size, camera, { channel: 'albedo', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0, weave: gameWeaveOn }).rgba;
-            const pv = bakeUV(gl, g.her, d.size, camera, { channel: 'cover', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }).rgba;
-            d.seamsTaken += mergePatch(colour, pc, p.pass, d.seams.layout, d.size, cover, pv);
+          for (const p of z.patches) {
+            lay(p);
+            baker.bake({ channel: 'albedo', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0, weave: gameWeaveOn }, pc);
+            baker.bake({ channel: 'cover', triangles: p.pass.triangles, uvName: GAME_DRESS_UV, skinned: true, dilate: 0 }, pv);
+            d.seamsTaken += mergePatch(colour, pc, p.pass, z.layout, d.size, cover, pv);
           }
         } finally { hg.setAttribute(GAME_DRESS_UV, d.uv); }
       }
@@ -2280,7 +2290,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       d.textures = d.seams && gameSeamsOn ? [dressTexture(colour, d.size, true), dressTexture(cover, d.size, false)] : [dressTexture(dilate(colour, d.size, d.size, rings), d.size, true), dressTexture(dilate(cover, d.size, d.size, rings), d.size, false)];
       d.uniforms.gameDressMap.value = d.textures[0]; d.uniforms.gameDressCover.value = d.textures[1]; d.uniforms.gameDressOn.value = 1;
     } catch (error) { console.error('[sarahlab] what she wears could not be drawn onto the game skin', error); d.uniforms.gameDressOn.value = 0; }
-    finally { gameHoleU.gameHoleOn.value = holeWas; }
+    finally { baker.dispose(); gameHoleU.gameHoleOn.value = holeWas; }
     d.ms = performance.now() - t0;
   }
   /** (a probe's) the game files drawn beside her (`gameFilesShow`) */

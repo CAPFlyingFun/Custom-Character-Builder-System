@@ -235,8 +235,9 @@ export function herPieces(h: HerUv, pixels: Int16Array, size: number): Map<numbe
  * taken where nothing is drawn yet (alpha 0) and the pixel is the copy's own piece or no piece's. Which copy drew a pixel
  * is told by laying the pass's triangles out on the CPU (`rasterUv`). Returns how many pixels were taken.
  */
-export function mergeSeams(into: Uint8Array, pass: Uint8Array, p: SeamPass, pixels: Int16Array, pieceOf: ReadonlyMap<number, number>, size: number, intoCover?: Uint8Array, passCover?: Uint8Array): number {
-  const owner = new Int32Array(size * size).fill(-2);
+export function mergeSeams(into: Uint8Array, pass: Uint8Array, p: SeamPass, pixels: Int16Array, pieceOf: ReadonlyMap<number, number>, size: number, intoCover?: Uint8Array, passCover?: Uint8Array, scratch?: Int32Array): number {
+  // (`scratch`: size x size numbers to work in, the caller's, used again pass after pass -- a phone's memory)
+  const owner = (scratch && scratch.length === size * size ? scratch : new Int32Array(size * size)).fill(-2);
   for (let k = 0; k < p.piece.length; k++) {
     const a = p.triangles[k * 3], b = p.triangles[k * 3 + 1], c = p.triangles[k * 3 + 2], g = pieceOf.get(p.piece[k]) ?? -1;
     rasterUv(p.uv[a * 2], p.uv[a * 2 + 1], p.uv[b * 2], p.uv[b * 2 + 1], p.uv[c * 2], p.uv[c * 2 + 1], size, (q) => { if (owner[q] === -2 || pixels[q] === g) owner[q] = g; });
@@ -466,4 +467,29 @@ export function mergePatch(into: Uint8Array, pass: Uint8Array, p: PatchPass, g: 
     });
   }
   return taken;
+}
+
+/**
+ * A pass kept for the points it draws alone (`verts`, and their places `uvs`), its own places over all her points
+ * dropped: kept over all her points, each pass was 0.9 MB of numbers for as long as the game skin was worn, and our own
+ * skin has 38 passes. `layPass` lays them back into an array over all her points, 0 where the pass draws none -- as each
+ * pass's own attribute had them (its NaNs as 0).
+ */
+export interface CompactPass<P> { readonly pass: P; readonly verts: Uint32Array; readonly uvs: Float32Array }
+export function compactPass<P extends { readonly uv: Float32Array }>(pass: P): CompactPass<P> {
+  const all = pass.uv, n = all.length / 2, at = (i: number) => Number.isFinite(all[i * 2]) || Number.isFinite(all[i * 2 + 1]);
+  let k = 0;
+  for (let i = 0; i < n; i++) if (at(i)) k++;
+  const verts = new Uint32Array(k), uvs = new Float32Array(k * 2);
+  for (let i = 0, j = 0; i < n; i++) {
+    if (!at(i)) continue;
+    const u = all[i * 2], v = all[i * 2 + 1];
+    verts[j] = i; uvs[j * 2] = Number.isFinite(u) ? u : 0; uvs[j * 2 + 1] = Number.isFinite(v) ? v : 0; j++;
+  }
+  return { pass: { ...pass, uv: new Float32Array(0) }, verts, uvs };
+}
+export function layPass(p: CompactPass<unknown>, into: Float32Array): Float32Array {
+  into.fill(0);
+  for (let j = 0; j < p.verts.length; j++) { into[p.verts[j] * 2] = p.uvs[j * 2]; into[p.verts[j] * 2 + 1] = p.uvs[j * 2 + 1]; }
+  return into;
 }
