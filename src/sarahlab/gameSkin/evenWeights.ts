@@ -14,6 +14,8 @@
  */
 
 /** Its places' neighbours, as a list per place (`start[p]` to `start[p + 1]` in `nb`). */
+import type * as THREE from 'three';
+
 export interface PlaceGraph { readonly start: Int32Array; readonly nb: Int32Array }
 
 /** Its places' neighbours from its triangles (`index` over its drawn points, `placeOf` each drawn point's place). */
@@ -120,7 +122,8 @@ const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math
  * GAME TUNING: within `near` metres (at rest) of an armpit's top all of each pass, none past `far`; a place takes part
  * where its weights jump against a neighbour's by `jump[0]` (none) to `jump[1]` (all) -- then `grow` rings round it.
  */
-export const GAME_EVEN_WEIGHTS = Object.freeze({ near: 0.08, far: 0.14, jump: [0.4, 1.0] as const, grow: 0, rounds: 40, lambda: 0.5 });
+export interface EvenWeightsTune { readonly near: number; readonly far: number; readonly jump: readonly [number, number]; readonly grow: number; readonly rounds: number; readonly lambda: number }
+export const GAME_EVEN_WEIGHTS: EvenWeightsTune = Object.freeze({ near: 0.08, far: 0.14, jump: [0.4, 1.0] as const, grow: 0, rounds: 40, lambda: 0.5 });
 
 /**
  * How much each place takes of each pass: near an armpit's top (`apexes`, rest metres; `rest` its places there, three a
@@ -160,7 +163,8 @@ export function armpitShares(rest: ArrayLike<number>, apexes: readonly (readonly
  * Only as far as her arm is raised from hanging: none to `raised[0]` degrees, all from `raised[1]` (standing, hers hang 20
  * degrees out: at rest our own skin keeps the shape it was laid in).
  */
-export const GAME_POSED_EVEN = Object.freeze({ near: 0.04, far: 0.08, raised: [35, 60] as const, rounds: 10, lambda: 0.5, mu: -0.53, iron: Object.freeze({ rounds: 60, lambda: 0.8, foldAt: 0.3 }) as { readonly rounds: number; readonly lambda: number; readonly foldAt: number } | null });
+export interface PosedEvenTune { readonly near: number; readonly far: number; readonly raised: readonly [number, number]; readonly rounds: number; readonly lambda: number; readonly mu: number; readonly iron: { readonly rounds: number; readonly lambda: number; readonly foldAt: number } | null }
+export const GAME_POSED_EVEN: PosedEvenTune = Object.freeze({ near: 0.04, far: 0.08, raised: [35, 60] as const, rounds: 10, lambda: 0.5, mu: -0.53, iron: Object.freeze({ rounds: 60, lambda: 0.8, foldAt: 0.3 }) });
 
 /** Its places taking part in the posed evening round her armpits, and their neighbours (held), each with its share. */
 export interface PosedZone { readonly places: Int32Array; readonly local: Int32Array; readonly share: Float32Array; /** each zone place's armpit (its apex's index) */ readonly side: Uint8Array }
@@ -200,4 +204,37 @@ export function evenPosed(z: PosedZone, g: PlaceGraph, P: Float64Array, tune: Pa
 export function raisedShare(raisedDeg: number, tune: Partial<typeof GAME_POSED_EVEN> = {}): number {
   const [a, b] = { ...GAME_POSED_EVEN, ...tune }.raised;
   return smooth(a, b, raisedDeg);
+}
+
+/**
+ * ITS RELIEF LAID FLAT AND ITS COLOUR SOFTENED ROUND HER ARMPITS AS THEY ARE EVENED (a fault of v0.9.100's found 2026-12-24
+ * -- Joshua: "Keeping fixing first…"). Its places there slide along her as they are evened, its pictures with them, and its
+ * normal map -- her armpit's hollow as baked at rest, read in tangents its evening has turned -- was drawn stretched into
+ * streaks down her side under a raised arm, where her own skin draws one soft band (pictured: with its colour alone, smooth;
+ * with its relief alone, the streaks). Where a drawn point takes a share of the evening (`GAME_BLUR_ATTRIBUTE`, 0 elsewhere),
+ * its facing is that share of the way to its facing without its normal map, and its colour, and what she wears drawn on it,
+ * that share of the way to a coarser level of its pictures (`GAME_BLUR.lod`). GAME TUNING.
+ */
+export const GAME_BLUR_ATTRIBUTE = 'gameBlur';
+export const GAME_BLUR = Object.freeze({ lod: 3 });
+export interface GameBlurUniforms { gameBlurLod: { value: number } }
+export function gameBlurUniforms(): GameBlurUniforms { return { gameBlurLod: { value: GAME_BLUR.lod } }; }
+/** (applied after the dressing, `patchGameDress`: what it reads of her look is softened as well; three's `nonPerturbedNormal` is its facing before its normal map) */
+export function patchGameBlur(material: THREE.Material, u: GameBlurUniforms): void {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey?.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before?.call(material, shader, renderer);
+    Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute float ${GAME_BLUR_ATTRIBUTE};\nvarying float vGameBlur;`)
+      .replace(/void main\(\)\s*\{/, (m) => `${m}\n  vGameBlur = ${GAME_BLUR_ATTRIBUTE};`);
+    const soft = (map: string) => `(vGameBlur > 0.0 ? mix(texture2D(${map}, vMapUv), textureLod(${map}, vMapUv, gameBlurLod), vGameBlur) : texture2D(${map}, vMapUv))`;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vGameBlur;\nuniform float gameBlurLod;')
+      .replace('#include <map_fragment>', `#ifdef USE_MAP\n  vec4 sampledDiffuseColor = ${soft('map')};\n  diffuseColor *= sampledDiffuseColor;\n#endif`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, vGameBlur));')
+      .split('texture2D(gameDressMap, vMapUv)').join(soft('gameDressMap'));
+  };
+  material.customProgramCacheKey = () => `${key ? key() : ''}|gameBlur`;
+  material.needsUpdate = true;
 }

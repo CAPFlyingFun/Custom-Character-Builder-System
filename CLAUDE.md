@@ -4843,11 +4843,42 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     mean of their neighbours and the most): T-POSE 2,377 and 67.5 mm before, 1,962 and 8.6 after (standing's own 8.6);
     squatting 6,073 and 58.3 before, 5,627 and 19.0 after (its roughest now not at her armpits); standing 1,891 and 26.1 before (the carries let go),
     1,844 and 12.5 after; its ARMS slider at 45 degrees 8.7. PICTURED (T-POSE from below, both sides and behind; standing from
-    behind and the side): the hanging fins gone. NOT RIGHT YET, AND NAMED: under her left arm in T-POSE her bikini top's strap
-    is broken for about 2 cm (the strap follows her skin into her fold; ours lies over it now); a small nub at the top of each
-    armpit; her armpit's colour stretched into faint streaks down the band her side lock stretches (with its pictures off the
-    surface there is smooth: it is its picture, baked at rest). The probes' `gameSkinEven(on, tune, drop)`,
-    `gameSkinPosed(on, tune)`, `gameSkinZone(radius, side)`. `tests/gameSkinEvenWeights.test.ts`.
+    behind and the side): the hanging fins gone. The probes' `gameSkinEven(on, tune, drop)`, `gameSkinPosed(on, tune)`,
+    `gameSkinZone(radius, side)`. `tests/gameSkinEvenWeights.test.ts`.
+  - **v0.9.101: ITS ARMPITS' STREAKS, TAB AND THE STRAP UNDER HER ARM** (Joshua, 2026-12-24, of v0.9.100's three left: "Keeping
+    fixing first…"). THREE FAULTS OF v0.9.100's, each MEASURED in the room before it was mended (light skin, 1x, the bikini, her
+    73%, T-POSE, close under her arm):
+    1. ITS FACING WAS THE FACING IT HAD BEFORE IT WAS EVENED (`posedGameArmpits`): its places moved, its facing was worked out
+       as it was followed, before, and its old fins were drawn by their light alone -- the bright tab at the top of each
+       armpit and the glints down from it were there with its pictures off (pictured). Now each place's facing there is its
+       triangles' as evened (by their areas), evened over its neighbours (`GAME_POSED_FACING_EVEN`, 24 rounds: at none it
+       stood in soft ridges, pictured at 0, 8 and 24), taken back to its rest through its own bones and laid over the facing
+       it had by its share (all of it from `GAME_POSED_FACING` 0.25).
+    2. ITS NORMAL MAP THERE (evenWeights.ts `patchGameBlur`): with its colour alone it was smooth, with its relief alone the
+       streaks (pictured) -- her armpit's hollow baked in it at rest, read in tangents its evening has turned. Where a drawn
+       point takes a share of the evening (`GAME_BLUR_ATTRIBUTE`, laid by `layGameBlur`; none standing) its facing is that
+       share of the way to its facing without its normal map, and its colour and what she wears drawn on it that share of the
+       way to level `GAME_BLUR.lod` (3) of their pictures. MEASURED with its relief alone: the colour's level changes little.
+    3. HER BIKINI TOP'S STRING UNDER IT (`rideGameArmpits`): the string round her side runs through her armpit's fold on her
+       skin; evened, ours spans the fold, and the string lay under it by up to 2.6 mm -- broken for about 2 cm under her right
+       arm (MEASURED: under ours by more than half a millimetre at 110 of its points under her right arm and 39 under her
+       left; never under her own skin). Now each point of a garment following her shapes (`FOLLOWS_HER_SHAPES`), worn, less
+       than `GAME_RIDE.clear` (0.4 mm) over a triangle of ours the evening moved is lifted along its facing to that, each lift
+       the largest within 2 mm of it, evened over 5 mm (along the string), taken back to the garment's rest through its own
+       bones and added to its points as laid (`gameRide`; laid again by `applyLook` when its shape fields write them afresh;
+       taken off with the evening and the game skin). TRIED FIRST: the string carried by the evening's own moves round it --
+       a step in it at each end of what moved (pictured). MEASURED after: none of its points under ours by more than half a
+       millimetre (0.35 mm at the deepest), 1,176 lifted, 2.7 mm at the most; 0.25 to 0.36 s on the build machine with the
+       evening, once a held pose (a phone NOT MEASURED).
+    PICTURED: T-POSE close under each arm beside her own skin and v0.9.100, from below, her back and both sides; at ARMS 45;
+    HAND BEHIND HEAD; CHILD'S POSE (as without the evening). The probes' `gameSkinPosedFacing(on, rounds)`,
+    `gameSkinBlur(on, lod)`, `gameSkinRide(on)`, `shapedPoints(filter)` (a part's points as drawn in its own frame: its
+    metres times 100, where the game skin's `gameSkinZone` gives its own times 1.1114, each and 1.6 cm up, are her
+    `bodyPoints('posed')`'s -- MEASURED). NOT RIGHT YET, AND NAMED: a faint lighter patch in her armpit's band (its colour);
+    the shading of her back a little deeper than her own skin's from behind; in CHILD'S POSE the posed evening moves a place
+    of its rest up to 52 cm (why NOT LOOKED INTO), drawn as without it. FOUND, NOT TOUCHED: on the new skin the
+    bikini bottom's black edging ragged from her side and below (on her own skin smooth); in CHILD'S POSE a red patch of her
+    bikini top through her side on both skins, larger on ours.
   - MEASURED 2026-12-23 (the full lay, `OWN_HEAD=1 OWN_HANDS=1 OWN_FOOT_FINE=1 OWN_TOES=1`, full18): 165,542 places of its 167,894
     points (teeth and tongue out), 330,994 triangles, 222,999 points drawn (its picture's 9,006 pieces' edges doubled), 66 shapes;
     linked within 39 mm of her (2,335 places further than 5 mm: her lips, the gusset over her crotch, her mouth's pocket); her skin

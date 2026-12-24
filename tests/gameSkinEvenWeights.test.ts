@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { armpitShares, evenPosed, evenWeights, placeGraph, posedZone, raisedShare, weightDistance, weightJumps, GAME_POSED_EVEN } from '../src/sarahlab/gameSkin/evenWeights';
+import * as THREE from 'three';
+import { armpitShares, evenPosed, evenWeights, placeGraph, posedZone, raisedShare, weightDistance, weightJumps, GAME_BLUR_ATTRIBUTE, GAME_POSED_EVEN, gameBlurUniforms, patchGameBlur } from '../src/sarahlab/gameSkin/evenWeights';
 
 /** A flat grid of `n` x `n` places a centimetre apart (metres), its triangles, one drawn point a place. */
 function grid(n: number) {
@@ -87,5 +88,22 @@ describe("a game skin's weights evened round her armpits", () => {
     expect(raisedShare(b)).toBe(1);
     expect(raisedShare(90)).toBe(1); // her T-pose
     expect(raisedShare((a + b) / 2)).toBeCloseTo(0.5);
+  });
+
+  it('lays its relief flat and softens its colour where a drawn point is evened, what she wears too', () => {
+    const mat = new THREE.MeshStandardMaterial();
+    // (the dressing's lines as gameSkin/dress.ts lays them, to be read softened too)
+    mat.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  vec4 gd = texture2D(gameDressMap, vMapUv);'); };
+    patchGameBlur(mat, gameBlurUniforms());
+    const shader = { vertexShader: '#include <common>\nvoid main() {\n}', fragmentShader: '#include <common>\nvoid main() {\n#include <map_fragment>\n#include <normal_fragment_maps>\n}', uniforms: {} as Record<string, unknown> };
+    mat.onBeforeCompile(shader as never, null as never);
+    expect(shader.vertexShader).toContain(`attribute float ${GAME_BLUR_ATTRIBUTE};`);
+    expect(shader.vertexShader).toContain(`vGameBlur = ${GAME_BLUR_ATTRIBUTE};`);
+    expect(shader.fragmentShader).toContain('textureLod(map, vMapUv, gameBlurLod)');
+    expect(shader.fragmentShader).toContain('textureLod(gameDressMap, vMapUv, gameBlurLod)');
+    expect(shader.fragmentShader).toContain('normal = normalize(mix(normal, nonPerturbedNormal, vGameBlur));');
+    expect(shader.fragmentShader).not.toContain('#include <map_fragment>');
+    expect(shader.uniforms.gameBlurLod).toBeDefined();
+    expect(mat.customProgramCacheKey()).toContain('gameBlur');
   });
 });
