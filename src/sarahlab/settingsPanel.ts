@@ -10,6 +10,7 @@
  *   LOAD AGAIN    there only while what is kept is not what the page was started with (`graphicsSettings.ts`: the
  *                 graphics are made with all three)
  *   GAME BODY     FULL · 20K · 8K, at once: her as a game draws her (the game skins, gameSkin/), when the room offers it
+ *   NEW SKIN      our own skin (scripts/gameSkin/make.mts --own): DOWNLOAD TO THIS DEVICE with a bar, then WEAR it
  *   THEME         LIGHT / DARK, at once
  *   THIS DEVICE   what of the room is kept here, and what the phone did to the page
  *   ABOUT         the version, and her skin as she wears it now
@@ -33,13 +34,34 @@ export const SETTINGS_ACTION = Object.freeze({
   update: 'sarahlab:settings:update',
   gameBody: 'sarahlab:settings:game-body:',
   gameExport: 'sarahlab:settings:game-export',
+  newSkinDownload: 'sarahlab:settings:new-skin:download',
+  newSkinWear: 'sarahlab:settings:new-skin:wear',
 });
-export const SETTINGS_FIELD = Object.freeze({ mode: 'sarahlab-settings-mode', pending: 'sarahlab-settings-pending', skin: 'sarahlab-settings-skin', about: 'sarahlab-settings-about', update: 'sarahlab-settings-update', notice: 'sarahlab-settings-notice', gameBody: 'sarahlab-settings-game-body', gameExport: 'sarahlab-settings-game-export' });
+export const SETTINGS_FIELD = Object.freeze({ mode: 'sarahlab-settings-mode', pending: 'sarahlab-settings-pending', skin: 'sarahlab-settings-skin', about: 'sarahlab-settings-about', update: 'sarahlab-settings-update', notice: 'sarahlab-settings-notice', gameBody: 'sarahlab-settings-game-body', gameExport: 'sarahlab-settings-game-export', newSkin: 'sarahlab-settings-new-skin', newSkinBar: 'sarahlab-settings-new-skin-bar' });
 
 /** Which body is drawn: her own full skin, or one of the game skins over it. */
 export type GameBody = 'full' | '20k' | '8k' | 'own';
 /** (OWN: our own skin, laid by us over her approved shape -- `scripts/gameSkin/make.mts --own`; hers alone, `offers`) */
 export const GAME_BODIES: readonly (readonly [GameBody, string, string])[] = Object.freeze([['full', 'FULL', 'her own'], ['20k', '20K', 'main character'], ['8k', '8K', 'crowd'], ['own', 'OWN', 'our new skin']] as const);
+/**
+ * OUR OWN SKIN, DOWNLOADED ON PURPOSE (Joshua, 2026-12-23: "It's not downloading the new skin and keeps restarting… can you
+ * move to settings with the option to save/download locally or show a loading bar?"). What the room says of it: whether this
+ * body has it, what of its files is kept on this device ('cannot': this browser keeps nothing here, it downloads each time),
+ * a download's bytes, and whether it is worn, being put on, or failed.
+ */
+export interface NewSkinState {
+  readonly offered: boolean;
+  readonly kept: 'checking' | 'none' | 'part' | 'all' | 'cannot';
+  readonly downloading: boolean;
+  readonly haveBytes: number;
+  readonly ofBytes: number;
+  /** why the last download stopped ('' for none) */
+  readonly error: string;
+  readonly worn: boolean;
+  readonly loading: boolean;
+  readonly failed: boolean;
+}
+
 /** In a row's `data-action`: the chip that gives the row back to the mode. */
 export const BY_MODE = 'mode';
 
@@ -80,6 +102,8 @@ export interface SettingsPanelHooks {
    * not shown.
    */
   gameBody?: { asked(): GameBody; set(body: GameBody): void; offered(): boolean; line(): string; exportDressed?(): Promise<string>; /** whether this body has that one (a chip it has not is not shown) */ offers?(body: GameBody): boolean };
+  /** NEW SKIN (`NewSkinState`): with it, the card is shown and GAME BODY's OWN chip is not (one way in). */
+  newSkin?: { state(): NewSkinState; download(): void; wear(on: boolean): void };
 }
 
 export interface SettingsPanel { readonly element: HTMLElement; refresh(): void }
@@ -101,7 +125,10 @@ export const SETTINGS_CSS = `
 .sl-set .sl-set-pending{border-color:var(--sl-accent)!important}
 .sl-set .sl-set-apply{margin-top:8px;width:100%;min-height:44px;border-radius:10px;border:1px solid var(--sl-accent);background:var(--sl-on-soft);color:var(--sl-ink);font:700 12px system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}
 .sl-set .sl-set-theme{min-height:38px;padding:5px 14px;border-radius:10px;border:1px solid var(--sl-btn-line);background:var(--sl-btn);color:var(--sl-ink);font:700 11px system-ui,sans-serif;letter-spacing:.05em;cursor:pointer}
-.sl-set .sl-set-danger{color:var(--sl-danger,#d46a53);font-weight:700}`;
+.sl-set .sl-set-danger{color:var(--sl-danger,#d46a53);font-weight:700}
+.sl-set .sl-set-bar{margin-top:9px;height:12px;border-radius:6px;border:1px solid var(--sl-btn-line);background:var(--sl-btn);overflow:hidden}
+.sl-set .sl-set-bar>div{height:100%;width:0;background:var(--sl-accent);transition:width .25s}
+.sl-set .sl-set-apply:disabled{opacity:.55;cursor:default}`;
 
 /**
  * The work preview's bake room from a page of the site: `work/?bakeroom` beside the page, or `?bakeroom` on a page already
@@ -186,6 +213,19 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
   gameCard.append(gameChips, gameLine, gameExport, gameExportSays);
   if (!hooks.gameBody) gameCard.style.display = 'none';
 
+  // ------------------------------------------------------------ new skin
+  const newCard = card('NEW SKIN');
+  newCard.appendChild(el('div', 'sl-set-note', "Our own skin over her approved shape, to look at before it replaces Meshy's. Download it to this device once, then wear it: it opens from here after that, with no internet."));
+  const newBar = el('div', 'sl-set-bar'); newBar.dataset.field = SETTINGS_FIELD.newSkinBar;
+  const newFill = el('div'); newBar.appendChild(newFill);
+  const newLine = el('div', 'sl-set-note'); newLine.dataset.field = SETTINGS_FIELD.newSkin; newLine.style.marginTop = '6px';
+  const newDownload = el('button', 'sl-set-apply'); newDownload.type = 'button'; newDownload.dataset.action = SETTINGS_ACTION.newSkinDownload;
+  newDownload.addEventListener('click', (e) => { e.stopPropagation(); hooks.newSkin?.download(); panel.refresh(); });
+  const newWear = el('button', 'sl-set-apply'); newWear.type = 'button'; newWear.dataset.action = SETTINGS_ACTION.newSkinWear;
+  newWear.addEventListener('click', (e) => { e.stopPropagation(); const n = hooks.newSkin; if (n) n.wear(!n.state().worn); panel.refresh(); });
+  newCard.append(newBar, newLine, newDownload, newWear);
+  if (!hooks.newSkin) newCard.style.display = 'none';
+
   // ------------------------------------------------------------ theme
   const themeCard = card('THEME');
   const themeButton = el('button', 'sl-set-theme');
@@ -258,12 +298,31 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
       }
       if (hooks.gameBody) {
         const g = hooks.gameBody, on = g.offered(), asked = on ? g.asked() : 'full';
-        for (const [id, b] of gamePicks) { pressed(b, id === asked); b.disabled = !on && id !== 'full'; b.style.display = !g.offers || g.offers(id) ? '' : 'none'; }
+        for (const [id, b] of gamePicks) { pressed(b, id === asked); b.disabled = !on && id !== 'full'; b.style.display = (!g.offers || g.offers(id)) && !(id === 'own' && hooks.newSkin) ? '' : 'none'; }
         text(gameLine, on ? g.line() : 'The game skins are drawn once the body is in.');
         const worn = on && asked !== 'full' && !!g.exportDressed;
         gameExport.style.display = worn ? '' : 'none'; gameExport.disabled = exporting;
         text(gameExport, exporting ? 'EXPORTING…' : `EXPORT DRESSED ${asked.toUpperCase()} · .glb + hair`);
         text(gameExportSays, worn ? exportSaid : ''); gameExportSays.style.display = worn && exportSaid ? '' : 'none';
+      }
+      if (hooks.newSkin) {
+        const n = hooks.newSkin.state(), mb = (b: number) => `${(b / 1048576).toFixed(1)} MB`;
+        const share = n.ofBytes > 0 ? Math.min(1, n.haveBytes / n.ofBytes) : 0, ready = n.kept === 'all' || n.kept === 'cannot';
+        newBar.style.display = n.offered && (n.downloading || n.kept === 'part' || n.kept === 'all') ? '' : 'none';
+        const width = `${+(share * 100).toFixed(1)}%`; if (newFill.style.width !== width) newFill.style.width = width;
+        text(newLine, !n.offered ? 'The new skin is the female base model\'s: switch to FEMALE (Body tab) to see it.'
+          : n.downloading ? `Downloading… ${mb(n.haveBytes)} of ${mb(n.ofBytes)} (${Math.round(share * 100)}%). Keep the room open; on a slow connection this takes a while.`
+          : n.kept === 'checking' ? 'Looking for it on this device…'
+          : n.kept === 'cannot' ? `This browser keeps nothing here (a private window, or the room not saved as an app yet): it downloads each time it is worn (${mb(n.ofBytes)}).`
+          : n.kept === 'all' ? `On this device (${mb(n.ofBytes)}).${n.loading ? ' Putting it on… the first time takes a little while.' : n.failed ? ' It could not be put on: tap WEAR to try again.' : ''}`
+          : `${n.kept === 'part' ? `${mb(n.haveBytes)} of ${mb(n.ofBytes)} downloaded so far.` : `Not on this device yet (${mb(n.ofBytes)}).`}${n.error ? ` The download stopped (${n.error}): tap DOWNLOAD to carry on.` : ''}`);
+        newDownload.style.display = n.offered && !ready ? '' : 'none';
+        newDownload.disabled = n.downloading || n.kept === 'checking';
+        text(newDownload, n.downloading ? `DOWNLOADING… ${Math.round(share * 100)}%` : n.kept === 'part' ? 'CARRY ON DOWNLOADING' : `DOWNLOAD TO THIS DEVICE · ${mb(n.ofBytes)}`);
+        newWear.style.display = n.offered && ready ? '' : 'none';
+        newWear.disabled = n.loading;
+        text(newWear, n.loading ? 'PUTTING IT ON…' : n.worn ? 'BACK TO MESHY SKIN' : 'WEAR NEW SKIN');
+        pressed(newWear, n.worn);
       }
       text(themeButton, hooks.theme() === 'light' ? '☀ LIGHT · tap for dark' : '☾ DARK · tap for light');
       // (the line was the Library's and names itself: the card's title says it here)

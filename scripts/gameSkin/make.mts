@@ -18,6 +18,7 @@ import { cloneDocument, meshopt, prune, quantize } from '@gltf-transform/functio
 import { Api } from 'xatlasjs/dist/node/api.mjs';
 import createXAtlasModule from 'xatlasjs/dist/node/xatlas.js';
 import { BODY_FILE, gltfIo, JOINTS, loadBody } from '../preview/body.mjs';
+import { withoutShapes } from './roomCopy.mjs';
 import { readMale } from '../male/maleSideLock.mjs';
 import { hisBone } from '../../src/sarahlab/maleRig';
 import { MALE_BELLY, maleBellyField } from '../../src/sarahlab/maleBelly';
@@ -771,6 +772,10 @@ async function ownSkinFile(dir: string) {
     layout = { old: L.old, uv: L.uv, index: L.index };
   }
   await stageTwo(m, pos, restIndex, hits, { name: 'sarah-own', side, groups, carry: true, maxCost: Number(arg2('max-cost', '8')), layout });
+  // and its copy for the room, without its shapes (roomCopy.mts: a phone has not the memory to read them; the room never draws them)
+  { const io = (await gltfIo()).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }), d = await io.read(`${SITE_OUT}/sarah-own.glb`), taken = await withoutShapes(d), bytes = await io.writeBinary(d);
+    writeFileSync(`${SITE_OUT}/sarah-own-room.glb`, bytes);
+    console.log(`  wrote ${SITE_OUT}/sarah-own-room.glb: ${(bytes.length / 1048576).toFixed(2)} MB (${taken} shapes taken out)`); }
 }
 
 /**

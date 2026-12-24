@@ -4737,13 +4737,33 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `-her-uv.bin`. Its picture's layout by xatlas A GROUP OF ITS PARTS AT A TIME (xatlasjs takes 16-bit indices: its head, its trunk,
   each leg with its foot and toes, each arm with its hand -- `stageTwo`'s `groups`), packed into one picture of 2048. The room wears
   it as the game skins (`wearGameSkin('own')`, base `models/game/sarah-own`; SETTINGS › GAME BODY › OWN, hers alone: `offers`).
-  - **ON THE SITE SINCE v0.9.96, A SWAP IN THE BODY TAB** (Joshua, 2026-12-23: "add to the Body tab like where pregnancy on/off is as
-    a skin swap"; of it on `main` and what went with it, "B": all of `claude-work`): SKIN · MESHY / SKIN · LOADING NEW… / SKIN · NEW
-    beside PREGNANT (`SARAH_LAB_ACTION.ownSkin`), hers alone; the same swap as GAME BODY's OWN (`chooseGameBody`, one way in for
-    both). A PREVIEW, NOT YET THE BODY: the plan (his: "one dynamic model that looks good from like 1-100% and we figure out how to
-    make the detail dynamic like GDM, Anthill Airways, TOTL") is our skin made the body file the room loads (her HD file left in the
-    archive, not loaded), then live DETAIL over its points ("Running smoother"), the visible fixes, and his phone's check. The bake
-    room stays for large batches.
+  - **ON THE SITE SINCE v0.9.96** (Joshua, 2026-12-23: "add to the Body tab like where pregnancy on/off is as a skin swap"; of it on
+    `main` and what went with it, "B": all of `claude-work`), first as SKIN · MESHY / SKIN · NEW beside PREGNANT. A PREVIEW, NOT YET
+    THE BODY: the plan (his: "one dynamic model that looks good from like 1-100% and we figure out how to make the detail dynamic like
+    GDM, Anthill Airways, TOTL") is our skin made the body file the room loads (her HD file left in the archive, not loaded), then
+    live DETAIL over its points ("Running smoother"), the visible fixes, and his phone's check. The bake room stays for large batches.
+  - **SINCE v0.9.97 IN SETTINGS › NEW SKIN, DOWNLOADED ON PURPOSE WITH A BAR** (Joshua, the same evening, on his phone: "It's not
+    downloading the new skin and keeps restarting… can you move to settings with the option to save/download locally or show a
+    loading bar? I think it's my internet connection speed"; then "Good to push once done"). The Body tab's button is gone; GAME
+    BODY's OWN chip is not shown beside the card (`settingsPanel.ts` `newSkin`, `NewSkinState`). DOWNLOAD TO THIS DEVICE fetches
+    the four files the room reads (`NEW_SKIN_FILES`) one at a time past the worker, counting the bytes into a bar, and puts each in
+    the room's cache store at the address the room asks for it by (`pwa/keepFiles.ts`: a file cut short is not kept, a press again
+    carries on from the next file; with no worker in charge, 'cannot': WEAR is offered and downloads as it is worn); then WEAR NEW
+    SKIN / BACK TO MESHY SKIN. The files are kept with every public file's revision (`list.files`), so `tidy` keeps them.
+    - THE RESTARTS WERE ITS MEMORY, NOT HIS CONNECTION (WORKED OUT from the files; the build machine had the memory): the room read
+      its file's 67 shapes (139 MB as kept, 16-bit), copied them for EXPORT DRESSED (`GameFileShape`: 278 MB as numbers, held while
+      worn), and kept each of HER morphs carried to its 165,542 places (some 4 MB a morph with its turn of her facing, some 200 MB).
+      Now (a) the room reads `sarah-own-room.glb`, the file without its shapes (`scripts/gameSkin/roomCopy.mts`, written by
+      `make.mts --own` beside it: its points, order, triangles and pictures read back the same; 5.4 MB for 11.2), and (b) her
+      morphs are summed on her own points as weighed and carried once (`sumHerMorphs`, `herSum`: the carry is a weighed sum of three
+      of her points a place, so the same) -- for every game skin. EXPORT DRESSED of OWN was not offered before either (it reads
+      `sarah-game-own.glb`, which there is not).
+    - MEASURED in the built room 2026-12-23 (a phone's page, 430 x 932, touch, its worker in charge; the build machine): NEW SKIN
+      DOWNLOAD at 4 MB a second, the bar and its line from 0 to 15.4 MB, the four files in the cache store at their revisions;
+      WEAR with the connection off, all four answered by the worker, worn in 144 s there (a phone NOT MEASURED); her tee and
+      leggings drawn onto it (pictured); BACK TO MESHY. The page's array buffers (CDP `Runtime.getHeapUsage`, after a
+      collection), on one probe's page: her own skin 390 MB, ours from its full file 1,077 MB, ours from the room copy 562 MB
+      (both with her morphs summed; on the plain page 387 and 544).
   - MEASURED 2026-12-23 (the full lay, `OWN_HEAD=1 OWN_HANDS=1 OWN_FOOT_FINE=1 OWN_TOES=1`, full18): 165,542 places of its 167,894
     points (teeth and tongue out), 330,994 triangles, 222,999 points drawn (its picture's 9,006 pieces' edges doubled), 66 shapes;
     linked within 39 mm of her (2,335 places further than 5 mm: her lips, the gusset over her crotch, her mouth's pocket); her skin
@@ -4800,7 +4820,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   parts as it will affect the clothing especially around the opening, and bellybutton/nipples, but still keep it link it to the
   clothing visible slider for manual adjustments but leave auto the default").
 - After anything changes it: `tests/ownSkin.test.ts`, `tests/ownSkinGarment.test.ts`, `tests/ownSkinPatches.test.ts`, `tests/ownSkinBands.test.ts`, `tests/ownSkinHead.test.ts`, `tests/ownSkinEar.test.ts` (her ears and nostrils), `tests/ownSkinMouth.test.ts`, `tests/ownSkinTeeth.test.ts`,
-  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`, `tests/ownUvLayout.test.ts`, `tests/dressCuts.test.ts`, `tests/gameSkinSeams.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
+  `tests/ownSkinOpening.test.ts`, `tests/ownSkinLips.test.ts`, `tests/skinOpening.test.ts`, `tests/ownSkinHands.test.ts`, `tests/openingStrip.test.ts`, `tests/lipCrease.test.ts`, `tests/untangleStrip.test.ts`, `tests/ownUvLayout.test.ts`, `tests/dressCuts.test.ts`, `tests/gameSkinSeams.test.ts`, `tests/newSkinDownload.test.ts`; then `trunk.mts`, `posed.mts --measure` and the four poses' pictures (with toes, `tests/ownSkinToes.test.ts` and the poses `toecurl`, `toeup`), and `garments.mts` with
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 

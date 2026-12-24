@@ -16,7 +16,7 @@ import { THEME_STAGE, readTheme, storeTheme, type StudioTheme } from './studioTh
 import { frameBox, shoot, shootDataUrl, savePicture } from './snapshot';
 import { History } from './strapData';
 import { GRAPHICS_DEFAULT, type GraphicsInForce, type GraphicsSettings } from './graphicsSettings';
-import { SETTINGS_ACTION, settingsPanel, type SettingsPanel } from './settingsPanel';
+import { SETTINGS_ACTION, settingsPanel, type NewSkinState, type SettingsPanel } from './settingsPanel';
 import type { UpdateAnswer } from '../pwa/onDevice';
 import { loadingCard, LOADING_COVERED_VAR, type LoadingCard, type LoadingPlace } from './loadingCard';
 import { LoadMeter } from '../assets/loadMeter';
@@ -162,6 +162,7 @@ import { BLADDER } from '../actor/pelvicOrgans';
 import { drawnFill, gutNeeds, hoursToBladderUrge, restingGut, urineMlH, type GutState } from '../actor/gut';
 import type { AppScene, FrameInfo, SceneContext, SceneFactory } from '../app/Scene';
 import { assets, assetUrl } from '../assets/assets';
+import { browserKeepEnv, downloadAndKeep, keptOf, type KeepFile } from '../pwa/keepFiles';
 import { release } from './release';
 import { BODY_CONTROLS, BREAST_DIMENSIONS, clampShape, controlLine, defaultBodyShape, parseShape, resetControl, serializeShape, setControl, setLinkedControl, type BodyControl, type BodyShape } from '../actor/bodyShape';
 import { addShapeField, applyShapeFields, baseShapeFields, liftShapeFields, type ShapeFields, type ShapePost } from '../view/bodyShapeView';
@@ -2065,10 +2066,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     follow: GameFollow; her: THREE.SkinnedMesh; version: number; attr: THREE.BufferAttribute | null; morphKey: string; pos: Float32Array; nrm: Float32Array;
     /** her points with her navel's push laid on them (navelSoft.ts: her shader adds it, so the game skin's are given it here) */
     pushed: Float32Array | null; navelOut: number;
-    /** her morphs carried to its places (3 a place each), what they add as weighed now, and those weights; and the same of
-     * her morphs' turns of her facing (its facing is hers turned by its own, when its link has its turns: link.ts) */
-    placeMorphs: Float32Array[]; added: Float32Array; weighed: string;
-    placeMorphNormals: (Float32Array | null)[]; addedNormal: Float32Array;
+    /** what her morphs add to its places as weighed now (3 a place), and those weights; and the same of her morphs' turns of
+     * her facing (its facing is hers turned by its own, when its link has its turns: link.ts). Her morphs are summed on her
+     * own points as weighed and the sum carried once (`herSum`: her points' size, filled again): carried each to its places
+     * and kept, our own skin's 165,542 places took some 4 MB a morph of hers, some 200 MB in all -- more than a phone has
+     * for a page beside her (WORKED OUT, 2026-12-23: Joshua, "It's not downloading the new skin and keeps restarting") */
+    added: Float32Array; weighed: string;
+    addedNormal: Float32Array; herSum: Float32Array | null; herSumNormal: Float32Array | null;
     /** her facing's version as last carried to it, and her facing with her folds' repair taken off (bodyCrease.ts) */
     normalSeen: number; herNormal: Float32Array | null;
     /** her points read out of an interleaved attribute (packedOf), kept to fill again */
@@ -2105,8 +2109,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   let gameBodyLoading: GameSkinSize | null = null;
   let gameBodySaid: Record<string, unknown> | 'failed' | null = null;
   /**
-   * Which body is drawn: hers ('full'), a game skin, or ours ('own'). One way in, for SETTINGS' GAME BODY and the Body
-   * tab's SKIN button alike: what it loads is said while it loads, and what the wearing said (or that it failed) after.
+   * Which body is drawn: hers ('full'), a game skin, or ours ('own'). One way in, for SETTINGS' GAME BODY and its NEW SKIN
+   * alike: what it loads is said while it loads, and what the wearing said (or that it failed) after.
    */
   function chooseGameBody(body: 'full' | GameSkinSize): void {
     if (body === 'full') { gameBodyLoading = null; gameBodySaid = null; void wearGameSkin(null); refresh(); return; }
@@ -2114,6 +2118,57 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     void wearGameSkin(body).then((said) => { if (gameBodyLoading === body) gameBodySaid = said ?? (gameSkin ? null : 'failed'); }, (error) => { console.error('[sarahlab] the game skin could not be worn', error); if (gameBodyLoading === body) gameBodySaid = 'failed'; })
       .finally(() => { if (gameBodyLoading === body) gameBodyLoading = null; refresh(); });
     refresh();
+  }
+  /**
+   * NEW SKIN IN SETTINGS: OUR OWN SKIN'S FILES DOWNLOADED ON PURPOSE, WITH A BAR (Joshua, 2026-12-23: "It's not downloading the
+   * new skin and keeps restarting… can you move to settings with the option to save/download locally or show a loading
+   * bar?"). The files the room reads to wear it (its room copy, without its shapes: scripts/gameSkin/roomCopy.mts), fetched
+   * one at a time and kept in the room's own cache store (pwa/keepFiles.ts), so the worker answers them from the device from
+   * then on; WEAR is offered once they are all kept (or where this browser keeps nothing: it downloads as it is worn).
+   */
+  const NEW_SKIN_FILES = Object.freeze(['models/game/sarah-own-room.glb', 'models/game/sarah-own-link.bin', 'models/game/sarah-own-height.png', 'models/game/sarah-own-her-uv.bin']);
+  const newSkin: { kept: NewSkinState['kept']; downloading: boolean; haveBytes: number; error: string; asked: boolean; checking: boolean } = { kept: 'checking', downloading: false, haveBytes: 0, error: '', asked: false, checking: false };
+  const newSkinFiles = (): KeepFile[] => NEW_SKIN_FILES.map((p) => ({ url: new URL(assetUrl(p), document.baseURI).href, bytes: assets.assetBytes(p) ?? 0 }));
+  let newSkinSaidAt = 0;
+  /** SETTINGS told again, at most every 150 ms while bytes come in. */
+  const newSkinSay = (now = false): void => { const t = performance.now(); if (!now && t - newSkinSaidAt < 150) return; newSkinSaidAt = t; settings?.refresh(); };
+  async function checkNewSkin(): Promise<void> {
+    const env = await browserKeepEnv();
+    if (disposed) return;
+    if (!env.cache) { newSkin.kept = 'cannot'; newSkinSay(true); return; }
+    const c = await keptOf(newSkinFiles(), env);
+    if (disposed || newSkin.downloading) return;
+    newSkin.haveBytes = c.haveBytes; newSkin.kept = c.have === c.of ? 'all' : c.have > 0 ? 'part' : 'none';
+    newSkinSay(true);
+  }
+  function downloadNewSkin(): void {
+    if (newSkin.downloading || newSkin.kept === 'all' || newSkin.kept === 'cannot') return;
+    newSkin.downloading = true; newSkin.error = ''; newSkinSay(true);
+    void (async () => {
+      const env = await browserKeepEnv(), files = newSkinFiles();
+      const r = await downloadAndKeep(files, env, (have) => { newSkin.haveBytes = have; newSkinSay(); }, () => disposed);
+      if (disposed) return;
+      // (still DOWNLOADING until what is kept has been looked at: for a moment it said "not on this device yet")
+      const c = await keptOf(files, env);
+      newSkin.downloading = false; newSkin.error = r.error ?? '';
+      newSkin.haveBytes = c.haveBytes; newSkin.kept = !env.cache ? 'cannot' : c.have === c.of ? 'all' : c.have > 0 ? 'part' : 'none';
+      newSkinSay(true);
+    })().catch((error) => { console.error('[sarahlab] the new skin could not be downloaded', error); newSkin.downloading = false; newSkin.error = error instanceof Error ? error.message : String(error); newSkinSay(true); });
+  }
+  function newSkinState(): NewSkinState {
+    // looked for once; and again once a worker is in charge of the page, if there was none when it was looked for (a device's
+    // first visit: the room is shown before its worker takes the page over)
+    const again = newSkin.kept === 'cannot' && !newSkin.checking && typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller;
+    if (!newSkin.asked || again) {
+      newSkin.asked = true; newSkin.checking = true;
+      void checkNewSkin().catch(() => { newSkin.kept = 'none'; newSkinSay(true); }).finally(() => { newSkin.checking = false; });
+    }
+    const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
+    return {
+      offered: loaded && !!bodyOf() && !!recovered && !male, kept: newSkin.kept, downloading: newSkin.downloading,
+      haveBytes: newSkin.haveBytes, ofBytes: newSkinFiles().reduce((sum, f) => sum + f.bytes, 0), error: newSkin.error,
+      worn: gameSkin?.size === 'own', loading: gameBodyLoading === 'own', failed: gameBodySaid === 'failed' && !gameSkin,
+    };
   }
   /** The region's numbers: her own skin's material and the game skin's are told by the same set. */
   const gameHoleU = openingHoleUniforms();
@@ -3114,32 +3169,35 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
    * its triangles folded). So its places are her points with her morphs added, and its facing worked out on those.
    */
   function linkGameMorphs(g: NonNullable<typeof gameSkin>): void {
-    const hg = g.her.geometry, m = g.follow.link.corners.length / 3, flat = new Float32Array(hg.getAttribute('position').count * 3);
-    g.placeMorphs = (hg.morphAttributes.position ?? []).map((a) => {
-      for (let v = 0; v < a.count; v++) { flat[v * 3] = a.getX(v); flat[v * 3 + 1] = a.getY(v); flat[v * 3 + 2] = a.getZ(v); }
-      const out = new Float32Array(m * 3);
-      g.follow.placeValues(flat, out);
-      return out;
-    });
-    // (how much of each place her belly's shapes move: GAME_TURN)
-    { const dict = g.her.morphTargetDictionary ?? {}, M = GEOMETRY_PER_METRE, [lo, hi] = GAME_TURN.moved;
-      const mask = new Float32Array(m);
+    const hg = g.her.geometry, m = g.follow.link.corners.length / 3, count = hg.getAttribute('position').count;
+    // (her morphs are summed on her points as weighed and carried once, each frame they change: `stepGameSkin`)
+    if (g.herSum?.length !== count * 3) g.herSum = new Float32Array(count * 3);
+    g.herSumNormal = g.follow.link.turns && (hg.morphAttributes.normal ?? []).length ? (g.herSumNormal?.length === count * 3 ? g.herSumNormal : new Float32Array(count * 3)) : null;
+    // (how much of each place her belly's shapes move: GAME_TURN; carried one at a time and let go)
+    { const dict = g.her.morphTargetDictionary ?? {}, M = GEOMETRY_PER_METRE, [lo, hi] = GAME_TURN.moved, all = hg.morphAttributes.position ?? [];
+      const mask = new Float32Array(m), flat = g.herSum, d = new Float32Array(m * 3);
       for (const [name, k] of Object.entries(dict)) {
-        if (!/^belly(\d+)?$/.test(name) || !g.placeMorphs[k]) continue;
-        const d = g.placeMorphs[k];
+        const a = all[k];
+        if (!/^belly(\d+)?$/.test(name) || !a) continue;
+        for (let v = 0; v < a.count; v++) { flat[v * 3] = a.getX(v); flat[v * 3 + 1] = a.getY(v); flat[v * 3 + 2] = a.getZ(v); }
+        g.follow.placeValues(flat, d);
         for (let p = 0; p < m; p++) { const mv = Math.hypot(d[p * 3], d[p * 3 + 1], d[p * 3 + 2]) / M, t = Math.min(1, Math.max(0, (mv - lo) / (hi - lo))); mask[p] = Math.max(mask[p], t * t * (3 - 2 * t)); }
       }
       g.bellyMask = mask; g.shareFor = -1; }
-    const turns = g.follow.link.turns ? hg.morphAttributes.normal ?? [] : [];
-    g.placeMorphNormals = g.placeMorphs.map((_, k) => {
-      const a = turns[k];
-      if (!a) return null;
-      for (let v = 0; v < a.count; v++) { flat[v * 3] = a.getX(v); flat[v * 3 + 1] = a.getY(v); flat[v * 3 + 2] = a.getZ(v); }
-      const out = new Float32Array(m * 3);
-      g.follow.placeValues(flat, out);
-      return out;
-    });
     g.weighed = '';
+  }
+  /** Her morphs (`attrs`) summed on her points by their weights into `out` (3 a point); whether any was weighed. */
+  function sumHerMorphs(attrs: readonly (THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined)[], infl: readonly number[], out: Float32Array): boolean {
+    out.fill(0);
+    let any = false;
+    attrs.forEach((a, k) => {
+      const w = infl[k];
+      if (!w || !a) return;
+      any = true;
+      if (a instanceof THREE.BufferAttribute && a.array instanceof Float32Array && !a.normalized && a.itemSize === 3) { const arr = a.array; for (let i = 0; i < arr.length && i < out.length; i++) out[i] += w * arr[i]; return; }
+      for (let v = 0; v < a.count; v++) { out[v * 3] += w * a.getX(v); out[v * 3 + 1] += w * a.getY(v); out[v * 3 + 2] += w * a.getZ(v); }
+    });
+    return any;
   }
   /**
    * HER BONES' WEIGHTS AS THE ROOM HAS THEM NOW, CARRIED TO ITS PLACES. The room hands her skin to other bones in SQUAT, RECLINE
@@ -3289,8 +3347,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     if (weighed !== g.weighed) {
       g.weighed = weighed; g.version = -1;
       g.added.fill(0); g.addedNormal.fill(0);
-      infl.forEach((w, k) => { const d = g.placeMorphs[k]; if (!w || !d) return; for (let i = 0; i < d.length; i++) g.added[i] += w * d[i]; });
-      infl.forEach((w, k) => { const d = g.placeMorphNormals[k]; if (!w || !d) return; for (let i = 0; i < d.length; i++) g.addedNormal[i] += w * d[i]; });
+      // (summed on her points, then carried once: the carry is a weighed sum of three of her points a place, so the same)
+      if (g.herSum && sumHerMorphs(hg.morphAttributes.position ?? [], infl, g.herSum)) g.follow.placeValues(g.herSum, g.added);
+      if (g.herSumNormal && sumHerMorphs(hg.morphAttributes.normal ?? [], infl, g.herSumNormal)) g.follow.placeValues(g.herSumNormal, g.addedNormal);
     }
     // HER NAVEL'S PUSH (navelSoft.ts): her rest shape holds her navel as it is with nothing pressing it, and her shader adds
     // the push of her womb, her baby, her NAVEL control's outie, each frame -- so the game skin is given it on her points
@@ -3354,7 +3413,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     if (size === 'own' && male && !from) return null;
     const base = from ?? (size === 'own' ? 'models/game/sarah-own' : `models/game/${male ? 'male' : 'sarah'}-game-${size}`), t0 = performance.now();
     const [root, linkBytes, height, herUvBytes] = await Promise.all([
-      assets.loadModel(`${base}.glb`, () => new THREE.Object3D()),
+      // (our own skin's room copy has no shapes: a phone has not the memory to read its file's 67 -- scripts/gameSkin/roomCopy.mts)
+      assets.loadModel(size === 'own' && !from ? `${base}-room.glb` : `${base}.glb`, () => new THREE.Object3D()),
       fetch(assets.assetUrl(`${base}-link.bin`)).then((r) => (r.ok ? r.arrayBuffer() : null)),
       assets.loadTexture(`${base}-height.png`),
       // (her points in its picture, for what she wears to be drawn onto it: gameSkin/dress.ts; none in a file before it)
@@ -3437,7 +3497,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     mesh.visible = true;
     // (its bounds hers: three would otherwise work them out over its bones before its weights are hers)
     { if (!her.geometry.boundingSphere) her.geometry.computeBoundingSphere(); const bs = (her.boundingSphere ?? her.geometry.boundingSphere)!.clone(); bs.radius *= 2; mesh.boundingSphere = bs; }
-    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, placeMorphs: [], added: new Float32Array(link.corners.length), weighed: '', placeMorphNormals: [], addedNormal: new Float32Array(link.corners.length), normalSeen: -1, herNormal: null, herPos: null, bellyMask: null, share: null, shareFor: -1, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '', dress, file: fileShape };
+    gameSkin = { size, mesh, material: mat, own, follow: new GameFollow(link, gg.index!.array), her, version: -1, attr: null, morphKey: '', pos, nrm, pushed: null, navelOut: 0, added: new Float32Array(link.corners.length), weighed: '', addedNormal: new Float32Array(link.corners.length), herSum: null, herSumNormal: null, normalSeen: -1, herNormal: null, herPos: null, bellyMask: null, share: null, shareFor: -1, hole: null, holeFor: null, weightsSeen: '', facing: null, facingSeen: '', dress, file: fileShape };
     stepGameSkin();
     return {
       size, points: n, places: link.corners.length / 3, triangles: gg.index!.count / 3, morphs: gg.morphAttributes.position?.length ?? 0,
@@ -4343,13 +4403,6 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // (the male base model: nothing of a pregnancy offered -- PREGNANT, her babies, KICK)
     { const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
       for (const b of [buttons.pregnant, buttons.baby, buttons.babies, buttons.babyLie, buttons.babyKick]) if (b) b.style.display = male ? 'none' : ''; }
-    // SKIN: ours is hers alone; while ours loads it says so (the first time some 20 MB)
-    if (buttons.ownSkin) {
-      const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id), ours = gameSkin?.size === 'own';
-      buttons.ownSkin.style.display = male ? 'none' : '';
-      buttons.ownSkin.textContent = gameBodyLoading === 'own' ? 'SKIN · LOADING NEW…' : gameBodySaid === 'failed' && !gameSkin ? 'SKIN · MESHY (NEW FAILED)' : ours ? 'SKIN · NEW' : 'SKIN · MESHY';
-      lit(buttons.ownSkin, ours);
-    }
     if (buttons.opening) { buttons.opening.textContent = openingLine(skeletonOpening); buttons.opening.style.display = v2OrganBones ? '' : 'none'; lit(buttons.opening, skeletonOpening); }
     if (buttons.baby) { buttons.baby.textContent = !carrying() ? 'SEE BABY · not pregnant' : babyShown ? (babyCount > 1 ? 'HIDE BABIES' : 'HIDE BABY') : (babyCount > 1 ? 'SEE BABIES' : 'SEE BABY'); lit(buttons.baby, babyShown); }
     // (an unavailable action never looks like one that works: a baby's controls dimmed while she is not pregnant)
@@ -5952,12 +6005,6 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     buttons.pregnant = btn(pregnantLine(pregnancy), SARAH_LAB_ACTION.pregnant, () => {
       setPregnancy({ ...pregnancy, pregnant: !pregnancy.pregnant });
     });
-    // SKIN (Joshua, 2026-12-23: "add to the Body tab like where pregnancy on/off is as a skin swap"): her skin as she
-    // has it (Meshy's), or our own laid over her -- SETTINGS' GAME BODY OWN, the same swap; hers alone
-    buttons.ownSkin = btn('SKIN · MESHY', SARAH_LAB_ACTION.ownSkin, () => {
-      if (gameBodyLoading) return;
-      chooseGameBody(gameSkin?.size === 'own' ? 'full' : 'own');
-    });
     buttons.baby = btn('SEE BABY', SARAH_LAB_ACTION.baby, () => { showBaby(!babyShown); refresh(); });
     // OPENING: her skeleton's doors at her opening, or v2's own as it was (until Joshua approves the new one)
     buttons.opening = btn(openingLine(skeletonOpening), SARAH_LAB_ACTION.opening, () => { skeletonOpening = !skeletonOpening; if (doorsOpening()) layOrgansV2(false); applyOpening(); applyLook(); });
@@ -5965,8 +6012,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     buttons.babyLie = btn('LIE · AUTO', SARAH_LAB_ACTION.babyLie, () => { babyLie = LIE_MODES[(LIE_MODES.indexOf(babyLie) + 1) % LIE_MODES.length]; if (babyLie === 'random') babyLieSeed = Math.floor(Math.random() * 1e6) + 1; babyDirty = true; babyFitAt = -Infinity; refresh(); });
     // KICK: one of them kicks now (as BABY KICKS makes them on their own)
     buttons.babyKick = btn('KICK', SARAH_LAB_ACTION.babyKick, () => { const roots = babyRoots(); if (!roots.length) return; const i = Math.floor(Math.random() * roots.length); startMove(babyMoveOf(i, roots[i]), 'kick'); });
-    for (const b of [buttons['base-female'], buttons['base-male'], buttons.maleNavel, buttons.model, buttons.refine, buttons.bellyCurve, buttons.outfit, buttons.armSide, buttons.bounce, buttons.pregnant, buttons.ownSkin, buttons.baby, buttons.babies, buttons.babyLie, buttons.babyKick]) { b.style.padding = '8px 10px'; b.style.fontSize = '12px'; row.appendChild(b); }
-    for (const [b, tab] of [[buttons['base-female'], 'body'], [buttons['base-male'], 'body'], [buttons.maleNavel, 'body'], [buttons.model, 'body'], [buttons.refine, 'body'], [buttons.bellyCurve, 'body'], [buttons.outfit, 'outfit'], [buttons.armSide, 'pose'], [buttons.bounce, 'pose'], [buttons.pregnant, 'body'], [buttons.ownSkin, 'body'], [buttons.baby, 'body'], [buttons.babies, 'body'], [buttons.babyLie, 'body'], [buttons.babyKick, 'body']] as const) b.dataset.tab = tab;
+    for (const b of [buttons['base-female'], buttons['base-male'], buttons.maleNavel, buttons.model, buttons.refine, buttons.bellyCurve, buttons.outfit, buttons.armSide, buttons.bounce, buttons.pregnant, buttons.baby, buttons.babies, buttons.babyLie, buttons.babyKick]) { b.style.padding = '8px 10px'; b.style.fontSize = '12px'; row.appendChild(b); }
+    for (const [b, tab] of [[buttons['base-female'], 'body'], [buttons['base-male'], 'body'], [buttons.maleNavel, 'body'], [buttons.model, 'body'], [buttons.refine, 'body'], [buttons.bellyCurve, 'body'], [buttons.outfit, 'outfit'], [buttons.armSide, 'pose'], [buttons.bounce, 'pose'], [buttons.pregnant, 'body'], [buttons.baby, 'body'], [buttons.babies, 'body'], [buttons.babyLie, 'body'], [buttons.babyKick, 'body']] as const) b.dataset.tab = tab;
     right.appendChild(row);
     // the baby's week, length and weight, while it is shown
     babyNote = document.createElement('div');
@@ -6544,6 +6591,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return `${g.size === 'own' ? 'Our own skin' : `The ${g.size.toUpperCase()} game skin`}: ${places.toLocaleString('en-US')} points, ${((gg.index?.count ?? 0) / 3).toLocaleString('en-US')} triangles${pic ? `, its picture ${pic} px` : ''}. ${g.hole ? 'Round her opening her own skin and her opening are drawn, so a birth plays as on her full skin. ' : ''}What ${his ? 'he wears' : 'she wears'} is drawn into its picture a little after each change.`;
         },
       },
+      newSkin: { state: newSkinState, download: downloadNewSkin, wear: (on) => { if (!gameBodyLoading) chooseGameBody(on ? 'own' : 'full'); } },
     });
     if (!hooks.graphics) settings.element.dataset.noGraphics = '';
     studio.section('settings').appendChild(settings.element);
