@@ -70,8 +70,18 @@ export function levelArmsModel(modelId: string): boolean {
 export function fleshlessModel(modelId: string): boolean {
   return modelId === 'skeleton';
 }
-/** The model file the room loads for an entry: the KTX2 pilot replaces the slim body when asked for. */
-export function sarahModelPath(entry: { readonly id: string; readonly path: string }, skin: 'ktx2' | null): string {
+/**
+ * OUR OWN SKIN AS HER BODY (Joshua, 2026-12-24: "we are almost done ✔️ and can replace the main skin with this"): her body
+ * file with her skin replaced by ours, in her file's frame, her skeleton and her bikini top's parts as they were
+ * (`scripts/ownSkin/bodyFile.mts`). The same model (`v2-body`) and everything of hers; loaded in place of her file while it
+ * is chosen (`herBody` 'own'), her Meshy skin the default until it is approved.
+ */
+export const SARAH_OWN_BODY_MODEL = 'models/sarah-own-body.glb';
+/** Our skin's link to her (link.ts, 'GSL3'): each of its points, three of hers and a share of each -- what carries her numbers kept a point of hers to ours. */
+export const SARAH_OWN_LINK = 'models/game/sarah-own-link.bin';
+/** The model file the room loads for an entry: the KTX2 pilot replaces the slim body when asked for, and our own skin when it is chosen. */
+export function sarahModelPath(entry: { readonly id: string; readonly path: string }, skin: 'ktx2' | null, herBody: 'own' | null = null): string {
+  if (herBody === 'own' && entry.path === SARAH_V2_BODY_MODEL) return SARAH_OWN_BODY_MODEL;
   return skin === 'ktx2' && entry.path === SARAH_V2_BODY_MODEL ? SARAH_V2_BODY_KTX2_MODEL : entry.path;
 }
 /**

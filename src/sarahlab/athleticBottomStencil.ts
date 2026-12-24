@@ -21,6 +21,7 @@
  * counts from -1) as a 7-bit varint (low 7 bits first), then one byte: value = (byte - 128) * step, within +-far. A
  * vertex not stored reads -far (outside). A value nearer zero than half a step is stored one step out on its own side.
  */
+import { herOrOurs } from './ownBody';
 export const ATHLETIC_BOTTOM = Object.freeze({
   vertices: 115710,
   step: 0.00025,
@@ -1906,7 +1907,8 @@ const decoded: { edge?: Float32Array; fill?: Float32Array; carry?: Float32Array 
  */
 export function athleticBottomField(which: 'edge' | 'fill', vertexCount?: number): Float32Array | null {
   const s = ATHLETIC_BOTTOM;
-  if (vertexCount !== undefined && vertexCount !== s.vertices) return null;
+  // (our own skin as her body: hers carried to ours, ownBody.ts)
+  if (vertexCount !== undefined && vertexCount !== s.vertices) return herOrOurs(`athletic-${which}`, vertexCount, 1, () => athleticBottomField(which));
   const have = decoded[which];
   if (have) return have;
   const bin = globalThis.atob(s[which]), field = new Float32Array(s.vertices).fill(-s.far);
@@ -1927,7 +1929,7 @@ export function athleticBottomField(which: 'edge' | 'fill', vertexCount?: number
  */
 export function athleticBottomCarry(vertexCount?: number): Float32Array | null {
   const s = ATHLETIC_BOTTOM;
-  if (vertexCount !== undefined && vertexCount !== s.vertices) return null;
+  if (vertexCount !== undefined && vertexCount !== s.vertices) return herOrOurs('athletic-carry', vertexCount, 3, () => athleticBottomCarry());
   if (decoded.carry) return decoded.carry;
   const bin = globalThis.atob(s.carry), carry = new Float32Array(s.vertices * 3);
   let at = 0, v = -1;

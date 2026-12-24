@@ -51,6 +51,10 @@ async function start(): Promise<void> {
   let graphicsKept: GraphicsSettings = readGraphics(local());
   const drawn = graphicsInForce(graphicsKept, skinDevice);
   const lightBody = drawn.lightSkin;
+  // WHICH BODY FILE HER MODEL LOADS (sarahLabTool.ts `SARAH_OWN_BODY_MODEL`): the address says, or this device keeps it; a probe
+  // or a bake opens on her Meshy skin unless its address says otherwise
+  const HER_BODY_KEY = 'character-builder-her-body';
+  const herBodyNow: 'own' | null = asked.get('herbody') === 'own' ? 'own' : asked.get('herbody') === 'meshy' || skinDevice.measuring ? null : (() => { try { return local()?.getItem(HER_BODY_KEY) === 'own' ? 'own' : null; } catch { return null; } })();
   const renderer = new Renderer(host, { antialias: drawn.smoothing, maxPixelRatio: drawn.sharpness });
   const device = startOnDevice({
     build: `${BUILD_INFO.version}+${BUILD_INFO.commit}`,
@@ -63,6 +67,14 @@ async function start(): Promise<void> {
     // (there is nowhere to go back to: the room is the whole page)
     onBack: () => { device.reloadAsked(); location.reload(); },
     skin,
+    // (our own skin as her body: `?herbody=own` / `?herbody=meshy`, or as kept on this device -- Settings' NEW SKIN card)
+    herBody: herBodyNow,
+    herBodyChoice: {
+      now: () => herBodyNow,
+      set: (next) => { try { if (next) local()?.setItem(HER_BODY_KEY, next); else local()?.removeItem(HER_BODY_KEY); } catch { /* a private window */ }
+        if (asked.has('herbody')) { asked.delete('herbody'); history.replaceState(null, '', `${location.pathname}${asked.toString() ? `?${asked}` : ''}${location.hash}`); }
+        device.reloadAsked(); location.reload(); },
+    },
     lightBody,
     graphics: {
       settings: () => graphicsKept, inForce: () => drawn, wouldBe: (g) => graphicsInForce(g, skinDevice),

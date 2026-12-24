@@ -36,6 +36,7 @@ export const SETTINGS_ACTION = Object.freeze({
   gameExport: 'sarahlab:settings:game-export',
   newSkinDownload: 'sarahlab:settings:new-skin:download',
   newSkinWear: 'sarahlab:settings:new-skin:wear',
+  herBody: 'sarahlab:settings:her-body',
 });
 export const SETTINGS_FIELD = Object.freeze({ mode: 'sarahlab-settings-mode', pending: 'sarahlab-settings-pending', skin: 'sarahlab-settings-skin', about: 'sarahlab-settings-about', update: 'sarahlab-settings-update', notice: 'sarahlab-settings-notice', gameBody: 'sarahlab-settings-game-body', gameExport: 'sarahlab-settings-game-export', newSkin: 'sarahlab-settings-new-skin', newSkinBar: 'sarahlab-settings-new-skin-bar' });
 
@@ -104,6 +105,12 @@ export interface SettingsPanelHooks {
   gameBody?: { asked(): GameBody; set(body: GameBody): void; offered(): boolean; line(): string; exportDressed?(): Promise<string>; /** whether this body has that one (a chip it has not is not shown) */ offers?(body: GameBody): boolean };
   /** NEW SKIN (`NewSkinState`): with it, the card is shown and GAME BODY's OWN chip is not (one way in). */
   newSkin?: { state(): NewSkinState; download(): void; wear(on: boolean): void };
+  /**
+   * OUR OWN SKIN AS HER BODY (Joshua, 2026-12-24: "we are almost done ✔️ and can replace the main skin with this"): which
+   * body file her model loads -- 'own' our skin, null her Meshy skin -- kept on this device; `set` keeps it and loads the
+   * room again (another body file is another load).
+   */
+  herBody?: { now(): 'own' | null; set(next: 'own' | null): void };
 }
 
 export interface SettingsPanel { readonly element: HTMLElement; refresh(): void }
@@ -223,8 +230,13 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
   newDownload.addEventListener('click', (e) => { e.stopPropagation(); hooks.newSkin?.download(); panel.refresh(); });
   const newWear = el('button', 'sl-set-apply'); newWear.type = 'button'; newWear.dataset.action = SETTINGS_ACTION.newSkinWear;
   newWear.addEventListener('click', (e) => { e.stopPropagation(); const n = hooks.newSkin; if (n) n.wear(!n.state().worn); panel.refresh(); });
-  newCard.append(newBar, newLine, newDownload, newWear);
-  if (!hooks.newSkin) newCard.style.display = 'none';
+  // (and as her body itself: her model, our skin's points -- loaded in place of hers)
+  const bodyLine = el('div', 'sl-set-note'); bodyLine.style.marginTop = '10px';
+  const bodyButton = el('button', 'sl-set-apply'); bodyButton.type = 'button'; bodyButton.dataset.action = SETTINGS_ACTION.herBody;
+  bodyButton.addEventListener('click', (e) => { e.stopPropagation(); const h = hooks.herBody; if (h) h.set(h.now() === 'own' ? null : 'own'); });
+  newCard.append(newBar, newLine, newDownload, newWear, bodyLine, bodyButton);
+  if (!hooks.newSkin && !hooks.herBody) newCard.style.display = 'none';
+  if (!hooks.herBody) { bodyLine.style.display = 'none'; bodyButton.style.display = 'none'; }
 
   // ------------------------------------------------------------ theme
   const themeCard = card('THEME');
@@ -323,6 +335,14 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
         newWear.disabled = n.loading;
         text(newWear, n.loading ? 'PUTTING IT ON…' : n.worn ? 'BACK TO MESHY SKIN' : 'WEAR NEW SKIN');
         pressed(newWear, n.worn);
+      }
+      if (hooks.herBody) {
+        const own = hooks.herBody.now() === 'own';
+        text(bodyLine, own ? 'Her body IS the new skin now (beta): everything of hers on our points. Her opening and a birth are not on it yet.' : 'Or load the room with the new skin AS HER BODY (beta): everything of hers on our points, no game skin over her. It loads the room again (15 MB the first time).');
+        text(bodyButton, own ? 'BACK TO HER MESHY BODY · loads the room again' : 'NEW SKIN AS HER BODY (BETA) · loads the room again');
+        pressed(bodyButton, own);
+        // (as her body, the new skin is not worn over her as well)
+        if (own) { newBar.style.display = 'none'; newDownload.style.display = 'none'; newWear.style.display = 'none'; text(newLine, ''); newLine.style.display = 'none'; } else newLine.style.display = '';
       }
       text(themeButton, hooks.theme() === 'light' ? '☀ LIGHT · tap for dark' : '☾ DARK · tap for light');
       // (the line was the Library's and names itself: the card's title says it here)

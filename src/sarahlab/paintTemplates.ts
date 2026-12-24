@@ -20,6 +20,7 @@ import { ATHLETIC_BOTTOM, athleticBottomCarry, athleticBottomField } from './ath
 import { CHEST_CUTOUT, NECK_RANGE, NECK_STYLES, SHIRT_HEM_BAND, SIDE_STRAPS, type CutoutParams, type StrapParams, TOP_OUTLINES, armholeSize, cutCoverage, hasNoHem, isCutTop, isOnePiece, takesTurtleneck, topCut, topCutSpec, type CutTopKind, type NeckStyle, type TopBands, type TopCut, type TopFrame, ARMSCYE_CORNER, armCornerOf } from './topCut';
 import { waistLine, type LowBands } from './bottomCut';
 import { TOP_DETAIL_STYLES, topDetailSpec, type TopDetailName, type TopDetailSpec } from './topDetails';
+import { isOurs } from './ownBody';
 
 export interface CoverageParams {
   /**
@@ -1033,10 +1034,12 @@ export function designedField(p: Pick<CoverageParams, 'outline' | 'outlineLine'>
   // A ONE-PIECE'S LEG OPENINGS (`topCut.isOnePiece`): her athletic bottom's own two, with no waistband -- all of her
   // above them is the garment -- as a field in the bottom's block (`scripts/designAthleticBottom.mjs`), looked up by the
   // same numbers and the same legs-apart places. `open`: outside the block her trunk is the garment and her legs are not.
-  if (isOnePiece(p) && vertexCount === ATHLETIC_BOTTOM.vertices) {
+  // (our own skin as her body: the same field, her legs-apart places carried to ours where they are read -- ownBody.ts)
+  const fits = vertexCount === ATHLETIC_BOTTOM.vertices || isOurs(vertexCount);
+  if (isOnePiece(p) && fits) {
     return { field: onePieceField ?? (onePieceField = layField({ ...ATHLETIC_BOTTOM.field, path: ONE_PIECE_FIELD_PATH }, athleticBottomCarry())), level: 0.5, open: true };
   }
-  if (p.outline !== 'athleticBottom' || vertexCount !== ATHLETIC_BOTTOM.vertices) return null;
+  if (p.outline !== 'athleticBottom' || !fits) return null;
   const f = ATHLETIC_BOTTOM.field, inset = p.outlineLine === 'edge' ? 0 : ATHLETIC_BOTTOM.band;
   return { field: athleticField ?? (athleticField = layField(f, athleticBottomCarry())), level: 0.5 + inset / (2 * f.range) };
 }

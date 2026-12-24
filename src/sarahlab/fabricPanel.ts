@@ -62,6 +62,7 @@ import { keepUpload, pictureImage, pictureName } from './pictureStore';
 import { HEM_LIFT_FLAT, HEM_LIFT_RIBBED, TunicDrape } from './tunicDrape';
 import { HemBand, type HemSpan } from './hemBand';
 import { AUTO_DETAIL, type DetailOverride, type SavedClothes } from './characterSaves';
+import { HER_POINTS, herOrOurs } from './ownBody';
 import {
   BAND_SHADE, BREEZY_WIP, COVERAGE_DIALS, COVERAGE_TEMPLATES, DEFAULT_SHIRT_LENGTH, DRAWN_NECK, GARMENT_SETS, PIECE_KIND_NAMES, TEMPLATE_GROUPS, coverage, cutLayer, designedField, dialValue, dialsFor, paintedShirtLength, PAINTED_SHIRT_DRAPE, pieceKind, shirtHem,
   templateCut, templateDetail, withDial, wornParams, canFollow, followDials, followedAt, withDialAt, withFollow, type CoverageDial, type CoverageParams, type DesignedField, type PieceKind,
@@ -1657,7 +1658,8 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     if (worn && (!slip || slip.mesh !== body || slip.path !== worn.path)) {
       const rest = g.getAttribute('fabricRest') as THREE.BufferAttribute, pos = g.getAttribute('position') as THREE.BufferAttribute, index = hooks.skinTriangles?.(body) ?? (body.userData.allIndices as ArrayLike<number> | undefined) ?? g.index?.array;
       const pad = SLIP_MARGIN_M * worn.unitsPerMetre;
-      const carry = worn.carry && worn.carry.length === pos.count * 3 ? worn.carry : null;
+      // (our own skin as her body: her legs-apart places carried to ours, ownBody.ts)
+      const wc = worn.carry, carry = wc && wc.length === pos.count * 3 ? wc : wc && wc.length === HER_POINTS * 3 ? herOrOurs(`designed-carry:${worn.path}`, pos.count, 3, () => wc) : null;
       // her points in the garment's reach: those whose place where the garment is looked up -- in its pose -- is in its
       // block or within the margin of it. Their rest places' own box is the region her slip is worked out in.
       let lo: number[] = worn.lo.map((v) => v - pad), hi: number[] = worn.hi.map((v) => v + pad);

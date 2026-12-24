@@ -43,6 +43,20 @@ export interface NavelData {
   readonly gridRadius: number;
   readonly outie: Float32Array;
   readonly bowl: Float32Array;
+  /**
+   * Lay the inside out with each neighbour weighed by one over its length as she is shaped (our own skin as her body,
+   * ownBody.ts): our skin is far finer at its navel's middle than at its edge -- rings a millimetre apart, then two, then
+   * four -- and laid out with every neighbour alike its middle was drawn out over the navel's shape and its edge pressed
+   * in, the shape's heights read at the wrong places. Hers is laid out as it always was.
+   */
+  readonly weighted?: boolean;
+  /**
+   * OUR OWN SKIN'S NAVEL (ownBody.ts `navelFromHer`): each zone point's height over her skin for her outie and for her bowl,
+   * two a point (her file's units), read off her navel's two shapes where our skin laid it (`scripts/ownSkin/bodyFile.mts`
+   * `_NAVEL`). Our skin is laid flat there; each inside point is put that high over her skin as she is shaped, along the
+   * facing of the ring round it -- no layout: ours was laid round her navel's floor already.
+   */
+  readonly heights?: Float32Array;
 }
 
 /** The file's navel morphs: zero on her body while the piece runs (it is her navel). */
@@ -109,6 +123,8 @@ export class NavelPiece {
   private readonly lay: Float64Array;
   /** What was written last (first copy of each inside point), to know whether the rest shape was reset since. */
   private written: Float32Array | null = null;
+  /** Our own skin's navel's flat places (its inside points' rest, as her fields laid them), for `NavelData.heights`. */
+  private flat: Float32Array | null = null;
   private key = '';
   /** The last in/out number laid (for a probe). */
   lastX = Number.NaN;
@@ -165,6 +181,20 @@ export class NavelPiece {
       const a = X[k * 3] - cx, b = X[k * 3 + 1] - cy, c = X[k * 3 + 2] - cz;
       out[0] = a * e1[0] + b * e1[1] + c * e1[2]; out[1] = a * e2[0] + b * e2[1] + c * e2[2]; out[2] = a * nrm[0] + b * nrm[1] + c * nrm[2];
     };
+    // (our own skin's navel: each inside point its height for `x` over where it lies, along the ring's facing -- over its
+    // FLAT place, kept here while what was written last still stands: the rest shape is laid afresh only when her fields are)
+    if (d.heights) {
+      const own = this.written !== null && this.stillWritten(P);
+      if (!this.flat) this.flat = new Float32Array(d.count * 3);
+      for (let k = 0; k < d.count; k += 1) {
+        if (!(d.flags[k] & 1)) continue;
+        const sp = first(k);
+        if (!own) { this.flat[k * 3] = P[sp * 3]; this.flat[k * 3 + 1] = P[sp * 3 + 1]; this.flat[k * 3 + 2] = P[sp * 3 + 2]; }
+        gpu(sp, g, false); X[k * 3] = this.flat[k * 3] + g[0]; X[k * 3 + 1] = this.flat[k * 3 + 1] + g[1]; X[k * 3 + 2] = this.flat[k * 3 + 2] + g[2];
+      }
+      this.lay2(d, X, nrm, x, P, N, pAttr, nAttr, gpu);
+      return;
+    }
     const us: number[] = [], vs: number[] = [], ws: number[] = [], t = [0, 0, 0];
     for (let k = 0; k < d.count; k += 1) if (d.flags[k] & 4) { local(k, t); us.push(t[0]); vs.push(t[1]); ws.push(t[2]); }
     const q = fitQuadric(us, vs, ws);
@@ -174,13 +204,22 @@ export class NavelPiece {
       local(k, t);
       L[k * 3] = t[0]; L[k * 3 + 1] = t[1]; L[k * 3 + 2] = inside ? 0 : t[2] - quadricAt(q, t[0], t[1]);
     }
+    // (each neighbour alike, or by one over its length: `weighted`)
+    let nw: Float64Array | null = null;
+    if (d.weighted) {
+      nw = new Float64Array(d.neighbours.length);
+      for (let k = 0; k < d.count; k += 1) for (let j = d.neighbourStart[k]; j < d.neighbourStart[k + 1]; j += 1) {
+        const o = d.neighbours[j] * 3;
+        nw[j] = 1 / Math.max(1e-6, Math.hypot(X[o] - X[k * 3], X[o + 1] - X[k * 3 + 1], X[o + 2] - X[k * 3 + 2]));
+      }
+    }
     for (let pass = 0; pass < LAYOUT_PASSES; pass += 1) {
       for (let k = 0; k < d.count; k += 1) {
         if (!(d.flags[k] & 1)) continue;
         const a = d.neighbourStart[k], b = d.neighbourStart[k + 1];
-        let su = 0, sv = 0, sc = 0;
-        for (let j = a; j < b; j += 1) { const o = d.neighbours[j] * 3; su += L[o]; sv += L[o + 1]; sc += L[o + 2]; }
-        const n = b - a || 1;
+        let su = 0, sv = 0, sc = 0, sw = 0;
+        for (let j = a; j < b; j += 1) { const o = d.neighbours[j] * 3, w = nw ? nw[j] : 1; su += w * L[o]; sv += w * L[o + 1]; sc += w * L[o + 2]; sw += w; }
+        const n = sw || 1;
         L[k * 3] = su / n; L[k * 3 + 1] = sv / n; L[k * 3 + 2] = sc / n;
       }
     }
@@ -214,6 +253,37 @@ export class NavelPiece {
         if (N) { gpu(s, g, true); N[s * 3] = NN[k * 3] / l - g[0]; N[s * 3 + 1] = NN[k * 3 + 1] / l - g[1]; N[s * 3 + 2] = NN[k * 3 + 2] / l - g[2]; }
       }
       this.written[k] = P[first(k) * 3];
+    }
+    pAttr.needsUpdate = true;
+    if (nAttr) nAttr.needsUpdate = true;
+  }
+
+  /** Our own skin's navel laid by its points' own heights (`NavelData.heights`), its facing worked out again over it. */
+  private lay2(d: NavelData, X: Float64Array, nrm: number[], x: number, P: Float32Array, N: Float32Array | null, pAttr: THREE.BufferAttribute, nAttr: THREE.BufferAttribute | undefined, gpu: (s: number, out: number[], normals: boolean) => void): void {
+    const H = d.heights!, s = Number.isFinite(x) ? x : 1, F = new Float64Array(d.count * 3), g = [0, 0, 0];
+    for (let k = 0; k < d.count; k += 1) {
+      const out = H[k * 2], bowl = H[k * 2 + 1];
+      const h = d.flags[k] & 1 ? (s <= 0 ? (1 - s) * out : s <= 0.5 ? (1 - 2 * s) * out : s <= 1 ? (2 * s - 1) * bowl : s * bowl) : 0;
+      F[k * 3] = X[k * 3] + h * nrm[0]; F[k * 3 + 1] = X[k * 3 + 1] + h * nrm[1]; F[k * 3 + 2] = X[k * 3 + 2] + h * nrm[2];
+    }
+    const NN = new Float64Array(d.count * 3);
+    for (let i = 0; i < d.triangles.length; i += 3) {
+      const a = d.triangles[i] * 3, b = d.triangles[i + 1] * 3, c = d.triangles[i + 2] * 3;
+      const ux = F[b] - F[a], uy = F[b + 1] - F[a + 1], uz = F[b + 2] - F[a + 2], vx = F[c] - F[a], vy = F[c + 1] - F[a + 1], vz = F[c + 2] - F[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const o of [a, b, c]) { NN[o] += nx; NN[o + 1] += ny; NN[o + 2] += nz; }
+    }
+    if (!this.written) this.written = new Float32Array(d.count);
+    for (let k = 0; k < d.count; k += 1) {
+      if (!(d.flags[k] & 1)) continue;
+      const l = Math.hypot(NN[k * 3], NN[k * 3 + 1], NN[k * 3 + 2]) || 1;
+      for (let j = d.splitStart[k]; j < d.splitStart[k + 1]; j += 1) {
+        const sp = d.splits[j];
+        gpu(sp, g, false);
+        P[sp * 3] = F[k * 3] - g[0]; P[sp * 3 + 1] = F[k * 3 + 1] - g[1]; P[sp * 3 + 2] = F[k * 3 + 2] - g[2];
+        if (N) { gpu(sp, g, true); N[sp * 3] = NN[k * 3] / l - g[0]; N[sp * 3 + 1] = NN[k * 3 + 1] / l - g[1]; N[sp * 3 + 2] = NN[k * 3 + 2] / l - g[2]; }
+      }
+      this.written[k] = P[d.splits[d.splitStart[k]] * 3];
     }
     pAttr.needsUpdate = true;
     if (nAttr) nAttr.needsUpdate = true;

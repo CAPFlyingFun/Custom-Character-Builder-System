@@ -109,7 +109,7 @@ import { eyesLine, mouthLine, nextEyeMode } from './faceChoices';
  * Lab's bodies are.
  */
 import * as THREE from 'three';
-import { MALE_OWN_HEIGHT, SKIN_DETAIL, SKIN_DETAIL_MAP, SKIN_OWN_HEIGHT, patchSkinDetail, wearOwnHeight, prepareSkinDetailMap, skinDetailUniforms, type SkinDetailUniforms } from './skinDetail';
+import { MALE_OWN_HEIGHT, OWN_SKIN_HEIGHT, SKIN_DETAIL, SKIN_DETAIL_MAP, SKIN_OWN_HEIGHT, patchSkinDetail, wearOwnHeight, prepareSkinDetailMap, skinDetailUniforms, type SkinDetailUniforms } from './skinDetail';
 import { decodeLink, GameFollow } from './gameSkin/link';
 import { relinkToDrawn, type Relinked } from './gameSkin/relink';
 import { ironFolds, relaxMeshOf, type RelaxMesh } from '../actor/skinRelax';
@@ -200,6 +200,7 @@ import { formFingers, handBack, OWN_FINGERS } from '../actor/ownFingers';
 import { roundFills, type RoundFills } from '../actor/fingerFillShape';
 import { betterTris } from '../actor/betterTris';
 import { createOwnFingers, type OwnFingers, type OwnFingersHand } from './ownFingersMesh';
+import { legGapFromHer, ourLink, readOurLink, setOurLink, wombFromHer, zeroFromHer } from './ownBody';
 import { createFingerFills, type FingerFills } from './fingerFills';
 import { BIRTH_ROOM, BIRTH_ROOM_FIELD, createBirthRoom, type BirthRoom } from './birthRoom';
 import { BIRTH_BLEND, BIRTH_NORMALS_FIELD, createBirthNormals, type BirthNormals } from './birthNormals';
@@ -497,7 +498,7 @@ import { createNavelSoft, navelOffsetOf, type NavelSoft } from './navelSoft';
 import { HumanRig, findSkinnedMesh } from '../view/HumanRig';
 import { UNITS_PER_METRE } from './units';
 import { LIGHT_BODY_TRIANGLES,
-  SARAH_V2_HAIR_MODEL, BELLY_MOTION, BELLY_TARGET, BELLY_KEYS, trimShown, BREAST_TARGETS, BUMP_MAX_PERCENT, GARMENTS, RECOVERED_SHIRTS, followingGarment, OUTFITS, outfitLine, modelLine, nextModel, openingLine, refineLine, refineWeight, nextOutfit, wornGarments, coverMask, bodyNeverHidden, uncoveredSkinIndices, UNDER_TOP_GARMENT, BELLY_REFINE_TARGET, SEAT_TARGET, seatCorrectiveWeight, SARAH_LAB_MODELS, SARAH_LAB_DEFAULT_MODEL, SARAH_SKELETON_MODEL, levelArmsModel, fleshlessModel, SARAH_LAB_ACTION, SARAH_LAB_FIELD, birthOpenLine, foldBackLine, xrayLine, birthBulgeLine, SARAH_LAB_HUD_ROLE, SARAH_LAB_SCENE_ID, shirtLengthLine, sarahModelPath, BODY_RANDOM_SPECS, CLOTH_SHIRT_PATH, teeLengthLine, teeLengthParts, sleevesLine, necklineLine, neckShapeLine, CLOTH_NECKLINE_DEFAULT, clothLine, CLOTH_DIALS, CLOTH_TUNE_DEFAULT, CLOTH_TEE_LENGTH_DEFAULT, clothTuning, clothRestScale, type ClothTune,
+  SARAH_V2_HAIR_MODEL, BELLY_MOTION, BELLY_TARGET, BELLY_KEYS, trimShown, BREAST_TARGETS, SARAH_OWN_LINK, BUMP_MAX_PERCENT, GARMENTS, RECOVERED_SHIRTS, followingGarment, OUTFITS, outfitLine, modelLine, nextModel, openingLine, refineLine, refineWeight, nextOutfit, wornGarments, coverMask, bodyNeverHidden, uncoveredSkinIndices, UNDER_TOP_GARMENT, BELLY_REFINE_TARGET, SEAT_TARGET, seatCorrectiveWeight, SARAH_LAB_MODELS, SARAH_LAB_DEFAULT_MODEL, SARAH_SKELETON_MODEL, levelArmsModel, fleshlessModel, SARAH_LAB_ACTION, SARAH_LAB_FIELD, birthOpenLine, foldBackLine, xrayLine, birthBulgeLine, SARAH_LAB_HUD_ROLE, SARAH_LAB_SCENE_ID, shirtLengthLine, sarahModelPath, BODY_RANDOM_SPECS, CLOTH_SHIRT_PATH, teeLengthLine, teeLengthParts, sleevesLine, necklineLine, neckShapeLine, CLOTH_NECKLINE_DEFAULT, clothLine, CLOTH_DIALS, CLOTH_TUNE_DEFAULT, CLOTH_TEE_LENGTH_DEFAULT, clothTuning, clothRestScale, type ClothTune,
   labTitle, CLOTH_SEATED_LINE, bellyMotionWeights, bellyWeights, breastWeightsForShape, bodyShapeFieldWeights, SIZE_TILT_PRESETS_DEG, effectiveTiltDeg, stepSeated, bustVolume, BREAST_GROW_TARGET, settledSitFor, bellyUpperWeight, BELLY_UPPER_TARGET, navelWeights, NAVEL_FLAT_TARGET, NAVEL_INNIE_EXTRA, NAVEL_OUTIE_EXTRA, tPoseTurns, ARM_SIDES, armsLine, ARM_RAISE_TARGETS, armRaiseWeight, SEAT_V2_TARGET, seatCorrectiveV2Weight, fingerBend, THUMB_TO_PALM, bumpLine, fingersLine, restingBellySpring, statusLine, walkBounceAccel, walkSwayAccel,
   offeredOutfits, menuOutfits, outfitThumbPath, HIS_DEFAULT_OUTFIT, MODELLED_SETS, type ModelledSet,
   type Garment, type SarahLabPose, isBirthPose, recoveredPartsFor, recoveredPartPath, isShirtPart, shirtOfPart, type RecoveredPart, SARAH_DEFAULT_OUTFIT, SIM_TEE_OUTFIT, RECOVERED_GARMENTS, outfitWorn, outfitNamed, modelName, modelsOnMenu, isMaleModel,
@@ -688,6 +689,14 @@ export interface SarahLabHooks {
    * status line says so while it is in force.
    */
   readonly skin?: 'ktx2' | null;
+  /**
+   * OUR OWN SKIN AS HER BODY (`SARAH_OWN_BODY_MODEL`; Joshua, 2026-12-24: "we are almost done ✔️ and can replace the main
+   * skin with this"): her body file with her skin replaced by ours, loaded in place of hers while it is chosen. Read once,
+   * as the room is made: another body file is another load.
+   */
+  readonly herBody?: 'own' | null;
+  /** Which body file her model loads, kept on the device (Settings' NEW SKIN card): `set` keeps it and loads the room again. */
+  readonly herBodyChoice?: { now(): 'own' | null; set(next: 'own' | null): void };
   /**
    * HER LIGHT SKIN, for a phone, a tablet and a small screen (`skinChoice.ts`; Joshua, 2026-11-16: "let's focus more on the lighter body mesh first"). Her
    * own body file, drawn by a second list of triangles over her own points (`LIGHT_BODY_TRIANGLES`,
@@ -1115,6 +1124,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   /** her own fingers given the finger's shape (ownFingers.ts formFingers), and a probe's switch */
   let fingersFormed = 0, fingersFormOn = true;
   const fingersJoined = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fingers') === 'joined';
+  /** Whether the body shown is OUR OWN SKIN (`hooks.herBody`, `SARAH_OWN_BODY_MODEL`): her model, our points. Set as she is loaded. */
+  let ourBody = false;
   /** HER OWN FINGERS past her webbing, on her bones (ownFingers.ts; Joshua, 2026-11-05: "hide the MeshyAI fingers, and
    * instead create your own cylinder fingers"; then, still not meeting her hand: "try not doing your fingers, try again the
    * default fingers and fix the weights") -- off: her file's fingers are drawn, weighted again (fingerWeights.ts);
@@ -2184,7 +2195,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     }
     const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
     return {
-      offered: loaded && !!bodyOf() && !!recovered && !male, kept: newSkin.kept, downloading: newSkin.downloading,
+      offered: loaded && !!bodyOf() && !!recovered && !male && !ourBody, kept: newSkin.kept, downloading: newSkin.downloading,
       haveBytes: newSkin.haveBytes, ofBytes: newSkinFiles().reduce((sum, f) => sum + f.bytes, 0), error: newSkin.error,
       worn: gameSkin?.size === 'own', loading: gameBodyLoading === 'own', failed: gameBodySaid === 'failed' && !gameSkin,
     };
@@ -4053,6 +4064,15 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // 8 seconds after he loaded). The choice made in FACE is hers and waits for her: it is not moved, and goes back on
     // when she does.
     if (isMaleModel(SARAH_LAB_MODELS[modelIndex].id)) { ++skinRequest; wearHisSkin(b, fresh); return; }
+    // OUR OWN SKIN AS HER BODY WEARS ITS OWN PICTURES (its file's: baked from her EVEN skin onto its own layout); FACE's
+    // skins are pictures in her layout, and wait for her
+    if (ourBody) {
+      ++skinRequest; dropPainter();
+      const own = ownMap(b.material);
+      if (b.material.map !== own) { b.material.map = own; b.material.needsUpdate = true; }
+      skinState = 'ready'; applyRoughness(false); applyOpening(); layOverlay(); refresh();
+      return;
+    }
     // (his skin, kept for a body loaded again, is not left in graphics memory while she is shown)
     hisEven?.dispose();
     const own = ownMap(b.material), request = ++skinRequest;
@@ -4664,6 +4684,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       if (shown && !failed) fields.status.dataset.model = SARAH_LAB_MODELS[modelIndex].id; else delete fields.status.dataset.model;
       // (and which of her skins: SETTINGS says it in words)
       if (shown && !failed) fields.status.dataset.skin = lightBodyOn ? 'light' : 'full'; else delete fields.status.dataset.skin;
+      // (and our own skin as her body: `data-her-body` 'own')
+      if (shown && !failed && ourBody) fields.status.dataset.herBody = 'own'; else delete fields.status.dataset.herBody;
       // (the game skin drawn in her place, if one is: GAME BODY)
       if (shown && !failed && gameSkin) fields.status.dataset.gameBody = gameSkin.size; else delete fields.status.dataset.gameBody;
     }
@@ -6985,7 +7007,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       version: `${BUILD_INFO.version} · ${BUILD_INFO.commit}`,
       gameBody: {
         asked: () => gameBodyLoading ?? gameSkin?.size ?? 'full',
-        offered: () => loaded && !!bodyOf() && (!!recovered || isMaleModel(SARAH_LAB_MODELS[modelIndex].id)),
+        offered: () => loaded && !!bodyOf() && !ourBody && (!!recovered || isMaleModel(SARAH_LAB_MODELS[modelIndex].id)),
         offers: (body) => body !== 'own' || !isMaleModel(SARAH_LAB_MODELS[modelIndex].id),
         set: (body) => chooseGameBody(body),
         exportDressed: async () => {
@@ -7008,6 +7030,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         },
       },
       newSkin: { state: newSkinState, download: downloadNewSkin, wear: (on) => { if (!gameBodyLoading) chooseGameBody(on ? 'own' : 'full'); } },
+      herBody: hooks.herBodyChoice,
     });
     if (!hooks.graphics) settings.element.dataset.noGraphics = '';
     studio.section('settings').appendChild(settings.element);
@@ -12044,7 +12067,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     for (const run of inflight.values()) run.abort.abort();
     inflight.clear();
     settleMasses(); loaded = false; failed = false;
-    const entry = SARAH_LAB_MODELS[modelIndex], skin = hooks.skin ?? null, path = sarahModelPath(entry, skin);
+    const entry = SARAH_LAB_MODELS[modelIndex], skin = hooks.skin ?? null;
+    ourBody = hooks.herBody === 'own' && entry.id === 'v2-body';
+    const path = sarahModelPath(entry, skin, ourBody ? 'own' : null);
     if (skin === 'ktx2') assets.enableKtx2(ctx.renderer.gl);
     // (on her approved body she wears only what OUTFIT offers there: sarahLabTool.ts `outfitWorn`)
     if (entry.id === 'v2-body' && hooks.nativeOutfitPreview !== true) outfit = outfitWorn(outfit, [...GARMENTS, ...RECOVERED_SHIRTS]);
@@ -12062,9 +12087,17 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const zeroData = entry.id === 'v2-body' && hooks.nativeOutfitPreview !== true ? loadZeroRefine(assets.assetUrl(ZERO_REFINE_PATH)) : Promise.resolve(null);
     // (and the space between her legs, legGap.ts: Joshua, 2026-12-22, "Let's do halfway")
     const legGapData = entry.id === 'v2-body' && hooks.nativeOutfitPreview !== true ? loadLegGap(assets.assetUrl(LEG_GAP_PATH)) : Promise.resolve(null);
+    // (our own skin as her body: its link to her, which carries her numbers kept a point of hers to ours -- ownBody.ts)
+    setOurLink(null);
+    const ourLinkData = ourBody ? fetch(assets.assetUrl(SARAH_OWN_LINK)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null);
     void assets.loadModel(path, () => new THREE.Object3D(), { meter, onDownloaded: askForClothes }).then(async (loadedModel) => {
-      if (disposed || path !== sarahModelPath(SARAH_LAB_MODELS[modelIndex], skin)) { release(loadedModel); return; }
+      if (disposed || path !== sarahModelPath(SARAH_LAB_MODELS[modelIndex], skin, ourBody ? 'own' : null)) { release(loadedModel); return; }
       if (loadedModel.userData.isPlaceholder === true) { failed = true; failLoad('the model', () => loadSarah()); refresh(); return; }
+      if (ourBody) {
+        const buf = await ourLinkData;
+        if (disposed || path !== sarahModelPath(SARAH_LAB_MODELS[modelIndex], skin, ourBody ? 'own' : null)) { release(loadedModel); return; }
+        try { if (buf) setOurLink(readOurLink(buf)); } catch (error) { console.error('[sarahlab] our own skin\'s link could not be read: her numbers kept a point of hers are not carried to it', error); }
+      }
       try {
         rig = new HumanRig(loadedModel);
         measure = measureHuman(rig.bind);
@@ -12083,7 +12116,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           if (light.length > 0 && light.length % 3 === 0) { approvedSkin.geometry.setIndex(new THREE.BufferAttribute(light, 1)); lightBodyOn = light.length / 3; }
         } catch (error) { console.error('[sarahlab] her light skin could not be read; she is drawn whole', error); }
       }
-      recovered = hooks.nativeOutfitPreview !== true && SARAH_LAB_MODELS[modelIndex].id === 'v2-body' && approvedSkin?.geometry.attributes.position.count === 115710 && approvedSkin.skeleton.bones.length === 68;
+      recovered = hooks.nativeOutfitPreview !== true && SARAH_LAB_MODELS[modelIndex].id === 'v2-body' && (approvedSkin?.geometry.attributes.position.count === 115710 || ourBody) && approvedSkin?.skeleton.bones.length === 68;
       // (the modelled brief, its data taken for the cloth, out of her model: never drawn, never shaped)
       const briefOut: THREE.SkinnedMesh[] = [];
       let bikiniTrim: THREE.Material | null = null;
@@ -12198,15 +12231,21 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           // (and her opening's area, drawn in place of her skin there, bare: vulvaMesh.ts `setSkinDetail`)
           herSkinDetail = (m) => patchSkinDetail(m, u); vulva?.setSkinDetail(herSkinDetail);
           // (her own skin picture's depth beside it: the hybrid)
-          void assets.loadTexture(SKIN_OWN_HEIGHT).then((o) => { if (!o || disposed) { o?.dispose(); return; } wearOwnHeight(u, o, b.material.map); });
+          void assets.loadTexture(ourBody ? OWN_SKIN_HEIGHT : SKIN_OWN_HEIGHT).then((o) => { if (!o || disposed) { o?.dispose(); return; } wearOwnHeight(u, o, b.material.map); });
         });
       }
       model = loadedModel;
       // her refined 0% shape and her navel as its own piece (zeroRefine.ts), put on her approved body when the file is
       // in -- fetched beside her body file and almost always there first; it never holds up her loading
-      if (recovered) void Promise.all([zeroData, legGapData]).then(([zero, legGap]) => {
+      if (recovered) void Promise.all([zeroData, legGapData]).then(([zeroHers, legGapHers]) => {
+        let zero = zeroHers, legGap = legGapHers;
         const b = bodyOf(), s = b ? shaped.find((x) => x.mesh === b.mesh) : undefined;
         if (!zero || disposed || model !== loadedModel || !b || !s) return;
+        // (our own skin as her body: her numbers carried to ours, ownBody.ts)
+        if (ourBody) {
+          if (!ourLink()) return;
+          try { zero = zeroFromHer(zero, (b.mesh.userData.allIndices as ArrayLike<number> | undefined) ?? b.mesh.geometry.index!.array, (b.mesh.geometry.getAttribute('_navel') as THREE.BufferAttribute | undefined)?.array as ArrayLike<number> | undefined); if (legGap) legGap = legGapFromHer(legGap); } catch (error) { console.error('[sarahlab] her 0% shapes could not be carried to our own skin', error); return; }
+        }
         const z = applyZeroRefine(s.mesh, s.fields, zero);
         if (!z) return;
         // the space between her legs (legGap.ts): its moves in her rest metres, taken into her mesh's own units
@@ -12224,7 +12263,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         void loadWomb(assets.assetUrl(WOMB_PATH)).then((womb) => {
           const b2 = bodyOf(), s2 = b2 ? shaped.find((x) => x.mesh === b2.mesh) : undefined;
           if (!womb || disposed || model !== loadedModel || !b2 || !s2) return;
-          const f = applyWomb(s2.mesh, s2.fields, womb);
+          const f = applyWomb(s2.mesh, s2.fields, ourBody ? wombFromHer(womb) : womb);
           if (!f) return;
           s2.fields = f; babyAt = babyAnchors(f);
           // and her baby, which her belly makes room for (while she is pregnant: placeBaby loads it when she becomes so)
@@ -12236,7 +12275,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         void loadMilk(assets.assetUrl(MILK_PATH)).then((milk) => {
           const b2 = bodyOf(), s2 = b2 ? shaped.find((x) => x.mesh === b2.mesh) : undefined;
           if (!milk || disposed || model !== loadedModel || !b2 || !s2) return;
-          const f = applyMilk(s2.mesh, s2.fields, milk);
+          const f = applyMilk(s2.mesh, s2.fields, ourBody ? wombFromHer(milk) : milk);
           if (!f) return;
           s2.fields = f; milkAt = milkAnchors(f);
           refresh();
@@ -12421,7 +12460,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             // finger's side to the next past her webbing, the joins cut and each finger's side closed -- the triangles she is
             // drawn with, before anything below reads them
             fingerSplit = null;
-            if (!fingersJoined) try {
+            // (our own skin's fingers are apart already: ownSkin/template.ts)
+            if (!fingersJoined && !ourBody) try {
               const R = babyFrame.meshToRest, bindInv = new THREE.Matrix4().copy(bm!.bindMatrix).invert(), v = new THREE.Vector3();
               const jointAt = (k: number): SplitV3 => v.setFromMatrixPosition(new THREE.Matrix4().multiplyMatrices(bindInv, new THREE.Matrix4().copy(bm!.skeleton.boneInverses[k]).invert())).applyMatrix4(R).toArray() as [number, number, number];
               const base = sb.fields.basePos, bn = sb.fields.baseNrm, rest = new Float32Array(base.length), restN = bn ? new Float32Array(bn.length) : undefined, nm = new THREE.Matrix3().getNormalMatrix(R);
@@ -12449,9 +12489,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
               ownFingersMs = performance.now() - t0;
               if (ownFingers) { withFingers = Uint32Array.from(herTris); layOwnFingers(); }
             } catch (error) { console.error('[sarahlab] her own fingers could not be made; her file\'s are drawn', error); ownFingers?.dispose(); ownFingers = null; }
-            const parts = birthAreaFields(sb.fields.basePos, sb.fields.baseNrm, herTris, babyFrame.meshToRest);
-            if (parts.cleft.index.length) map.set(BIRTH_CLEFT_FIELD, parts.cleft);
-            if (parts.lips.index.length) map.set(BIRTH_LIPS_FIELD, parts.lips);
+            // (our own skin's opening and lips are its own: ownSkin/patches.ts, ownSkin/lips.ts)
+            if (!ourBody) {
+              const parts = birthAreaFields(sb.fields.basePos, sb.fields.baseNrm, herTris, babyFrame.meshToRest);
+              if (parts.cleft.index.length) map.set(BIRTH_CLEFT_FIELD, parts.cleft);
+              if (parts.lips.index.length) map.set(BIRTH_LIPS_FIELD, parts.lips);
+            }
             // and her inner thighs drawn back from her crotch in a birth pose (birthThighs.ts)
             { const thighs = birthThighsField(sb.fields.basePos, sb.fields.baseNrm, babyFrame.meshToRest); if (thighs.index.length) map.set(BIRTH_THIGHS_FIELD, thighs); }
             // and her lowest buttocks pressed in under her thighs, to curve with them (birthSeat.ts)
@@ -12555,6 +12598,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
               // (HIS body has no opening: the area is hers alone. Rebuilt on him it was drawn in place of his own skin over
               // the inside of his right thigh, a patch his clothes' paint never reached -- MEASURED 2026-11-20)
               if (isMaleModel(SARAH_LAB_MODELS[modelIndex].id)) { vulva = null; applyOpening(); return; }
+              // (OUR OWN SKIN AS HER BODY has an opening of its own, its lips laid by the room's own rule -- ownSkin/lips.ts: her
+              // area rebuilt from her skin is hers, and is not made on it)
+              if (ourBody) { vulva = null; applyOpening(); return; }
               if (vulvaArea.under && !under) under = birthGapUnderMask(fieldsV.basePos, fieldsV.baseNrm!, frame.meshToRest);
               const u = vulvaArea.under ? under : null, legSkin = bw ? (i: number) => (!!u && u[i] === 1) || bw.legDistance(i) > -vulvaArea.band : undefined;
               try { vulva = createVulvaPatch(bmV, fieldsV.basePos, frame.meshToRest, measure?.joints.pelvis, measure ? [measure.joints.hipL, measure.joints.hipR, measure.joints.kneeL, measure.joints.kneeR] : [], legSkin); vulva?.setOpen(birthOpenPct / 100); vulva?.setBulge(birthBulgePct / 100); if (herSkinDetail) vulva?.setSkinDetail(herSkinDetail); balloonWombKey = ''; layBalloonWomb(); } catch (error) { console.error('[sarahlab] her vulva could not be rebuilt; her own skin is drawn', error); vulva = null; }

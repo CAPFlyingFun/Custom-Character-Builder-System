@@ -4939,6 +4939,49 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   `--close`; her breast close from her front, three-quarter and side, close under each breast in a flat colour (a stripe or a
   step there is our facing, not her picture), and her navel at `--navel 1`, `0.5` and `0`.
 
+## Our own skin as her body (BETA, on `claude-work`)
+
+- **HER MODEL WITH OUR SKIN'S POINTS, LOADED IN PLACE OF HER MESHY SKIN** (Joshua, 2026-12-24: "we are almost done ✔️ and can
+  replace the main skin with this, and then we can do a lower detail game skin of the same HD skin with lower vertices like
+  planned"). Not a game skin following her: her model (`v2-body`) and everything of hers, its skin our points. Off unless chosen:
+  `?herbody=own` (`?herbody=meshy` the other way), or SETTINGS › NEW SKIN › NEW SKIN AS HER BODY (BETA), kept on the device
+  (`character-builder-her-body`) and loading the room again; a probe or a bake opens on her Meshy skin unless its address says.
+  The status line says it (`data-her-body="own"`).
+- **ITS FILE** (`npx tsx scripts/ownSkin/bodyFile.mts [--lay <dir>] [--ours …] [--her …]`; `public/models/sarah-own-body.glb`,
+  15 MB, not fetched ahead): her slim body file with her skin's primitive replaced by our game file's (`sarah-own.glb`) -- our
+  points, triangles, layout, tangents, pictures; her file's rest and her 43 shapes carried to our points by the link, in her
+  order; her weights carried by the link, her cover -- and nothing else of hers changed (her skeleton, its inverse binds, her
+  bikini top's 13 parts, to the byte). IN HER FILE'S FRAME: a skinned mesh's quantisation is taken back by its skin's inverse
+  binds, so each file's points are in a frame of their own; ours are taken into hers (IBM'her(j)^-1 · IBM'ours(j), the same at
+  every joint), so every number of the room's in her units holds. Its points in our game file's order: the link names them.
+  OUR NAVEL'S HEIGHTS (`_NAVEL`: each point's height over her skin for her outie and her bowl, read off her navel's two shapes
+  where our lay laid our navel, `own-trunk.json` `navel.out`, `.bowl`) -- 406 points. Make it again after `make.mts --own`.
+- **HER NUMBERS KEPT A POINT OF HERS, CARRIED TO OURS** (`ownBody.ts`): the room fetches the link (`sarah-own-link.bin`) beside
+  the body and sets it (`setOurLink`); a number of hers comes to one of our points as the sum of its three points' by their
+  shares. Her 0% shapes and smoothings (`zeroFromHer`: every part of `sarah-v2-body-zero.bin`), the space between her legs
+  (`legGapFromHer`), her womb's and milk's shapes (`wombFromHer`), her designed bottoms' outline and legs-apart places and the
+  other stencils (`herOrOurs` in `athleticBottomStencil.ts`, `bikiniBottomStencil.ts`, `leotardStencil.ts`, the panel's
+  carries; `designedField` takes our count). zeroRefine.ts takes a file marked ours for our count.
+- **HER NAVEL ON OURS** (`navelFromHer`, navelPiece.ts `NavelData.heights`): the zone's inside where our navel's heights are, in
+  one piece with no holes, held by an edge and a ring; each inside point put its height for in/out over its FLAT place (kept
+  while what was written still stands) along the ring's facing -- no layout. MEASURED 2026-12-24: laid out as hers is (every
+  neighbour alike), our navel's fine middle was drawn out over the shape and it stood in lumps beside the navel; weighed by one
+  over each edge's length, a puckered innie with spokes (both pictured). At her 73% now her small outie, as on her.
+- **OFF ON OUR BODY, HERS ALONE**: her light list (another count of points: our body is drawn whole); her fingers cut apart and
+  closed (`fingersJoined`: ours are apart); her opening's rebuilt area (`remakeVulva`: ours has its own opening and lips) and her
+  birth area's cleft and lips fields; GAME BODY and NEW SKIN's game skin (they follow her points); FACE's skins (her layout's:
+  ours wears its file's pictures, `applySkin`) and her even roughness; her own skin picture's height (ours, `OWN_SKIN_HEIGHT`).
+  Undressed it is put on in 12 s; with her area rebuilt on our points it took 13 minutes (MEASURED, why NOT LOOKED INTO).
+- PICTURED in the room 2026-12-24 (light skin's device, 1x, her 73% unless said): in her bikini from her front, side,
+  three-quarter and back; at 0 and 200%; T-POSE, SQUAT, seated; close on her navel; undressed from below and behind -- each as
+  she is, but as named below. No error on the page.
+- NOT DONE, AND NAMED: a birth, BIRTH OPENING, the legs opening her, BIRTH BULGE (her area); a phone NOT MEASURED (331k
+  triangles, all drawn; the planned DETAIL); her face's rig on our mouth not looked at; close-ups of her armpits, hands, feet and
+  seat in her poses not looked at; faint dark specks beside her navel; undressed, a change of tone along her bikini's line on her
+  back (cause NOT LOOKED INTO); her teeth and tongue not in the file.
+- After anything changes it: `tests/ownBody.test.ts`; then `bodyFile.mts`, and the room with `?herbody=own`: her bikini from
+  four sides, 0 and 200%, T-POSE, SQUAT, seated, her navel close.
+
 ## Settings
 
 - **A ⚙ at the stage's top right, where LIGHT / DARK was, opens SETTINGS** (Joshua, 2026-11-16: "add a toggle max

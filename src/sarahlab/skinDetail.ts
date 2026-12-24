@@ -25,6 +25,8 @@ export const SKIN_DETAIL_MAP = 'models/skins/skin-detail-1024.png';
  * (the lab's Convert mode on its EVEN skin, edges unblended), read at its UVs, beside the tile.
  */
 export const SKIN_OWN_HEIGHT = 'models/skins/sarah-v2-skin-height-2048.png';
+/** Our own skin's own height (`scripts/gameSkin/make.mts --own`, baked from hers onto its layout): worn while it is her body. */
+export const OWN_SKIN_HEIGHT = 'models/game/sarah-own-height.png';
 export const MALE_OWN_HEIGHT = 'models/skins/male-base-skin-height-2048.png';
 
 /** GAME TUNING (by eye on him in the room): how wide one tile is, how deep its relief, how much darker its pits. */

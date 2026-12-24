@@ -23,6 +23,7 @@
  * out on its own side, so a stored value is never 0. A vertex not stored reads -far: bare, and at least that far from
  * the outline. Covered skin further in than far would read +far.
  */
+import { herOrOurs } from './ownBody';
 export const BIKINI_BOTTOM_STENCIL = Object.freeze({
   vertices: 115710,
   entries: 7604,
@@ -226,7 +227,8 @@ let decoded: Float32Array | null = null;
  */
 export function bikiniBottomField(vertexCount?: number): Float32Array | null {
   const s = BIKINI_BOTTOM_STENCIL;
-  if (vertexCount !== undefined && vertexCount !== s.vertices) return null;
+  // (our own skin as her body: hers carried to ours, ownBody.ts)
+  if (vertexCount !== undefined && vertexCount !== s.vertices) return herOrOurs('bikini-bottom', vertexCount, 1, () => bikiniBottomField());
   if (decoded) return decoded;
   const bin = globalThis.atob(s.data), field = new Float32Array(s.vertices).fill(-s.far);
   let at = 0, v = -1;

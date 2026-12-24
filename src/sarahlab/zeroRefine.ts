@@ -214,6 +214,8 @@ export function parseZeroRefine(buffer: ArrayBuffer): ZeroRefine {
  */
 export function fitsZeroRefine(mesh: THREE.Mesh, data: ZeroRefine): boolean {
   const geom = mesh.geometry as THREE.BufferGeometry, dict = mesh.morphTargetDictionary;
+  // (carried to our own skin as her body, ownBody.ts: ours, for our count of points)
+  if ((data as { ours?: boolean }).ours) return geom.getAttribute('position')?.count === data.vertices;
   if (geom.getAttribute('position')?.count !== data.vertices || data.vertices !== ZERO_REFINE_VERTICES || !dict) return false;
   const k = dict.navelFlat, flat = k === undefined ? undefined : geom.morphAttributes.position?.[k];
   if (!flat) return false;
@@ -329,7 +331,7 @@ export function parseWombFile(buffer: ArrayBuffer): WombFile {
 /** Put the baby-weight fields into a field set (returned as a new one); null when the mesh is not the body they were baked for. */
 export function applyWomb(mesh: THREE.Mesh, fields: ShapeFields, data: WombFile): ShapeFields | null {
   const geom = mesh.geometry as THREE.BufferGeometry;
-  if (geom.getAttribute('position')?.count !== data.vertices || data.vertices !== ZERO_REFINE_VERTICES) return null;
+  if (geom.getAttribute('position')?.count !== data.vertices || (data.vertices !== ZERO_REFINE_VERTICES && !(data as { ours?: boolean }).ours)) return null;
   const map = new Map(fields.fields);
   for (const p of data.parts) map.set(`${BABY_FIELD_PREFIX}${p.kind}:${p.slider}`, { index: p.index, pos: p.pos, nrm: p.nrm });
   return { ...fields, fields: map, last: '' };
@@ -439,7 +441,7 @@ export function parseMilkFile(buffer: ArrayBuffer): WombFile {
 /** Put the milk fields into a field set (returned as a new one); null when the mesh is not the body they were baked for. */
 export function applyMilk(mesh: THREE.Mesh, fields: ShapeFields, data: WombFile): ShapeFields | null {
   const geom = mesh.geometry as THREE.BufferGeometry;
-  if (geom.getAttribute('position')?.count !== data.vertices || data.vertices !== ZERO_REFINE_VERTICES) return null;
+  if (geom.getAttribute('position')?.count !== data.vertices || (data.vertices !== ZERO_REFINE_VERTICES && !(data as { ours?: boolean }).ours)) return null;
   const map = new Map(fields.fields);
   for (const p of data.parts) map.set(`${MILK_FIELD_PREFIX}${p.kind}:${p.slider}`, { index: p.index, pos: p.pos, nrm: p.nrm });
   return { ...fields, fields: map, last: '' };

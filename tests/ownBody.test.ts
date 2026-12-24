@@ -1,0 +1,69 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { HER_POINTS, fromHer, herOrOurs, isOurs, navelFromHer, partFromHer, setOurLink } from '../src/sarahlab/ownBody';
+import type { GameLink } from '../src/sarahlab/gameSkin/link';
+import type { NavelData } from '../src/sarahlab/navelPiece';
+
+// a stand-in link: our 6 points at 4 places (points 4 and 5 are copies of places 1 and 2, as at a picture's seam), each place
+// three points of hers and a share of each
+const link: GameLink = {
+  placeOf: Uint32Array.from([0, 1, 2, 3, 1, 2]),
+  corners: Uint32Array.from([10, 11, 12, 11, 12, 13, 12, 13, 14, 20, 21, 22]),
+  weights: Float32Array.from([1, 0, 0, 0.5, 0.5, 0, 0.25, 0.25, 0.5, 0.2, 0.3, 0.5]),
+  offsets: new Float32Array(12),
+};
+
+afterEach(() => setOurLink(null));
+
+describe('her numbers carried to our skin as her body', () => {
+  it('carries an array of hers to each of our points by its three points\' shares', () => {
+    setOurLink(link);
+    const hers = new Float32Array(HER_POINTS * 2);
+    for (let v = 0; v < HER_POINTS; v++) { hers[v * 2] = v; hers[v * 2 + 1] = -v; }
+    const ours = fromHer(hers, 2);
+    expect(ours.length).toBe(12);
+    expect(Array.from(ours.slice(0, 2))).toEqual([10, -10]);
+    expect(ours[2]).toBeCloseTo(11.5); expect(ours[4]).toBeCloseTo(0.25 * 12 + 0.25 * 13 + 0.5 * 14);
+    expect(ours[6]).toBeCloseTo(0.2 * 20 + 0.3 * 21 + 0.5 * 22);
+    // copies at one place carry the same
+    expect(ours[8]).toBeCloseTo(ours[2]); expect(ours[10]).toBeCloseTo(ours[4]);
+  });
+
+  it('answers her count with hers, ours with ours (kept), and another body with nothing', () => {
+    const hers = new Float32Array(HER_POINTS).fill(3);
+    let read = 0;
+    const get = () => { read++; return hers; };
+    expect(herOrOurs('k', HER_POINTS, 1, get)).toBe(hers);
+    expect(herOrOurs('k', 6, 1, get)).toBeNull();
+    setOurLink(link);
+    expect(isOurs(6)).toBe(true);
+    const a = herOrOurs('k', 6, 1, get), b = herOrOurs('k', 6, 1, get);
+    expect(a).toBe(b);
+    expect(Array.from(a!)).toEqual([3, 3, 3, 3, 3, 3]);
+    expect(herOrOurs('k', 7, 1, get)).toBeNull();
+  });
+
+  it('carries a field kept on some points of hers to the points of ours that touch it', () => {
+    setOurLink(link);
+    const index = Uint32Array.from([12, 13]), pos = Float32Array.from([1, 0, 0, 0, 2, 0]);
+    const c = partFromHer(index, { pos });
+    // places 1 (11, 12, 13), 2 (12, 13, 14) touch it: our points 1, 2, 4, 5
+    expect(Array.from(c.index)).toEqual([1, 2, 4, 5]);
+    expect(Array.from(c.values.pos.slice(0, 3))).toEqual([0.5, 0, 0]);
+    expect(c.values.pos[3]).toBeCloseTo(0.25); expect(c.values.pos[4]).toBeCloseTo(0.5);
+  });
+
+  it('lays her navel\'s zone on ours, its inside where our navel\'s heights are, held by an edge and a ring', () => {
+    // a strip of our places 0..6 in a row, each point its own place, each place the next point of hers
+    const n = 7, l: GameLink = { placeOf: Uint32Array.from({ length: n }, (_, i) => i), corners: Uint32Array.from({ length: n * 3 }, (_, i) => Math.floor(i / 3)), weights: Float32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 0 ? 1 : 0)), offsets: new Float32Array(n * 3) };
+    setOurLink(l);
+    const index: number[] = [];
+    for (let i = 0; i + 1 < n; i++) index.push(i, i + 1, i);
+    const her: NavelData = { count: 1, flags: Uint8Array.from([1]), splitStart: Uint32Array.from([0, 1]), splits: Uint32Array.from([3]), neighbourStart: Uint32Array.from([0, 0]), neighbours: new Uint32Array(0), triangles: new Uint32Array(0), seed: 0, grid: 2, gridRadius: 1, outie: new Float32Array(4), bowl: new Float32Array(4) };
+    const heights = new Float32Array(n * 2); heights[3 * 2 + 1] = -0.01;
+    const z = navelFromHer(her, index, heights);
+    const flagOf = (p: number) => { for (let k = 0; k < z.count; k++) for (let j = z.splitStart[k]; j < z.splitStart[k + 1]; j++) if (z.splits[j] === p) return z.flags[k]; return 0; };
+    expect([0, 1, 2, 3, 4, 5, 6].map(flagOf)).toEqual([0, 4, 2, 1, 2, 4, 0]);
+    expect(z.heights).toBeDefined();
+    expect(z.splits[z.splitStart[z.seed]]).toBe(3);
+  });
+});

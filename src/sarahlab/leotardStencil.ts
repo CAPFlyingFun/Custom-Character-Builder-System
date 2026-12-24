@@ -15,6 +15,7 @@
  * fading out before the outer ends of his line, where the template's own line over her hips (which already follows
  * his there) takes over.
  */
+import { herOrOurs } from './ownBody';
 export const LEOTARD_FRONT_STENCIL = Object.freeze({
   vertices: 115710,
   entries: 6653,
@@ -267,7 +268,12 @@ export const LEOTARD_FRONT_STENCIL = Object.freeze({
 let decoded: { cover: Float32Array; weight: Float32Array } | null = null;
 /** The stencil for a body of `vertices` vertices: null unless it is the body it was traced on. */
 export function leotardFrontStencil(vertices: number): { cover: Float32Array; weight: Float32Array } | null {
-  if (vertices !== LEOTARD_FRONT_STENCIL.vertices) return null;
+  if (vertices !== LEOTARD_FRONT_STENCIL.vertices) {
+    // (our own skin as her body: hers carried to ours, ownBody.ts)
+    const hers = () => leotardFrontStencil(LEOTARD_FRONT_STENCIL.vertices);
+    const cover = herOrOurs('leotard-cover', vertices, 1, () => hers()?.cover ?? null), weight = herOrOurs('leotard-weight', vertices, 1, () => hers()?.weight ?? null);
+    return cover && weight ? { cover, weight } : null;
+  }
   if (decoded) return decoded;
   const bin = globalThis.atob(LEOTARD_FRONT_STENCIL.data), cover = new Float32Array(vertices), weight = new Float32Array(vertices);
   let at = 0, v = -1;
