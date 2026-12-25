@@ -4944,6 +4944,10 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 
 ## Our own skin as her body (BETA, on `claude-work`)
 
+- **THE PLAN FROM HERE: `docs/plans/our-skin-replaces-meshy.md`** (Joshua, 2026-12-24: "Let's actually come up with a plan
+  so when the time comes, you can automatically start working it"; work resumes Tuesday 2026-12-29, 12:00 EST): an audit on
+  his phone, birth on our body, everything else that is off on it, a live DETAIL, then the swap. Read it first.
+
 - **HER MODEL WITH OUR SKIN'S POINTS, LOADED IN PLACE OF HER MESHY SKIN** (Joshua, 2026-12-24: "we are almost done ✔️ and can
   replace the main skin with this, and then we can do a lower detail game skin of the same HD skin with lower vertices like
   planned"). Not a game skin following her: her model (`v2-body`) and everything of hers, its skin our points. Off unless chosen:
