@@ -22,16 +22,16 @@ export const FLAT = Object.freeze({ stretch: [1.6, 2.6] as const, grow: 3, even:
 const arg = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const BODY = arg('body', 'public/models/sarah-own-body.glb'), OUT = arg('out', '/home/claude/scratch/fine/full18/own-armpit-flat.bin');
 const read = (f: string) => { let s = readFileSync(f, 'utf8').trim(); if (s.startsWith('"')) s = JSON.parse(s); const b = Buffer.from(s, 'base64'); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-const A = read(arg('shaped', '')), B = read(arg('tpose', ''));
+const A = read(arg('shaped', '')), POSED = arg('tpose', '').split(',').filter(Boolean).map(read), B = POSED[0];
 
 const io = await gltfIo(), doc = await io.read(BODY);
 let prim: ReturnType<ReturnType<ReturnType<typeof doc.getRoot>['listMeshes']>[number]['listPrimitives']>[number] | null = null;
 for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) if ((p.getAttribute('POSITION')?.getCount() ?? 0) > (prim?.getAttribute('POSITION')?.getCount() ?? 0)) prim = p;
 const idx = prim!.getIndices()!.getArray() as Uint32Array, n = prim!.getAttribute('POSITION')!.getCount();
-if (A.length !== n * 3 || B.length !== n * 3) throw new Error(`armpitFlat: readings of ${A.length / 3} and ${B.length / 3} points, the body ${n}`);
+for (const P of POSED) if (A.length !== n * 3 || P.length !== n * 3) throw new Error(`armpitFlat: readings of ${A.length / 3} and ${P.length / 3} points, the body ${n}`);
 const len = (P: Float32Array, a: number, b: number) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
-const ratios: number[] = []; for (let t = 0; t < idx.length; t += 300) ratios.push(len(B, idx[t], idx[t + 1]) / Math.max(1e-9, len(A, idx[t], idx[t + 1])));
-ratios.sort((x, y) => x - y); const scale = ratios[ratios.length >> 1];
+const scaleOf = (P: Float32Array) => { const r: number[] = []; for (let t = 0; t < idx.length; t += 300) r.push(len(P, idx[t], idx[t + 1]) / Math.max(1e-9, len(A, idx[t], idx[t + 1]))); r.sort((x, y) => x - y); return r[r.length >> 1]; };
+const scales = POSED.map(scaleOf), scale = scales[0];
 
 // each point's most stretched edge, and its neighbours (points at one place as one: our drawn copies)
 const key = new Map<string, number>(), rep = new Int32Array(n);
@@ -40,7 +40,8 @@ const most = new Float32Array(n), nb: Set<number>[] = Array.from({ length: n }, 
 for (let t = 0; t < idx.length; t += 3) {
   const v = [rep[idx[t]], rep[idx[t + 1]], rep[idx[t + 2]]];
   let s = 1;
-  for (let e = 0; e < 3; e++) { const a = v[e], b = v[(e + 1) % 3], la = len(A, a, b) * scale, lb = len(B, a, b); if (la > 1e-6 && lb > 1e-6) s = Math.max(s, lb / la, la / lb); nb[a].add(b); nb[b].add(a); }
+  for (let e = 0; e < 3; e++) { const a = v[e], b = v[(e + 1) % 3]; nb[a].add(b); nb[b].add(a);
+    for (let k = 0; k < POSED.length; k++) { const la = len(A, a, b) * scales[k], lb = len(POSED[k], a, b); if (la > 1e-6 && lb > 1e-6) s = Math.max(s, lb / la, la / lb); } }
   for (const x of v) most[x] = Math.max(most[x], s);
 }
 const smooth = (lo: number, hi: number, x: number) => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };

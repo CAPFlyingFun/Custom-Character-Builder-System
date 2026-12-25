@@ -1,12 +1,12 @@
 /**
- * OUR LEGS APART, ON HER LEGS-APART SKIN (2026-12-24; ownBody.ts `setOurLegsApart` and legsApartOnHer.mts say why):
- * where each of our places is looked up by a garment designed with her legs apart (designPose.ts) -- ON her legs-apart
- * skin, which the garment's field is built round. Where the link names three carried points of hers, the place of her
- * legs-apart skin it names; over our opening's zone (our lips' points, `sarah-own-lips.bin`), our own place MEASURED in the
- * room with her legs apart -- the same room, outfit, pose and size as `scripts/probe-legs-apart.mjs` measured hers: her
- * athletic bikini (her points' slip is kept only while a designed garment is worn), LEGS APART at 100 %, each point's
+ * OUR LEGS APART (2026-12-24; ownBody.ts `setOurLegsApart` and legsApartPlaces.mts say why): where each of our places is
+ * looked up by a garment designed with her legs apart (designPose.ts). Where the link names three carried points of
+ * hers, the place of her legs-apart skin it names; over our opening's zone (our lips' points, `sarah-own-lips.bin`), our
+ * own place MEASURED in the room with her legs apart -- the same room, outfit, pose and size as `scripts/probe-legs-apart.mjs` measured hers: her
+ * athletic bikini (her points' slip is kept only while a designed garment is worn), LEGS APART at 100 %, the space between
+ * her legs not laid (legGap.ts: hers were measured before it was), each point's
  * CARRY from its rest place to where it is drawn seen from her pelvis bone as it stood at rest, settled against her slip
- * as laid (the room's `poseCarry`) -- set on her legs-apart skin and met to the link's at the zone's edge. Kept for every
+ * as laid (the room's `poseCarry`) -- met to the link's at the zone's edge. Kept for every
  * place that has one, one drawn point a place: `public/models/sarah-own-legs-apart.bin` -- 'OLA1', Uint32 count, Uint32
  * points (drawn), Float32 carries (three each, metres, her rest frame).
  *
@@ -25,7 +25,7 @@ import { readOwnLips } from '../../src/sarahlab/ownBody';
 import { ATHLETIC_BOTTOM } from '../../src/sarahlab/athleticBottomStencil';
 import { gltfIo, loadBody } from '../preview/body.mjs';
 import { athleticBottomCarry } from '../../src/sarahlab/athleticBottomStencil';
-import { legsApartOnHer } from './legsApartOnHer.mjs';
+import { legsApartPlaces } from './legsApartPlaces.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const OUT = path.resolve(ROOT, process.env.OUT ?? 'public/models/sarah-own-legs-apart.bin');
@@ -82,6 +82,10 @@ else {
     await page.waitForTimeout(4000);
     const ours = await hook('ownLips');
     if (!ours?.ourBody) throw new Error('the room did not open on our skin as her body');
+    // (without the space between her legs, legGap.ts: her own legs-apart places were measured before it was laid, and a
+    // garment rides it as it rides her other shapes -- measured with it, our places over our opening stood it out of the
+    // garment, her bikini bottom's strip pulled in to half its width behind her opening, reclining and with her legs apart)
+    await hook('legGap', false);
     await hook('hold', true);
     await press(`sarahlab:${POSE}`); await run(1);
     await hook('bump', SIZE); await run(3);
@@ -108,9 +112,9 @@ const toUnits = (m: ArrayLike<number>) => Float32Array.from(m as Float32Array, (
 const her = await loadBody({ picture: false }), ourBody = await loadBody({ file: path.join(ROOT, 'public/models/sarah-own-body.glb'), picture: false });
 const herCarryM = athleticBottomCarry();
 if (!herCarryM) throw new Error('her legs-apart carries are not in her bikini bottom\'s module');
-const on = legsApartOnHer({
+const on = legsApartPlaces({
   ourRest: toUnits(ourBody.rest), ourIndex: index, placeOf: link.placeOf, corners: link.corners, weights: link.weights,
-  zone: lips.index, pairs: lips.pairs, measured, herRest: toUnits(her.rest), herCarry: Float32Array.from(herCarryM, (v) => v / scale), herIndex: her.index,
+  zone: lips.index, pairs: lips.pairs, measured, herRest: toUnits(her.rest), herCarry: Float32Array.from(herCarryM, (v) => v / scale),
 });
 const pts: number[] = [], vals: number[] = [];
 for (let q = 0; q < places; q++) { if (Number.isNaN(on.carry[q * 3])) continue; pts.push(firstOf[q]); for (let k = 0; k < 3; k++) vals.push(on.carry[q * 3 + k] * scale); }
@@ -118,5 +122,4 @@ const out = Buffer.alloc(8 + pts.length * 16); out.write('OLA1', 0, 'latin1'); o
 Buffer.from(Uint32Array.from(pts).buffer).copy(out, 8); Buffer.from(Float32Array.from(vals).buffer).copy(out, 8 + pts.length * 4);
 writeFileSync(OUT, out);
 const mm = (v: number) => (v * scale * 1000).toFixed(2);
-log(`wrote ${path.relative(ROOT, OUT)}: ${pts.length} places on her legs-apart skin, ${on.zone} of them our opening's zone, ${out.length} bytes`);
-log(`our measured places in the zone off her legs-apart skin: median ${mm(on.offHer[0])} mm, 90th percentile ${mm(on.offHer[1])}, most ${mm(on.offHer[2])}; the difference filled in over the zone ${mm(on.fill)} mm at the most`);
+log(`wrote ${path.relative(ROOT, OUT)}: ${pts.length} places, ${on.zone} of them our opening's zone (the difference filled in over it ${mm(on.fill)} mm at the most), ${out.length} bytes`);

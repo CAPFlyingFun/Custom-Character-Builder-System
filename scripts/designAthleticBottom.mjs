@@ -53,10 +53,16 @@
  *      (least squares, in millimetres: those crossings weighted `CROSS_WEIGHT` times each value's own true distance) so
  *      the straight blend puts each crossing there.
  *   8. THE FIELD: at each sample of a curve, a WALL stands on her skin: through the curve, along her skin's normal there.
- *      A cell within `FIELD_NEAR_M` of a curve holds its straight distance to the curve, + on the garment's side: which
- *      side of the curve's wall it is on within `FIELD_WALL_M` of the curve (so a place a little off her skin reads as
- *      the skin under it does), and the side her nearest skin is on beyond that. A cell farther from every curve holds
- *      the whole range, + or - by her nearest skin's side.
+ *      A cell within `FIELD_NEAR_M` of a curve holds how far ACROSS the nearest curve's wall it is -- its distance to the
+ *      curve less its height along the wall -- + on the garment's side: which side of the curve's wall it is on within
+ *      `FIELD_WALL_M` of the wall (so a place off her skin reads as the skin under it does), and the side her nearest
+ *      skin is on beyond that. A cell farther from every curve holds the whole range, + or - by her nearest skin's side.
+ *      (Until 2026-12-24 its straight distance to the curve: a place h off her skin was never nearer an outline than h,
+ *      and from 5 mm off her the edging's inner line was never reached -- looked up off her skin, by our own skin as her
+ *      body where it spans her creases and over its opening, her bikini bottom's edging went thin and broke in teeth
+ *      along her groin with her legs apart. MEASURED offline on the room's points: its outline's edging under 2 mm
+ *      across along 12.2 % of it, 0.2 % after; its outline's roughness at the 90th percentile 0.63 mm, 0.48 after; on
+ *      her own skin 0.37, 0.32 after.)
  *
  * Every number is labelled MEASURED, BIOLOGICAL SHAPE or GAME TUNING.
  *
@@ -777,7 +783,7 @@ function curveWalls(curves, tools, at, tris, nrm, walked, barrier) {
     if (agree * 2 < votes) { inward = inward.map((b) => scale(b, -1)); agree = votes - agree; }
     // the samples that vote must agree which side the garment is on, or the curve is not one loop round it
     if (votes < 20 || agree < 0.8 * votes) throw new Error(`curve ${which}: only ${agree} of ${votes} samples find the garment on one side`);
-    return { points: c, inward, agree: agree / votes };
+    return { points: c, inward, normals, agree: agree / votes };
   });
 }
 
@@ -807,8 +813,8 @@ function fieldVolume(at, tris, tools, walls, field, blockOf = walls) {
   const dims = [0, 1, 2].map((k) => Math.ceil((hi[k] - lo[k]) / h)), [nx, ny, nz] = dims, N = nx * ny * nz;
   const centre = (i, k) => lo[k] + (i + 0.5) * h;
   // every curve sample, with the samples before and after it on its own loop
-  const P = [], B = [], prev = [], next = [];
-  for (const w of walls) { const off = P.length, n = w.points.length; w.points.forEach((p, i) => { P.push(p); B.push(w.inward[i]); prev.push(off + (i - 1 + n) % n); next.push(off + (i + 1) % n); }); }
+  const P = [], B = [], Nw = [], prev = [], next = [];
+  for (const w of walls) { const off = P.length, n = w.points.length; w.points.forEach((p, i) => { P.push(p); B.push(w.inward[i]); Nw.push(w.normals[i]); prev.push(off + (i - 1 + n) % n); next.push(off + (i + 1) % n); }); }
   // near a curve: each cell's nearest sample
   const nearest = new Int32Array(N).fill(-1), d2 = new Float32Array(N).fill(Infinity), reach = FIELD_NEAR_M;
   P.forEach((p, s) => {
@@ -855,14 +861,16 @@ function fieldVolume(at, tris, tools, walls, field, blockOf = walls) {
     if (s < 0) continue;
     const c = [centre(x, 0), centre(y, 1), centre(z, 2)];
     // the nearer of the two segments at that sample, and the wall there (blended between the segment's two samples)
-    let best = Infinity, inward = 0;
+    let best = Infinity, inward = 0, across = Infinity;
     for (const [a, b] of [[prev[s], s], [s, next[s]]]) {
       const ab = sub(P[b], P[a]), u = Math.max(0, Math.min(1, dot(sub(c, P[a]), ab) / Math.max(dot(ab, ab), 1e-18)));
       const q = add(P[a], scale(ab, u)), off = sub(c, q), d = len(off);
       if (d >= best) continue;
-      best = d; inward = dot(off, add(scale(B[a], 1 - u), scale(B[b], u)));
+      // (how far ACROSS the wall: the place's offset less its part along the wall's height, her skin's normal there)
+      const nb = add(scale(Nw[a], 1 - u), scale(Nw[b], u)), nl = len(nb) || 1, h = dot(off, nb) / nl;
+      best = d; inward = dot(off, add(scale(B[a], 1 - u), scale(B[b], u))); across = Math.sqrt(Math.max(0, d * d - h * h));
     }
-    value[i] = (best < FIELD_WALL_M ? inward > 0 : side[i] > 0) ? Math.min(R, best) : -Math.min(R, best); near += 1;
+    value[i] = (across < FIELD_WALL_M ? inward > 0 : side[i] > 0) ? Math.min(R, across) : -Math.min(R, across); near += 1;
   }
   for (let i = 0; i < N; i += 1) if (nearest[i] < 0) value[i] = side[i] > 0 ? R : -R;
   return { lo, dims, value, near };
@@ -903,6 +911,7 @@ function moduleSource({ vertices, edge, fill, pose, report, volume, atlas, toMet
  * counts from -1) as a 7-bit varint (low 7 bits first), then one byte: value = (byte - ${ZERO_BYTE}) * step, within +-far. A
  * vertex not stored reads -far (outside). A value nearer zero than half a step is stored one step out on its own side.
  */
+import { herOrOurs } from './ownBody';
 export const ATHLETIC_BOTTOM = Object.freeze({
   vertices: ${vertices},
   step: ${STEP_STORE_M},
@@ -947,7 +956,8 @@ const decoded: { edge?: Float32Array; fill?: Float32Array; carry?: Float32Array 
  */
 export function athleticBottomField(which: 'edge' | 'fill', vertexCount?: number): Float32Array | null {
   const s = ATHLETIC_BOTTOM;
-  if (vertexCount !== undefined && vertexCount !== s.vertices) return null;
+  // (our own skin as her body: hers carried to ours, ownBody.ts)
+  if (vertexCount !== undefined && vertexCount !== s.vertices) return herOrOurs(\`athletic-\${which}\`, vertexCount, 1, () => athleticBottomField(which));
   const have = decoded[which];
   if (have) return have;
   const bin = globalThis.atob(s[which]), field = new Float32Array(s.vertices).fill(-s.far);
@@ -968,7 +978,7 @@ export function athleticBottomField(which: 'edge' | 'fill', vertexCount?: number
  */
 export function athleticBottomCarry(vertexCount?: number): Float32Array | null {
   const s = ATHLETIC_BOTTOM;
-  if (vertexCount !== undefined && vertexCount !== s.vertices) return null;
+  if (vertexCount !== undefined && vertexCount !== s.vertices) return herOrOurs('athletic-carry', vertexCount, 3, () => athleticBottomCarry(), { legsApartUnits: 1 });
   if (decoded.carry) return decoded.carry;
   const bin = globalThis.atob(s.carry), carry = new Float32Array(s.vertices * 3);
   let at = 0, v = -1;

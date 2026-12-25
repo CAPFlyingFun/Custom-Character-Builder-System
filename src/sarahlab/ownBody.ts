@@ -83,16 +83,17 @@ export function ourSplitGroups(): Uint32Array[] {
 export function ourZoneSize(): number { return zone ? zone.list.length : 0; }
 
 /**
- * OUR LEGS-APART PLACES, ON HER LEGS-APART SKIN (`setOurLegsApart`; `scripts/ownSkin/probeLegsApart.mts` makes them,
- * `legsApartOnHer.mts` says how). A garment designed with her legs apart (designPose.ts) is looked up at each point's
- * place in that pose, in a field whose cells hold their straight distance to the garment's curves on her legs-apart skin.
- * Carried from her, ours were hers and the link's carry -- off her skin where our skin spans her creases -- and over our
- * opening our own places measured in that pose, up to 2 cm off hers over her cleft: looked up off her skin, her bikini
- * bottom's edging went thin and broke, its red meeting her skin in teeth along her groin with her legs apart (MEASURED
- * offline on the room's points 2026-12-24: 10.5 % of its outline's length with an edging under 2 mm across, none on her
- * own skin). So each place that has one is looked up ON her legs-apart skin: the link's place of it, and over our opening
- * our own measured place set on it and met to the link's at the zone's edge. Kept a place each, metres; NaN for a place
- * that has none (it is carried from her as everything else is); null where none are set.
+ * OUR LEGS-APART PLACES (`setOurLegsApart`; `scripts/ownSkin/probeLegsApart.mts` makes them, `legsApartPlaces.mts` says
+ * how). A garment designed with her legs apart (designPose.ts) is looked up at each point's place in that pose. Carried
+ * from her, a place of ours was the link's points of hers in that pose AND the link's carry -- the gap where our skin
+ * spans her creases, laid in her rest frame and not turned with her pose -- and over our opening our own places measured
+ * in that pose, met to those at its edge. Kept for every place that has one: where the link has its points of her
+ * carried, the place of her legs-apart skin it names (its carry left out), and over our opening our own measured place
+ * met to those at its edge (MEASURED offline on the room's points 2026-12-24, with her field now holding how far across
+ * a garment's wall a place is: her bikini bottom's edging under 2 mm across along 0.0 % of its outline with her legs
+ * apart, 10.5 % before; its outline 0.48 mm rough at the 90th percentile, 0.62 before, her own skin's 0.32). A place
+ * that has one takes it; one that has none is carried from her as everything else is. Kept a place each, metres; NaN
+ * where none; null where none are set.
  */
 let legsApart: Float32Array | null = null;
 /** Our legs-apart carries: `points` (drawn) and three numbers each, metres (her rest frame); null takes them off. */
@@ -140,7 +141,7 @@ export function readOurLink(buf: ArrayBuffer): GameLink { return decodeLink(buf)
 export function isOurs(points: number): boolean { return !!link && link.placeOf.length === points; }
 
 /** An array of hers, `size` numbers a point of hers, carried to each of our points (`size` a point). */
-/** (`legsApart`: these are legs-apart carries, in that many units a metre: a place that has one takes ours, on her legs-apart skin, `setOurLegsApart`) */
+/** (`legsApart`: these are legs-apart carries, in that many units a metre: a place that has one takes ours, `setOurLegsApart`) */
 export function fromHer(src: ArrayLike<number>, size: number, legsApartUnits: number | null = null): Float32Array {
   const l = link;
   if (!l) throw new Error('our own skin is not her body: no link to carry her numbers by');
