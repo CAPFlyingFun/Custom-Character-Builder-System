@@ -83,19 +83,19 @@ export function ourSplitGroups(): Uint32Array[] {
 export function ourZoneSize(): number { return zone ? zone.list.length : 0; }
 
 /**
- * OUR OWN LEGS-APART PLACES OVER OUR OPENING (`setOurLegsApart`; `scripts/ownSkin/probeLegsApart.mjs` measures them, as
- * `scripts/probe-legs-apart.mjs` measured hers). A garment designed with her legs apart (designPose.ts) is looked up at
- * each point's place in that pose. Carried from her, ours are hers where our skin lies on hers -- the same line, point for
- * point (MEASURED 2026-12-24: of our points her athletic bottom covers, ours by her places carried and hers agree but for
- * 20 of some 3,500) -- but over our opening they were filled in from round it (`fillZone`), and a straight fill across our
- * opening ran straight across her crotch strip in that pose: the strip drew as wide as all of our opening's zone, its
- * top corners pulled out and a drip down its middle with her legs apart (pictured; 761 points of ours inside her bottom by
- * the fill and outside it by our own places). So over our opening our points are looked up at OUR places measured in that
- * pose, less the smooth difference, filled in from round the zone, between our measured places and hers carried: the two
- * meet at the zone's edge. Kept a place each, metres; null where none are set.
+ * OUR LEGS-APART PLACES, ON HER LEGS-APART SKIN (`setOurLegsApart`; `scripts/ownSkin/probeLegsApart.mts` makes them,
+ * `legsApartOnHer.mts` says how). A garment designed with her legs apart (designPose.ts) is looked up at each point's
+ * place in that pose, in a field whose cells hold their straight distance to the garment's curves on her legs-apart skin.
+ * Carried from her, ours were hers and the link's carry -- off her skin where our skin spans her creases -- and over our
+ * opening our own places measured in that pose, up to 2 cm off hers over her cleft: looked up off her skin, her bikini
+ * bottom's edging went thin and broke, its red meeting her skin in teeth along her groin with her legs apart (MEASURED
+ * offline on the room's points 2026-12-24: 10.5 % of its outline's length with an edging under 2 mm across, none on her
+ * own skin). So each place that has one is looked up ON her legs-apart skin: the link's place of it, and over our opening
+ * our own measured place set on it and met to the link's at the zone's edge. Kept a place each, metres; NaN for a place
+ * that has none (it is carried from her as everything else is); null where none are set.
  */
 let legsApart: Float32Array | null = null;
-/** Our measured legs-apart carries: `points` (drawn) and three numbers each, metres (her rest frame); null takes them off. */
+/** Our legs-apart carries: `points` (drawn) and three numbers each, metres (her rest frame); null takes them off. */
 export function setOurLegsApart(points: ArrayLike<number> | null, carry: ArrayLike<number> | null): void {
   legsApart = null; carried.clear();
   const l = link;
@@ -118,20 +118,20 @@ function fillZone(v: Float32Array, size: number): void {
   }
   for (let i = 0; i < z.ties.length; i += 2) { const a = z.ties[i], b = z.ties[i + 1]; for (let k = 0; k < size; k++) { const m = (v[a * size + k] + v[b * size + k]) / 2; v[a * size + k] = m; v[b * size + k] = m; } }
 }
-/** Carried numbers, `size` a drawn point: filled in over the zone, in place. */
+/**
+ * Carried numbers, `size` a drawn point: filled in over the zone, in place; and legs-apart carries (`unitsPerMetre` of
+ * them a metre) our own wherever a place has one (`setOurLegsApart`).
+ */
 function fillZoneDrawn(out: Float32Array, size: number, unitsPerMetre: number | null = null): void {
   const z = zone, l = link;
-  if (!z || !l) return;
-  const places = z.first.length, v = new Float32Array(places * size);
-  for (let q = 0; q < places; q++) { const p = z.first[q]; if (p >= 0) for (let k = 0; k < size; k++) v[q * size + k] = out[p * size + k]; }
-  // (legs-apart places: our own measured over our opening, met to hers carried at its edge -- `setOurLegsApart`)
-  const M = unitsPerMetre !== null && size === 3 ? legsApart : null;
-  let D: Float32Array | null = null;
-  if (M) { D = new Float32Array(places * 3); for (let q = 0; q < places; q++) if (!Number.isNaN(M[q * 3])) for (let k = 0; k < 3; k++) D[q * 3 + k] = v[q * 3 + k] - M[q * 3 + k] * unitsPerMetre!; fillZone(D, 3); }
-  fillZone(v, size);
-  if (M && D) for (const q of z.list) if (!Number.isNaN(M[q * 3])) for (let k = 0; k < 3; k++) v[q * 3 + k] = M[q * 3 + k] * unitsPerMetre! + D[q * 3 + k];
-  if (M) for (let i = 0; i < z.ties.length; i += 2) { const a = z.ties[i], b = z.ties[i + 1]; for (let k = 0; k < 3; k++) { const m = (v[a * 3 + k] + v[b * 3 + k]) / 2; v[a * 3 + k] = m; v[b * 3 + k] = m; } }
-  for (let p = 0; p < l.placeOf.length; p++) { const q = l.placeOf[p]; if (z.inZone[q]) for (let k = 0; k < size; k++) out[p * size + k] = v[q * size + k]; }
+  if (z && l) {
+    const places = z.first.length, v = new Float32Array(places * size);
+    for (let q = 0; q < places; q++) { const p = z.first[q]; if (p >= 0) for (let k = 0; k < size; k++) v[q * size + k] = out[p * size + k]; }
+    fillZone(v, size);
+    for (let p = 0; p < l.placeOf.length; p++) { const q = l.placeOf[p]; if (z.inZone[q]) for (let k = 0; k < size; k++) out[p * size + k] = v[q * size + k]; }
+  }
+  const M = unitsPerMetre !== null && size === 3 && l ? legsApart : null;
+  if (M && l) for (let p = 0; p < l.placeOf.length; p++) { const q = l.placeOf[p]; if (!Number.isNaN(M[q * 3])) for (let k = 0; k < 3; k++) out[p * 3 + k] = M[q * 3 + k] * unitsPerMetre!; }
 }
 export function ourLink(): GameLink | null { return link; }
 /** Read a link file (link.ts `decodeLink`). */
@@ -140,7 +140,7 @@ export function readOurLink(buf: ArrayBuffer): GameLink { return decodeLink(buf)
 export function isOurs(points: number): boolean { return !!link && link.placeOf.length === points; }
 
 /** An array of hers, `size` numbers a point of hers, carried to each of our points (`size` a point). */
-/** (`legsApart`: these are legs-apart carries, in that many units a metre: our opening takes our own measured places, `setOurLegsApart`) */
+/** (`legsApart`: these are legs-apart carries, in that many units a metre: a place that has one takes ours, on her legs-apart skin, `setOurLegsApart`) */
 export function fromHer(src: ArrayLike<number>, size: number, legsApartUnits: number | null = null): Float32Array {
   const l = link;
   if (!l) throw new Error('our own skin is not her body: no link to carry her numbers by');

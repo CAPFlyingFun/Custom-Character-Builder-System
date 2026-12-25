@@ -326,6 +326,8 @@ export interface FabricPanel {
   slipState(): { readonly points: number; readonly vertices: number; readonly solved: number; readonly morphs: readonly number[]; readonly longest: number } | null;
   /** (a probe's) That slip itself, three numbers a vertex of her body (her mesh's own units; none outside the garment's reach), before her carry to the garment's pose is laid with it: the SAME array each call, read-only. Null with no designed garment on. */
   slipNow(): Float32Array | null;
+  /** (a probe's) The designed garment's carry to its pose, three numbers a vertex (her mesh's own units), as kept with that slip: the SAME array, read-only. Null with none. */
+  carryNow(): Float32Array | null;
   /**
    * (a probe's) The DRAWN bottoms she wears (`bottomCut.ts`), or null before her body is measured for one: her own
    * measures (her mesh's own units but `unitsPerMetre`), each paint layer's bottom (its waistband's three heights and its
@@ -2435,6 +2437,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       return { points: slip.points, vertices: slip.vertices.length, solved: slip.driver.stats.solved, morphs: slip.driver.stats.morphs.slice(), longest };
     },
     slipNow() { return slip && slip.mesh === hooks.body() ? slip.plain : null; },
+    carryNow() { return slip && slip.mesh === hooks.body() ? (slip.carry as Float32Array | null) : null; },
     busy: () => loadsOut > 0,
     hoopOn(template, shaped) {
       const body = hooks.body(), frame = lowFrameNow(), map = regionMap(), t = COVERAGE_TEMPLATES.find((x) => x.id === template);
