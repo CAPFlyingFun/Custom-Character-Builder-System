@@ -102,6 +102,32 @@ const LIPS_FLAT = Object.freeze({ from: 0.0005, full: 0.003 });
     if (fitErr > 5e-4 * sc) throw new Error(`our file is not the lay's points in another frame round her opening: ${fitErr}`);
     const lp = Float64Array.from(L.pos), flat = lp.slice(), byLay = new Map<number, number>();
     L.lips.index.forEach((vv, k) => { byLay.set(vv, k); for (let c = 0; c < 3; c++) flat[vv * 3 + c] -= L.lips!.move[k * 3 + c]; });
+    // OUR SKIN WITHOUT OUR LIPS IS SMOOTH ACROSS OUR SPLIT (`SPLIT_SMOOTH`): taken off our lay, it stood along our split in a
+    // ridge 2 to 3 mm proud of the skin either side (MEASURED on the lay 2026-12-24: our split 2.95 mm out of her past its
+    // neighbours 2 to 5 mm across, at the middle), and under her bikini, which lays our lips back, the ridge drew a pink line
+    // down her crotch from below. Within `free` of our split the skin without them is laid again as a membrane held round it
+    // (each point the mean of its neighbours, our split's two sides one, `rounds` times), all of it to `full` and none by
+    // `free`; our lips' move is what is left (our skin with them is as it was). GAME TUNING: held 8 mm out the membrane
+    // flattened the arch of her crotch's floor as well, by up to 9 mm; a fairing to 8 mm left the ridge at our split's back
+    // half (both MEASURED on the lay, offline). At 3.5 mm: our split 0.23 mm past its neighbours at the middle (2.95 before),
+    // the arch as it was.
+    const SPLIT_SMOOTH = Object.freeze({ full: 0.002, free: 0.0035, rounds: 400 });
+    if (!process.argv.includes('--no-split-smooth')) {
+      const idx = L.lips.index, at = new Map<string, number>(), pairOf = new Map<number, number>();
+      for (const vv of idx) { const key = [0, 1, 2].map((c) => Math.round(L.pos[vv * 3 + c] * 1e6)).join(','); const o = at.get(key); if (o === undefined) at.set(key, vv); else { pairOf.set(vv, o); pairOf.set(o, vv); } }
+      const split = [...pairOf.keys()], inLips = new Set(idx);
+      const dist = (vv: number) => { let d = Infinity; for (const s of split) d = Math.min(d, Math.hypot(lp[vv * 3] - lp[s * 3], lp[vv * 3 + 1] - lp[s * 3 + 1], lp[vv * 3 + 2] - lp[s * 3 + 2])); return d; };
+      const nb = new Map<number, Set<number>>(), q = L.quads;
+      const link2 = (a: number, b: number) => { if (inLips.has(a) && inLips.has(b)) { (nb.get(a) ?? nb.set(a, new Set()).get(a)!).add(b); (nb.get(b) ?? nb.set(b, new Set()).get(b)!).add(a); } };
+      for (let i = 0; i < q.length; i += 4) for (let e = 0; e < 4; e++) link2(q[i + e], q[i + (e + 1) % 4]);
+      for (const [a, b] of pairOf) { const s = nb.get(a) ?? new Set<number>(); for (const x of nb.get(b) ?? []) s.add(x); nb.set(a, s); }
+      const free = idx.filter((vv) => dist(vv) < SPLIT_SMOOTH.free), share = new Map(free.map((vv) => { const d = dist(vv), t = Math.min(1, Math.max(0, (SPLIT_SMOOTH.free - d) / (SPLIT_SMOOTH.free - SPLIT_SMOOTH.full))); return [vv, t * t * (3 - 2 * t)]; }));
+      const solved = flat.slice();
+      for (let r = 0; r < SPLIT_SMOOTH.rounds; r++) for (const vv of free) { const s = nb.get(vv); if (!s || !s.size) continue; for (let c = 0; c < 3; c++) { let a = 0; for (const x of s) a += solved[x * 3 + c]; solved[vv * 3 + c] = a / s.size; } const o = pairOf.get(vv); if (o !== undefined) for (let c = 0; c < 3; c++) solved[o * 3 + c] = solved[vv * 3 + c]; }
+      let most = 0;
+      L.lips.index.forEach((vv, k) => { const t = share.get(vv); if (!t) return; let m = 0; for (let c = 0; c < 3; c++) { const nv2 = flat[vv * 3 + c] + (solved[vv * 3 + c] - flat[vv * 3 + c]) * t; m += (nv2 - flat[vv * 3 + c]) ** 2; flat[vv * 3 + c] = nv2; L.lips!.move[k * 3 + c] = lp[vv * 3 + c] - nv2; } most = Math.max(most, Math.sqrt(m)); });
+      console.log(`  our skin without our lips smooth across our split: ${free.length} points, ${split.length / 2} pairs, moved ${(most * 1000).toFixed(2)} mm at the most`);
+    }
     const facing = (Q: Float64Array) => { const N = new Float64Array(Q.length), q = L.quads;
       const add = (a: number, b: number, c: number) => { const ux = Q[b * 3] - Q[a * 3], uy = Q[b * 3 + 1] - Q[a * 3 + 1], uz = Q[b * 3 + 2] - Q[a * 3 + 2], vx = Q[c * 3] - Q[a * 3], vy = Q[c * 3 + 1] - Q[a * 3 + 1], vz = Q[c * 3 + 2] - Q[a * 3 + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const x of [a, b, c]) { N[x * 3] += nx; N[x * 3 + 1] += ny; N[x * 3 + 2] += nz; } };
       for (let i = 0; i < q.length; i += 4) { add(q[i], q[i + 1], q[i + 2]); add(q[i], q[i + 2], q[i + 3]); }
@@ -160,6 +186,20 @@ const LIPS_FLAT = Object.freeze({ from: 0.0005, full: 0.003 });
       if (fb.toString('latin1', 0, 4) !== 'OOF1' || fb.length !== 8 + k * 16) throw new Error(`${FIX}: not our opening's fix`);
       const touched = new Set<number>();
       for (let i = 0; i < k; i++) { const p = fb.readUInt32LE(8 + i * 4); m3.set(fb.readFloatLE(8 + k * 4 + i * 12), fb.readFloatLE(8 + k * 4 + i * 12 + 4), fb.readFloatLE(8 + k * 4 + i * 12 + 8)).applyMatrix3(lin); for (let c = 0; c < 3; c++) P[p * 3 + c] += m3.getComponent(c); touched.add(p); }
+      // OUR SPLIT'S TWO SIDES AT ONE PLACE IN THE FILE AS WELL, BEFORE ITS FACING IS WORKED OUT: the fix was measured on the
+      // room's points, which keep each pair one (`tiePost`), so in the file each side stood where its own carry put it, up to
+      // 6 mm from the other (MEASURED), and the facing worked out here on those points turned along our split -- under her
+      // bikini a bright pink line down her crotch from below, its colour and normal map each off and on alike (pictured
+      // 2026-12-24). Their mean is where the room puts them, so the room's shape is as it was.
+      { const ofPlace = new Map<number, number[]>(); for (let p = 0; p < n; p++) { const q = link.placeOf[p]; const a = ofPlace.get(q); if (a) a.push(p); else ofPlace.set(q, [p]); }
+        let gap = 0;
+        for (let i = 0; i < splitPairs.length; i += 2) {
+          const all = [...(ofPlace.get(link.placeOf[splitPairs[i]]) ?? []), ...(ofPlace.get(link.placeOf[splitPairs[i + 1]]) ?? [])];
+          gap = Math.max(gap, Math.hypot(P[splitPairs[i] * 3] - P[splitPairs[i + 1] * 3], P[splitPairs[i] * 3 + 1] - P[splitPairs[i + 1] * 3 + 1], P[splitPairs[i] * 3 + 2] - P[splitPairs[i + 1] * 3 + 2]));
+          for (let c = 0; c < 3; c++) { let s = 0; for (const p of all) s += P[p * 3 + c]; s /= all.length; for (const p of all) P[p * 3 + c] = s; }
+          for (const p of all) touched.add(p);
+        }
+        console.log(`  our split's two sides at one place in the file: ${splitPairs.length / 2} pairs, ${(gap / lin.determinant() ** (1 / 3) * 1000).toFixed(1)} mm apart at the most before`); }
       // its facing worked out afresh there (our triangles, by their areas; its copies at its picture's seams as one)
       const index = ourPrim.getIndices()!.getArray() as ArrayLike<number>, placeN = new Float64Array(link.corners.length);
       for (let t = 0; t < index.length; t += 3) { const a = index[t], b = index[t + 1], c = index[t + 2]; if (!touched.has(a) && !touched.has(b) && !touched.has(c)) continue;
@@ -331,13 +371,43 @@ for (const t of old) if (t && !t.listParents().some((p) => p.propertyType === 'M
 // in T-POSE her armpit's hollow, baked in it, streaked over our stretched triangles. Each texel the share of the triangle it
 // is drawn in, grown 4 texels past its pieces' edges; its normal that share of the way to flat.
 // AND OVER OUR LIPS (`ourLipsFlat`, above): the larger of the two shares
+// AND ALONG HER GROIN'S CREASES (`CREASE_FLAT`): where our skin spans her creases its facing is turned from hers, and the
+// bake wrote her crease's walls into its normal map as a tilt of that turn: with her legs apart they drew glassy light
+// streaks along the creases of her groin beside her bikini's edging (MEASURED in the room 2026-12-24: fainter with its normal
+// map off). Over her trunk, legs and crotch between `y` (her rest metres, as the lay has them: under her navel, over the
+// folds of her seat; our opening and the islands under her seat with them), all of it where the link's turn is `full` degrees and more, none under `from`, grown `grow` rings and
+// evened `even` times. GAME TUNING.
+const CREASE_FLAT = Object.freeze({ from: 6, full: 18, y: [0.62, 0.93] as const, parts: [1, 4, 5, 6, 10, 11, 12], grow: 2, even: 3 });
+let ourCreaseFlat: Float32Array | null = null;
+if (!process.argv.includes('--no-crease-flat')) {
+  const L = JSON.parse(readFileSync(`${LAY}/own-trunk.json`, 'utf8')) as { part: number[]; pos: number[] };
+  const lb = readFileSync(LINK), link = decodeLink(lb.buffer.slice(lb.byteOffset, lb.byteOffset + lb.byteLength));
+  const kept: number[] = []; L.part.forEach((p, v) => { if (!new Set([32, 33, 34]).has(p)) kept.push(v); });
+  const T = link.turns;
+  if (T && link.placeOf.length === n && link.corners.length / 3 === kept.length) {
+    const m = kept.length, parts = new Set(CREASE_FLAT.parts), s = new Float32Array(m);
+    for (let q = 0; q < m; q++) {
+      const v = kept[q], y = L.pos[v * 3 + 1]; if (!parts.has(L.part[v]) || y < CREASE_FLAT.y[0] || y > CREASE_FLAT.y[1]) continue;
+      const deg = (2 * Math.asin(Math.min(1, Math.hypot(T[q * 3], T[q * 3 + 1], T[q * 3 + 2]) / 2)) * 180) / Math.PI;
+      const t = Math.min(1, Math.max(0, (deg - CREASE_FLAT.from) / (CREASE_FLAT.full - CREASE_FLAT.from))); s[q] = t * t * (3 - 2 * t);
+    }
+    const index = ourPrim.getIndices()!.getArray() as ArrayLike<number>, nb: Set<number>[] = Array.from({ length: m }, () => new Set());
+    for (let t = 0; t < index.length; t += 3) for (let e = 0; e < 3; e++) { const a = link.placeOf[index[t + e]], b = link.placeOf[index[t + (e + 1) % 3]]; if (a !== b) { nb[a].add(b); nb[b].add(a); } }
+    let sh = s;
+    for (let r = 0; r < CREASE_FLAT.grow; r++) { const nx = sh.slice(); for (let q = 0; q < m; q++) for (const j of nb[q]) nx[q] = Math.max(nx[q], sh[j]); sh = nx; }
+    for (let r = 0; r < CREASE_FLAT.even; r++) { const nx = sh.slice(); for (let q = 0; q < m; q++) if (nb[q].size) { let a = 0; for (const j of nb[q]) a += sh[j]; nx[q] = 0.5 * sh[q] + (0.5 * a) / nb[q].size; } sh = nx; }
+    ourCreaseFlat = new Float32Array(n); for (let p = 0; p < n; p++) ourCreaseFlat[p] = sh[link.placeOf[p]];
+    console.log(`  its normal map laid flat along her groin's creases: over half at ${sh.reduce((c, x) => c + (x > 0.5 ? 1 : 0), 0)} of its places, any at ${sh.reduce((c, x) => c + (x > 0.01 ? 1 : 0), 0)}`);
+  }
+}
 { const FLAT = `${LAY}/own-armpit-flat.bin`;
   const armpits = existsSync(FLAT) && !process.argv.includes('--no-flat');
-  if (armpits || ourLipsFlat) {
+  if (armpits || ourLipsFlat || ourCreaseFlat) {
     const share = new Float32Array(n);
     if (armpits) { const fb = readFileSync(FLAT); if (fb.toString('latin1', 0, 4) !== 'OAF1' || fb.readUInt32LE(4) !== n) throw new Error(`${FLAT}: not a share for our ${n} points`);
       share.set(new Float32Array(fb.buffer.slice(fb.byteOffset + 8, fb.byteOffset + 8 + n * 4))); }
     if (ourLipsFlat) for (let p = 0; p < n; p++) share[p] = Math.max(share[p], ourLipsFlat[p]);
+    if (ourCreaseFlat) for (let p = 0; p < n; p++) share[p] = Math.max(share[p], ourCreaseFlat[p]);
     const tex = herMat.getNormalTexture()!, img = Buffer.from(tex.getImage()!), sharp = (await import('sharp')).default;
     const { data, info } = await sharp(img).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), Wd = info.width, Ht = info.height;
     const s8 = new Float32Array(Wd * Ht), index = ourPrim.getIndices()!.getArray() as ArrayLike<number>;
@@ -356,7 +426,7 @@ for (const t of old) if (t && !t.listParents().some((p) => p.propertyType === 'M
     let laid = 0;
     for (let i = 0; i < Wd * Ht; i++) { const k = Math.min(1, grown[i]); if (!(k > 0)) continue; laid++; data[i * 4] = Math.round(data[i * 4] + (128 - data[i * 4]) * k); data[i * 4 + 1] = Math.round(data[i * 4 + 1] + (128 - data[i * 4 + 1]) * k); data[i * 4 + 2] = Math.round(data[i * 4 + 2] + (255 - data[i * 4 + 2]) * k); }
     tex.setImage(new Uint8Array(await sharp(data, { raw: { width: Wd, height: Ht, channels: 4 } }).removeAlpha().png().toBuffer())).setMimeType('image/png');
-    console.log(`  its normal map laid flat where her raised arms stretch it${ourLipsFlat ? ' and over our lips' : ''}: ${laid} of its ${Wd}x${Ht} texels`);
+    console.log(`  its normal map laid flat where her raised arms stretch it${ourLipsFlat ? ', over our lips' : ''}${ourCreaseFlat ? ', along her groin' : ''}: ${laid} of its ${Wd}x${Ht} texels`);
   } }
 { const buf = her.getRoot().listBuffers()[0]; for (const a of her.getRoot().listAccessors()) a.setBuffer(buf); for (const b of her.getRoot().listBuffers()) if (b !== buf) b.dispose(); }
 for (const a of her.getRoot().listAccessors()) if (a.listParents().length <= 1) a.dispose();
