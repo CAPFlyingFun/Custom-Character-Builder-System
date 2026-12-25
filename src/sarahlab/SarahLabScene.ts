@@ -12881,6 +12881,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       keepBirthRoom();
       keepMaleSquat();
       keepArmpits();
+      // OUR BODY DRAWN FROM ITS FRONT ALONE, as her opening's area is (vulvaMesh.ts `AREA_SIDE`): her skin's material draws
+      // both sides, and where her pose folds a sliver of our finer skin over, its back was drawn -- light flecks along her
+      // groin's creases and under her seat reclining (MEASURED 2026-12-24: 880 such folds reclining, 337 with her legs apart).
+      // Our skin's triangles all face out (396 of its 330,994 against their points' facing at rest, folds' slivers), so
+      // nothing of it is lost (pictured: standing, her face, an ear, a hand). Ironing the folds out instead (a pose field,
+      // tried) left soft lumps where her pose crushes her skin. (A probe's `meshSide('her', …)` overrides it.)
+      if (ourBody) { const b = bodyOf(); if (b) for (const mat of [b.mesh.material].flat() as THREE.Material[]) if (mat.side !== THREE.FrontSide && mat.userData.sideWas === undefined) { mat.side = THREE.FrontSide; mat.needsUpdate = true; } }
       // BODY DETAIL through clothes: the trunk's shape smoothed under what is worn (nothing is done unless it changed)
       keepBodySmooth();
       // VULVA DETAIL through clothes, as the fabric panel has it now (nothing is done unless it changed)

@@ -5078,9 +5078,34 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - FOUND ON HER MESHY SKIN TOO (shown to him): her bikini bottom's black edging a little ragged along the walls of her groin
   LEGS APART and reclining; there with the space between her legs, her thighs' blend and her hips' turn each off, worse with
   her groin's smoothing off (her creases fold). A little cleaner with the field across its walls (above).
-- NOT RIGHT YET: a faint pink line down the middle of her bikini from below standing; with her legs apart, glassy light
-  streaks along the creases of her groin beside its edging; reclining, a few light flecks of skin beside its edging near its
-  top; a dark patch under the bikini over our opening's top with a straight upper edge (all NOT LOOKED INTO).
+- **THE LAST BITS UNDER HER BIKINI** (Joshua, 2026-12-24: "keep fixing the last bit before continuing on with other things").
+  Each found by switching her pictures off in the room (`skinMaps`), then by reading our points:
+  - THE PINK LINE DOWN HER CROTCH FROM BELOW (`bodyFile.mts`): it stayed with her colour and her normal map each off -- the
+    file's own facing. The opening's fix (`own-opening-fix.bin`) was measured on the room's points, which keep each pair of our
+    split one (`tiePost`), so in the file each side stood where its own carry put it, up to 6.6 mm from the other, and the
+    facing the script works out there turned along our split. Now the two sides are put at their mean in the file BEFORE its
+    facing is worked out (the room puts them there anyway: its shape is as it was). MEASURED, triangles beside our split
+    turned against their facing standing in the room: 10 before, 3 after. And our skin WITHOUT our lips (what her bikini shows)
+    stood along our split in a ridge 2.95 mm proud of its neighbours 2 to 5 mm across (on the lay): laid again within 3.5 mm
+    of our split as a membrane (`SPLIT_SMOOTH`), our lips' move what is left, our skin with them as it was. TRIED AND TAKEN
+    OUT: held 8 mm out, the membrane flattened the arch of her crotch's floor by up to 9 mm; a fairing left the ridge.
+  - THE GLASSY STREAKS ALONG HER GROIN'S CREASES WITH HER LEGS APART (`CREASE_FLAT`): fainter with the normal map off. Where
+    our skin spans her creases its facing is turned from hers (the link's turn), and the bake wrote her crease's walls into our
+    normal map as that tilt. Laid flat where the turn is 6 to 18 degrees and more over her trunk, legs, crotch, our opening and
+    the islands under her seat between 0.62 and 0.93 m of her rest (4,121 places; bare a little cleaner too, pictured).
+  - THE LIGHT FLECKS RECLINING, AND WHAT WAS LEFT OF THE STREAKS: OUR BODY IS DRAWN FROM ITS FRONT ALONE (the room, beside
+    `keepArmpits`), as her opening's area is (`AREA_SIDE`). They were slivers of our skin her pose folds over (MEASURED, two of
+    our triangles sharing an edge more than 100 degrees apart where at rest under 60: standing 44, legs apart 337, reclining
+    880 -- her groin's creases, the islands under her seat, the sides of her hips, her knees), their backs drawn. Our skin's
+    triangles face out (396 of 330,994 against their points' facing at rest: folds' slivers); pictured front-only beside both
+    sides standing from front and back, her face, an ear and a hand: the same. TRIED AND TAKEN OUT: the folds ironed out as a
+    pose field (`ironFolds` over her hips, worked out on our posed skin and taken back through her bones; 449 folds to 37
+    reclining) -- soft lumps where her pose crushes her skin (moved up to 11 mm), and held to 2.5 mm a point, lumps still.
+  - OUR LEGS-APART PLACES MEASURED AGAIN after (`probeLegsApart.mts`): the edging as it was (pictured).
+  - PICTURED in the room 2026-12-24 (light skin's device, 1x): her bikini from below standing, LEGS APART close, RECLINE from
+    the front and side, SQUAT, before and after; bare from below and LEGS APART with the crease flat and without.
+- NOT RIGHT YET: a dark patch under the bikini over our opening's top with a straight upper edge (NOT LOOKED INTO); her strip
+  wider over our opening and narrower behind it than on her (above).
 - NOT DONE, AND NAMED: a birth, BIRTH OPENING, the legs opening her, BIRTH BULGE (her area); a phone NOT MEASURED (331k
   triangles, all drawn; the planned DETAIL); her face's rig on our mouth not looked at; close-ups of her armpits, hands, feet and
   seat in her poses not looked at; faint dark specks beside her navel; undressed, a change of tone along her bikini's line on her
