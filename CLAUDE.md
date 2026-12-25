@@ -5064,10 +5064,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - MEASURED after (legs apart / reclining, our outline's roughness at the 90th percentile, the edging under 2 mm across):
     0.48 mm and 0.2 % / 0.53 mm and 2.0 % (0.63 and 12.2 % / 0.61 and 8.1 % before). PICTURED from her front low with her
     legs apart, reclining close, and standing from below: the black whole round the strip, its edges a little wavy.
-  - NOT RIGHT YET: the strip is not as wide as on her skin -- wider over our opening (61 mm 2 cm behind its front, hers 49),
-    narrower behind it (21 mm at 14 and 16 cm, hers 29): our skin poses another way from hers there with her legs apart (cut
-    across her crotch, ours a centimetre higher over our opening and flatter over her seat); reclining it narrows behind our
-    opening in a waist.
+  - LEFT AS IT IS (Joshua, 2026-12-24: "Leave it as is, as it will replace Meshy's skin"): the strip is not as wide as on her
+    Meshy skin -- wider over our opening (61 mm 2 cm behind its front, hers 49), narrower behind it (21 mm at 14 and 16 cm,
+    hers 29): our skin poses another way from hers there with her legs apart (cut across her crotch, ours a centimetre higher
+    over our opening and flatter over her seat); reclining it narrows behind our opening in a waist. Our skin is the one to
+    match, not hers.
 - **OUR LIPS UNDER HER POSE'S FIELDS, AND ITS NORMAL MAP OVER THEM** (2026-12-24). Close, bare, our lips showed dark nicks and
   white streaks: ITS NORMAL MAP (gone with it off, there with its colour off) -- the bake read her own skin there, her cleft's
   grooves. Laid flat over our lips (`bodyFile.mts` `LIPS_FLAT`: all of it where they lift our skin 3 mm and more, none under
@@ -5104,8 +5105,8 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - OUR LEGS-APART PLACES MEASURED AGAIN after (`probeLegsApart.mts`): the edging as it was (pictured).
   - PICTURED in the room 2026-12-24 (light skin's device, 1x): her bikini from below standing, LEGS APART close, RECLINE from
     the front and side, SQUAT, before and after; bare from below and LEGS APART with the crease flat and without.
-- NOT RIGHT YET: a dark patch under the bikini over our opening's top with a straight upper edge (NOT LOOKED INTO); her strip
-  wider over our opening and narrower behind it than on her (above).
+- NOT RIGHT YET: a dark patch under the bikini over our opening's top with a straight upper edge (NOT LOOKED INTO). Her
+  strip's width against her Meshy skin's is left as it is (above).
 - NOT DONE, AND NAMED: a birth, BIRTH OPENING, the legs opening her, BIRTH BULGE (her area); a phone NOT MEASURED (331k
   triangles, all drawn; the planned DETAIL); her face's rig on our mouth not looked at; close-ups of her armpits, hands, feet and
   seat in her poses not looked at; faint dark specks beside her navel; undressed, a change of tone along her bikini's line on her
