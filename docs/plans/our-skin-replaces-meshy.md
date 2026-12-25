@@ -110,9 +110,9 @@ Asked of him before it is done (it changes what every save and game opens on):
 - The clothing builder page on our skin's grid (CLAUDE.md "A garment on it, by its edges on its grid"), or clothing
   left with GDM's agent as of 2026-12-08.
 
-## Open questions for him (the plan runs on the recommended answer if he has not said)
+## Settled (Joshua, 2026-12-24, of the plan as written: "Looks good to me.")
 
-1. Order: audit → birth → the rest → DETAIL → swap. (Recommended. The alternative is DETAIL first, if his phone's audit
-   shows our 331k-triangle body is too heavy.)
-2. The male base model: later (recommended), or as part of this.
-3. After the swap, Meshy's skin kept as a switch for a while (recommended), or removed at once.
+1. Order: audit → birth → the rest → DETAIL → swap. DETAIL moves to second only if his phone's audit shows our
+   331k-triangle body is too heavy.
+2. The male base model: later.
+3. After the swap, Meshy's skin kept as a switch for a while.
