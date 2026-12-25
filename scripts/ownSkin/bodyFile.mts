@@ -69,6 +69,10 @@ let clamped = 0;
 // its points, in her frame
 const P = floats('POSITION'), n = P.length / 3, pos = new Int16Array(n * 3), v = new THREE.Vector3();
 let ourSplitPairs: number[] = [], ourZonePoints: number[] = [];
+/** how much of its normal map is laid flat over our lips, a share a point (`LIPS_FLAT`): null where it has none */
+let ourLipsFlat: Float32Array | null = null;
+/** where our lips lift our skin (rest metres) from none of its normal map laid flat to all of it (GAME TUNING) */
+const LIPS_FLAT = Object.freeze({ from: 0.0005, full: 0.003 });
 // OUR LIPS, A SHAPE OF THEIR OWN (`public/models/sarah-own-lips.bin`, ownBody.ts `readOwnLips`): our lips are laid in our
 // points (lips.ts), and stand up to 15 mm out of her skin. Under her bottoms they are laid back as VULVA DETAIL says, and
 // what is painted on her is looked up where her skin is at rest (`fabricRest`, the file's points): with our lips in the
@@ -122,6 +126,10 @@ let ourSplitPairs: number[] = [], ourZonePoints: number[] = [];
     Buffer.from(Uint32Array.from(pts).buffer).copy(out, 8); Buffer.from(Float32Array.from(mv).buffer).copy(out, 8 + pts.length * 4); Buffer.from(Float32Array.from(nv).buffer).copy(out, 8 + pts.length * 16);
     out.writeUInt32LE(splitPairs.length / 2, 8 + pts.length * 28); Buffer.from(Uint32Array.from(splitPairs).buffer).copy(out, 12 + pts.length * 28);
     ourZonePoints = pts;
+    // ITS NORMAL MAP LAID FLAT OVER OUR LIPS (`LIPS_FLAT`): the bake read her own skin there, and her cleft's grooves and folds
+    // were drawn over our lips as dark nicks and white streaks (pictured in the room 2026-12-24: gone with the normal map off,
+    // there with its colour off). All of it where our lips lift our skin `LIPS_FLAT.full` and more, none under `LIPS_FLAT.from`
+    { const lf = new Float32Array(n); for (let k = 0; k < pts.length; k++) { const m = Math.hypot(mv[k * 3], mv[k * 3 + 1], mv[k * 3 + 2]), t = Math.min(1, Math.max(0, (m - LIPS_FLAT.from) / (LIPS_FLAT.full - LIPS_FLAT.from))); lf[pts[k]] = t * t * (3 - 2 * t); } ourLipsFlat = lf; }
     writeFileSync(LIPS_OUT, out);
     console.log(`  the two sides of our split: ${splitPairs.length / 2} pairs`);
     console.log(`  our lips a shape of their own: ${pts.length} of its points laid without them (${LIPS_OUT}; the lay to our frame within ${fitErr.toExponential(1)})`);
@@ -322,10 +330,14 @@ for (const t of old) if (t && !t.listParents().some((p) => p.propertyType === 'M
 // ITS NORMAL MAP LAID FLAT WHERE HER RAISED ARMS STRETCH IT (`armpitFlat.mts`: `<lay>/own-armpit-flat.bin`, a share a point):
 // in T-POSE her armpit's hollow, baked in it, streaked over our stretched triangles. Each texel the share of the triangle it
 // is drawn in, grown 4 texels past its pieces' edges; its normal that share of the way to flat.
+// AND OVER OUR LIPS (`ourLipsFlat`, above): the larger of the two shares
 { const FLAT = `${LAY}/own-armpit-flat.bin`;
-  if (existsSync(FLAT) && !process.argv.includes('--no-flat')) {
-    const fb = readFileSync(FLAT); if (fb.toString('latin1', 0, 4) !== 'OAF1' || fb.readUInt32LE(4) !== n) throw new Error(`${FLAT}: not a share for our ${n} points`);
-    const share = new Float32Array(fb.buffer.slice(fb.byteOffset + 8, fb.byteOffset + 8 + n * 4));
+  const armpits = existsSync(FLAT) && !process.argv.includes('--no-flat');
+  if (armpits || ourLipsFlat) {
+    const share = new Float32Array(n);
+    if (armpits) { const fb = readFileSync(FLAT); if (fb.toString('latin1', 0, 4) !== 'OAF1' || fb.readUInt32LE(4) !== n) throw new Error(`${FLAT}: not a share for our ${n} points`);
+      share.set(new Float32Array(fb.buffer.slice(fb.byteOffset + 8, fb.byteOffset + 8 + n * 4))); }
+    if (ourLipsFlat) for (let p = 0; p < n; p++) share[p] = Math.max(share[p], ourLipsFlat[p]);
     const tex = herMat.getNormalTexture()!, img = Buffer.from(tex.getImage()!), sharp = (await import('sharp')).default;
     const { data, info } = await sharp(img).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), Wd = info.width, Ht = info.height;
     const s8 = new Float32Array(Wd * Ht), index = ourPrim.getIndices()!.getArray() as ArrayLike<number>;
@@ -344,7 +356,7 @@ for (const t of old) if (t && !t.listParents().some((p) => p.propertyType === 'M
     let laid = 0;
     for (let i = 0; i < Wd * Ht; i++) { const k = Math.min(1, grown[i]); if (!(k > 0)) continue; laid++; data[i * 4] = Math.round(data[i * 4] + (128 - data[i * 4]) * k); data[i * 4 + 1] = Math.round(data[i * 4 + 1] + (128 - data[i * 4 + 1]) * k); data[i * 4 + 2] = Math.round(data[i * 4 + 2] + (255 - data[i * 4 + 2]) * k); }
     tex.setImage(new Uint8Array(await sharp(data, { raw: { width: Wd, height: Ht, channels: 4 } }).removeAlpha().png().toBuffer())).setMimeType('image/png');
-    console.log(`  its normal map laid flat where her raised arms stretch it: ${laid} of its ${Wd}x${Ht} texels`);
+    console.log(`  its normal map laid flat where her raised arms stretch it${ourLipsFlat ? ' and over our lips' : ''}: ${laid} of its ${Wd}x${Ht} texels`);
   } }
 { const buf = her.getRoot().listBuffers()[0]; for (const a of her.getRoot().listAccessors()) a.setBuffer(buf); for (const b of her.getRoot().listBuffers()) if (b !== buf) b.dispose(); }
 for (const a of her.getRoot().listAccessors()) if (a.listParents().length <= 1) a.dispose();

@@ -1659,7 +1659,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       const rest = g.getAttribute('fabricRest') as THREE.BufferAttribute, pos = g.getAttribute('position') as THREE.BufferAttribute, index = hooks.skinTriangles?.(body) ?? (body.userData.allIndices as ArrayLike<number> | undefined) ?? g.index?.array;
       const pad = SLIP_MARGIN_M * worn.unitsPerMetre;
       // (our own skin as her body: her legs-apart places carried to ours, ownBody.ts)
-      const wc = worn.carry, carry = wc && wc.length === pos.count * 3 ? wc : wc && wc.length === HER_POINTS * 3 ? herOrOurs(`designed-carry:${worn.path}`, pos.count, 3, () => wc) : null;
+      const wc = worn.carry, carry = wc && wc.length === pos.count * 3 ? wc : wc && wc.length === HER_POINTS * 3 ? herOrOurs(`designed-carry:${worn.path}`, pos.count, 3, () => wc, { legsApartUnits: worn.unitsPerMetre }) : null;
       // her points in the garment's reach: those whose place where the garment is looked up -- in its pose -- is in its
       // block or within the margin of it. Their rest places' own box is the region her slip is worked out in.
       let lo: number[] = worn.lo.map((v) => v - pad), hi: number[] = worn.hi.map((v) => v + pad);

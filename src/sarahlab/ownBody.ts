@@ -24,7 +24,7 @@ let link: GameLink | null = null;
 const carried = new Map<string, Float32Array>();
 
 /** Our skin's link while it is her body; null when it is not. */
-export function setOurLink(l: GameLink | null): void { link = l; zone = null; carried.clear(); }
+export function setOurLink(l: GameLink | null): void { link = l; zone = null; legsApart = null; carried.clear(); }
 
 /**
  * OUR OPENING, FILLED FROM ROUND IT (`setOurZone`). Our skin spans her cleft, and its points there are linked to her points
@@ -81,6 +81,31 @@ export function ourSplitGroups(): Uint32Array[] {
 }
 /** Our opening's zone's places (for a probe), or null. */
 export function ourZoneSize(): number { return zone ? zone.list.length : 0; }
+
+/**
+ * OUR OWN LEGS-APART PLACES OVER OUR OPENING (`setOurLegsApart`; `scripts/ownSkin/probeLegsApart.mjs` measures them, as
+ * `scripts/probe-legs-apart.mjs` measured hers). A garment designed with her legs apart (designPose.ts) is looked up at
+ * each point's place in that pose. Carried from her, ours are hers where our skin lies on hers -- the same line, point for
+ * point (MEASURED 2026-12-24: of our points her athletic bottom covers, ours by her places carried and hers agree but for
+ * 20 of some 3,500) -- but over our opening they were filled in from round it (`fillZone`), and a straight fill across our
+ * opening ran straight across her crotch strip in that pose: the strip drew as wide as all of our opening's zone, its
+ * top corners pulled out and a drip down its middle with her legs apart (pictured; 761 points of ours inside her bottom by
+ * the fill and outside it by our own places). So over our opening our points are looked up at OUR places measured in that
+ * pose, less the smooth difference, filled in from round the zone, between our measured places and hers carried: the two
+ * meet at the zone's edge. Kept a place each, metres; null where none are set.
+ */
+let legsApart: Float32Array | null = null;
+/** Our measured legs-apart carries: `points` (drawn) and three numbers each, metres (her rest frame); null takes them off. */
+export function setOurLegsApart(points: ArrayLike<number> | null, carry: ArrayLike<number> | null): void {
+  legsApart = null; carried.clear();
+  const l = link;
+  if (!l || !points || !carry) return;
+  const v = new Float32Array(l.corners.length).fill(NaN);
+  for (let i = 0; i < points.length; i++) { const q = l.placeOf[points[i]]; for (let k = 0; k < 3; k++) v[q * 3 + k] = carry[i * 3 + k]; }
+  legsApart = v;
+}
+/** How many of our places have a measured legs-apart place (for a probe). */
+export function ourLegsApartSize(): number { if (!legsApart) return 0; let n = 0; for (let i = 0; i < legsApart.length; i += 3) if (!Number.isNaN(legsApart[i])) n++; return n; }
 /** `size` numbers a place, filled in over the zone from round it (successive over-relaxation, ZONE_FILL rounds). */
 const ZONE_FILL = { rounds: 600, over: 1.9 } as const;
 function fillZone(v: Float32Array, size: number): void {
@@ -94,12 +119,18 @@ function fillZone(v: Float32Array, size: number): void {
   for (let i = 0; i < z.ties.length; i += 2) { const a = z.ties[i], b = z.ties[i + 1]; for (let k = 0; k < size; k++) { const m = (v[a * size + k] + v[b * size + k]) / 2; v[a * size + k] = m; v[b * size + k] = m; } }
 }
 /** Carried numbers, `size` a drawn point: filled in over the zone, in place. */
-function fillZoneDrawn(out: Float32Array, size: number): void {
+function fillZoneDrawn(out: Float32Array, size: number, unitsPerMetre: number | null = null): void {
   const z = zone, l = link;
   if (!z || !l) return;
   const places = z.first.length, v = new Float32Array(places * size);
   for (let q = 0; q < places; q++) { const p = z.first[q]; if (p >= 0) for (let k = 0; k < size; k++) v[q * size + k] = out[p * size + k]; }
+  // (legs-apart places: our own measured over our opening, met to hers carried at its edge -- `setOurLegsApart`)
+  const M = unitsPerMetre !== null && size === 3 ? legsApart : null;
+  let D: Float32Array | null = null;
+  if (M) { D = new Float32Array(places * 3); for (let q = 0; q < places; q++) if (!Number.isNaN(M[q * 3])) for (let k = 0; k < 3; k++) D[q * 3 + k] = v[q * 3 + k] - M[q * 3 + k] * unitsPerMetre!; fillZone(D, 3); }
   fillZone(v, size);
+  if (M && D) for (const q of z.list) if (!Number.isNaN(M[q * 3])) for (let k = 0; k < 3; k++) v[q * 3 + k] = M[q * 3 + k] * unitsPerMetre! + D[q * 3 + k];
+  if (M) for (let i = 0; i < z.ties.length; i += 2) { const a = z.ties[i], b = z.ties[i + 1]; for (let k = 0; k < 3; k++) { const m = (v[a * 3 + k] + v[b * 3 + k]) / 2; v[a * 3 + k] = m; v[b * 3 + k] = m; } }
   for (let p = 0; p < l.placeOf.length; p++) { const q = l.placeOf[p]; if (z.inZone[q]) for (let k = 0; k < size; k++) out[p * size + k] = v[q * size + k]; }
 }
 export function ourLink(): GameLink | null { return link; }
@@ -109,7 +140,8 @@ export function readOurLink(buf: ArrayBuffer): GameLink { return decodeLink(buf)
 export function isOurs(points: number): boolean { return !!link && link.placeOf.length === points; }
 
 /** An array of hers, `size` numbers a point of hers, carried to each of our points (`size` a point). */
-export function fromHer(src: ArrayLike<number>, size: number): Float32Array {
+/** (`legsApart`: these are legs-apart carries, in that many units a metre: our opening takes our own measured places, `setOurLegsApart`) */
+export function fromHer(src: ArrayLike<number>, size: number, legsApartUnits: number | null = null): Float32Array {
   const l = link;
   if (!l) throw new Error('our own skin is not her body: no link to carry her numbers by');
   if (src.length !== HER_POINTS * size) throw new Error(`${src.length} numbers is not ${size} a point of hers`);
@@ -122,7 +154,7 @@ export function fromHer(src: ArrayLike<number>, size: number): Float32Array {
       for (let k = 0; k < size; k++) out[p * size + k] += w * src[v * size + k];
     }
   }
-  fillZoneDrawn(out, size);
+  fillZoneDrawn(out, size, legsApartUnits);
   return out;
 }
 
@@ -130,14 +162,14 @@ export function fromHer(src: ArrayLike<number>, size: number): Float32Array {
  * A getter of a number kept a point of hers, asked for `points` points: hers as it is for her body, ours carried (and kept,
  * by `key`) for our skin as her body, null for another.
  */
-export function herOrOurs(key: string, points: number | undefined, size: number, hers: () => Float32Array | null): Float32Array | null {
+export function herOrOurs(key: string, points: number | undefined, size: number, hers: () => Float32Array | null, opts: { readonly legsApartUnits?: number } = {}): Float32Array | null {
   if (points === undefined || points === HER_POINTS) return hers();
   if (!isOurs(points)) return null;
   const have = carried.get(key);
   if (have) return have;
   const h = hers();
   if (!h) return null;
-  const ours = fromHer(h, size);
+  const ours = fromHer(h, size, opts.legsApartUnits ?? null);
   carried.set(key, ours);
   return ours;
 }
@@ -289,6 +321,15 @@ export function legGapFromHer(g: { index: Uint32Array; move: Float32Array; norma
  */
 export interface OwnLips { readonly index: Uint32Array; readonly move: Float32Array; readonly normal: Float32Array; readonly pairs: Uint32Array }
 export const OWN_LIPS_PATH = 'models/sarah-own-lips.bin';
+/** Our measured legs-apart places over our opening (`setOurLegsApart`; scripts/ownSkin/probeLegsApart.mts writes them). */
+export const OWN_LEGS_APART_PATH = 'models/sarah-own-legs-apart.bin';
+/** Read our legs-apart places' file: 'OLA1', count, Uint32 points (drawn), Float32 carries (three each, metres). */
+export function readOwnLegsApart(buf: ArrayBuffer): { points: Uint32Array; carry: Float32Array } {
+  const dv = new DataView(buf);
+  if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== 'OLA1') throw new Error('not our legs-apart places');
+  const k = dv.getUint32(4, true);
+  return { points: new Uint32Array(buf.slice(8, 8 + 4 * k)), carry: new Float32Array(buf.slice(8 + 4 * k, 8 + 16 * k)) };
+}
 /** 'OLC1' as above; 'OLC2' then the count of our split's pairs and the pairs (two of our points a pair, at one place). */
 export function readOwnLips(buffer: ArrayBuffer): OwnLips {
   const dv = new DataView(buffer), tag = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));

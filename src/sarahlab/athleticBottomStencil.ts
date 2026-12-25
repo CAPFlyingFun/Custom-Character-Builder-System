@@ -1929,7 +1929,7 @@ export function athleticBottomField(which: 'edge' | 'fill', vertexCount?: number
  */
 export function athleticBottomCarry(vertexCount?: number): Float32Array | null {
   const s = ATHLETIC_BOTTOM;
-  if (vertexCount !== undefined && vertexCount !== s.vertices) return herOrOurs('athletic-carry', vertexCount, 3, () => athleticBottomCarry());
+  if (vertexCount !== undefined && vertexCount !== s.vertices) return herOrOurs('athletic-carry', vertexCount, 3, () => athleticBottomCarry(), { legsApartUnits: 1 });
   if (decoded.carry) return decoded.carry;
   const bin = globalThis.atob(s.carry), carry = new Float32Array(s.vertices * 3);
   let at = 0, v = -1;

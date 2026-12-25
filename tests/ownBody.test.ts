@@ -95,3 +95,35 @@ describe('our opening filled in from round it (setOurZone)', () => {
     expect(Math.abs(ours[3])).toBeLessThan(80);
   });
 });
+
+describe('our own legs-apart places over our opening (setOurLegsApart)', () => {
+  // the strip above: places 0..6 in a row, 2..4 our opening's zone; a legs-apart carry (three numbers a place) of hers
+  const n = 7;
+  const strip: GameLink = {
+    placeOf: Uint32Array.from({ length: n }, (_, i) => i),
+    corners: Uint32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 0 ? 100 + i / 3 : 0)),
+    weights: Float32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 0 ? 1 : 0)),
+    offsets: new Float32Array(n * 3),
+  };
+  const index = [0, 1, 0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5, 4, 5, 6, 5];
+  it('takes our measured places in the zone, met to hers carried at its edge; other numbers are filled as before', async () => {
+    const { setOurZone, setOurLegsApart } = await import('../src/sarahlab/ownBody');
+    setOurLink(strip);
+    setOurZone([2, 3, 4], index, []);
+    const hers = new Float32Array(HER_POINTS * 3);
+    for (let q = 0; q < n; q++) hers[(100 + q) * 3] = q; // her carry: x = the place's number
+    // ours measured at the zone and the ring round it: hers less 1 everywhere, and in the zone's middle a bump of 5
+    const pts = [1, 2, 3, 4, 5], carry: number[] = [];
+    for (const q of pts) carry.push(q - 1 + (q === 3 ? 5 : 0), 0, 0);
+    setOurLegsApart(pts, carry);
+    // in metres (one unit a metre): our zone our measured places plus the difference at its edge (1): the bump kept
+    const ours = fromHer(hers, 3, 1);
+    expect(ours[1 * 3]).toBeCloseTo(1); expect(ours[5 * 3]).toBeCloseTo(5);
+    expect(ours[2 * 3]).toBeCloseTo(2, 5); expect(ours[3 * 3]).toBeCloseTo(8, 5); expect(ours[4 * 3]).toBeCloseTo(4, 5);
+    // in another unit (two a metre): our measured places scaled to it
+    const twice = new Float32Array(HER_POINTS * 3); for (let q = 0; q < n; q++) twice[(100 + q) * 3] = 2 * q;
+    expect(fromHer(twice, 3, 2)[3 * 3]).toBeCloseTo(16, 5);
+    // not a legs-apart carry: filled from round the zone as before (a straight line through it)
+    expect(fromHer(hers, 3)[3 * 3]).toBeCloseTo(3, 3);
+  });
+});

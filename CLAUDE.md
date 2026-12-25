@@ -5016,17 +5016,46 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
      numbers are one in the fill, its weights and shapes in the file, its points and facings after the room's fields
      (`tiePost`) and its weights after her poses' (`tieSplitWeights`). After: 0 mm, standing and LEGS APART.
   PICTURED (light skin's device, 1x), her bikini from below standing, LEGS APART, SQUAT, RECLINE, and bare from below, front and
-  LEGS APART: the bottom whole over our opening; bare, our lips without the pale strands they had. NOT RIGHT YET: its black
-  edging ragged along the walls of her groin LEGS APART and reclining; a faint pink line down the middle from below standing; a
-  few dark nicks along our lips bare LEGS APART. The probe's `ownLips()`.
+  LEGS APART: the bottom whole over our opening; bare, our lips without the pale strands they had. The probe's `ownLips()`.
+- **HER BIKINI BOTTOM WITH HER LEGS APART AND RECLINING, A V AS ON HER** (2026-12-24, the same evening). On our body it stood
+  with its top corners pulled out in wings and a drip down its middle (pictured beside her Meshy skin). TWO CAUSES, each found
+  by switching it off in the room, and BOTH MENDED (with either alone the drip stays):
+  1. OUR LEGS-APART PLACES OVER OUR OPENING (ownBody.ts `setOurLegsApart`; `scripts/ownSkin/probeLegsApart.mts` measures them as
+     `scripts/probe-legs-apart.mjs` measured hers, `public/models/sarah-own-legs-apart.bin`, our opening's zone and the ring round
+     it). A designed garment is looked up at each point's place with her legs apart (designPose.ts), the same place in every
+     pose -- the legs-apart pictures show what is hidden standing. Carried from her, ours give her line point for point outside
+     our opening (MEASURED, offline: of our points her athletic bottom covers, ours and hers carried disagree at 20 of some
+     3,500); over our opening they were the fill from round it, and a straight fill across our opening ran straight across her
+     crotch strip: 761 points of ours inside her bottom by the fill and outside it by our own measured places -- its wings and
+     its drip. Now over our opening: our measured places plus the smooth difference, filled in from round the zone, between ours
+     measured and hers carried (`fromHer`'s `legsApartUnits`; the two meet at its edge: measured and carried there differ by up
+     to 12 mm, today's LEGS APART against November's).
+  2. HER GROIN'S SMOOTHING'S SLIDE ALONG OUR SKIN EVENED (`OWN_NORMALS_EVEN`, 30 rounds, fieldEven.ts as his: the garment rides
+     it in front of her, `GROIN_RIDE`; MEASURED: 300 and 2,000 rounds no better). Tried, no change: its slide taken off the
+     look-up everywhere instead of ridden; its move out of our skin alone.
+  PICTURED (light skin's device, 1x): her bikini standing from below as it was; LEGS APART close and from below, and RECLINE
+  close and from below -- one V, its edging a little ragged along the walls of her groin, as on her Meshy skin.
+- **OUR LIPS UNDER HER POSE'S FIELDS, AND ITS NORMAL MAP OVER THEM** (2026-12-24). Close, bare, our lips showed dark nicks and
+  white streaks: ITS NORMAL MAP (gone with it off, there with its colour off) -- the bake read her own skin there, her cleft's
+  grooves. Laid flat over our lips (`bodyFile.mts` `LIPS_FLAT`: all of it where they lift our skin 3 mm and more, none under
+  0.5; with the armpits' flat, 176,945 texels). And each of her pose's fields is worked out on our skin WITHOUT our lips and
+  they are laid back over it (`keepBirthRoom`'s `ourLips`, as her own lips are a patch over her smoothed skin): no change seen
+  (her groin's smoothing was not what flattened them), kept as right, and the lips' weight left out of what makes those
+  fields be worked out again (dressing does not lay them again).
+- FOUND ON HER MESHY SKIN TOO, NOT FIXED (shown to him): her bikini bottom's black edging ragged along the walls of her groin
+  LEGS APART and reclining; there with the space between her legs, her thighs' blend and her hips' turn each off, worse with
+  her groin's smoothing off (her creases fold). Her skinning's own along her groin's walls.
+- NOT RIGHT YET: a faint pink line down the middle of her bikini from below standing; reclining, a few light flecks of skin
+  beside its edging near its top.
 - NOT DONE, AND NAMED: a birth, BIRTH OPENING, the legs opening her, BIRTH BULGE (her area); a phone NOT MEASURED (331k
   triangles, all drawn; the planned DETAIL); her face's rig on our mouth not looked at; close-ups of her armpits, hands, feet and
   seat in her poses not looked at; faint dark specks beside her navel; undressed, a change of tone along her bikini's line on her
   back (cause NOT LOOKED INTO); her teeth and tongue not in the file.
 - After anything changes it: `tests/ownBody.test.ts`; then `bodyFile.mts` (after a change of what the room carries into our
   opening: with `--no-fix`, the room measured bare at the base model's 0%, the space between her legs off, then `--fix-shaped`),
-  and the room with `?herbody=own`: her bikini from four sides and from below, LEGS APART, 0 and 200%, T-POSE, SQUAT, seated,
-  her navel close.
+  then `probeLegsApart.mts` (after our body file or LEGS APART changes), and the room with `?herbody=own`: her bikini from four
+  sides and from below, LEGS APART and RECLINE close and from below, 0 and 200%, T-POSE, SQUAT, seated, her navel close, and
+  bare close from below and LEGS APART.
 
 ## Settings
 

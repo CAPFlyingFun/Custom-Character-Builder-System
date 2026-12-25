@@ -200,7 +200,7 @@ import { formFingers, handBack, OWN_FINGERS } from '../actor/ownFingers';
 import { roundFills, type RoundFills } from '../actor/fingerFillShape';
 import { betterTris } from '../actor/betterTris';
 import { createOwnFingers, type OwnFingers, type OwnFingersHand } from './ownFingersMesh';
-import { legGapFromHer, ourLink, ourSplitGroups, ourZoneSize, OWN_LIPS_PATH, readOurLink, readOwnLips, setOurLink, setOurZone, wombFromHer, zeroFromHer } from './ownBody';
+import { legGapFromHer, ourLegsApartSize, ourLink, ourSplitGroups, ourZoneSize, OWN_LEGS_APART_PATH, OWN_LIPS_PATH, readOurLink, readOwnLegsApart, readOwnLips, setOurLegsApart, setOurLink, setOurZone, wombFromHer, zeroFromHer } from './ownBody';
 import { createFingerFills, type FingerFills } from './fingerFills';
 import { BIRTH_ROOM, BIRTH_ROOM_FIELD, createBirthRoom, type BirthRoom } from './birthRoom';
 import { BIRTH_BLEND, BIRTH_NORMALS_FIELD, createBirthNormals, type BirthNormals } from './birthNormals';
@@ -563,6 +563,14 @@ const GROIN_RIDE = Object.freeze({ from: 0.03, to: 0.08 });
  */
 const MALE_NORMALS_EVEN = 30;
 let maleNormalsEven = MALE_NORMALS_EVEN;
+/**
+ * HER GROIN'S SMOOTHING ON OUR BODY, ITS MOVE ALONG OUR SKIN EVENED (`fieldEven.ts`, as his: `MALE_NORMALS_EVEN`), so what is
+ * painted on our skin rides it in one piece. MEASURED 2026-12-24 in the room, her athletic bikini with her legs apart and
+ * reclining: unevened its sides stood out in wings and a drip ran down its middle; at 30 rounds one clean V (at 300 and 2000
+ * no better). GAME TUNING; the probe's `ownNormalsEven(rounds)`.
+ */
+const OWN_NORMALS_EVEN = 30;
+let ownNormalsEven = OWN_NORMALS_EVEN;
 /** Squatting, all of her groin's smoothing ridden `from` over his hip joints and under, none `to` over them and higher (metres; his briefs' leg openings reach 0.5 cm over his hip joints at his sides, the band of his waistband begins 2 cm over them in front). */
 const MALE_NORMALS_RIDE = Object.freeze({ from: 0.0075, to: 0.02 });
 /** The poses it is not evened in, and its slide is taken off over his hip joints instead. */
@@ -10218,7 +10226,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // (SIT has its own: her hips turned and her groin smoothed, worked out on her seated -- `sitRoomHere`)
     const sitting = sitRoomHere();
     if (!sitting && (!isBirthPose(pose) || (!birthRoomOn && !birthNormalsOn && !birthKneesOn))) { birthRoomFor = ''; return; }
-    const shapeKey = sb.fields.last.split('|').filter((k) => !k.startsWith(BIRTH_ROOM_FIELD) && !k.startsWith(BIRTH_NORMALS_FIELD) && !k.startsWith(BIRTH_KNEES_FIELD) && !k.startsWith(BIRTH_CONTACT_FIELD) && !k.startsWith(KNEE_TURN_FIELD) && !k.startsWith(HIP_TURN_FIELD) && !k.startsWith(SIT_BELLY_FIELD) && !k.startsWith(BELLY_CONTACT_FIELD)).join('|');
+    const shapeKey = sb.fields.last.split('|').filter((k) => !k.startsWith(BIRTH_ROOM_FIELD) && !k.startsWith(BIRTH_NORMALS_FIELD) && !k.startsWith(BIRTH_KNEES_FIELD) && !k.startsWith(BIRTH_CONTACT_FIELD) && !k.startsWith(KNEE_TURN_FIELD) && !k.startsWith(HIP_TURN_FIELD) && !k.startsWith(SIT_BELLY_FIELD) && !k.startsWith(BELLY_CONTACT_FIELD) && !k.startsWith(OWN_LIPS_FIELD)).join('|');
     const sig = `${sitting ? 'sit' : pose}|${sitting}|${sitRoomOn}${sitNormalsOn}${sitHipOn}${sitHoldOn}${sitWeightsOn}${sitBellyOn}${birthBellyOn}${bellyContactOn}${sitKeepOn}${JSON.stringify(SIT_KEEP)}|${JSON.stringify(birthTweak)}|${Math.round(bump)}|${birthRoomOn}|${birthNormalsOn}|${birthKneesOn}|${birthContactOn}|${kneeTurnOn}|${hipTurnOn}|${bellyHoldOn}${bellyHoldSquat}|${birthMaskOverride}|${shapeKey}`;
     if (sig === birthRoomFor) return;
     birthRoomFor = sig;
@@ -10232,6 +10240,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // her shape without either of these first: each is worked out on her as she would be without it
     const bare = new Map(sb.fields.fields);
     bare.delete(BIRTH_ROOM_FIELD); bare.delete(BIRTH_NORMALS_FIELD); bare.delete(BIRTH_KNEES_FIELD); bare.delete(BIRTH_CONTACT_FIELD); bare.delete(KNEE_TURN_FIELD); bare.delete(HIP_TURN_FIELD); bare.delete(SIT_BELLY_FIELD); bare.delete(BELLY_CONTACT_FIELD);
+    // OUR LIPS RIDE ON TOP OF HER POSE'S FIELDS (on our body: `OWN_LIPS_FIELD`): each is worked out on our skin WITHOUT them
+    // and they are laid back over what it gives, as her own lips are a patch laid over her smoothed skin (vulvaMesh.ts). Worked
+    // out with them, her groin's smoothing ironed them nearly flat with her legs apart (pictured, 2026-12-24: nicks and specks
+    // where they were)
+    const ourLips = bare.get(OWN_LIPS_FIELD);
+    bare.delete(OWN_LIPS_FIELD);
+    const withLips = (m: Map<string, NonNullable<typeof ourLips>>) => { if (ourLips) m.set(OWN_LIPS_FIELD, ourLips); return m; };
     sb.fields = { ...sb.fields, fields: bare, last: '' };
     applyLook();
     model.updateMatrixWorld(true);
@@ -10265,7 +10280,11 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     /** (another of her pose's fields kept off her bump, `sitBelly`) */
     const offBump = <F extends { index: ArrayLike<number>; pos: Float32Array; nrm: Float32Array }>(f: F): F => (map.has(SIT_BELLY_FIELD) && sitBelly ? sitBelly.under(f) : f);
     // (on HIM her groin's smoothing's move along his skin evened: `MALE_NORMALS_EVEN`)
-    const evenHis = <F extends { index: ArrayLike<number>; pos: Float32Array; nrm: Float32Array }>(f: F): F => (isMaleModel(SARAH_LAB_MODELS[modelIndex].id) && maleNormalsEven > 0 && !MALE_NORMALS_NOT_EVEN.has(pose) && sb.fields.baseNrm && g.index ? evenAlongSkin(f, sb.fields.basePos, sb.fields.baseNrm, g.index.array, maleNormalsEven) : f);
+    // (and on OUR body, `OWN_NORMALS_EVEN`: on our skin, as on his, it slides our skin along itself each point its own way,
+    // and her bikini bottom, which rides it in front of her, stood with its corners pulled out and a drip down its middle
+    // with her legs apart -- pictured, with our own legs-apart places over our opening and without the evening)
+    const evenRounds = isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? (MALE_NORMALS_NOT_EVEN.has(pose) ? 0 : maleNormalsEven) : ourBody ? ownNormalsEven : 0;
+    const evenHis = <F extends { index: ArrayLike<number>; pos: Float32Array; nrm: Float32Array }>(f: F): F => (evenRounds > 0 && sb.fields.baseNrm && g.index ? evenAlongSkin(f, sb.fields.basePos, sb.fields.baseNrm, g.index.array, evenRounds) : f);
     if (sitting ? sitRoom && sitRoomOn : birthRoom && birthRoomOn) map.set(BIRTH_ROOM_FIELD, offBump((sitting ? sitRoom : birthRoom)!.compute(P)));
     /** HER THIGHS GIVE WAY TO HER BUMP (bellyContact.ts): on her shape with everything else laid */
     const giveWay = () => {
@@ -10284,7 +10303,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         map.set(BIRTH_NORMALS_FIELD, evenHis(sitBellyUnderNormals ? offBump(smoothed) : smoothed));
       }
       giveWay();
-      sb.fields = { ...sb.fields, fields: map, last: '' };
+      sb.fields = { ...sb.fields, fields: withLips(map), last: '' };
       sitAsSeated = false;
       if (asSeated) rig!.apply(currentTurns());
       applyLook(); model.updateMatrixWorld(true); keepMs = performance.now() - keepAt; return;
@@ -10318,7 +10337,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       map.set(BIRTH_CONTACT_FIELD, birthContact.compute(P3, N3));
     }
     giveWay();
-    sb.fields = { ...sb.fields, fields: map, last: '' };
+    sb.fields = { ...sb.fields, fields: withLips(map), last: '' };
     applyLook();
   }
 
@@ -12137,6 +12156,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     setOurLink(null);
     const ourLinkData = ourBody ? fetch(assets.assetUrl(SARAH_OWN_LINK)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null);
     const ourLipsData = ourBody ? fetch(assets.assetUrl(OWN_LIPS_PATH)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null);
+    const ourLegsData = ourBody ? fetch(assets.assetUrl(OWN_LEGS_APART_PATH)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null);
     void assets.loadModel(path, () => new THREE.Object3D(), { meter, onDownloaded: askForClothes }).then(async (loadedModel) => {
       if (disposed || path !== sarahModelPath(SARAH_LAB_MODELS[modelIndex], skin, ourBody ? 'own' : null)) { release(loadedModel); return; }
       if (loadedModel.userData.isPlaceholder === true) { failed = true; failLoad('the model', () => loadSarah()); refresh(); return; }
@@ -12145,7 +12165,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         if (disposed || path !== sarahModelPath(SARAH_LAB_MODELS[modelIndex], skin, ourBody ? 'own' : null)) { release(loadedModel); return; }
         try { if (buf) setOurLink(readOurLink(buf)); } catch (error) { console.error('[sarahlab] our own skin\'s link could not be read: her numbers kept a point of hers are not carried to it', error); }
         // (and our opening's zone, where what is carried from her is filled in from round it: ownBody.ts `setOurZone`)
-        try { const lipsBuf = await ourLipsData, ours = findSkinnedMesh(loadedModel); ourSplitTies = null; if (lipsBuf && ours?.geometry.index) { const lp = readOwnLips(lipsBuf); setOurZone(lp.index, ours.geometry.index.array, lp.pairs); } } catch (error) { console.error('[sarahlab] our opening\'s zone could not be laid: her numbers carried to it as they are', error); }
+        try { const lipsBuf = await ourLipsData, ours = findSkinnedMesh(loadedModel); ourSplitTies = null; if (lipsBuf && ours?.geometry.index) { const lp = readOwnLips(lipsBuf); setOurZone(lp.index, ours.geometry.index.array, lp.pairs); } const legsBuf = await ourLegsData; if (legsBuf) { const la = readOwnLegsApart(legsBuf); setOurLegsApart(la.points, la.carry); } } catch (error) { console.error('[sarahlab] our opening\'s zone could not be laid: her numbers carried to it as they are', error); }
       }
       try {
         rig = new HumanRig(loadedModel);
@@ -13472,7 +13492,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         bellySettle: (on?: boolean) => { if (on !== undefined) { bellySettleOn = on; if (!on) { bellySettle = 0; applyLook(); } } return { on: bellySettleOn, settle: +bellySettle.toFixed(3), tiltDeg: +torsoTilt().toFixed(1), uprightDeg: +uprightTilt.toFixed(1), drawn: +shownBump().toFixed(1), bump }; },
         birthGap: (on: boolean) => { birthGapOn = on; applyLook(); return { on, ...birthGapInfo }; },
         /** our lips on our body (OWN_LIPS_FIELD): what is laid, its weight now, why */
-        ownLips: () => { const s = bodyOf() ? shaped.find((x) => x.mesh === bodyOf()!.mesh) : undefined; return { ourBody, zone: ourZoneSize(), laid: !!s?.fields.fields.has(OWN_LIPS_FIELD), points: s?.fields.fields.get(OWN_LIPS_FIELD)?.index.length ?? 0, weight: ownLipsShown, dressed: vulvaDressed(garmentView), keep: vulvaKeepNow() }; },
+        ownLips: () => { const s = bodyOf() ? shaped.find((x) => x.mesh === bodyOf()!.mesh) : undefined; return { ourBody, zone: ourZoneSize(), laid: !!s?.fields.fields.has(OWN_LIPS_FIELD), points: s?.fields.fields.get(OWN_LIPS_FIELD)?.index.length ?? 0, legsApart: ourLegsApartSize(), weight: ownLipsShown, dressed: vulvaDressed(garmentView), keep: vulvaKeepNow() }; },
+        fieldStats: (name: string) => { const fl = shaped.find((x) => x.mesh === bodyOf()?.mesh)?.fields, f = fl?.fields.get(name); if (!f) return null; const m: number[] = []; for (let i = 0; i < f.pos.length; i += 3) m.push(Math.hypot(f.pos[i], f.pos[i + 1], f.pos[i + 2])); m.sort((a, b) => a - b); const q = (x: number) => +m[Math.min(m.length - 1, Math.floor(m.length * x))].toFixed(5); return { points: m.length, weight: fl?.laid?.get(name) ?? 0, p50: q(0.5), p90: q(0.9), p99: q(0.99), most: q(1), over1cm: m.filter((x) => x > 0.01 * M).length }; },
         legGap: (on?: boolean) => { if (on !== undefined) { legGapOn = on; applyLook(); } const s = bodyOf() ? shaped.find((x) => x.mesh === bodyOf()!.mesh) : undefined; return { on: legGapOn, laid: !!s?.fields.fields.has(LEG_GAP_FIELD), points: s?.fields.fields.get(LEG_GAP_FIELD)?.index.length ?? 0 }; },
         birthSeat: (on: boolean, squat?: number) => { birthSeatOn = on; if (typeof squat === 'number') birthSeatSquat = squat; applyLook(); return on; },
         birthTweak: (t: Partial<BirthSpec> | null) => { birthTweak = t; applyLook(); return true; },
@@ -15221,6 +15242,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             full: F ? { points: F.s.index.length, mostMm: +(F.s.most / perMetre * 1000).toFixed(2), ms: Math.round(F.ms), work: { ms: Math.round(F.work.ms), slices: F.work.slices, longest: Math.round(F.work.longest) } } : null, working: !!bodySmoothWork, trunk: bodySmoothTrunk, keep: fabric?.detail().body ?? null };
         },
         legOnSkin: (share?: number | null) => { if (share !== undefined) legOnSkinSet = share; return legOnSkinSet; },
+        ownNormalsEven: (passes?: number) => { if (passes !== undefined && passes !== ownNormalsEven) { ownNormalsEven = passes; birthRoomFor = ''; applyLook(); } return ownNormalsEven; },
         maleNormalsEven: (passes?: number) => { if (passes !== undefined && passes !== maleNormalsEven) { maleNormalsEven = passes; birthRoomFor = ''; applyLook(); } return maleNormalsEven; },
         maleGroin: (on?: boolean) => { if (on !== undefined && on !== maleGroinOn) { maleGroinOn = on; maleGroinFor = '-'; } return { on: maleGroinOn, laid: !!maleGroin, watched: maleGroin?.watched ?? 0, folded: maleGroin?.folded ?? null }; },
         hairDepth: (patch: { strength?: number; groove?: number }) => { if (patch.strength != null) hairStrength = patch.strength; if (patch.groove != null) hairGroove = patch.groove; deepenHair(hairMeshes); return { strength: hairStrength, groove: hairGroove, meshes: hairMeshes.length }; },
