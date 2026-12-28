@@ -40,6 +40,14 @@ working it"). Work starts Tuesday 2026-12-29, 12:00 EST (a scheduled task wakes 
 
 ## Phase 0 -- the audit (Tuesday, first)
 
+0. FIRST, HIS PHONE'S MEMORY (Joshua, 2026-12-28: WEAR NEW SKIN restarted the app and crashed it on his iPhone again --
+   iOS closing a page that holds too much). Measure in the room as a phone (430 x 932, touch; the page's array buffers and
+   the graphics' own allocations, as v0.9.98's were measured) for WEAR NEW SKIN (her Meshy body and the game skin over
+   her) and NEW SKIN AS HER BODY (ours in her place: 172,679 points to her 115,710, each shape the room lays kept for
+   every point, in the page and on the graphics chip). Make it lighter, starting with the shape table holding only the
+   shapes in use; and a guard: NEW SKIN AS HER BODY is kept on the device, so if the room did not finish opening last
+   time it opens on her Meshy body (else a crash on open repeats on every open of his Home Screen app). Show him the
+   numbers before and after, then ask to push. The audit below runs on his phone and would crash the same way first.
 1. `git pull` on `claude-work`; check `main` is v0.9.102 and live; read CLAUDE.md's "Our own skin as her body".
 2. Write `OWN_SKIN_CASES` in `bakeCases.ts`: every room feature on our body, each beside the same on her Meshy skin --
    standing, T-POSE, LEGS APART, SQUAT, RECLINE, seated, walking; bellies 0/100/200; nipples 0/100/200; navel in, flat,
