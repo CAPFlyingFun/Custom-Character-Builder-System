@@ -36,7 +36,7 @@ import type { BuildInfo } from '../ui/buildInfo';
 import { clock, dataUrlBytes, packBakeReport, type BakeCheck, type BakePin, type BakeShot, type BakeStep } from './bakeReport';
 import { parseGlb } from './gameSkin/dressedFile';
 import { SPACE_OUTFITS } from './spaceOutfits';
-import { ACCENT_CASES, BREEZY_CASES, HEM_CASES_A, HEM_CASES_B, HEM_CASES_HIS, SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
+import { ACCENT_CASES, BREEZY_CASES, HEM_CASES_A, HEM_CASES_B, HEM_CASES_HIS, OWN_SKIN_CASES_BODY, OWN_SKIN_CASES_OUTFITS, SKIRT_CASES, pointsOf, skirtThroughTee, type BakeCase } from './bakeCases';
 import { checkForUpdate, pageEntry } from '../pwa/onDevice';
 import { gainOf, perfVerdict, readFrames, screenCap, type FrameTimes, type PerfReading, type PerfTry } from './perfCheck';
 
@@ -191,7 +191,8 @@ export function mountBakeRoom(opts: {
   async function checkUpdate(auto: boolean): Promise<void> {
     if (running) { if (!auto) say('a check is running: look for an update once it is done'); return; }
     if (!auto) say('asking for the newest bake room…');
-    const fresh = () => `${location.pathname}?bakeroom&v=${Date.now().toString(36)}`;
+    // (a page opened on one skin opens again on it: `?herbody=`)
+    const fresh = () => { const hb = new URLSearchParams(location.search).get('herbody'); return `${location.pathname}?bakeroom${hb ? `&herbody=${encodeURIComponent(hb)}` : ''}&v=${Date.now().toString(36)}`; };
     const answer = await checkForUpdate({ entry: ownEntry, online: navigator.onLine !== false, fetchPage: async () => {
       const r = await fetch(`${location.pathname}?bakeroom&check=${Date.now().toString(36)}`, { cache: 'no-store' });
       return r.ok ? r.text() : null;
@@ -262,8 +263,8 @@ export function mountBakeRoom(opts: {
   /** The view a picture is taken in: the lead's views, as far back as a tall screen needs to show as much across. */
   async function aim(view: readonly number[]): Promise<void> {
     const c = roomCanvas(), st = await stage(), aspect = c && c.height ? (c.width * st.w) / (c.height * st.h) : 1;
-    const [yaw, pitch, cm, dx, dy] = view;
-    await call('aim', yaw, pitch, cm / Math.min(1, aspect), dx, dy, 0);
+    const [yaw, pitch, cm, dx, dy, dz = 0] = view;
+    await call('aim', yaw, pitch, cm / Math.min(1, aspect), dx, dy, dz);
     await call('frames', 3);
   }
   /** The part of the canvas the room's stage shows her in (shares of it): all of it from a room without the hook. */
@@ -284,7 +285,7 @@ export function mountBakeRoom(opts: {
     const url = await call<string | null>('picture', width, undefined, 0.9, true);
     if (!url) { noteError(`no picture for ${label}`); return; }
     const sl = statusLine();
-    shots.push({ label, at: new Date().toISOString(), url, width, height, pins: [], note: '', view: { status: sl?.textContent?.trim().slice(0, 200) ?? null, model: sl?.dataset.model ?? null, skin: sl?.dataset.skin ?? null, gameBody: sl?.dataset.gameBody ?? null, belly: await call('bump').catch(() => null) } });
+    shots.push({ label, at: new Date().toISOString(), url, width, height, pins: [], note: '', view: { status: sl?.textContent?.trim().slice(0, 200) ?? null, model: sl?.dataset.model ?? null, herBody: skinName(), skin: sl?.dataset.skin ?? null, gameBody: sl?.dataset.gameBody ?? null, belly: await call('bump').catch(() => null) } });
     renderShots();
   }
   const fileOf = (ex: Exported, end: RegExp): string | null => { const k = Object.keys(ex.files).find((n) => end.test(n)); return k ? ex.files[k] : null; };
@@ -396,11 +397,25 @@ export function mountBakeRoom(opts: {
     }
     await settle(2500);
   }
-  /** The room's ARMS slider set (degrees: 0 straight down, 90 straight out), as a hand moves it. */
-  function armsTo(deg: number): void {
-    const label = document.querySelector('[data-field="sarahlab-arms"]'), input = (label?.querySelector('input') ?? label?.nextElementSibling) as HTMLInputElement | null;
+  /** One of the room's sliders set, as a hand moves it (its field's input). */
+  function sliderTo(field: string, value: number): void {
+    const label = document.querySelector(`[data-field="${field}"]`), input = (label?.querySelector('input') ?? label?.nextElementSibling) as HTMLInputElement | null;
     if (!input) return;
-    input.value = String(deg); input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.value = String(value); input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  /** The room's ARMS slider set (degrees: 0 straight down, 90 straight out), as a hand moves it. */
+  function armsTo(deg: number): void { sliderTo('sarahlab-arms', deg); }
+  /** Her sneakers on or off, by the room's button (its words say which: `SNEAKERS · ON`). */
+  function sneakersTo(on: boolean): void {
+    const b = document.querySelector<HTMLElement>('[data-action="sarahlab:sneakers"]');
+    if (b && /\bON\b/.test(b.textContent ?? '') !== on) b.click();
+  }
+  /** Her skeleton laid (her bare feet are fitted over it in the same piece of work, a slice at a time), two minutes at the most. */
+  async function skeletonSettled(): Promise<{ laid: boolean; layMs: number } | null> {
+    let l: { laid: boolean; layMs: number } | null = null;
+    for (let k = 0; k < 480; k++) { checkpoint(); l = await call<{ laid: boolean; layMs: number } | null>('skeletonDone').catch(() => null); if (l && l.layMs > 0) break; await wait(250); }
+    await settle(1500);
+    return l;
   }
   /** Her skin's folds repaired (`crease`), so a picture is of her as she is drawn at rest. */
   async function creaseLaid(): Promise<void> {
@@ -419,10 +434,19 @@ export function mountBakeRoom(opts: {
       into.throughTee = sp && tp ? skirtThroughTee(pointsOf(sp.data), sp.columns, sp.rows, pointsOf(tp.data), tp.liftM) : 'no skirt or no cloth tee';
     }
   }
+  /** A word before each picture's label while a check names its skin (`casesCheck`'s `tagged`): '[new skin] ', '[Meshy skin] '. */
+  let shotTag = '';
   async function shoot(c: BakeCase, also = ''): Promise<void> {
     await creaseLaid();
-    for (const [label, view] of c.views) { checkpoint(); await aim(view); await snap(`${c.label}${also} · ${label}`); }
+    for (const [label, view] of c.views) { checkpoint(); await aim(view); await snap(`${shotTag}${c.label}${also} · ${label}`); }
   }
+  /** Which skin her body is drawn in on this page (the status line's `data-her-body`: our own skin, or her Meshy skin). */
+  const skinName = (): string => {
+    const sl = statusLine();
+    // (until she is shown the status line says nothing of it: the page's own address does)
+    const own = sl?.dataset.model ? sl.dataset.herBody === 'own' : new URLSearchParams(location.search).get('herbody') === 'own';
+    return own ? 'new skin' : 'Meshy skin';
+  };
   /** Which base model is shown (the status line's `data-model`: 'v2-body', 'male-base'), or none while one is loading. */
   const bodyNow = (): 'female' | 'male' | null => {
     const m = document.querySelector<HTMLElement>('[data-field="sarahlab-status"]')?.dataset.model;
@@ -443,6 +467,8 @@ export function mountBakeRoom(opts: {
     if (c.outfit) await r.step(`${c.id}: dressed`, async () => { if ((await wearing()) !== c.outfit) await call('wearOutfitNamed', c.outfit); await waitDressed2(c.outfit!); });
     if (c.belly !== undefined) await r.step(`${c.id}: belly ${c.belly}%`, async () => { if ((await call<number>('bump')) !== c.belly) { await call('bump', c.belly); await settle(1500); await waitDressed2(null); } });
     for (const [name, ...args] of c.set ?? []) got[`set ${name}`] = await call(name, ...args);
+    if (c.barefoot) await r.step(`${c.id}: her sneakers off (her skeleton laid, her bare feet fitted)`, async () => { sneakersTo(false); await settle(1500); got.skeleton = await skeletonSettled(); });
+    if (c.xray !== undefined) { sliderTo('sarahlab-xray', c.xray); await settle(1500); }
     const pose = c.pose ?? 'stand';
     await r.step(`${c.id}: posed, the clock held`, async () => {
       // (her cloth laid on her afresh, as any change of pose lays it, with what `set` turned: T-POSE, then STAND)
@@ -452,9 +478,13 @@ export function mountBakeRoom(opts: {
       else if (pose === 'tpose') { press('sarahlab:tpose'); await call('animate', 2.5, 1 / 30); }
       else if (pose === 'armsDown') { armsTo(0); await call('animate', 2.5, 1 / 30); }
       else if (pose === 'sitArmsDown') { armsTo(0); await call('animate', 1, 1 / 30); press('sarahlab:sit'); await call('animate', 4, 1 / 30); }
+      else if (pose === 'apart' || pose === 'squat' || pose === 'recline') { armsTo(0); press(`sarahlab:${pose}`); await call('animate', 3, 1 / 30); }
+      else if (typeof pose === 'object' && 'library' in pose) { got.library = await call('library', pose.library); await call('animate', 2.5, 1 / 30); }
       else if (pose === 'stand') await call('animate', 2.5, 1 / 30);
     });
-    if (typeof pose === 'object') {
+    // (her birth poses' and a held pose's fields worked out as the pose is put on: let them land before the pictures)
+    if (pose === 'apart' || pose === 'squat' || pose === 'recline' || (typeof pose === 'object' && 'library' in pose)) await settle(2500);
+    if (typeof pose === 'object' && 'walk' in pose) {
       press('sarahlab:walk');
       let t = 0;
       for (const m of pose.walk) {
@@ -464,11 +494,16 @@ export function mountBakeRoom(opts: {
       }
     } else { await readCase(c, got); await r.step(`${c.id}: pictures`, () => shoot(c)); }
     press('sarahlab:stand'); await call('animate', 1, 1 / 30); await call('hold', false);
+    for (const [name, ...args] of c.after ?? []) { try { await call(name, ...args); } catch (e) { noteError(`${c.id} after ${name}: ${String(e)}`); } }
+    if (c.xray !== undefined) sliderTo('sarahlab-xray', 0);
+    if (c.barefoot) sneakersTo(true);
   }
   /** A list of cases, one after another; her outfit, belly and the hooks they move put back after. */
-  const casesCheck = (name: string, cases: readonly BakeCase[]) => runCheck(name, async (r) => {
+  const casesCheck = (name: string, cases: readonly BakeCase[], tagged = false) => runCheck(tagged ? `${name} · ${skinName()}` : name, async (r) => {
     const was = { body: bodyNow(), outfit: await wearing(), belly: await call<number>('bump') };
     r.readings.was = was;
+    r.readings.herBody = skinName();
+    shotTag = tagged ? `[${skinName()}] ` : '';
     const read: Record<string, unknown> = {};
     r.readings.cases = read;
     try { for (const c of cases) await runCase(r, c, read); }
@@ -480,11 +515,31 @@ export function mountBakeRoom(opts: {
       if ((await call<number>('bump')) !== was.belly) await call('bump', was.belly);
       // (a case that painted her itself -- Breezy's -- is undone by her outfit put on afresh)
       if (was.outfit && ((await wearing()) !== was.outfit || cases.some((c) => c.set?.some(([n]) => n === 'paintWear')))) await call('wearOutfitNamed', was.outfit);
+      shotTag = '';
     }
   });
   const skirtsCheck = () => casesCheck('Skirts', SKIRT_CASES);
   const breezyCheck = () => casesCheck('Breezy', BREEZY_CASES);
   const accentsCheck = () => casesCheck('Accents', ACCENT_CASES);
+  // OUR SKIN AS HER BODY (bakeCases.ts OWN_SKIN_CASES_*; the plan's Phase 0): run on each skin, the check and each picture
+  // saying which; OUR SKIN · ALL is the two lists and PERFORMANCE, one after another
+  const ownBodyCheck = () => casesCheck('Our skin · her body', OWN_SKIN_CASES_BODY, true);
+  const ownOutfitsCheck = () => casesCheck('Our skin · outfits', OWN_SKIN_CASES_OUTFITS, true);
+  async function ownAll(): Promise<void> {
+    for (const run of [ownBodyCheck, ownOutfitsCheck, perfCheck]) {
+      await run();
+      const last = checks[checks.length - 1];
+      if (!last || last.stopped) break;
+    }
+  }
+  /** The bake room opened again on the other skin (the page holds one: `?herbody=own` or `?herbody=meshy`). */
+  let otherSaid = false;
+  function openOtherSkin(): void {
+    if (running) return;
+    if (shots.length && !otherSaid) { otherSaid = true; say('SAVE REPORT first if you want these pictures (they are this skin\'s), then tap OPEN ON THE OTHER SKIN again.'); return; }
+    const to = skinName() === 'new skin' ? 'meshy' : 'own';
+    location.replace(`${location.pathname}?bakeroom&herbody=${to}&v=${Date.now().toString(36)}`);
+  }
   const hemCheck = (part: 'A' | 'B' | 'his') => casesCheck(part === 'his' ? 'Hems · his tops' : `Hems · her tops ${part}`, part === 'A' ? HEM_CASES_A : part === 'B' ? HEM_CASES_B : HEM_CASES_HIS);
   // One suit per report keeps the review small enough to share from a phone.
   async function wornSpaceCheck(): Promise<void> {
@@ -614,6 +669,10 @@ export function mountBakeRoom(opts: {
     const busy = running !== null;
     const perfRow = el('div', { className: 'bake-row' },
       button('RUN ALL', 'run-all', () => void runAll()),
+      button(`OUR SKIN · ALL (on the ${skinName()})`, 'own-all', () => void ownAll()),
+      button(`OUR SKIN · HER BODY (${OWN_SKIN_CASES_BODY.length} cases)`, 'own-body', () => void ownBodyCheck()),
+      button(`OUR SKIN · OUTFITS (${OWN_SKIN_CASES_OUTFITS.length} cases)`, 'own-outfits', () => void ownOutfitsCheck()),
+      button(`OPEN ON THE ${skinName() === 'new skin' ? 'MESHY' : 'NEW'} SKIN`, 'other-skin', () => openOtherSkin()),
       button(`SKIRTS (${SKIRT_CASES.length} cases)`, 'skirts', () => void skirtsCheck()),
       // (Breezy's armhole, straps and slant are drawn in the work preview alone: `paintTemplates.BREEZY_WIP`)
       ...(opts.preview ? [button(`BREEZY (${BREEZY_CASES.length} cases)`, 'breezy', () => void breezyCheck())] : []),
@@ -741,7 +800,7 @@ export function mountBakeRoom(opts: {
   const ready = setInterval(() => {
     if (!hooks() || !statusLine()?.dataset.model) return;
     clearInterval(ready);
-    say('Ready. RUN ALL runs every check in turn (SKIRTS dresses her itself, then PERFORMANCE); keep the phone still and the screen on, then SAVE REPORT.');
+    say(`Ready, on the ${skinName()}. RUN ALL runs every check in turn (SKIRTS dresses her itself, then PERFORMANCE); OUR SKIN · ALL runs her body, her outfits and PERFORMANCE on this skin. Keep the phone still and the screen on, then SAVE REPORT.`);
     renderChecks(); renderLive();
   }, 500);
 }

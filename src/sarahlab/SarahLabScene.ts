@@ -14865,6 +14865,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         // change to how it is laid leaves it as it was, and how long the laying took
         // (a probe's) the last character loaded from the Library: what she asked for, what she wears, what was not put on
         characterReport: () => loadReport,
+        // (the bake room's) whether her skeleton has been laid, and how long it took (none until it has: her bare feet are
+        // fitted over it in the same piece of work), without the points `skeletonLaid` hands back
+        skeletonDone: () => ({ laid: !!skeletonV2, layMs: skeletonLayMs, footCoverMm }),
         skeletonLaid: () => {
           if (!skeletonV2) return null;
           const b64 = (a: ArrayLike<number>) => { const out = Float32Array.from(a), bytes = new Uint8Array(out.buffer); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
@@ -15915,7 +15918,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         },
         skinUndo: () => painted?.painter.undo() ?? false,
         // FACE as its buttons set it, and the face's state now
-        face: (set?: { hair?: boolean; on?: boolean; mode?: 'around' | 'camera' | 'ahead'; blinking?: boolean; talking?: boolean; mouth?: number; head?: unknown }) => {
+        face: (set?: { hair?: boolean; on?: boolean; mode?: 'around' | 'camera' | 'ahead'; blinking?: boolean; talking?: boolean; mouth?: number; shut?: number; head?: unknown }) => {
           if (set) {
             if (set.hair !== undefined) { hairOn = set.hair; for (const m of hairMeshes) m.visible = hairOn; }
             if (set.on !== undefined) faceOn = set.on;
@@ -15923,6 +15926,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             if (set.blinking !== undefined) faceMotion.blinking = set.blinking;
             if (set.talking !== undefined) faceMotion.talking = set.talking;
             if (set.mouth !== undefined) faceMotion.mouth = set.mouth;
+            if (set.shut !== undefined) faceMotion.shut = set.shut;
             // her head's look, whole (`headLook.ts`: what is missing or wrong is `HEAD_DEFAULT`'s)
             if (set.head !== undefined) setHead(normaliseHead(set.head, headDefault(headMale)));
             refresh();

@@ -5150,6 +5150,19 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   triangles, all drawn; the planned DETAIL); her face's rig on our mouth not looked at; close-ups of her armpits, hands, feet and
   seat in her poses not looked at; faint dark specks beside her navel; undressed, a change of tone along her bikini's line on her
   back (cause NOT LOOKED INTO); her teeth and tongue not in the file.
+- **THE AUDIT ON HIS PHONE: OUR SKIN BESIDE MESHY** (the plan's Phase 0 step 2; `bakeCases.ts` `OWN_SKIN_CASES_BODY`,
+  `OWN_SKIN_CASES_OUTFITS`, `OWN_VIEWS`): the bake room's OUR SKIN · HER BODY (26 cases: standing, T-POSE, LEGS APART, SQUAT,
+  RECLINE, seated and walking at 0%, the three birth poses and seated at 200%, her nipples at 0/100/200 and her navel at
+  -100/0/+100 bare, her face, its eyes held shut and its mouth open, a hand, HAND BEHIND HEAD and CHILD'S POSE, her seat bare,
+  X-RAY, her bare feet last) and OUR SKIN · OUTFITS (19: painted tee + leggings, the cloth tee, the cloth tee over the pencil
+  skirt, the sport catsuit with its accents, skinny jeans, the cloth joggers, the painted swimsuit), and OUR SKIN · ALL (both,
+  then PERFORMANCE). A page holds one skin: OPEN ON THE OTHER SKIN opens the bake room again at `?bakeroom&herbody=meshy` or
+  `=own`, and each check, each picture's label and each picture's `view.herBody` says which skin. A case may now pose her in
+  LEGS APART, SQUAT, RECLINE or a library pose (`pose`), put back what it set (`after`), raise X-RAY (`xray`), take her
+  sneakers off (`barefoot`, waited for by the room's `skeletonDone`), and aim 'ahead' as well (a view's sixth number). Her
+  eyelids can be held shut (`FaceMotion.shut`, the face hook's `shut`: the larger of it and her own blink). Views pictured on
+  our skin in the lead's room 2026-12-29 (900 x 900 at 1x): each framed, but squatting from below (the mat hides her: her hips
+  from above it instead). `tests/bakeCases.test.ts`, `tests/faceMotion.test.ts`.
 - After anything changes it: `tests/ownBody.test.ts`, `tests/legsApartPlaces.test.ts`, `tests/herBodyGuard.test.ts`, `tests/newSkinDownload.test.ts`, `tests/sarahLabFabric.test.ts`; then `bodyFile.mts` (after a change of what the room carries into our
   opening: with `--no-fix`, the room measured bare at the base model's 0%, the space between her legs off, then `--fix-shaped`),
   then `probeLegsApart.mts` (after our body file or LEGS APART changes), and the room with `?herbody=own`: her bikini from four

@@ -57,7 +57,8 @@ working it"). Work starts Tuesday 2026-12-29, 12:00 EST (a scheduled task wakes 
    standing, T-POSE, LEGS APART, SQUAT, RECLINE, seated, walking; bellies 0/100/200; nipples 0/100/200; navel in, flat,
    out; outfits (bikini, painted tee + leggings, cloth tee, pencil skirt, catsuit with accents, skinny jeans, joggers);
    close on face (blink, mouth), hands, feet, armpits, seat; X-RAY; PERFORMANCE on both bodies. The report says which
-   body each picture is of.
+   body each picture is of. DONE ON `claude-work` 2026-12-29: OUR SKIN · HER BODY, OUR SKIN · OUTFITS, OUR SKIN · ALL and
+   OPEN ON THE OTHER SKIN in the bake room (CLAUDE.md, "THE AUDIT ON HIS PHONE").
 3. Publish the work preview (a run by hand of `deploy.yml` on `main`) and send him the link
    (`/work/?bakeroom&herbody=own`) to RUN ALL on his iPhone. His report gives (a) the list of what is off on our body
    and (b) the phone's real memory and frame rate for 331k triangles, which decides how soon Phase 3 is needed.

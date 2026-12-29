@@ -12,8 +12,8 @@
 
 import { SIDE_STRAPS } from './topCut';
 import { ACCENT_PRESETS } from './accents';
-/** A camera for a picture: [yaw (radians, 0 her front), pitch, distance (cm), right (m), up (m)] -- the bake room's VIEWS. */
-export type CaseView = readonly [number, number, number, number, number];
+/** A camera for a picture: [yaw (radians, 0 her front), pitch, distance (cm), right (m), up (m), and ahead (m), 0 if left out] -- the bake room's VIEWS. */
+export type CaseView = readonly [number, number, number, number, number] | readonly [number, number, number, number, number, number];
 
 export interface BakeCase {
   readonly id: string;
@@ -24,10 +24,20 @@ export interface BakeCase {
   readonly outfit?: string;
   /** Her belly, % (0 to 200). */
   readonly belly?: number;
-  /** STAND, WALK (moments: seconds into her walk, a picture set at each), SIT; T-POSE (her arms straight out) and STAND with ARMS at 0 (straight down); SIT with ARMS at 0 first. */
-  readonly pose?: 'stand' | 'sit' | 'tpose' | 'armsDown' | 'sitArmsDown' | { readonly walk: readonly number[] };
+  /**
+   * STAND, WALK (moments: seconds into her walk, a picture set at each), SIT; T-POSE (her arms straight out) and STAND with
+   * ARMS at 0 (straight down); SIT with ARMS at 0 first; LEGS APART, SQUAT and RECLINE (the room's buttons); a pose of the
+   * library by its id (the room's `library`).
+   */
+  readonly pose?: 'stand' | 'sit' | 'tpose' | 'armsDown' | 'sitArmsDown' | 'apart' | 'squat' | 'recline' | { readonly walk: readonly number[] } | { readonly library: string };
   /** Probe hooks called before it is let settle, [name, ...args] (the tee riding the skirt, the skirt's top's anchors…). */
   readonly set?: readonly (readonly [string, ...unknown[]])[];
+  /** Probe hooks called once its pictures are taken, to put back what `set` moved (a body control, her face, joggers off). */
+  readonly after?: readonly (readonly [string, ...unknown[]])[];
+  /** The room's X-RAY slider, % (put back to 0 after). */
+  readonly xray?: number;
+  /** Her sneakers taken off for it (put back on after). */
+  readonly barefoot?: boolean;
   /** What to read once it has settled: the skirt and its top, and the skirt against the cloth tee over it. */
   readonly read?: readonly ('skirt' | 'teeOverSkirt')[];
   /** The pictures: a label and a view each. */
@@ -119,7 +129,7 @@ export const BREEZY_CASES: readonly BakeCase[] = Object.freeze([
 const ACCENT_SUIT = Object.freeze({ family: 'athletic', colour: 4 });
 const accentOf = (id: string, over: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => ({ ...ACCENT_PRESETS.find((p) => p.id === id)!.accent, ...over });
 const RED = { colour: '#d0101c', border: '#f2f2f2', borderCm: 0.35, finish: { gloss: 0.7 } };
-const SPORT = [
+export const SPORT = [
   [{ template: 'bodysuitFull', fabric: ACCENT_SUIT, dials: { neckline: 1.06 } }],
   { gloss: 0.55 },
   [accentOf('legStripe', RED), accentOf('sideStripe', RED), accentOf('armStripe', RED), accentOf('kneeRing', { ...RED, border: null }), accentOf('cuff', { ...RED, border: null }), accentOf('shoulderCap', { colour: '#c3c1c9', border: '#16171b', borderCm: 0.3, finish: { metal: 0.9, gloss: 0.8 } })],
@@ -134,7 +144,7 @@ const GOLD = [
   { gloss: 0.85, metal: 1, shimmer: 0.45 },
   [],
 ] as const;
-const suitSet = (suit: typeof SPORT | typeof TONES | typeof GOLD) => [['takeOff', 'shirtSpandexLite'], ['paintWear', suit[0]], ['accents', 0, suit[1], suit[2]]] as const;
+export const suitSet = (suit: typeof SPORT | typeof TONES | typeof GOLD) => [['takeOff', 'shirtSpandexLite'], ['paintWear', suit[0]], ['accents', 0, suit[1], suit[2]]] as const;
 export const ACCENT_CASES: readonly BakeCase[] = Object.freeze([
   { id: 'sport-0', label: 'Sport suit · 0% · arms down', belly: 0, pose: 'armsDown', set: suitSet(SPORT), views: [['front', B.front], ['three-quarter', B.threeQuarter], ['side', B.side], ['back', B.back]] },
   { id: 'sport-out', label: 'Sport suit · 0% · arms out', belly: 0, pose: 'tpose', set: suitSet(SPORT), views: [['front', B.outFront], ['back', B.outBack], ['under her arm', B.underArm]] },
@@ -198,6 +208,100 @@ export const HEM_CASES_HIS = hemCases([
   ['his-sleeveless', 'His sleeveless shirt', { outfit: 'his sleeveless shirt + athletic shorts' }],
   ['his-long', 'His long-sleeve shirt', { outfit: 'his long-sleeve shirt + tights' }],
 ], 'male');
+
+/**
+ * OUR SKIN AS HER BODY, BESIDE HER MESHY SKIN (docs/plans/our-skin-replaces-meshy.md, Phase 0 step 2; Joshua, 2026-12-24,
+ * of the plan: "Looks good to me"): every room feature the audit is to see, as cases run once on each skin. A page holds
+ * one of them (the room is loaded on our skin with `?herbody=own`, on hers with `?herbody=meshy`), so he runs these on
+ * the one, OPEN ON THE OTHER SKIN, and runs them again: each picture and check says which skin it is of. Two lists, so a
+ * report stays small enough to share from a phone: her body (poses, bellies, nipples, navel, face, hands, feet, armpits,
+ * seat, X-RAY) in her bikini or bare, and her outfits. GAME TUNING: the views, by her joints as the room's `aim` takes
+ * them (its target the middle of her hip joints, about 0.92 m off the floor standing at her 0%).
+ */
+export const OWN_VIEWS = Object.freeze({
+  front: [0, 0.05, 250, 0, -0.1] as CaseView,
+  q: [0.7, 0.05, 250, 0, -0.1] as CaseView,
+  side: [1.57, 0.05, 250, 0, -0.1] as CaseView,
+  back: [3.14, 0.05, 250, 0, -0.1] as CaseView,
+  lowFront: [0.35, -0.5, 130, 0, -0.15] as CaseView,
+  lowBack: [2.8, -0.5, 130, 0, -0.15] as CaseView,
+  hipsFront: [0.4, 0.05, 120, 0, 0] as CaseView,
+  hipsAbove: [0.2, 0.35, 120, 0, -0.05] as CaseView,
+  hipsSquat: [0.35, 0.25, 110, 0, 0] as CaseView,
+  hipsSide: [1.57, 0.05, 120, 0, 0] as CaseView,
+  seat: [3.14, 0.02, 110, 0, -0.05] as CaseView,
+  seatQ: [2.5, 0.02, 110, 0, -0.05] as CaseView,
+  face: [0, 0.02, 55, 0, 0.66] as CaseView,
+  faceQ: [0.6, 0.02, 55, 0, 0.66] as CaseView,
+  faceSide: [1.57, 0.02, 55, 0, 0.66] as CaseView,
+  nipples: [0, 0.03, 70, 0, 0.36] as CaseView,
+  nipplesSide: [1.3, 0.03, 70, 0, 0.36] as CaseView,
+  navel: [0, 0.03, 60, 0, 0.1] as CaseView,
+  navelSide: [1.3, 0.03, 60, 0, 0.1] as CaseView,
+  hand: [0.2, 0.05, 55, 0.275, -0.06] as CaseView,
+  handBack: [2.9, 0.05, 55, 0.275, -0.06] as CaseView,
+  foot: [0.5, 0.3, 70, 0.1, -0.84] as CaseView,
+  footSide: [1.57, 0.15, 70, 0.1, -0.84] as CaseView,
+  armpitOut: [0.75, -0.15, 90, 0, 0.32] as CaseView,
+  armpitBack: [2.4, -0.1, 100, 0, 0.32] as CaseView,
+  armpitUp: [1.2, -0.2, 90, 0.1, 0.45] as CaseView,
+  walkSide: [1.57, 0.05, 280, 0, -0.15] as CaseView,
+  childSide: [1.57, 0.1, 320, 0, 0.1, 0.4] as CaseView,
+  childQ: [0.9, 0.25, 340, 0, 0.1, 0.4] as CaseView,
+  walkBack: [3.14, 0.05, 280, 0, -0.15] as CaseView,
+  xFront: [0, 0.05, 200, 0, 0.1] as CaseView,
+  xSide: [1.57, 0.05, 200, 0, 0.1] as CaseView,
+});
+const O = OWN_VIEWS;
+const BIKINI = 'bikini', BARE = 'none', F = 'female' as const;
+const control = (key: string, value: number, back: number) => ({ set: [['bodyControl', key, value]] as const, after: [['bodyControl', key, back]] as const });
+export const OWN_SKIN_CASES_BODY: readonly BakeCase[] = Object.freeze([
+  { id: 'own-stand-0', label: 'Standing · 0%', body: F, outfit: BIKINI, belly: 0, pose: 'armsDown', views: [['front', O.front], ['¾', O.q], ['side', O.side], ['back', O.back]] },
+  { id: 'own-stand-100', label: 'Standing · 100%', body: F, outfit: BIKINI, belly: 100, pose: 'armsDown', views: [['front', O.front], ['¾', O.q], ['side', O.side], ['back', O.back]] },
+  { id: 'own-stand-200', label: 'Standing · 200%', body: F, outfit: BIKINI, belly: 200, pose: 'armsDown', views: [['front', O.front], ['¾', O.q], ['side', O.side]] },
+  { id: 'own-tpose-0', label: 'T-pose · 0%', body: F, outfit: BIKINI, belly: 0, pose: 'tpose', views: [['front', O.front], ['back', O.back], ['under her arm', O.armpitOut], ['her armpit from behind', O.armpitBack]] },
+  { id: 'own-apart-0', label: 'Legs apart · 0%', body: F, outfit: BIKINI, belly: 0, pose: 'apart', views: [['front', O.front], ['below, in front', O.lowFront], ['below, behind', O.lowBack]] },
+  { id: 'own-squat-0', label: 'Squat · 0%', body: F, outfit: BIKINI, belly: 0, pose: 'squat', views: [['front', O.front], ['side', O.side], ['back', O.back], ['hips', O.hipsSquat]] },
+  { id: 'own-recline-0', label: 'Recline · 0%', body: F, outfit: BIKINI, belly: 0, pose: 'recline', views: [['front', O.front], ['side', O.side], ['hips', O.hipsAbove]] },
+  { id: 'own-sit-0', label: 'Seated · 0%', body: F, outfit: BIKINI, belly: 0, pose: 'sitArmsDown', views: [['¾', O.q], ['side', O.side], ['her seat', O.seatQ]] },
+  { id: 'own-walk-0', label: 'Walking · 0%', body: F, outfit: BIKINI, belly: 0, pose: { walk: [0.95, 1.4] }, views: [['side', O.walkSide], ['back', O.walkBack]] },
+  { id: 'own-squat-200', label: 'Squat · 200%', body: F, outfit: BIKINI, belly: 200, pose: 'squat', views: [['front', O.front], ['side', O.side]] },
+  { id: 'own-recline-200', label: 'Recline · 200%', body: F, outfit: BIKINI, belly: 200, pose: 'recline', views: [['¾', O.q], ['side', O.side]] },
+  { id: 'own-sit-200', label: 'Seated · 200%', body: F, outfit: BIKINI, belly: 200, pose: 'sitArmsDown', views: [['¾', O.q], ['side', O.side]] },
+  ...[0, 100, 200].map((n): BakeCase => ({ id: `own-nipples-${n}`, label: `Nipples ${n}% · bare · 0%`, body: F, outfit: BARE, belly: 0, pose: 'armsDown', ...control('nipples', n, 100), views: [['front', O.nipples], ['side', O.nipplesSide]] })),
+  ...[-100, 0, 100].map((n): BakeCase => ({ id: `own-navel-${n}`, label: `Navel ${n > 0 ? '+' : ''}${n} · bare · 100%`, body: F, outfit: BARE, belly: 100, pose: 'armsDown', ...control('navel', n, 0), views: [['front', O.navel], ['side', O.navelSide]] })),
+  { id: 'own-face', label: 'Her face', body: F, outfit: BIKINI, belly: 0, pose: 'armsDown', set: [['face', { mode: 'ahead' }]], after: [['face', { mode: 'around' }]], views: [['front', O.face], ['¾', O.faceQ], ['side', O.faceSide]] },
+  { id: 'own-blink', label: 'Her face · eyes shut', body: F, outfit: BIKINI, belly: 0, pose: 'armsDown', set: [['face', { mode: 'ahead', shut: 1 }]], after: [['face', { mode: 'around', shut: 0 }]], views: [['front', O.face], ['¾', O.faceQ]] },
+  { id: 'own-mouth', label: 'Her face · mouth open', body: F, outfit: BIKINI, belly: 0, pose: 'armsDown', set: [['face', { mode: 'ahead', mouth: 1 }]], after: [['face', { mode: 'around', mouth: 0 }]], views: [['front', O.face], ['¾', O.faceQ], ['side', O.faceSide]] },
+  { id: 'own-hands', label: 'Her left hand', body: F, outfit: BIKINI, belly: 0, pose: 'armsDown', views: [['in front', O.hand], ['behind', O.handBack]] },
+  { id: 'own-hand-behind-head', label: 'Hand behind head · her armpit', body: F, outfit: BIKINI, belly: 0, pose: { library: 'core-03-hand-behind-head' }, views: [['her armpit', O.armpitUp], ['front', O.front]] },
+  { id: 'own-childs-pose', label: "Child's pose", body: F, outfit: BIKINI, belly: 0, pose: { library: 'core-13-childs-pose' }, views: [['side', O.childSide], ['¾', O.childQ]] },
+  { id: 'own-seat-bare', label: 'Her seat · bare · 0%', body: F, outfit: BARE, belly: 0, pose: 'armsDown', views: [['behind', O.seat], ['back ¾', O.seatQ]] },
+  { id: 'own-xray-100', label: 'X-RAY 60% · 100%', body: F, outfit: BIKINI, belly: 100, pose: 'armsDown', xray: 60, views: [['front', O.xFront], ['side', O.xSide]] },
+  // (last: her bare feet lay her skeleton and fit her feet over it, a slice at a time)
+  { id: 'own-feet', label: 'Her bare feet', body: F, outfit: BIKINI, belly: 0, pose: 'armsDown', barefoot: true, views: [['above', O.foot], ['side', O.footSide]] },
+]);
+export const OWN_SKIN_CASES_OUTFITS: readonly BakeCase[] = Object.freeze([
+  { id: 'own-paint-tee-0', label: 'Painted tee + leggings · 0%', body: F, outfit: 'painted tee + leggings', belly: 0, pose: 'armsDown', views: [['front', O.front], ['¾', O.q], ['back', O.back]] },
+  { id: 'own-paint-tee-200', label: 'Painted tee + leggings · 200%', body: F, outfit: 'painted tee + leggings', belly: 200, pose: 'armsDown', views: [['¾', O.q], ['side', O.side]] },
+  { id: 'own-cloth-tee-0', label: 'Cloth tee + leggings · 0%', body: F, outfit: 'cloth crew tee + leggings', belly: 0, pose: 'armsDown', views: [['¾', O.q], ['back', O.back]] },
+  { id: 'own-cloth-tee-200', label: 'Cloth tee + leggings · 200%', body: F, outfit: 'cloth crew tee + leggings', belly: 200, pose: 'armsDown', views: [['¾', O.q], ['side', O.side]] },
+  { id: 'own-cloth-tee-walk', label: 'Cloth tee + leggings · walking', body: F, outfit: 'cloth crew tee + leggings', belly: 0, pose: { walk: [1.25] }, views: [['side', O.walkSide], ['back', O.walkBack]] },
+  { id: 'own-pencil-0', label: 'Cloth tee over pencil skirt · 0%', body: F, outfit: TEE_PENCIL, belly: 0, pose: 'armsDown', views: [['¾', O.q], ['side', O.side], ['back', O.back]] },
+  { id: 'own-pencil-200', label: 'Cloth tee over pencil skirt · 200%', body: F, outfit: TEE_PENCIL, belly: 200, pose: 'armsDown', views: [['¾', O.q], ['side', O.side]] },
+  { id: 'own-pencil-sit', label: 'Cloth tee over pencil skirt · seated', body: F, outfit: TEE_PENCIL, belly: 0, pose: 'sitArmsDown', views: [['side', O.side], ['back', O.back]] },
+  { id: 'own-catsuit-0', label: 'Catsuit with accents · 0%', body: F, outfit: 'painted tee + leggings', belly: 0, pose: 'armsDown', set: suitSet(SPORT), views: [['front', O.front], ['¾', O.q], ['back', O.back]] },
+  { id: 'own-catsuit-out', label: 'Catsuit with accents · arms out', body: F, outfit: 'painted tee + leggings', belly: 0, pose: 'tpose', set: suitSet(SPORT), views: [['under her arm', O.armpitOut]] },
+  { id: 'own-catsuit-200', label: 'Catsuit with accents · 200%', body: F, outfit: 'painted tee + leggings', belly: 200, pose: 'armsDown', set: suitSet(SPORT), views: [['¾', O.q], ['side', O.side]] },
+  { id: 'own-jeans-0', label: 'Skinny jeans + crop tee · 0%', body: F, outfit: 'painted skinny jeans + crop tee', belly: 0, pose: 'armsDown', views: [['front', O.front], ['¾', O.q], ['back', O.back], ['side', O.side]] },
+  { id: 'own-jeans-sit', label: 'Skinny jeans + crop tee · seated', body: F, outfit: 'painted skinny jeans + crop tee', belly: 0, pose: 'sitArmsDown', views: [['side', O.side], ['her seat', O.seatQ]] },
+  { id: 'own-joggers-0', label: 'Cloth joggers · 0%', body: F, outfit: BIKINI, belly: 0, pose: 'armsDown', set: [['joggers', true]], after: [['joggers', false]], views: [['front', O.front], ['¾', O.q], ['back', O.back]] },
+  { id: 'own-joggers-100', label: 'Cloth joggers · 100%', body: F, outfit: BIKINI, belly: 100, pose: 'armsDown', set: [['joggers', true]], after: [['joggers', false]], views: [['¾', O.q], ['side', O.side]] },
+  { id: 'own-joggers-walk', label: 'Cloth joggers · walking', body: F, outfit: BIKINI, belly: 0, pose: { walk: [1.25] }, set: [['joggers', true]], after: [['joggers', false]], views: [['side', O.walkSide]] },
+  { id: 'own-joggers-sit', label: 'Cloth joggers · seated', body: F, outfit: BIKINI, belly: 0, pose: 'sitArmsDown', set: [['joggers', true]], after: [['joggers', false]], views: [['side', O.side], ['back', O.back]] },
+  { id: 'own-swimsuit-apart', label: 'Painted swimsuit · legs apart', body: F, outfit: 'painted swimsuit', belly: 0, pose: 'apart', views: [['below, in front', O.lowFront], ['below, behind', O.lowBack]] },
+  { id: 'own-swimsuit-recline', label: 'Painted swimsuit · recline', body: F, outfit: 'painted swimsuit', belly: 0, pose: 'recline', views: [['hips', O.hipsAbove]] },
+]);
 
 /** Float32 points from the hooks' base64. */
 export function pointsOf(b64: string): Float32Array {

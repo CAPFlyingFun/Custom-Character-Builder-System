@@ -132,6 +132,8 @@ export class FaceMotion {
   talking = false;
   /** A jaw held open by hand, 0..1; default 0. The jaw is the larger of this and the talking. */
   mouth = 0;
+  /** Eyelids held shut by hand, 0..1; default 0. The blink is the larger of this and her own (a picture of her blink: the bake room's). */
+  shut = 0;
 
   /** Where each eye looks, a unit vector in her rest frame. Updated in place by `step`. */
   readonly gazeRight: [number, number, number] = [0, 0, 1];
@@ -399,6 +401,7 @@ export class FaceMotion {
         : t < b.close ? smooth(t / b.close)
           : t <= b.close + b.shut ? 1
             : t < total ? 1 - smooth((t - b.close - b.shut) / b.open) : 0;
+    this.blinkValue = Math.max(this.blinkValue, Math.min(1, Math.max(0, this.shut)));
   }
 
   // ---------------------------------------------------------------------------------------------------------------

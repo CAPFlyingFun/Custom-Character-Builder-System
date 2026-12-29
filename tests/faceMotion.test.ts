@@ -275,6 +275,22 @@ describe('the blink', () => {
     expect(Math.max(...rest.slice(0, 12).map((f) => f.blink))).toBe(1);
     expect(rest.slice(12).every((f) => f.blink === 0)).toBe(true);
   });
+
+  it('held shut by hand (`shut`, the bake room\'s picture of a blink): the larger of it and her own, and her eyes and blinks go on as before', () => {
+    const own = withMode('around', 9), held = withMode('around', 9);
+    held.shut = 1;
+    const a = run(own, 20), b = run(held, 20);
+    expect(b.every((f) => f.blink === 1)).toBe(true);
+    // her gaze and her own blinks draw from their own streams: holding her eyes shut changes neither
+    for (let i = 0; i < a.length; i++) { expect(b[i].right).toEqual(a[i].right); expect(b[i].jaw).toBe(a[i].jaw); }
+    const half = withMode('around', 9); half.shut = 0.5;
+    const c = run(half, 20);
+    for (let i = 0; i < a.length; i++) expect(c[i].blink).toBeCloseTo(Math.max(a[i].blink, 0.5), 12);
+    // let go, her own blinks as if it had never been held
+    half.shut = 0;
+    const after = run(half, 20), plain = run(withMode('around', 9), 40).slice(a.length);
+    expect(after.map((f) => f.blink)).toEqual(plain.map((f) => f.blink));
+  });
 });
 
 describe('the jaw', () => {
