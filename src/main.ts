@@ -20,6 +20,7 @@ import { BUILD_INFO } from './ui/buildInfo';
 import type { SkinDevice } from './sarahlab/skinChoice';
 import { graphicsInForce, readGraphics, storeGraphics, type GraphicsSettings } from './sarahlab/graphicsSettings';
 import { FrameTimes } from './sarahlab/perfCheck';
+import { chooseHerBody, herBodyOpened, openHerBody, OWN_OPEN_SETTLE_MS } from './sarahlab/herBodyGuard';
 
 const MAX_STEP = 1 / 20;
 
@@ -53,8 +54,9 @@ async function start(): Promise<void> {
   const lightBody = drawn.lightSkin;
   // WHICH BODY FILE HER MODEL LOADS (sarahLabTool.ts `SARAH_OWN_BODY_MODEL`): the address says, or this device keeps it; a probe
   // or a bake opens on her Meshy skin unless its address says otherwise
-  const HER_BODY_KEY = 'character-builder-her-body';
-  const herBodyNow: 'own' | null = asked.get('herbody') === 'own' ? 'own' : asked.get('herbody') === 'meshy' || skinDevice.measuring ? null : (() => { try { return local()?.getItem(HER_BODY_KEY) === 'own' ? 'own' : null; } catch { return null; } })();
+  // (sarahlab/herBodyGuard.ts: kept by WEAR NEW SKIN, and guarded -- an open of our skin that never stood falls back to Meshy)
+  const herOpen = openHerBody(local(), asked.get('herbody'), skinDevice.measuring);
+  const herBodyNow: 'own' | null = herOpen.herBody;
   const renderer = new Renderer(host, { antialias: drawn.smoothing, maxPixelRatio: drawn.sharpness });
   const device = startOnDevice({
     build: `${BUILD_INFO.version}+${BUILD_INFO.commit}`,
@@ -71,7 +73,8 @@ async function start(): Promise<void> {
     herBody: herBodyNow,
     herBodyChoice: {
       now: () => herBodyNow,
-      set: (next) => { try { if (next) local()?.setItem(HER_BODY_KEY, next); else local()?.removeItem(HER_BODY_KEY); } catch { /* a private window */ }
+      fellBack: () => herOpen.fellBack,
+      set: (next) => { chooseHerBody(local(), next);
         if (asked.has('herbody')) { asked.delete('herbody'); history.replaceState(null, '', `${location.pathname}${asked.toString() ? `?${asked}` : ''}${location.hash}`); }
         device.reloadAsked(); location.reload(); },
     },
@@ -84,7 +87,7 @@ async function start(): Promise<void> {
     device: { line: () => deviceLine(device.state()), note: () => deviceNote(device.state()), watch: (changed) => device.watch(changed), check: () => device.check(), update: () => device.update(), newer: () => device.state().newer },
     // on a device's first visit her files wait a moment for the worker, so they are kept as they land
     beforeLoad: device.ready,
-    onReady: () => device.roomReady(),
+    onReady: () => { device.roomReady(); if (herOpen.guarded) setTimeout(() => herBodyOpened(local()), OWN_OPEN_SETTLE_MS); },
     characters: (() => {
       const store = storage.open<CharacterBook>({ key: CHARACTER_BOOK_KEY, version: CHARACTER_BOOK_VERSION, defaults: EMPTY_BOOK, sanitize: (raw) => sanitizeBook(raw) });
       return { read: () => store.read(), write: (book: CharacterBook) => store.write(book) };

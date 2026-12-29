@@ -61,6 +61,14 @@ export interface NewSkinState {
   readonly worn: boolean;
   readonly loading: boolean;
   readonly failed: boolean;
+  /**
+   * WEAR NEW SKIN loads the room again with our skin AS HER BODY (Joshua, 2026-12-28: "it on purpose resets and drops the old
+   * skin, loading the new skin if saved, otherwise, will download/update first"): one button, downloading first where it is
+   * not kept; `worn` is the room open on our skin, `loading` the room about to load again.
+   */
+  readonly asBody?: boolean;
+  /** the last open of our skin never stood (a phone short of memory), so this one opened on her Meshy body */
+  readonly fellBack?: boolean;
 }
 
 /** In a row's `data-action`: the chip that gives the row back to the mode. */
@@ -317,7 +325,30 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
         text(gameExport, exporting ? 'EXPORTING…' : `EXPORT DRESSED ${asked.toUpperCase()} · .glb + hair`);
         text(gameExportSays, worn ? exportSaid : ''); gameExportSays.style.display = worn && exportSaid ? '' : 'none';
       }
-      if (hooks.newSkin) {
+      if (hooks.newSkin && hooks.newSkin.state().asBody) {
+        // ONE BUTTON: WEAR NEW SKIN downloads first where it is not kept, then loads the room again on our skin
+        const n = hooks.newSkin.state(), mb = (b: number) => `${(b / 1048576).toFixed(1)} MB`;
+        const share = n.ofBytes > 0 ? Math.min(1, n.haveBytes / n.ofBytes) : 0, ready = n.kept === 'all' || n.kept === 'cannot';
+        newBar.style.display = n.offered && !n.worn && (n.downloading || n.kept === 'part') ? '' : 'none';
+        const width = `${+(share * 100).toFixed(1)}%`; if (newFill.style.width !== width) newFill.style.width = width;
+        const back = n.fellBack ? 'The new skin did not finish opening last time on this device (most likely the phone ran short of memory), so the room opened on Meshy. ' : '';
+        text(newLine, !n.offered ? 'The new skin is the female base model\'s: switch to FEMALE (Body tab) to see it.'
+          : n.worn ? 'Her body IS the new skin now (beta): Meshy\'s body is not loaded. Her opening and a birth are not on it yet.'
+          : n.loading ? 'Loading the room again with the new skin…'
+          : n.downloading ? `Downloading… ${mb(n.haveBytes)} of ${mb(n.ofBytes)} (${Math.round(share * 100)}%), then the room loads again with the new skin. Keep the room open; on a slow connection this takes a while.`
+          : n.kept === 'checking' ? `${back}Looking for it on this device…`
+          : n.kept === 'cannot' ? `${back}This browser keeps nothing here (a private window, or the room not saved as an app yet): the new skin downloads each time it is worn (${mb(n.ofBytes)}).`
+          : n.kept === 'all' ? `${back}On this device (${mb(n.ofBytes)}). WEAR loads the room again with it in place of Meshy's body.`
+          : `${back}${n.kept === 'part' ? `${mb(n.haveBytes)} of ${mb(n.ofBytes)} downloaded so far.` : `Not on this device yet (${mb(n.ofBytes)}).`} WEAR downloads it first, then loads the room again with it.${n.error ? ` The download stopped (${n.error}): tap WEAR to carry on.` : ''}`);
+        newDownload.style.display = 'none';
+        newWear.style.display = n.offered ? '' : 'none';
+        newWear.disabled = n.loading || n.downloading || n.kept === 'checking';
+        text(newWear, n.worn ? 'BACK TO MESHY SKIN · loads the room again' : n.loading ? 'LOADING THE NEW SKIN…' : n.downloading ? `DOWNLOADING… ${Math.round(share * 100)}%`
+          : ready ? 'WEAR NEW SKIN · loads the room again' : n.kept === 'part' ? 'WEAR NEW SKIN · carries on downloading' : `WEAR NEW SKIN · downloads ${mb(n.ofBytes)} first`);
+        pressed(newWear, n.worn);
+        // (one way in: the separate AS HER BODY button is this one now)
+        bodyLine.style.display = 'none'; bodyButton.style.display = 'none';
+      } else if (hooks.newSkin) {
         const n = hooks.newSkin.state(), mb = (b: number) => `${(b / 1048576).toFixed(1)} MB`;
         const share = n.ofBytes > 0 ? Math.min(1, n.haveBytes / n.ofBytes) : 0, ready = n.kept === 'all' || n.kept === 'cannot';
         newBar.style.display = n.offered && (n.downloading || n.kept === 'part' || n.kept === 'all') ? '' : 'none';
@@ -336,7 +367,7 @@ export function settingsPanel(doc: Document, hooks: SettingsPanelHooks): Setting
         text(newWear, n.loading ? 'PUTTING IT ON…' : n.worn ? 'BACK TO MESHY SKIN' : 'WEAR NEW SKIN');
         pressed(newWear, n.worn);
       }
-      if (hooks.herBody) {
+      if (hooks.herBody && !hooks.newSkin?.state().asBody) {
         const own = hooks.herBody.now() === 'own';
         text(bodyLine, own ? 'Her body IS the new skin now (beta): everything of hers on our points. Her opening and a birth are not on it yet.' : 'Or load the room with the new skin AS HER BODY (beta): everything of hers on our points, no game skin over her. It loads the room again (15 MB the first time).');
         text(bodyButton, own ? 'BACK TO HER MESHY BODY · loads the room again' : 'NEW SKIN AS HER BODY (BETA) · loads the room again');

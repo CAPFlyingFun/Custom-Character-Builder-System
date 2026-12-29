@@ -498,7 +498,7 @@ import { createNavelSoft, navelOffsetOf, type NavelSoft } from './navelSoft';
 import { HumanRig, findSkinnedMesh } from '../view/HumanRig';
 import { UNITS_PER_METRE } from './units';
 import { LIGHT_BODY_TRIANGLES,
-  SARAH_V2_HAIR_MODEL, BELLY_MOTION, BELLY_TARGET, BELLY_KEYS, trimShown, BREAST_TARGETS, SARAH_OWN_LINK, BUMP_MAX_PERCENT, GARMENTS, RECOVERED_SHIRTS, followingGarment, OUTFITS, outfitLine, modelLine, nextModel, openingLine, refineLine, refineWeight, nextOutfit, wornGarments, coverMask, bodyNeverHidden, uncoveredSkinIndices, UNDER_TOP_GARMENT, BELLY_REFINE_TARGET, SEAT_TARGET, seatCorrectiveWeight, SARAH_LAB_MODELS, SARAH_LAB_DEFAULT_MODEL, SARAH_SKELETON_MODEL, levelArmsModel, fleshlessModel, SARAH_LAB_ACTION, SARAH_LAB_FIELD, birthOpenLine, foldBackLine, xrayLine, birthBulgeLine, SARAH_LAB_HUD_ROLE, SARAH_LAB_SCENE_ID, shirtLengthLine, sarahModelPath, BODY_RANDOM_SPECS, CLOTH_SHIRT_PATH, teeLengthLine, teeLengthParts, sleevesLine, necklineLine, neckShapeLine, CLOTH_NECKLINE_DEFAULT, clothLine, CLOTH_DIALS, CLOTH_TUNE_DEFAULT, CLOTH_TEE_LENGTH_DEFAULT, clothTuning, clothRestScale, type ClothTune,
+  SARAH_V2_HAIR_MODEL, SARAH_OWN_BODY_MODEL, BELLY_MOTION, BELLY_TARGET, BELLY_KEYS, trimShown, BREAST_TARGETS, SARAH_OWN_LINK, BUMP_MAX_PERCENT, GARMENTS, RECOVERED_SHIRTS, followingGarment, OUTFITS, outfitLine, modelLine, nextModel, openingLine, refineLine, refineWeight, nextOutfit, wornGarments, coverMask, bodyNeverHidden, uncoveredSkinIndices, UNDER_TOP_GARMENT, BELLY_REFINE_TARGET, SEAT_TARGET, seatCorrectiveWeight, SARAH_LAB_MODELS, SARAH_LAB_DEFAULT_MODEL, SARAH_SKELETON_MODEL, levelArmsModel, fleshlessModel, SARAH_LAB_ACTION, SARAH_LAB_FIELD, birthOpenLine, foldBackLine, xrayLine, birthBulgeLine, SARAH_LAB_HUD_ROLE, SARAH_LAB_SCENE_ID, shirtLengthLine, sarahModelPath, BODY_RANDOM_SPECS, CLOTH_SHIRT_PATH, teeLengthLine, teeLengthParts, sleevesLine, necklineLine, neckShapeLine, CLOTH_NECKLINE_DEFAULT, clothLine, CLOTH_DIALS, CLOTH_TUNE_DEFAULT, CLOTH_TEE_LENGTH_DEFAULT, clothTuning, clothRestScale, type ClothTune,
   labTitle, CLOTH_SEATED_LINE, bellyMotionWeights, bellyWeights, breastWeightsForShape, bodyShapeFieldWeights, SIZE_TILT_PRESETS_DEG, effectiveTiltDeg, stepSeated, bustVolume, BREAST_GROW_TARGET, settledSitFor, bellyUpperWeight, BELLY_UPPER_TARGET, navelWeights, NAVEL_FLAT_TARGET, NAVEL_INNIE_EXTRA, NAVEL_OUTIE_EXTRA, tPoseTurns, ARM_SIDES, armsLine, ARM_RAISE_TARGETS, armRaiseWeight, SEAT_V2_TARGET, seatCorrectiveV2Weight, fingerBend, THUMB_TO_PALM, bumpLine, fingersLine, restingBellySpring, statusLine, walkBounceAccel, walkSwayAccel,
   offeredOutfits, menuOutfits, outfitThumbPath, HIS_DEFAULT_OUTFIT, MODELLED_SETS, type ModelledSet,
   type Garment, type SarahLabPose, isBirthPose, recoveredPartsFor, recoveredPartPath, isShirtPart, shirtOfPart, type RecoveredPart, SARAH_DEFAULT_OUTFIT, SIM_TEE_OUTFIT, RECOVERED_GARMENTS, outfitWorn, outfitNamed, modelName, modelsOnMenu, isMaleModel,
@@ -704,7 +704,7 @@ export interface SarahLabHooks {
    */
   readonly herBody?: 'own' | null;
   /** Which body file her model loads, kept on the device (Settings' NEW SKIN card): `set` keeps it and loads the room again. */
-  readonly herBodyChoice?: { now(): 'own' | null; set(next: 'own' | null): void };
+  readonly herBodyChoice?: { now(): 'own' | null; set(next: 'own' | null): void; /** the last open of our skin never stood, so this one is on her Meshy body (herBodyGuard.ts) */ fellBack?(): boolean };
   /**
    * HER LIGHT SKIN, for a phone, a tablet and a small screen (`skinChoice.ts`; Joshua, 2026-11-16: "let's focus more on the lighter body mesh first"). Her
    * own body file, drawn by a second list of triangles over her own points (`LIGHT_BODY_TRIANGLES`,
@@ -2166,12 +2166,32 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   /**
    * NEW SKIN IN SETTINGS: OUR OWN SKIN'S FILES DOWNLOADED ON PURPOSE, WITH A BAR (Joshua, 2026-12-23: "It's not downloading the
    * new skin and keeps restarting… can you move to settings with the option to save/download locally or show a loading
-   * bar?"). The files the room reads to wear it (its room copy, without its shapes: scripts/gameSkin/roomCopy.mts), fetched
-   * one at a time and kept in the room's own cache store (pwa/keepFiles.ts), so the worker answers them from the device from
-   * then on; WEAR is offered once they are all kept (or where this browser keeps nothing: it downloads as it is worn).
+   * bar?"), fetched one at a time and kept in the room's own cache store (pwa/keepFiles.ts), so the worker answers them from
+   * the device from then on.
+   * WEAR NEW SKIN IS OUR SKIN AS HER BODY, THE ROOM LOADED AGAIN WITH IT (Joshua, 2026-12-28, after it crashed his iPhone worn
+   * as a game skin over her Meshy body, both in memory: "when you say Wear New Skin, it on purpose resets and drops the old
+   * skin, loading the new skin if saved, otherwise, will download/update first"). So the files are our body's
+   * (`SARAH_OWN_BODY_MODEL` and what is read beside it), downloaded first if they are not all kept (a new build's are
+   * another revision: downloaded again), then the choice kept and the room loaded again (`hooks.herBodyChoice`,
+   * herBodyGuard.ts). The game skin over her stays a probe's (`gameSkin('own')`).
    */
-  const NEW_SKIN_FILES = Object.freeze(['models/game/sarah-own-room.glb', 'models/game/sarah-own-link.bin', 'models/game/sarah-own-height.png', 'models/game/sarah-own-her-uv.bin']);
-  const newSkin: { kept: NewSkinState['kept']; downloading: boolean; haveBytes: number; error: string; asked: boolean; checking: boolean } = { kept: 'checking', downloading: false, haveBytes: 0, error: '', asked: false, checking: false };
+  const NEW_SKIN_FILES = Object.freeze([SARAH_OWN_BODY_MODEL, SARAH_OWN_LINK, OWN_SKIN_HEIGHT, OWN_LIPS_PATH, OWN_LEGS_APART_PATH]);
+  const newSkin: { kept: NewSkinState['kept']; downloading: boolean; haveBytes: number; error: string; asked: boolean; checking: boolean; wearAfter: boolean; reloading: boolean } = { kept: 'checking', downloading: false, haveBytes: 0, error: '', asked: false, checking: false, wearAfter: false, reloading: false };
+  /** Our skin as her body: the choice kept and the room loaded again. */
+  function wearOwnBody(): void {
+    if (!hooks.herBodyChoice || newSkin.reloading) return;
+    newSkin.reloading = true; newSkinSay(true);
+    hooks.herBodyChoice.set('own');
+  }
+  /** WEAR NEW SKIN (on) or BACK TO MESHY SKIN (off). Without a body choice (a page that has none), the game skin over her. */
+  function wearNewSkin(on: boolean): void {
+    if (!hooks.herBodyChoice) { if (!gameBodyLoading) chooseGameBody(on ? 'own' : 'full'); return; }
+    if (!on) { if (ourBody) hooks.herBodyChoice.set(null); return; }
+    if (ourBody) return;
+    if (newSkin.kept === 'all' || newSkin.kept === 'cannot') { wearOwnBody(); return; }
+    newSkin.wearAfter = true;
+    downloadNewSkin();
+  }
   const newSkinFiles = (): KeepFile[] => NEW_SKIN_FILES.map((p) => ({ url: new URL(assetUrl(p), document.baseURI).href, bytes: assets.assetBytes(p) ?? 0 }));
   let newSkinSaidAt = 0;
   /** SETTINGS told again, at most every 150 ms while bytes come in. */
@@ -2196,8 +2216,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       const c = await keptOf(files, env);
       newSkin.downloading = false; newSkin.error = r.error ?? '';
       newSkin.haveBytes = c.haveBytes; newSkin.kept = !env.cache ? 'cannot' : c.have === c.of ? 'all' : c.have > 0 ? 'part' : 'none';
+      // (WEAR pressed before it was kept: worn now it is)
+      const wear = newSkin.wearAfter && (newSkin.kept === 'all' || newSkin.kept === 'cannot');
+      newSkin.wearAfter = false;
       newSkinSay(true);
-    })().catch((error) => { console.error('[sarahlab] the new skin could not be downloaded', error); newSkin.downloading = false; newSkin.error = error instanceof Error ? error.message : String(error); newSkinSay(true); });
+      if (wear) wearOwnBody();
+    })().catch((error) => { console.error('[sarahlab] the new skin could not be downloaded', error); newSkin.downloading = false; newSkin.wearAfter = false; newSkin.error = error instanceof Error ? error.message : String(error); newSkinSay(true); });
   }
   function newSkinState(): NewSkinState {
     // looked for once; and again once a worker is in charge of the page, if there was none when it was looked for (a device's
@@ -2208,10 +2232,15 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       void checkNewSkin().catch(() => { newSkin.kept = 'none'; newSkinSay(true); }).finally(() => { newSkin.checking = false; });
     }
     const male = isMaleModel(SARAH_LAB_MODELS[modelIndex].id);
-    return {
+    if (!hooks.herBodyChoice) return {
       offered: loaded && !!bodyOf() && !!recovered && !male && !ourBody, kept: newSkin.kept, downloading: newSkin.downloading,
       haveBytes: newSkin.haveBytes, ofBytes: newSkinFiles().reduce((sum, f) => sum + f.bytes, 0), error: newSkin.error,
       worn: gameSkin?.size === 'own', loading: gameBodyLoading === 'own', failed: gameBodySaid === 'failed' && !gameSkin,
+    };
+    return {
+      offered: loaded && !!bodyOf() && !male, kept: newSkin.kept, downloading: newSkin.downloading,
+      haveBytes: newSkin.haveBytes, ofBytes: newSkinFiles().reduce((sum, f) => sum + f.bytes, 0), error: newSkin.error,
+      worn: ourBody, loading: newSkin.reloading, failed: false, asBody: true, fellBack: hooks.herBodyChoice.fellBack?.() ?? false,
     };
   }
   /** The region's numbers: her own skin's material and the game skin's are told by the same set. */
@@ -7083,7 +7112,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return `${g.size === 'own' ? 'Our own skin' : `The ${g.size.toUpperCase()} game skin`}: ${places.toLocaleString('en-US')} points, ${((gg.index?.count ?? 0) / 3).toLocaleString('en-US')} triangles${pic ? `, its picture ${pic} px` : ''}. ${g.hole ? 'Round her opening her own skin and her opening are drawn, so a birth plays as on her full skin. ' : ''}What ${his ? 'he wears' : 'she wears'} is drawn into its picture a little after each change.`;
         },
       },
-      newSkin: { state: newSkinState, download: downloadNewSkin, wear: (on) => { if (!gameBodyLoading) chooseGameBody(on ? 'own' : 'full'); } },
+      newSkin: { state: newSkinState, download: downloadNewSkin, wear: wearNewSkin },
       herBody: hooks.herBodyChoice,
     });
     if (!hooks.graphics) settings.element.dataset.noGraphics = '';

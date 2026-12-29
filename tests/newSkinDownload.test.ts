@@ -161,3 +161,70 @@ describe('SETTINGS · NEW SKIN', () => {
     expect(r.own().style.display).toBe('none');
   });
 });
+
+describe('SETTINGS · NEW SKIN as her body: one button (Joshua, 2026-12-28)', () => {
+  const pc: SkinDevice = { asked: null, measuring: false, coarse: false, fine: true, width: 2560, height: 1440, ratio: 1 };
+  function room(first: Partial<NewSkinState> = {}) {
+    let s: NewSkinState = { offered: true, kept: 'none', downloading: false, haveBytes: 0, ofBytes: 24 * 1048576, error: '', worn: false, loading: false, failed: false, asBody: true, ...first };
+    const asked: string[] = [];
+    const panel = settingsPanel(document, {
+      settings: () => GRAPHICS_DEFAULT, inForce: () => graphicsInForce(GRAPHICS_DEFAULT, pc), wouldBe: (g) => graphicsInForce(g, pc),
+      change: () => {}, apply: () => {}, theme: () => 'light', setTheme: () => {},
+      deviceLine: () => '', notice: () => '', skinLine: () => '', version: '0.9.103',
+      gameBody: { asked: () => 'full' as GameBody, set: () => {}, offered: () => true, line: () => '' },
+      newSkin: { state: () => s, download: () => asked.push('download'), wear: (on) => asked.push(on ? 'wear' : 'meshy') },
+      herBody: { now: () => (s.worn ? 'own' : null), set: (n) => asked.push(`herBody:${n}`) },
+    });
+    panel.refresh();
+    const q = <T extends HTMLElement>(sel: string) => panel.element.querySelector<T>(sel)!;
+    return {
+      set(next: Partial<NewSkinState>) { s = { ...s, ...next }; panel.refresh(); },
+      asked,
+      download: () => q<HTMLButtonElement>(`[data-action="${SETTINGS_ACTION.newSkinDownload}"]`),
+      wear: () => q<HTMLButtonElement>(`[data-action="${SETTINGS_ACTION.newSkinWear}"]`),
+      body: () => q<HTMLButtonElement>(`[data-action="${SETTINGS_ACTION.herBody}"]`),
+      line: () => q<HTMLElement>(`[data-field="${SETTINGS_FIELD.newSkin}"]`).textContent ?? '',
+      bar: () => q<HTMLElement>(`[data-field="${SETTINGS_FIELD.newSkinBar}"]`),
+    };
+  }
+
+  it('not kept: one WEAR button that downloads first, no separate DOWNLOAD or AS HER BODY button', () => {
+    const r = room();
+    expect(r.download().style.display).toBe('none');
+    expect(r.body().style.display).toBe('none');
+    expect(r.wear().style.display).toBe('');
+    expect(r.wear().textContent).toBe('WEAR NEW SKIN · downloads 24.0 MB first');
+    expect(r.line()).toContain('WEAR downloads it first, then loads the room again');
+    r.wear().click();
+    expect(r.asked).toEqual(['wear']);
+  });
+
+  it('while it downloads: the bar, how far, and the button held', () => {
+    const r = room({ downloading: true, haveBytes: 6 * 1048576 });
+    expect(r.bar().style.display).toBe('');
+    expect(r.wear().disabled).toBe(true);
+    expect(r.wear().textContent).toBe('DOWNLOADING… 25%');
+    expect(r.line()).toContain('then the room loads again with the new skin');
+  });
+
+  it('kept: WEAR loads the room again; worn, BACK TO MESHY SKIN', () => {
+    const r = room({ kept: 'all', haveBytes: 24 * 1048576 });
+    expect(r.wear().textContent).toBe('WEAR NEW SKIN · loads the room again');
+    r.set({ loading: true });
+    expect(r.wear().textContent).toBe('LOADING THE NEW SKIN…');
+    expect(r.wear().disabled).toBe(true);
+    r.set({ loading: false, worn: true });
+    expect(r.wear().textContent).toBe('BACK TO MESHY SKIN · loads the room again');
+    expect(r.line()).toContain("Meshy's body is not loaded");
+    expect(r.bar().style.display).toBe('none');
+    r.wear().click();
+    expect(r.asked).toEqual(['meshy']);
+  });
+
+  it('after an open that never stood, it says the room fell back to Meshy', () => {
+    const r = room({ kept: 'all', fellBack: true });
+    expect(r.line()).toContain('did not finish opening last time');
+    expect(r.wear().textContent).toBe('WEAR NEW SKIN · loads the room again');
+  });
+});
+
