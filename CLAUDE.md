@@ -5047,7 +5047,12 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - NOT RIGHT YET: light streaks just above the front of the area's split, close up only (its own geometry there: there with
     every picture of the skin off and with its own facing); a small grey sliver inside the top of her rim at 1:28 (Meshy has
     one too); the area samples our skin's picture across its pieces (a smudge or two above it). The line across under her
-    bump in RECLINE is our skin's own (there with the area off). SQUAT, 150% and twins: below.
+    bump in RECLINE is our skin's own (there with the area off).
+  - AND SQUAT AT HER 73%, RECLINE AT 150% AND TWINS (MEASURED the same day, `springSeams`' `posedMm` 0 at every moment read):
+    SQUAT the head across 0.0, 0.75 to 1.16 cm toward her perineum; RECLINE at 150% across 0.0, 0.89 to 1.15, born; twins at
+    1:28, 1:40, 2:25, 2:32 and 2:40, baby B crowning at 2:25. PICTURED squatting from her side and back three-quarter beside
+    Meshy (a sharper fold at the side of her hip on ours: our skin's own squatting fold), RECLINE at 150% and twins from below
+    (the dark shape at the lower left is the birth mat, on Meshy too). No error on the page.
   - The probes' `ownAreaTube(m)`, `ownSplitVsArea()`, `tubeOutside(over)`. `tests/ownBirthArea.test.ts`.
 - PICTURED in the room 2026-12-24 (light skin's device, 1x, her 73% unless said): in her bikini from her front, side,
   three-quarter and back; at 0 and 200%; T-POSE, SQUAT, seated; close on her navel; undressed from below and behind -- each as
