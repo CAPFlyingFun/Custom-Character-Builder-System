@@ -5013,7 +5013,11 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   closed (`fingersJoined`: ours are apart); her opening's rebuilt area (`remakeVulva`: ours has its own opening and lips) and her
   birth area's cleft and lips fields; GAME BODY and NEW SKIN's game skin (they follow her points); FACE's skins (her layout's:
   ours wears its file's pictures, `applySkin`) and her even roughness; her own skin picture's height (ours, `OWN_SKIN_HEIGHT`).
-  Undressed it is put on in 12 s; with her area rebuilt on our points it took 13 minutes (MEASURED, why NOT LOOKED INTO).
+  Undressed it is put on in 12 s. HER AREA REBUILT ON OUR POINTS (MEASURED 2026-12-29, the room's `remakeVulva` let through on
+  our body for a test, not kept): the bake 1.0 s offline (7,458 of our triangles taken out, 6,732 points rebuilt, its outline
+  204 of ours, none missed), the room shown at 28 s with it made, and BIRTH OPENING opening it in RECLINE at 50 and 100% as
+  on her Meshy skin (pictured). The 13 minutes once measured did not come again. Profiled the same open, the most of the
+  main thread is our zone's fill (ownBody.ts `fillZone`, 9.5 s on the build machine), not the area.
 - PICTURED in the room 2026-12-24 (light skin's device, 1x, her 73% unless said): in her bikini from her front, side,
   three-quarter and back; at 0 and 200%; T-POSE, SQUAT, seated; close on her navel; undressed from below and behind -- each as
   she is, but as named below. No error on the page.

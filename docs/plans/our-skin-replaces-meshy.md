@@ -75,6 +75,12 @@ On Meshy those are her rebuilt area (`vulvaMesh.ts`, 3,719 lines) laid on her sk
    either carry the room's area onto our opening's rings, or drive our own rings by the same rules (rim widening by
    BIRTH OPENING, rings walked out down their columns, the canal joined at our innermost ring). Show him the choice with
    one picture (RECLINE, shut / half / wide, ours beside Meshy) before building it all.
+   MEASURED 2026-12-29, the pictures sent to him: way A (the room's area made on our points, as on her Meshy skin) opens
+   in RECLINE at 50 and 100% as on Meshy, its bake 1.0 s; its costs: the area draws the room's lips and rings in place of
+   ours, smudges of our skin's picture above it (the area samples our picture across its pieces), and under her bottoms
+   the clothing work done on our opening is the area's again unless ours is drawn dressed (A': the area bare, ours
+   dressed). Way B (our own points opened by the same rules) keeps ours, at the cost of most of `vulvaMesh.ts` rebuilt on
+   our rings and a chart reaching 17 cm round our split. HIS CHOICE ASKED.
 2. BIRTH OPENING slider opens our opening (RECLINE, SQUAT, LEGS APART), shut under clothes as now.
 3. The legs open her (12% legs apart, 20% squat and recline: `legsOpen.ts`).
 4. BIRTH BULGE: the hill as a shape field on our own points (one hill over our skin and opening together).
