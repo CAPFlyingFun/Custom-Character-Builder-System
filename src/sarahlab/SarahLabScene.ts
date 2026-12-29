@@ -24,7 +24,7 @@ import { ClothShirt } from './clothShirt';
 import { setClothNeckline } from './clothNeckline';
 import { setClothTrim } from './clothTrim';
 import { clothDetailAt, setClothDetail } from './clothDetail';
-import { DetailSpots, SARAH_V2_DETAIL_POINTS, SARAH_V2_LITE_TEE_NAVEL, TeeNavel } from './detailSpots';
+import { DetailSpots, SARAH_V2_DETAIL_COPIES, SARAH_V2_DETAIL_POINTS, SARAH_V2_LITE_TEE_NAVEL, TeeNavel, type DetailPoints } from './detailSpots';
 import { SkinPose } from './skinPose';
 import { SkinContact, spreadTriangles } from './skinContact';
 import { JointLimits, type JointAngles } from '../actor/jointLimits';
@@ -200,7 +200,7 @@ import { formFingers, handBack, OWN_FINGERS } from '../actor/ownFingers';
 import { roundFills, type RoundFills } from '../actor/fingerFillShape';
 import { betterTris } from '../actor/betterTris';
 import { createOwnFingers, type OwnFingers, type OwnFingersHand } from './ownFingersMesh';
-import { legGapFromHer, ourLegsApartSize, ourLink, ourSplitGroups, ourZoneSize, OWN_LEGS_APART_PATH, OWN_LIPS_PATH, readOurLink, readOwnLegsApart, readOwnLips, setOurLegsApart, setOurLink, setOurZone, wombFromHer, zeroFromHer } from './ownBody';
+import { detailPointsFromHer, legGapFromHer, ourLegsApartSize, ourLink, ourSplitGroups, ourZoneSize, OWN_LEGS_APART_PATH, OWN_LIPS_PATH, readOurLink, readOwnLegsApart, readOwnLips, setOurLegsApart, setOurLink, setOurZone, wombFromHer, zeroFromHer } from './ownBody';
 import { createFingerFills, type FingerFills } from './fingerFills';
 import { BIRTH_ROOM, BIRTH_ROOM_FIELD, createBirthRoom, type BirthRoom } from './birthRoom';
 import { BIRTH_BLEND, BIRTH_NORMALS_FIELD, createBirthNormals, type BirthNormals } from './birthNormals';
@@ -1134,6 +1134,16 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
   const fingersJoined = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fingers') === 'joined';
   /** Whether the body shown is OUR OWN SKIN (`hooks.herBody`, `SARAH_OWN_BODY_MODEL`): her model, our points. Set as she is loaded. */
   let ourBody = false;
+  /**
+   * Her navel's and nipples' points (detailSpots.ts), by which the cloth tee and a skirt keep clear of them: her file's, or
+   * on our skin as her body ours (ownBody.ts `detailPointsFromHer`: the numbers of hers named other points of ours, and her
+   * nipples showed through the cloth tee -- a fault found 2026-12-29).
+   */
+  let ourDetailPoints: DetailPoints | null = null;
+  function herDetailPoints(): DetailPoints {
+    if (!ourBody || !ourLink()) return SARAH_V2_DETAIL_POINTS;
+    return (ourDetailPoints ??= detailPointsFromHer(SARAH_V2_DETAIL_POINTS, SARAH_V2_DETAIL_COPIES));
+  }
   /**
    * How much of our lips is laid on our body (OWN_LIPS_FIELD; `bodyFile.mts`: our file's points are our skin without them,
    * so what is painted on her is looked up on her skin): all of them bare, VULVA DETAIL's share under her bottoms.
@@ -5949,7 +5959,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     garmentRoom = new RoomGarment({
       body, root: model, params: { construction, gusset, ...(extra.neckWidth !== undefined ? { neckWidth: extra.neckWidth } : {}), ...(extra.neckDrop !== undefined ? { neckDrop: extra.neckDrop } : {}), ...(extra.bustShaping ? { bustShaping: extra.bustShaping } : {}), ...(extra.armholeBand !== undefined ? { armholeBand: extra.armholeBand } : {}) },
       neckBand: extra.neckBand, ...(extra.detail === false ? { detail: false } : {}), settings, standOff, unitsPerMetre: M, material,
-      ...(hisRig ? { scale: hisRig.scale, offset: hisRig.offset, rig: hisRig, detailPoints: null, fabricScale: 1 / M } : { scale: FACE_REST_SCALE, offset: FACE_REST_OFFSET }),
+      ...(hisRig ? { scale: hisRig.scale, offset: hisRig.offset, rig: hisRig, detailPoints: null, fabricScale: 1 / M } : { scale: FACE_REST_SCALE, offset: FACE_REST_OFFSET, detailPoints: herDetailPoints() }),
       // the outfit's new tee (Stage 3): drafted to its full extent from its settings and worn as they cut it, its edge
       // drawn by the material; BELLY ROOM reads her at the room's size; FIT scales its own size
       ...(garment ? { garment, ...(hisRig ? {} : { roomShape }) } : {}), ...(hisRig ? {} : { designRest }), fitScale: garmentFitScale(),
@@ -6851,6 +6861,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       vulvaHint: () => { if (!vulva) return undefined; const b2 = vulva.bake; let best = -1, bd = Infinity; for (let p2 = 0; p2 < b2.count; p2++) if (b2.ring[p2] === 0) { const d2 = Math.abs(b2.flat[p2 * 2 + 1] - b2.split.mid); if (d2 < bd) { bd = d2; best = p2; } } return best >= 0 ? b2.src[best * 3] : undefined; },
       // (his nipples by the skin round each: hers by her breasts' apexes, as they always were -- bodyDetail.ts `nippleWay`)
       nippleWay: () => (isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? 'ring' : 'apex'),
+      // (on our skin as her body, her breasts' apexes carried to our points: found on ours, the left one was 8 cm low)
+      nippleHint: () => (ourBody && ourLink() ? herDetailPoints().nipples : undefined),
       navelHint: () => {
         // HIS navel: the floor of its hollow, MEASURED on his file (maleBelly.ts) -- he has none of her navel's morphs, and
         // the deepest dip down his belly's middle is a groove between his abs (a fault found 2026-11-29: it was read 14 cm
@@ -12183,6 +12195,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     const legGapData = entry.id === 'v2-body' && hooks.nativeOutfitPreview !== true ? loadLegGap(assets.assetUrl(LEG_GAP_PATH)) : Promise.resolve(null);
     // (our own skin as her body: its link to her, which carries her numbers kept a point of hers to ours -- ownBody.ts)
     setOurLink(null);
+    ourDetailPoints = null;
     const ourLinkData = ourBody ? fetch(assets.assetUrl(SARAH_OWN_LINK)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null);
     const ourLipsData = ourBody ? fetch(assets.assetUrl(OWN_LIPS_PATH)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null);
     const ourLegsData = ourBody ? fetch(assets.assetUrl(OWN_LEGS_APART_PATH)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null);
@@ -12192,7 +12205,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       if (ourBody) {
         const buf = await ourLinkData;
         if (disposed || path !== sarahModelPath(SARAH_LAB_MODELS[modelIndex], skin, ourBody ? 'own' : null)) { release(loadedModel); return; }
-        try { if (buf) setOurLink(readOurLink(buf)); } catch (error) { console.error('[sarahlab] our own skin\'s link could not be read: her numbers kept a point of hers are not carried to it', error); }
+        try { if (buf) setOurLink(readOurLink(buf)); ourDetailPoints = null; } catch (error) { console.error('[sarahlab] our own skin\'s link could not be read: her numbers kept a point of hers are not carried to it', error); }
         // (and our opening's zone, where what is carried from her is filled in from round it: ownBody.ts `setOurZone`)
         try { const lipsBuf = await ourLipsData, ours = findSkinnedMesh(loadedModel); ourSplitTies = null; if (lipsBuf && ours?.geometry.index) { const lp = readOwnLips(lipsBuf); setOurZone(lp.index, ours.geometry.index.array, lp.pairs); } const legsBuf = await ourLegsData; if (legsBuf) { const la = readOwnLegsApart(legsBuf); setOurLegsApart(la.points, la.carry); } } catch (error) { console.error('[sarahlab] our opening\'s zone could not be laid: her numbers carried to it as they are', error); }
       }
@@ -13108,7 +13121,7 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           if (skirt.settings.top === 'over' && skirt.mesh.visible) {
             const skin = clothBody();
             if (skin) {
-              if (!skirtNavel || skirtNavel.body !== skin) skirtNavel = { body: skin, pose: new SkinPose(skin), spots: new DetailSpots(SARAH_V2_DETAIL_POINTS) };
+              if (!skirtNavel || skirtNavel.body !== skin) skirtNavel = { body: skin, pose: new SkinPose(skin), spots: new DetailSpots(herDetailPoints()) };
               skirtNavel.pose.refresh(); skirtNavel.spots.measure(skirtNavel.pose);
               setClothDetail(skirt.mesh.material as THREE.Material, { navel: skirtNavel.spots.cloth(clothKeep()).navel, nipples: [] });
             }
@@ -13192,8 +13205,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
       if (tee && bodyMesh && tee.visible && model?.visible) {
         if (!fitted || fitted.tee !== tee || fitted.body !== bodyMesh) {
           const bp = bodyMesh.geometry.getAttribute('position');
-          fitted = { body: bodyMesh, tee, bodyPose: new SkinPose(bodyMesh), teePose: new SkinPose(tee), spots: new DetailSpots(SARAH_V2_DETAIL_POINTS), navel: new TeeNavel(SARAH_V2_LITE_TEE_NAVEL),
-            surface: new NavelSurface(SARAH_V2_DETAIL_POINTS, { count: bp.count, at: (v, o) => { o[0] = bp.getX(v); o[1] = bp.getY(v); o[2] = bp.getZ(v); } }) };
+          fitted = { body: bodyMesh, tee, bodyPose: new SkinPose(bodyMesh), teePose: new SkinPose(tee), spots: new DetailSpots(herDetailPoints()), navel: new TeeNavel(SARAH_V2_LITE_TEE_NAVEL),
+            surface: new NavelSurface(herDetailPoints(), { count: bp.count, at: (v, o) => { o[0] = bp.getX(v); o[1] = bp.getY(v); o[2] = bp.getZ(v); } }) };
         }
         model.updateMatrixWorld(true);
         fitted.bodyPose.refresh(); fitted.teePose.refresh();

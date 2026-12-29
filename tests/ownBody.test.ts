@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { HER_POINTS, fromHer, herOrOurs, isOurs, navelFromHer, partFromHer, setOurLink } from '../src/sarahlab/ownBody';
+import { HER_POINTS, detailPointsFromHer, fromHer, herOrOurs, isOurs, navelFromHer, partFromHer, pointsFromHer, setOurLink } from '../src/sarahlab/ownBody';
 import type { GameLink } from '../src/sarahlab/gameSkin/link';
 import type { NavelData } from '../src/sarahlab/navelPiece';
 
@@ -126,5 +126,35 @@ describe('our own legs-apart places, on her legs-apart skin (setOurLegsApart)', 
     // not a legs-apart carry: filled from round the zone as before (a straight line through it)
     expect(fromHer(hers, 3)[3 * 3]).toBeCloseTo(3, 3);
     setOurLegsApart(null, null);
+  });
+});
+
+describe('points of hers named by index, carried to ours (pointsFromHer)', () => {
+  it('names the point of ours that leans most on each, -1 where none does', () => {
+    setOurLink(link);
+    // 10: only place 0 leans on it (all of it); 12: places 1 (0.5, by its corner) and 2 (0.25)... place 1's 0.5 wins;
+    // 14: place 2 (0.5); 22: place 3; 99: none
+    expect(pointsFromHer([10, 12, 14, 22, 99, -1])).toEqual([0, 1, 2, 3, -1, -1]);
+  });
+
+  it('carries her navel, nipples and their rings whole, keeping their shape', () => {
+    setOurLink(link);
+    const d = detailPointsFromHer({ navel: 10, navelRings: [[11, 13], [14]], nipples: [21, 22], nippleRings: [[[12], [13]], [[20], [99]]] });
+    expect(d.navel).toBe(0);
+    expect(d.navelRings).toEqual([[1, 2], [2]]);  // (13: place 1 holds none of it)
+    expect(d.nipples).toEqual([3, 3]);
+    // (a ring's point none of ours leans on is left out of it)
+    expect(d.nippleRings).toEqual([[[1], [2]], [[3], []]]);
+  });
+
+  it('tries her copies of a point where none of ours leans on it, her own point first', () => {
+    setOurLink(link);
+    // 99 has no leaner; its copy 14 does (place 2). 10's copy 22 (place 3) is not asked: 10 has its own (place 0)
+    expect(pointsFromHer([99, 10], { 99: [14], 10: [22] })).toEqual([2, 0]);
+    expect(detailPointsFromHer({ navel: 99, navelRings: [], nipples: [], nippleRings: [] }, { 99: [14] }).navel).toBe(2);
+  });
+
+  it('asks for a link', () => {
+    expect(() => pointsFromHer([1])).toThrow();
   });
 });

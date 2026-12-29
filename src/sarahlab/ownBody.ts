@@ -16,6 +16,7 @@
 import { decodeLink, type GameLink } from './gameSkin/link';
 import type { AnchoredPart, WombFile, ZeroRefine } from './zeroRefine';
 import type { NavelData } from './navelPiece';
+import type { DetailPoints } from './detailSpots';
 
 /** Her file's points (her approved body, `sarah-v2-body.glb`): what every number of hers is kept a point of. */
 export const HER_POINTS = 115710;
@@ -203,6 +204,51 @@ export function partFromHer<T extends Record<string, Float32Array>>(index: Array
   for (let p = 0; p < n; p++) { let any = false; for (const k of keys) { for (let s = 0; s < size && !any; s++) if (full[k][p * size + s] !== 0) any = true; if (any) break; } if (any) kept.push(p); }
   const vals = Object.fromEntries(keys.map((k) => { const f = new Float32Array(kept.length * size); kept.forEach((p, i) => { for (let s = 0; s < size; s++) f[i * size + s] = full[k][p * size + s]; }); return [k, f]; })) as Record<string, Float32Array>;
   return { index: Uint32Array.from(kept), values: vals as T };
+}
+
+/**
+ * Points of hers named by their index, each carried to the point of ours that leans on it most (the largest share of it
+ * in our point's link): where something names a point of her file -- detailSpots.ts `SARAH_V2_DETAIL_POINTS`, her navel's
+ * and nipples' points and the rings round them, which keep the cloth tee and a skirt clear of them -- our body names its
+ * own. A point no point of ours leans on is tried by its `copies` (her other points at its place: the link leans on one
+ * copy of a point on a seam of her skin's picture); -1 where none.
+ * A FAULT FOUND 2026-12-29: on our skin as her body those numbers named other points of ours, and the cloth tee's dome
+ * over each nipple stood somewhere else -- her nipples showed through it as two small discs of her skin (pictured).
+ */
+export function pointsFromHer(hers: readonly number[], copies: Readonly<Record<number, readonly number[]>> = {}): number[] {
+  const l = link;
+  if (!l) throw new Error('our own skin is not her body: no link to carry her numbers by');
+  const asked = new Map<number, number[]>();
+  hers.forEach((v, i) => { if (v >= 0) for (const u of [v, ...(copies[v] ?? [])]) { const at = asked.get(u); if (at) at.push(i); else asked.set(u, [i]); } });
+  // (her own point first: a copy is asked for only where she has none of ours)
+  const out = hers.map(() => -1), most = hers.map(() => 0), byCopy = hers.map(() => -1), mostCopy = hers.map(() => 0), C = l.corners, W = l.weights;
+  for (let p = 0; p < l.placeOf.length; p++) {
+    const q = l.placeOf[p] * 3;
+    for (let c = 0; c < 3; c++) {
+      const v = C[q + c], at = asked.get(v), w = W[q + c];
+      if (!at || !(w > 0)) continue;
+      for (const i of at) {
+        if (hers[i] === v) { if (w > most[i]) { most[i] = w; out[i] = p; } }
+        else if (w > mostCopy[i]) { mostCopy[i] = w; byCopy[i] = p; }
+      }
+    }
+  }
+  return out.map((p, i) => (p >= 0 ? p : byCopy[i]));
+}
+
+/**
+ * Her navel's and nipples' points and the rings round them (detailSpots.ts), as our points (`pointsFromHer`); a ring's
+ * point none of ours leans on is left out of the ring (MEASURED 2026-12-29: one of her navel's inner ring, 21915).
+ */
+export function detailPointsFromHer(p: DetailPoints, copies: Readonly<Record<number, readonly number[]>> = {}): DetailPoints {
+  const at = (list: readonly number[]) => pointsFromHer(list, copies);
+  const ring = (list: readonly number[]) => at(list).filter((v) => v >= 0);
+  return Object.freeze({
+    navel: at([p.navel])[0],
+    navelRings: p.navelRings.map(ring),
+    nipples: at(p.nipples),
+    nippleRings: p.nippleRings.map((rings) => rings.map(ring)),
+  });
 }
 
 // ---------------------------------------------------------------- her files of numbers, carried whole

@@ -52,6 +52,13 @@ export const SARAH_V2_DETAIL_POINTS: DetailPoints = Object.freeze({
   ],
 });
 
+/**
+ * Her file's other points at the same place as a point of `SARAH_V2_DETAIL_POINTS` (her skin's picture is cut along seams,
+ * and a point on one has a copy a piece): MEASURED 2026-12-29 on `sarah-v2-body-slim.glb`, those whose copy our skin's link
+ * leans on in its place (ownBody.ts `detailPointsFromHer`).
+ */
+export const SARAH_V2_DETAIL_COPIES: Readonly<Record<number, readonly number[]>> = Object.freeze({ 61079: Object.freeze([93119]) });
+
 /** Anything that can say where a vertex of her body is now, world: `ClothSkin` (the cloth's) or `SkinPose` (alone). */
 export interface Poser { posedVertex(v: number, out: Float32Array | number[], o?: number): void }
 

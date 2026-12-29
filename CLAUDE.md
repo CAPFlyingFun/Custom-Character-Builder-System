@@ -4973,8 +4973,22 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   - MEASURED the same day, as a phone with its worker in charge (the built site): the card's line and button before ("WEAR NEW
     SKIN · downloads 24.7 MB first"), the bar while it downloads, the room loaded again on our skin with the mark kept, the
     mark gone 30 s on, BACK TO MESHY SKIN shown; the mark put back by hand and the room loaded again: on her Meshy body, the
-    choice dropped, the card saying so. No error on the page. FOUND, NOT ASKED ABOUT YET: under her painted red tee, our skin's
-    nipples show as two small points where her Meshy skin's are smooth (BREAST DETAIL through paint on our points).
+    choice dropped, the card saying so. No error on the page.
+- **HER NIPPLES AND NAVEL BY HER OWN POINTS, CARRIED TO OURS** (a fault found 2026-12-29; Joshua: "Yes, fix that next").
+  Two things named her nipples by her file's points, and on our skin missed them:
+  - THE CLOTH TEE AND A SKIRT keep clear of her navel and nipples by `SARAH_V2_DETAIL_POINTS` (detailSpots.ts: her points
+    by index, and the rings round each): on our skin those indices are other points, the tee's dome over each nipple stood
+    elsewhere, and her nipples showed through it as two small discs of her skin (pictured; what was first read as paint).
+    Now each is the point of ours that leans most on it in our link (ownBody.ts `pointsFromHer`, `detailPointsFromHer`;
+    the room's `herDetailPoints`), her copy of it on a seam of her skin's picture where none of ours leans on her own
+    (`SARAH_V2_DETAIL_COPIES`, MEASURED on her slim file: 61079's copy 93119), a ring's point none of ours leans on left out
+    of the ring (her navel's inner ring's 21915).
+  - BREAST DETAIL UNDER PAINT finds her nipples on her skin (bodyDetail.ts 'apex'), and on our skin found her left one 8 cm
+    under it (its finer points smooth less far, and another bump stood stronger): under a painted tee her left nipple stood
+    whole at any BREAST DETAIL. On our skin it takes the carried points (`nippleHint`).
+  PICTURED in the room (light skin, 1x, `?herbody=own`): the cloth tee from her front and both three-quarters, no disc;
+  the painted tee at its own BREAST DETAIL and at 0, both nipples softened together (her right one alone flattened before).
+  FOUND, NOT ASKED ABOUT YET: under the painted tee a ragged dark edge along the crease under her breasts, on our skin.
 - **ITS FILE** (`npx tsx scripts/ownSkin/bodyFile.mts [--lay <dir>] [--ours …] [--her …]`; `public/models/sarah-own-body.glb`,
   15 MB, not fetched ahead): her slim body file with her skin's primitive replaced by our game file's (`sarah-own.glb`) -- our
   points, triangles, layout, tangents, pictures; her file's rest and her 43 shapes carried to our points by the link, in her
@@ -5136,7 +5150,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   triangles, all drawn; the planned DETAIL); her face's rig on our mouth not looked at; close-ups of her armpits, hands, feet and
   seat in her poses not looked at; faint dark specks beside her navel; undressed, a change of tone along her bikini's line on her
   back (cause NOT LOOKED INTO); her teeth and tongue not in the file.
-- After anything changes it: `tests/ownBody.test.ts`, `tests/legsApartPlaces.test.ts`, `tests/herBodyGuard.test.ts`, `tests/newSkinDownload.test.ts`; then `bodyFile.mts` (after a change of what the room carries into our
+- After anything changes it: `tests/ownBody.test.ts`, `tests/legsApartPlaces.test.ts`, `tests/herBodyGuard.test.ts`, `tests/newSkinDownload.test.ts`, `tests/sarahLabFabric.test.ts`; then `bodyFile.mts` (after a change of what the room carries into our
   opening: with `--no-fix`, the room measured bare at the base model's 0%, the space between her legs off, then `--fix-shaped`),
   then `probeLegsApart.mts` (after our body file or LEGS APART changes), and the room with `?herbody=own`: her bikini from four
   sides and from below, LEGS APART and RECLINE close and from below, 0 and 200%, T-POSE, SQUAT, seated, her navel close, and

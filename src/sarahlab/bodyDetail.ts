@@ -55,6 +55,12 @@ export interface DetailInput {
    * and his nipples showed through a painted shirt whole.
    */
   readonly nippleWay?: 'apex' | 'ring';
+  /**
+   * Her nipples, if the caller knows them (our skin as her body: her breasts' apexes carried to our points, ownBody.ts
+   * `detailPointsFromHer`). A FAULT FOUND 2026-12-29: on our skin 'apex' found her left nipple 8 cm under it -- its finer
+   * points round each nipple smooth less far, and another bump stood stronger -- so BREAST DETAIL left it whole under paint.
+   */
+  readonly nippleHint?: readonly number[];
 }
 
 /**
@@ -177,6 +183,7 @@ export function bodyDetail(input: DetailInput): Detail {
     } else if (input.navelHint === undefined && r === 'belly' && map.across[v] < 0.12 && height[v] < deepest) { deepest = height[v]; navel = v; }
   }
   if (byRing) { nipples[0] = byRing[0]; nipples[1] = byRing[1]; }
+  if (input.nippleHint) { nipples[0] = input.nippleHint[0] ?? -1; nipples[1] = input.nippleHint[1] ?? -1; }
   const offset = new Float32Array(n * 4), normal = new Float32Array(n * 4);
   const dist = (v: number, c: number) => Math.hypot(P[v * 3] - P[c * 3], P[v * 3 + 1] - P[c * 3 + 1], P[v * 3 + 2] - P[c * 3 + 2]);
   const fall = (d: number, inner: number, outer: number) => (d <= inner ? 1 : d >= outer ? 0 : ((t) => t * t * (3 - 2 * t))((outer - d) / (outer - inner)));

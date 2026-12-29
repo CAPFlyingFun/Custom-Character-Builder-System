@@ -249,6 +249,8 @@ export interface FabricHooks {
   navelHint(): number | undefined;
   /** How her nipples are found (`bodyDetail.ts` `nippleWay`): absent, 'apex' (hers). */
   nippleWay?(): 'apex' | 'ring';
+  /** Her nipples' points when the room knows them (our skin as her body), else found on her (bodyDetail.ts `nippleHint`). */
+  nippleHint?(): readonly number[] | undefined;
   /** A vertex at the middle of her vulva, if the room knows it: what AUTO's VULVA DETAIL reads the paint at. */
   vulvaHint?(): number | undefined;
   /** Her shape needs applying again (the navel's softening under paint changed). */
@@ -1999,7 +2001,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     const map = regionMap();
     if (!map?.rest || !map.joints) return null;
     const p = paint?.mesh === body ? paint : null;
-    if (p && !p.nippleVertices.length) { ensureRest(body.geometry as THREE.BufferGeometry, hooks.rest(body)); p.prepareDetail(map, hooks.navelHint(), hooks.nippleWay?.()); }
+    if (p && !p.nippleVertices.length) { ensureRest(body.geometry as THREE.BufferGeometry, hooks.rest(body)); p.prepareDetail(map, hooks.navelHint(), hooks.nippleWay?.(), hooks.nippleHint?.()); }
     const nv = p?.nippleVertices ?? [], R = map.rest, has = nv.length > 0;
     if (accentFrameKept?.mesh === body && accentFrameKept.nipples === has) return accentFrameKept.frame;
     const nipple = (k: number): readonly [number, number, number] | null => { const v = nv[k]; return v !== undefined && v >= 0 ? [R[v * 3], R[v * 3 + 1], R[v * 3 + 2]] : null; };
@@ -2042,7 +2044,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
       // the softening needs her detail stored and her map; it acts only where paint is, so an unpainted body is untouched
       if (p && [0, 1, 2].some((i) => p.has(i))) {
         const map = regionMap();
-        if (map) { ensureRest(body.geometry as THREE.BufferGeometry, hooks.rest(body)); p.prepareDetail(map, hooks.navelHint(), hooks.nippleWay?.()); }
+        if (map) { ensureRest(body.geometry as THREE.BufferGeometry, hooks.rest(body)); p.prepareDetail(map, hooks.navelHint(), hooks.nippleWay?.(), hooks.nippleHint?.()); }
         setDetailKeep(body, material, details.map((_, i) => keepOf(i)), { layers: PAINT_LAYER_COUNT, rest: hooks.rest(body) });
       }
       // the navel's own flattening morph follows the paint over it (the scene re-shapes her when it changes)
@@ -2536,7 +2538,7 @@ export function fabricPanel(hooks: FabricHooks): FabricPanel {
     bodyTrunk() {
       const map = regionMap(), body = hooks.body(), p = paint?.mesh === body ? paint : null;
       if (!map || !body) return null;
-      if (p) { ensureRest(body.geometry as THREE.BufferGeometry, hooks.rest(body)); p.prepareDetail(map, hooks.navelHint(), hooks.nippleWay?.()); }
+      if (p) { ensureRest(body.geometry as THREE.BufferGeometry, hooks.rest(body)); p.prepareDetail(map, hooks.navelHint(), hooks.nippleWay?.(), hooks.nippleHint?.()); }
       return { map, nipples: p?.nippleVertices ?? [], navel: p && p.navelVertex >= 0 ? p.navelVertex : hooks.navelHint() ?? -1 };
     },
     detailControl() { const e = detailControl(); drawDetail(); return e; },

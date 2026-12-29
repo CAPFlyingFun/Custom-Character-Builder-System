@@ -450,6 +450,15 @@ describe('detail through paint (Joshua, 2026-10-20: nipples to about 45%, the na
     expect(d.offset[at(15, -15) * 4 + 2]).toBe(0);
   });
 
+  it('takes the nipples the caller knows (our skin as her body), not the ones it would find', () => {
+    const at = (x: number, y: number) => (y + 15) * W + (x + 15);
+    // the hint names a point that is not the bump: its detail is measured there, the real bump's is not
+    const d = bodyDetail({ map, restPosition: P, restNormal: N, neighbours: vertexNeighbours(index, n), trunkLength: 60, nippleHint: [at(6, 5), at(-2, -2)] });
+    expect(Array.from(d.nipples)).toEqual([at(6, 5), at(-2, -2)]);
+    expect(d.offset[at(6, 5) * 4 + 3]).toBeCloseTo(1);
+    expect(d.offset[at(-6, 5) * 4 + 3]).toBe(0);
+  });
+
   it('defaults to his numbers, and thin shows more than thick', () => {
     expect(DEFAULT_KEEP).toEqual({ nipple: 0.45, navel: 0.8 });
     expect(KEEP_PRESETS.thin.nipple).toBeGreaterThan(KEEP_PRESETS.thick.nipple);
