@@ -48,6 +48,10 @@ working it"). Work starts Tuesday 2026-12-29, 12:00 EST (a scheduled task wakes 
    shapes in use; and a guard: NEW SKIN AS HER BODY is kept on the device, so if the room did not finish opening last
    time it opens on her Meshy body (else a crash on open repeats on every open of his Home Screen app). Show him the
    numbers before and after, then ask to push. The audit below runs on his phone and would crash the same way first.
+   DONE ON `claude-work` 2026-12-29 (v0.9.103, his own idea for it: WEAR NEW SKIN loads the room again on our skin as her
+   body, downloading first; the guard; CLAUDE.md "WEAR NEW SKIN IS THIS, ONE BUTTON"). MEASURED as a phone on the build
+   machine, peak MB: her Meshy body 1,882, our skin as her body 2,004, the game skin over her (what crashed) 2,575. No trim of
+   the shapes was needed by those numbers; his phone says.
 1. `git pull` on `claude-work`; check `main` is v0.9.102 and live; read CLAUDE.md's "Our own skin as her body".
 2. Write `OWN_SKIN_CASES` in `bakeCases.ts`: every room feature on our body, each beside the same on her Meshy skin --
    standing, T-POSE, LEGS APART, SQUAT, RECLINE, seated, walking; bellies 0/100/200; nipples 0/100/200; navel in, flat,

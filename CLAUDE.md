@@ -4951,9 +4951,30 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
 - **HER MODEL WITH OUR SKIN'S POINTS, LOADED IN PLACE OF HER MESHY SKIN** (Joshua, 2026-12-24: "we are almost done ✔️ and can
   replace the main skin with this, and then we can do a lower detail game skin of the same HD skin with lower vertices like
   planned"). Not a game skin following her: her model (`v2-body`) and everything of hers, its skin our points. Off unless chosen:
-  `?herbody=own` (`?herbody=meshy` the other way), or SETTINGS › NEW SKIN › NEW SKIN AS HER BODY (BETA), kept on the device
+  `?herbody=own` (`?herbody=meshy` the other way), or SETTINGS › NEW SKIN › WEAR NEW SKIN (below), kept on the device
   (`character-builder-her-body`) and loading the room again; a probe or a bake opens on her Meshy skin unless its address says.
   The status line says it (`data-her-body="own"`).
+- **WEAR NEW SKIN IS THIS, ONE BUTTON** (v0.9.103; Joshua, 2026-12-28, of the game skin over her crashing his iPhone again:
+  "when you say Wear New Skin, it on purpose resets and drops the old skin, loading the new skin if saved, otherwise, will
+  download/update first"). SETTINGS › NEW SKIN has one button (`SarahLabScene.ts` `wearNewSkin`, `NewSkinState.asBody`): our
+  body's five files (`NEW_SKIN_FILES`: `SARAH_OWN_BODY_MODEL`, `SARAH_OWN_LINK`, `OWN_SKIN_HEIGHT`, `OWN_LIPS_PATH`,
+  `OWN_LEGS_APART_PATH`, 24.7 MB) downloaded first with the bar where they are not all kept (a new build's revision is
+  downloaded again), then the choice kept and the room loaded again on our skin; BACK TO MESHY SKIN loads it again on hers.
+  The game skin over her is a probe's now (`gameSkin('own')`); the separate AS HER BODY button is not shown.
+  - A GUARD (`herBodyGuard.ts`): while our skin opens a mark is kept beside the choice (`character-builder-her-body-opening`),
+    cleared `OWN_OPEN_SETTLE_MS` (30 s, GAME TUNING) after she is shown; opened with the mark still there, the last open never
+    stood (a phone short of memory closed it), so the room opens on her Meshy body, the choice dropped, and the card says why.
+    Without it a crash on open repeated at every open of his Home Screen app. The address is never guarded.
+  - MEASURED 2026-12-29 (`node scripts/room/memory.mjs meshy own wear`: the built room as a phone, 430 x 932 at 3x, touch, each
+    in a fresh browser, the renderer's and GPU process's resident memory from opening to 20 s after she is shown; the build
+    machine's software renderer, not a phone's numbers): her Meshy body (light list) peak 1,882 MB, settled 1,879, the page's
+    array buffers 386; OUR SKIN AS HER BODY 2,004, 1,966, 491; the game skin over her Meshy body (what crashed) 2,575, 2,223,
+    488. So WEAR NEW SKIN now holds 571 MB less at its peak than before, 122 MB more than her Meshy body alone.
+  - MEASURED the same day, as a phone with its worker in charge (the built site): the card's line and button before ("WEAR NEW
+    SKIN · downloads 24.7 MB first"), the bar while it downloads, the room loaded again on our skin with the mark kept, the
+    mark gone 30 s on, BACK TO MESHY SKIN shown; the mark put back by hand and the room loaded again: on her Meshy body, the
+    choice dropped, the card saying so. No error on the page. FOUND, NOT ASKED ABOUT YET: under her painted red tee, our skin's
+    nipples show as two small points where her Meshy skin's are smooth (BREAST DETAIL through paint on our points).
 - **ITS FILE** (`npx tsx scripts/ownSkin/bodyFile.mts [--lay <dir>] [--ours …] [--her …]`; `public/models/sarah-own-body.glb`,
   15 MB, not fetched ahead): her slim body file with her skin's primitive replaced by our game file's (`sarah-own.glb`) -- our
   points, triangles, layout, tangents, pictures; her file's rest and her 43 shapes carried to our points by the link, in her
@@ -5115,7 +5136,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   triangles, all drawn; the planned DETAIL); her face's rig on our mouth not looked at; close-ups of her armpits, hands, feet and
   seat in her poses not looked at; faint dark specks beside her navel; undressed, a change of tone along her bikini's line on her
   back (cause NOT LOOKED INTO); her teeth and tongue not in the file.
-- After anything changes it: `tests/ownBody.test.ts`, `tests/legsApartPlaces.test.ts`; then `bodyFile.mts` (after a change of what the room carries into our
+- After anything changes it: `tests/ownBody.test.ts`, `tests/legsApartPlaces.test.ts`, `tests/herBodyGuard.test.ts`, `tests/newSkinDownload.test.ts`; then `bodyFile.mts` (after a change of what the room carries into our
   opening: with `--no-fix`, the room measured bare at the base model's 0%, the space between her legs off, then `--fix-shaped`),
   then `probeLegsApart.mts` (after our body file or LEGS APART changes), and the room with `?herbody=own`: her bikini from four
   sides and from below, LEGS APART and RECLINE close and from below, 0 and 200%, T-POSE, SQUAT, seated, her navel close, and
