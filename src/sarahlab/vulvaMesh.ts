@@ -46,6 +46,11 @@ export const BULGE_FOOT = { reach: 6, even: 6, least: 0.012 };
 /** GAME TUNING: a strip of the area is left out (`trimEdge`) only where BIRTH BULGE lifts it less than this (metres) */
 const TRIM_FLAT = 0.001;
 export let BULGE_RIM_EASE = 0.025;
+/** BIRTH BULGE's make-up over her skin's own share eases to none over this share of each column at the area's edge, so its
+ *  edge stays on her skin's points (our own skin as her body, 2026-12-29: its area is smaller behind her split, and opened
+ *  wide at crowning its edge there was within `BULGE_RIM_EASE` of her rim -- lifted up to 6.4 mm off our skin, cracks across
+ *  her perineum: MEASURED, `springSeams`' `posedMm` 5.8). GAME TUNING. */
+export const BULGE_EDGE_FADE = 0.25;
 export function setBulgeRimEase(m: number): void { BULGE_RIM_EASE = m; }
 /**
  * THE SKIN ROUND HER OPENING, SMOOTH AS SHE IS POSED (2026-12-22, Joshua's marks on RECLINE at every BIRTH BULGE, shut and
@@ -349,6 +354,8 @@ export interface VulvaPatch {
   readonly mesh: THREE.SkinnedMesh;
   /** whether something is worn over it (see setDressed) */
   readonly dressed: boolean;
+  /** whether it is drawn in place of her skin's own triangles there (`show`) */
+  readonly shown: boolean;
   /** how wide the opening is held to by her legs (metres across), or null when they do not hold it */
   readonly heldTo: number | null;
   /** worn over (her clothes, modelled or painted on her): drawn with her own material exactly, her painted clothes and
@@ -555,12 +562,13 @@ export function smoothLoop(loop: Float32Array, n: number, harmonics: number): vo
  * Cut the area out of `body` and lay the rebuilt one on her. `basePos`: her rest shape as approved (geometry units, before
  * any field); `meshToRest`: her geometry to her rest frame (metres). Null when the area could not be found.
  */
-export function createVulvaPatch(body: THREE.SkinnedMesh, basePos: Float32Array, meshToRest: THREE.Matrix4, pelvisBone?: number, thighBones: readonly number[] = [], legSkin?: (i: number) => boolean): VulvaPatch | null {
+export function createVulvaPatch(body: THREE.SkinnedMesh, basePos: Float32Array, meshToRest: THREE.Matrix4, pelvisBone?: number, thighBones: readonly number[] = [], legSkin?: (i: number) => boolean, centreAt?: { y: number; z: number }, tubeSkin = 0): VulvaPatch | null {
   const g = body.geometry as THREE.BufferGeometry, index = g.index;
   if (!index) return null;
   const n = basePos.length / 3, rest = new Float32Array(basePos.length), v = new THREE.Vector3();
   for (let i = 0; i < n; i++) v.fromArray(basePos, i * 3).applyMatrix4(meshToRest).toArray(rest, i * 3);
-  const centre = birthAreaCentre(rest);
+  // (`centreAt`: the middle her cleft runs round, given -- our own skin as her body works it out from its split)
+  const centre = centreAt ?? birthAreaCentre(rest);
   if (!centre) return null;
   // one key a point: her seams' two (or more) vertices at one place are one point
   const keyOf = new Map<string, number>(), key = new Uint32Array(n);
@@ -1617,6 +1625,47 @@ void main() {
     }
     posedFix.foldsLeft = left;
   }
+  /**
+   * THE CANAL KEPT UNDER HER SKIN ROUND THE OPENING, AS SHE IS POSED (`tubeSkin` metres; our own skin as her body). On ours
+   * the canal's wall, stretched round a baby's head deep in it, came out through the skin behind the opening -- a dark red
+   * patch under it from 1:12 to 1:28 of a birth in RECLINE (MEASURED 2026-12-29: 11.7 mm out at 1:12, near the area's
+   * outer rings behind it; Meshy's 4.8). Each canal point past its mouth posed by its own bones, the area's points away
+   * from the rim posed by theirs; a canal point nearer the area's skin than `tubeSkin` inside it, or out past it, is drawn
+   * in along the skin's facing there, back through the turn that carries it.
+   */
+  function keepTubeUnderSkin(TI: Uint16Array, TW: Float32Array): void {
+    tubeSkinPushed = 0;
+    if (!(tubeSkin > 0) || open <= 0 || !patchI || !patchW) return;
+    const mInf = body.morphTargetInfluences, mPos = geom.morphAttributes.position, T = new THREE.Matrix4(), v = new THREE.Vector3(), d = new THREE.Vector3(), nv = new THREE.Vector3(), inv = new THREE.Matrix3();
+    const cell = 0.015 * perMetre, key = (x: number, y: number, z: number) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
+    const A = new Float32Array(P * 3), N = new Float32Array(P * 3), grid = new Map<string, number[]>(), nrmNow = geom.getAttribute('normal') as THREE.BufferAttribute;
+    for (let p = 0; p < P; p++) {
+      if (bake.ring[p] < 3) continue;
+      blendT(patchI, patchW, p * 4, T); v.fromArray(pos, p * 3);
+      if (mInf && mPos) for (let m = 0; m < mPos.length; m++) { const w = mInf[m]; if (w) { v.x += w * mPos[m].getX(p); v.y += w * mPos[m].getY(p); v.z += w * mPos[m].getZ(p); } }
+      v.applyMatrix4(T); v.toArray(A, p * 3);
+      nv.fromBufferAttribute(nrmNow, p).applyMatrix3(inv.setFromMatrix4(T)).normalize(); nv.toArray(N, p * 3);
+      const k = key(v.x, v.y, v.z); (grid.get(k) ?? grid.set(k, []).get(k)!).push(p);
+    }
+    const keep = tubeSkin * perMetre, reach2 = (2 * cell) ** 2;
+    for (let m = KB + 2; m < KB + KC + KX; m++) for (let j = 0; j < M; j++) {
+      const q = m * M + j;
+      blendT(TI, TW, q * 4, T); v.fromArray(tubePos, q * 3).applyMatrix4(T);
+      const gx = Math.floor(v.x / cell), gy = Math.floor(v.y / cell), gz = Math.floor(v.z / cell);
+      let best = reach2, bp = -1;
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (const p of grid.get(`${gx + dx},${gy + dy},${gz + dz}`) ?? []) {
+        const ex = v.x - A[p * 3], ey = v.y - A[p * 3 + 1], ez = v.z - A[p * 3 + 2], e2 = ex * ex + ey * ey + ez * ez;
+        if (e2 < best) { best = e2; bp = p; }
+      }
+      if (bp < 0) continue;
+      const out = (v.x - A[bp * 3]) * N[bp * 3] + (v.y - A[bp * 3 + 1]) * N[bp * 3 + 1] + (v.z - A[bp * 3 + 2]) * N[bp * 3 + 2];
+      if (out <= -keep) continue;
+      d.set(N[bp * 3], N[bp * 3 + 1], N[bp * 3 + 2]).multiplyScalar(-(out + keep));
+      inv.setFromMatrix4(T); if (Math.abs(inv.determinant()) < 1e-12) continue; inv.invert(); d.applyMatrix3(inv);
+      tubePos[q * 3] += d.x; tubePos[q * 3 + 1] += d.y; tubePos[q * 3 + 2] += d.z; tubeSkinPushed++;
+    }
+  }
+  let tubeSkinPushed = 0;
   function keepTubeUnder(TI: Uint16Array, TW: Float32Array): void {
     tubePushed = 0;
     if (open <= 0 || !patchI || !patchW) return;
@@ -2172,7 +2221,7 @@ void main() {
       const leanAt = (p: number) => bulgeLean(((pos[p * 3] - O.x) * tA.x + (pos[p * 3 + 1] - O.y) * tA.y + (pos[p * 3 + 2] - O.z) * tA.z) / perMetre, Lh);
       for (let p = 0; p < P; p++) {
         let sF = 0, sL = 0; for (let k = 0; k < 3; k++) { const b = curBary[p * 3 + k], v = curSrc[p * 3 + k]; if (b > 0) { sF += b * (bulgeSkin[v] ?? 0); sL += b * ((bulgeLaidSkin ?? bulgeSkin)[v] ?? 0); } }
-        const tt = Math.min(1, skinFromRim[p] / BULGE_RIM_EASE), w = 1 - tt * tt * tt * (tt * (tt * 6 - 15) + 10);
+        const tt = Math.min(1, skinFromRim[p] / BULGE_RIM_EASE), te = Math.min(1, Math.max(0, (1 - tau[p]) / BULGE_EDGE_FADE)), w = (1 - tt * tt * tt * (tt * (tt * 6 - 15) + 10)) * te * te * (3 - 2 * te);
         // (the hill's height here, made up to all of it at her rim, less what her skin under it is lifted by already)
         const h = Bh * perMetre * leanAt(p) * Math.max(0, sF + (1 - sF) * w - sL);
         if (!(h > 0)) continue;
@@ -3310,6 +3359,7 @@ void main() {
       }
       tI.needsUpdate = true; tW.needsUpdate = true;
       keepTubeUnder(a2, b2);
+      keepTubeUnderSkin(a2, b2);
     }
     if (outerLaid) {
       for (const name of ['position', 'uv', 'skinIndex', 'skinWeight']) { const a = outerGeom.getAttribute(name) as THREE.BufferAttribute | undefined; if (a) a.needsUpdate = true; }
@@ -3550,7 +3600,7 @@ void main() {
       let far = 0, farI = -1; { const c0 = new THREE.Vector3(); for (let j = 0; j < M; j++) c0.x += rim[j * 3] / M, c0.y += rim[j * 3 + 1] / M, c0.z += rim[j * 3 + 2] / M; for (let i = 0; i < SV; i++) { const d = Math.hypot(sheetWant[i * 3] - c0.x, sheetWant[i * 3 + 1] - c0.y, sheetWant[i * 3 + 2] - c0.z) / perMetre; if (d > far) { far = d; farI = i; } } }
       let pfar = 0, pfarI = -1; { const c1 = new THREE.Vector3(), v1 = new THREE.Vector3(); for (let j = 0; j < M; j++) { mesh.getVertexPosition(base[j], v1); c1.addScaledVector(v1, 1 / M); } for (let i = 0; i < SV; i++) { sheet.getVertexPosition(i, v1); const d = v1.distanceTo(c1) / perMetre; if (d > pfar) { pfar = d; pfarI = i; } } }
       const sheetDbg = { pfar: +pfar.toFixed(3), prow: Math.floor(pfarI / NS), pa: pfarI % NS, pbones: Array.from(sheetI.slice(pfarI * 4, pfarI * 4 + 4)), pw: Array.from(sheetW.slice(pfarI * 4, pfarI * 4 + 4)).map((x) => +x.toFixed(2)), from: sheetFrom[pfarI], to: sheetTo[pfarI], f: +sheetF[pfarI].toFixed(2), far: +far.toFixed(3), row: Math.floor(farI / NS), a: farI % NS, bones: Array.from(sheetI.slice(farI * 4, farI * 4 + 4)), w: Array.from(sheetW.slice(farI * 4, farI * 4 + 4)).map((x) => +x.toFixed(2)) };
-      const wombDbg = { backCount, trimmed, tubePushed, lipsLifted, sheet: sheetDbg, floor: wombFloor, centre: womb?.centre.toArray().map((x) => +x.toFixed(3)), axis: womb?.axis.toArray().map((x) => +x.toFixed(3)), rimRest: rimRest.toArray().map((x) => +x.toFixed(3)), wombRing0: cx0.toArray().map((x) => +x.toFixed(3)), top: lastW.toArray().map((x) => +x.toFixed(3)), bone: wombBone };
+      const wombDbg = { backCount, trimmed, tubePushed, tubeSkinPushed, lipsLifted, sheet: sheetDbg, floor: wombFloor, centre: womb?.centre.toArray().map((x) => +x.toFixed(3)), axis: womb?.axis.toArray().map((x) => +x.toFixed(3)), rimRest: rimRest.toArray().map((x) => +x.toFixed(3)), wombRing0: cx0.toArray().map((x) => +x.toFixed(3)), top: lastW.toArray().map((x) => +x.toFixed(3)), bone: wombBone };
       const ringsDbg = CANAL_RINGS.map((m) => [+(ringDown[m] * 100).toFixed(1), +(ringR[m] / perMetre * 100).toFixed(2), +ringNow[m].toFixed(2), +ringWant[m].toFixed(2)]);
       return { posedFix, passingHugged, hugDbg, ringsDbg, passing: passing ? passing.length / 3 : 0, wombDbg, rimSize, uScale, sScale, pelvisBoneGiven: pelvisBone, pelvis: body.skeleton.bones[pelvis]?.name, pelvisIndex: pelvis, restPos: bad(restPos), restNrm: bad(restNrm), rim: bad(rim), pos: bad(pos), tau: bad(tau), colQ: bad(colQ), body: bad((g.getAttribute('position') as THREE.BufferAttribute).array), O: O.toArray(), tA: tA.toArray(), nO: nO.toArray(), across: across.toArray(), perMetre, open };
     },
@@ -3635,6 +3685,7 @@ void main() {
       bulgeAmt = v; openApplied = -1; sync();
     },
     get dressed() { return dressed; },
+    get shown() { return shown; },
     get skeletonOpening() { return skelOpening; },
     get legsHold() { return legsHold; },
     set legsHold(on: boolean) { if (on === legsHold) return; legsHold = on; openApplied = -1; sync(); },

@@ -18,8 +18,8 @@ working it"). Work starts Tuesday 2026-12-29, 12:00 EST (a scheduled task wakes 
   as her body (BETA)", has everything done and every NOT DONE.
 - Under her bikini: fixed (pink line, streaks, flecks). Her strip's width left as it is (his: "it will replace Meshy's
   skin" -- our skin is the one to match now).
-- What does NOT work on our body yet (CLAUDE.md's NOT DONE list): a birth, BIRTH OPENING, the legs opening her, BIRTH
-  BULGE (all built on her Meshy opening area, `vulvaMesh.ts`, which `remakeVulva` skips on our body); her face's rig on
+- What does NOT work on our body yet (CLAUDE.md's NOT DONE list): (a birth, BIRTH OPENING, the legs opening her and BIRTH
+  BULGE work on `claude-work` since 2026-12-29: Phase 1); her face's rig on
   our mouth not looked at; her teeth and tongue not in the file; a dark patch over our opening's top under the bikini;
   faint specks beside her navel; a tone change along her bikini line on her back undressed; close-ups of armpits, hands,
   feet and seat in her poses not looked at; a phone NOT MEASURED (331k triangles, all drawn: GAME BODY's light list is
@@ -80,7 +80,10 @@ On Meshy those are her rebuilt area (`vulvaMesh.ts`, 3,719 lines) laid on her sk
    ours, smudges of our skin's picture above it (the area samples our picture across its pieces), and under her bottoms
    the clothing work done on our opening is the area's again unless ours is drawn dressed (A': the area bare, ours
    dressed). Way B (our own points opened by the same rules) keeps ours, at the cost of most of `vulvaMesh.ts` rebuilt on
-   our rings and a chart reaching 17 cm round our split. HIS CHOICE ASKED.
+   our rings and a chart reaching 17 cm round our split. HIS CHOICE: A ("Yeah, do A", 2026-12-29), with A' (the area
+   bare, ours dressed). BUILT ON `claude-work` the same day (CLAUDE.md, "A BIRTH ON OUR BODY"): the area laid round our own
+   split, our lips off while it is drawn, hidden under clothes, its canal a centimetre under our skin, BIRTH BULGE's rim
+   make-up eased off at the area's edge. Steps 2 to 5 come with it (the room's own rules); step 6 at RECLINE 73% done.
 2. BIRTH OPENING slider opens our opening (RECLINE, SQUAT, LEGS APART), shut under clothes as now.
 3. The legs open her (12% legs apart, 20% squat and recline: `legsOpen.ts`).
 4. BIRTH BULGE: the hill as a shape field on our own points (one hill over our skin and opening together).

@@ -180,12 +180,19 @@ import { capsuleInWorld, createSwingSim, type SwingSim } from './gameSkin/swingS
 import { SLOPE, WalkStrip, slopeGrade, slopeLine, slopeNormal, type SlopeHeading, type StageSlope } from './walkStrip';
 import { StepWatch, TileSteps } from './footsteps';
 import { dropIdleMorphs } from '../view/morphPrune';
-import { BIRTH_CLEFT_FIELD, BIRTH_LIPS_FIELD, birthAreaCentre, birthAreaFields, LIPS_COVERED, patchBirthShade } from './birthArea';
+import { BIRTH_AREA, BIRTH_CLEFT_FIELD, BIRTH_LIPS_FIELD, birthAreaCentre, birthAreaFields, LIPS_COVERED, patchBirthShade } from './birthArea';
 import { BIRTH_POSES, FLOOR_SIT, blendBirthSpec, poseBirth, type BirthSpec } from '../actor/humanBirth';
 import { AUTO_LIES, BABIES_NAME, BABY_MODEL, BABY_MODEL_LENGTH, babiesInHer, babiesPast, babySize, growSac, packBabies, type BabyFit, babyLine, babySolid, carriedShare, weekForBump, chartBump, herChart, herWeek, atHerStart, EARLY_WEEK, Cord, cordLength, cordTube, layCordTube, layPlacenta, placentaGeometry, placentaOpen, placentaSpots, curlFrame, floatDrift, floatRoom, floatTune, kickOnSkin, kickStage, KICK_FELT_M, KICK_MOST_M, KICK_WIDE_M, liningPast, kicksShare, moveEnvelope, moveLength, nextMove, poseMove, poseOnHer, poseDescent, poseAlong, poseCradle, BABY_BONES, BABY_NAVEL, BABY_STRAIGHT_MODEL, CORD_CUT, ROLL_RAD, solidDeep, type MoveKind, type CordBody, type PlacentaSpot, LIE_NAME, pushAt, sacAround, sacRadius, WOMB_WALL_M, wombFromSkin, type BabySolid, type BellyPush, type CurlFrame, type Lie, type WombShape, footOffDeg } from './baby';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { JIGGLE_ATTRIBUTE, PUBIC_PRESS, PUSH_ATTRIBUTE, pubicPressWant, setPush, jiggleAt, jiggleOf as jiggleOfMesh, legWeight, navelAfterBirth, navelPressure, restingSoftBelly, softAt, softBellyWant, stepSoftBelly, type Jiggle, type SoftBellyWant } from './softBody';
 import { AREA_POSED_SKIN, AREA_SIDE, BULGE_FOOT, BULGE_IN_AREA, BULGE_RIM_EASE, createVulvaPatch, setBulgeRimEase, VULVA_OPEN, VULVA_TRY, type VulvaPatch } from './vulvaMesh';
+import { VULVA } from './vulvaPatch';
+/**
+ * Our own skin as her body, the room's area made on it: its canal kept this far under its skin as she is posed (metres;
+ * vulvaMesh.ts `keepTubeUnderSkin`). MEASURED 2026-12-29 at crowning (RECLINE, her 73%): at none, dark red patches of the
+ * canal through her perineum from 1:12 to 1:28; at 3 mm specks; at 6 mm one speck; at 10 mm none. GAME TUNING.
+ */
+const OWN_AREA = { tubeSkin: 0.01 };
 import { BIRTH_THIGHS_FIELD, birthThighsField } from './birthThighs';
 import { BIRTH_SEAT_FIELD, birthSeatField } from './birthSeat';
 import { BIRTH_GAP_FIELD, birthGapField, birthGapInfo, birthGapUnderMask } from './birthGap';
@@ -1144,6 +1151,28 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     if (!ourBody || !ourLink()) return SARAH_V2_DETAIL_POINTS;
     return (ourDetailPoints ??= detailPointsFromHer(SARAH_V2_DETAIL_POINTS, SARAH_V2_DETAIL_COPIES));
   }
+  /**
+   * OUR OWN SKIN AS HER BODY, WHERE THE ROOM'S AREA IS LAID (Joshua, 2026-12-29, "Yeah, do A"). The room finds the middle her
+   * cleft runs round from the lowest point of her middle between her thighs (birthArea.ts `birthAreaCentre`); on our skin
+   * that point is our crotch's bridged floor, further back than hers, and the area's split lay 2 to 3 cm behind OUR split
+   * (MEASURED 2026-12-29, her rest frame: ours from z -0.059 to -0.004 m, the area's from -0.093 to -0.022). So for the area
+   * and its split's shade the middle is worked out from our split itself: its point half way along
+   * it, and `VULVA.shell` round from it at the cleft's middle angle, as the room's area finds its split's middle from the
+   * middle (vulvaPatch.ts `bakeVulva`'s `mid`). After: the area's split from -0.071 to +0.002 round ours. Rest metres, her
+   * rest frame. THE OTHER BIRTH-POSE FIELDS KEEP THE ROOM'S MIDDLE (her thighs' room, her seat, her leg openings, her groin's
+   * smoothing and what a garment rides of it): given ours as well, her bikini bottom with her legs apart and reclining was
+   * cut wider and ragged, as it was measured and tuned on the room's (pictured 2026-12-29); the birth is as clean with the
+   * area's canal kept under our skin (`OWN_AREA`).
+   */
+  const ourAreaCentre = (rest: ArrayLike<number>): { y: number; z: number } | null => {
+    const groups = ourSplitGroups(); if (!groups.length) return null;
+    const pts = groups.map((g2) => [rest[g2[0] * 3 + 1], rest[g2[0] * 3 + 2]] as const).sort((a, b) => a[1] - b[1]);
+    let len = 0; const run = [0]; for (let k = 1; k < pts.length; k++) { len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); run.push(len); }
+    let k = 1; while (k < pts.length - 1 && run[k] < len / 2) k++;
+    const f = run[k] > run[k - 1] ? (len / 2 - run[k - 1]) / (run[k] - run[k - 1]) : 0, y = pts[k - 1][0] + f * (pts[k][0] - pts[k - 1][0]), z = pts[k - 1][1] + f * (pts[k][1] - pts[k - 1][1]);
+    const m = (((BIRTH_AREA.front + BIRTH_AREA.back) / 2) * Math.PI) / 180;
+    return { y: y + VULVA.shell * Math.cos(m), z: z - VULVA.shell * Math.sin(m) };
+  };
   /**
    * How much of our lips is laid on our body (OWN_LIPS_FIELD; `bodyFile.mts`: our file's points are our skin without them,
    * so what is painted on her is looked up on her skin): all of them bare, VULVA DETAIL's share under her bottoms.
@@ -5121,7 +5150,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // the space between her legs (legGap.ts), but in a birth position, where birthGap.ts holds her inner thighs 7.25 cm apart
     out[LEG_GAP_FIELD] = legGapOn && !isBirthPose(pose) ? 1 : 0;
     // our lips laid back under her bottoms, as VULVA DETAIL says (our own skin as her body: ownBody.ts `readOwnLips`)
-    out[OWN_LIPS_FIELD] = ownLipsShown;
+    // (none while the room's area is drawn in their place: its own lips are drawn, and our skin behind it is its backing)
+    out[OWN_LIPS_FIELD] = vulva?.shown ? 0 : ownLipsShown;
     // and BIRTH BULGE, her skin round her opening carried out with it (birthBulge.ts)
     out[BIRTH_BULGE_FIELD] = bulgeLaid = vulva?.bulgeShown ?? 0;
     // her fingers round where her mesh joined them (fingerSplit.ts) -- while her own fingers are drawn, only the ring where
@@ -5312,6 +5342,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // her rebuilt birth area drawn as her own skin under what she wears (painted leggings and all), bare where she is not
     vulva?.setDressedLips(vulvaKeepNow());
     vulva?.setDressed(vulvaDressed(view));
+    // (our own skin as her body: under what she wears its own skin and lips are drawn, not the room's area -- the area
+    // dressed stood out of her bikini bottom in a tab reclining, MEASURED 2026-12-29; bare, the area, its lips off)
+    if (ourBody && vulva) { const want = !vulvaDressed(view); if (vulva.shown !== want) vulva.show(want); }
     // (our own skin as her body: its lips are its points', laid back as her area's are -- once more if that changed)
     if (ourBody) { const w = vulvaDressed(view) ? vulvaKeepNow() : 1; if (Math.abs(w - ownLipsShown) > 1e-3) { ownLipsShown = w; queueMicrotask(() => { if (!disposed) applyLook(); }); } }
     if (organs && !organsGrowWomb) organs.doorsShown = doorsSeen();
@@ -12704,7 +12737,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             // and its split shaded along its middle (on her skin's own material)
             const rest = new Float32Array(sb.fields.basePos.length), v = new THREE.Vector3();
             for (let i = 0; i < rest.length / 3; i++) v.fromArray(sb.fields.basePos, i * 3).applyMatrix4(babyFrame.meshToRest).toArray(rest, i * 3);
-            const c = birthAreaCentre(rest);
+            // (OUR OWN SKIN AS HER BODY: the middle the cleft runs round worked out from OUR split -- `ourAreaCentre`)
+            const c = (ourBody ? ourAreaCentre(rest) : null) ?? birthAreaCentre(rest);
             if (c && !isMaleModel(SARAH_LAB_MODELS[modelIndex].id)) {
               birthShadeU.centre.value.set(0, c.y, c.z); birthShadeU.rest.value.copy(babyFrame.meshToRest);
               for (const m of (Array.isArray(bm!.material) ? bm!.material : [bm!.material])) patchBirthShade(m, birthShadeU);
@@ -12719,12 +12753,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
               // (HIS body has no opening: the area is hers alone. Rebuilt on him it was drawn in place of his own skin over
               // the inside of his right thigh, a patch his clothes' paint never reached -- MEASURED 2026-11-20)
               if (isMaleModel(SARAH_LAB_MODELS[modelIndex].id)) { vulva = null; applyOpening(); return; }
-              // (OUR OWN SKIN AS HER BODY has an opening of its own, its lips laid by the room's own rule -- ownSkin/lips.ts: her
-              // area rebuilt from her skin is hers, and is not made on it)
-              if (ourBody) { vulva = null; applyOpening(); return; }
+              // (OUR OWN SKIN AS HER BODY: the room's area is made on our points as on hers -- Joshua, 2026-12-29, of the two ways
+              // shown him in RECLINE, "Yeah, do A": it opens, bulges and gives birth by the room's own rules. Our own lips are not
+              // laid while it is: `OWN_LIPS_FIELD` at 0 in `fieldWeightsAt`, its own drawn in their place)
               if (vulvaArea.under && !under) under = birthGapUnderMask(fieldsV.basePos, fieldsV.baseNrm!, frame.meshToRest);
               const u = vulvaArea.under ? under : null, legSkin = bw ? (i: number) => (!!u && u[i] === 1) || bw.legDistance(i) > -vulvaArea.band : undefined;
-              try { vulva = createVulvaPatch(bmV, fieldsV.basePos, frame.meshToRest, measure?.joints.pelvis, measure ? [measure.joints.hipL, measure.joints.hipR, measure.joints.kneeL, measure.joints.kneeR] : [], legSkin); vulva?.setOpen(birthOpenPct / 100); vulva?.setBulge(birthBulgePct / 100); if (herSkinDetail) vulva?.setSkinDetail(herSkinDetail); balloonWombKey = ''; layBalloonWomb(); } catch (error) { console.error('[sarahlab] her vulva could not be rebuilt; her own skin is drawn', error); vulva = null; }
+              try { vulva = createVulvaPatch(bmV, fieldsV.basePos, frame.meshToRest, measure?.joints.pelvis, measure ? [measure.joints.hipL, measure.joints.hipR, measure.joints.kneeL, measure.joints.kneeR] : [], legSkin, ourBody ? c ?? undefined : undefined, ourBody ? OWN_AREA.tubeSkin : 0); vulva?.setOpen(birthOpenPct / 100); vulva?.setBulge(birthBulgePct / 100); if (herSkinDetail) vulva?.setSkinDetail(herSkinDetail); balloonWombKey = ''; layBalloonWomb(); } catch (error) { console.error('[sarahlab] her vulva could not be rebuilt; her own skin is drawn', error); vulva = null; }
               // (BIRTH BULGE: a hill of her skin round the area, carried out with it -- birthBulge.ts)
               try { layBirthBulge(bmV, fieldsV, frame.meshToRest); } catch (error) { console.error('[sarahlab] her birth bulge could not be laid; it is off', error); }
               applyOpening();
@@ -13391,6 +13425,42 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           const v = new THREE.Vector3(), w = new THREE.Vector3(), p0 = 100, src = vulva.bake.src[p0 * 3];
           vulva.mesh.getVertexPosition(p0, v); vulva.mesh.localToWorld(v); b.mesh.getVertexPosition(src, w); b.mesh.localToWorld(w);
           return { nan, n: pa.count, local0: [arr[p0 * 3], arr[p0 * 3 + 1], arr[p0 * 3 + 2]], bodyLocal: [b.mesh.geometry.getAttribute('position').getX(src), b.mesh.geometry.getAttribute('position').getY(src), b.mesh.geometry.getAttribute('position').getZ(src)], world0: v.toArray(), bodyWorld: w.toArray(), meshVisible: vulva.mesh.visible, layers: vulva.mesh.layers.mask, bodyLayers: b.mesh.layers.mask, matVisible: (vulva.mesh.material as THREE.Material).visible, renderOrder: [vulva.mesh.renderOrder, b.mesh.renderOrder], bodyParentIsScene: b.mesh.parent === vulva.mesh.parent, drawn: ud.drawn, calls: ctx.renderer.gl.info.render.calls, solo: vulva.solo, parentVisible: vulva.mesh.parent?.visible, dbg: vulva.debug() };
+        },
+        ownAreaTube: (m?: number) => { if (m != null) { OWN_AREA.tubeSkin = m; remakeVulva?.(); applyLook(); refresh(); } return { ...OWN_AREA, made: !!vulva }; },
+        // (a probe's) our own split against the area's: each one's points on her rest skin (metres, her rest frame), along it
+        ownSplitVsArea: () => {
+          const b = bodyOf(); if (!b || !vulva || !babyFrame) return null;
+          const sh = shaped.find((x) => x.mesh === b.mesh); if (!sh) return null;
+          const base = sh.fields.basePos, M = babyFrame.meshToRest, v = new THREE.Vector3();
+          const at = (i: number) => v.fromArray(base, i * 3).applyMatrix4(M).toArray().map((x) => +x.toFixed(4));
+          const ours = ourSplitGroups().map((g2) => at(g2[0])).sort((p2, q2) => p2[1] - q2[1]);
+          const bk = vulva.bake, area: number[][] = [];
+          for (let p2 = 0; p2 < bk.count; p2++) if (bk.ring[p2] === 0) {
+            const q = [0, 0, 0]; for (let c = 0; c < 3; c++) { const r = at(bk.src[p2 * 3 + c]); for (let k = 0; k < 3; k++) q[k] += bk.bary[p2 * 3 + c] * r[k]; }
+            area.push(q.map((x) => +x.toFixed(4)));
+          }
+          area.sort((p2, q2) => p2[1] - q2[1]);
+          return { ours, area: area.filter((_, k) => k % 6 === 0), centre: (() => { const rest = new Float32Array(base.length); for (let i = 0; i < rest.length / 3; i++) v.fromArray(base, i * 3).applyMatrix4(M).toArray(rest, i * 3); return birthAreaCentre(rest); })() };
+        },
+        // (a probe's) THE CANAL'S TUBE OUT THROUGH THE AREA: each of the tube's points drawn against the nearest of the area's,
+        // how far out along the area's facing there (mm); how many past `over` mm, the most, and where (the tube's ring)
+        tubeOutside: (over = 1) => {
+          if (!vulva) return null; model?.updateMatrixWorld(true);
+          const am = vulva.mesh, tm = vulva.tube, ap = am.geometry.getAttribute('position') as THREE.BufferAttribute, an = am.geometry.getAttribute('normal') as THREE.BufferAttribute;
+          const v = new THREE.Vector3(), A: number[] = [], N: number[] = [];
+          const nm = new THREE.Matrix3().getNormalMatrix(am.matrixWorld);
+          for (let i = 0; i < ap.count; i++) { am.getVertexPosition(i, v); am.localToWorld(v); A.push(v.x, v.y, v.z); const n = new THREE.Vector3().fromBufferAttribute(an, i).applyMatrix3(nm).normalize(); N.push(n.x, n.y, n.z); }
+          const drawn = tm.geometry.drawRange, idx = tm.geometry.index, used = new Set<number>();
+          if (idx) for (let k = drawn.start; k < Math.min(idx.count, drawn.start + drawn.count); k++) used.add(idx.getX(k));
+          let outN = 0, most = 0, mostAt = -1; const outs: number[] = [], near: [number, number, number][] = [];
+          for (const i of used) {
+            tm.getVertexPosition(i, v); tm.localToWorld(v);
+            let best = Infinity, bi = -1; for (let j = 0; j < ap.count; j++) { const dx = v.x - A[j * 3], dy = v.y - A[j * 3 + 1], dz = v.z - A[j * 3 + 2], d2 = dx * dx + dy * dy + dz * dz; if (d2 < best) { best = d2; bi = j; } }
+            if (bi < 0) continue;
+            const out = ((v.x - A[bi * 3]) * N[bi * 3] + (v.y - A[bi * 3 + 1]) * N[bi * 3 + 1] + (v.z - A[bi * 3 + 2]) * N[bi * 3 + 2]) / M * 1000;
+            if (out > over && Math.sqrt(best) / M * 1000 < 25) { outN++; outs.push(i); near.push([vulva.bake.ring[bi], vulva.bake.column[bi], +out.toFixed(1)]); if (out > most) { most = out; mostAt = i; } }
+          }
+          return { tubePoints: used.size, outside: outN, mostMm: +most.toFixed(2), mostAt, sample: outs.slice(0, 20), near: near.sort((x, y) => y[2] - x[2]).slice(0, 40) };
         },
         // (a probe's) THE AREA'S OWN SEAMS: its points that are one place (a copy for each piece of her texture that
         // meets there: `vulvaPatch.ts`) and how far apart each thing a vertex carries is between a place's copies -- its

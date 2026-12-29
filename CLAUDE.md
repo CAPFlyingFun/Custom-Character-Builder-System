@@ -5010,14 +5010,45 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   neighbour alike), our navel's fine middle was drawn out over the shape and it stood in lumps beside the navel; weighed by one
   over each edge's length, a puckered innie with spokes (both pictured). At her 73% now her small outie, as on her.
 - **OFF ON OUR BODY, HERS ALONE**: her light list (another count of points: our body is drawn whole); her fingers cut apart and
-  closed (`fingersJoined`: ours are apart); her opening's rebuilt area (`remakeVulva`: ours has its own opening and lips) and her
-  birth area's cleft and lips fields; GAME BODY and NEW SKIN's game skin (they follow her points); FACE's skins (her layout's:
+  closed (`fingersJoined`: ours are apart); her birth area's cleft and lips fields; GAME BODY and NEW SKIN's game skin (they follow her points); FACE's skins (her layout's:
   ours wears its file's pictures, `applySkin`) and her even roughness; her own skin picture's height (ours, `OWN_SKIN_HEIGHT`).
   Undressed it is put on in 12 s. HER AREA REBUILT ON OUR POINTS (MEASURED 2026-12-29, the room's `remakeVulva` let through on
   our body for a test, not kept): the bake 1.0 s offline (7,458 of our triangles taken out, 6,732 points rebuilt, its outline
   204 of ours, none missed), the room shown at 28 s with it made, and BIRTH OPENING opening it in RECLINE at 50 and 100% as
   on her Meshy skin (pictured). The 13 minutes once measured did not come again. Profiled the same open, the most of the
-  main thread is our zone's fill (ownBody.ts `fillZone`, 9.5 s on the build machine), not the area.
+  main thread is our zone's fill (ownBody.ts `fillZone`, 9.5 s on the build machine), not the area. It is made since: next.
+- **A BIRTH ON OUR BODY: THE ROOM'S AREA MADE ON OUR POINTS** (Joshua, 2026-12-29, of the two ways shown him in RECLINE -- the
+  room's area made on our points, or our own points opened by its rules: "Yeah, do A"). `remakeVulva` makes the area on our
+  body as on hers, so BIRTH OPENING, her legs opening her, BIRTH BULGE and a birth run on it by the room's own rules:
+  - ROUND OUR OWN SPLIT (the room's `ourAreaCentre`, `createVulvaPatch`'s `centreAt`): the room finds the middle her cleft runs
+    round from the lowest point of her middle between her thighs, on our skin our bridged crotch's floor, and the area's split
+    lay 2 to 3 cm behind ours (MEASURED, her rest frame: ours z -0.059 to -0.004 m, the area's -0.093 to -0.022). Now the
+    middle is our split's own half-way point and `VULVA.shell` round from it: the area's split -0.071 to +0.002. Its shade
+    the same. THE OTHER BIRTH-POSE FIELDS KEEP THE ROOM'S MIDDLE (her thighs' room, her seat, her leg openings, her groin's
+    smoothing): given ours too, her bikini bottom with her legs apart and reclining was cut wider and ragged (pictured
+    beside v0.9.104's) -- they and what a garment rides of them were measured and tuned on the room's.
+  - OUR LIPS ARE NOT LAID WHILE IT IS DRAWN (`fieldWeightsAt`: `OWN_LIPS_FIELD` at `vulva?.shown ? 0`): its own are drawn.
+  - UNDER WHAT SHE WEARS IT IS NOT DRAWN (`vulva.show(!vulvaDressed(view))` on our body; the area's `shown`): our skin and our
+    lips at VULVA DETAIL's share, as before it was made. Dressed, it stood out of her bikini bottom in a tab reclining
+    (pictured). After: her bikini standing from below, legs apart, squatting, reclining and seated as on v0.9.104 (pictured).
+  - ITS CANAL A CENTIMETRE UNDER OUR SKIN (`keepTubeUnderSkin`, `OWN_AREA.tubeSkin` 0.01): each point of the canal's rings
+    past its first two, posed, kept that far behind the nearest of the area's points from its third ring out along its
+    facing. MEASURED at crowning (RECLINE, her 73%): none, dark red patches of the canal through her perineum from 1:12 to
+    1:28; 3 mm specks; 6 mm one speck; 10 mm none.
+  - BIRTH BULGE'S MAKE-UP AT HER RIM EASES TO NONE AT THE AREA'S EDGE (vulvaMesh.ts `BULGE_EDGE_FADE`, a quarter of each column):
+    our area is smaller behind her split, and opened wide its edge there was within `BULGE_RIM_EASE` of her rim -- lifted off
+    our skin, light cracks across her perineum at crowning (MEASURED, `springSeams`' `posedMm` 5.78 mm at 20 of its 157 edge
+    points at 1:28; 0 with the ease off). After: 0 at 1:12, 1:17, 1:20, 1:28 and 1:40. On her Meshy skin 0 at every moment, and
+    her birth's pictures the same as before it (a mean 0.4 to 1.2 of 255 apart: her breath).
+  - MEASURED 2026-12-29 (RECLINE, her 73%, light skin's device, 1x): her baby's head in her opening's middle across 0.0 from
+    1:12, 0.6 to 1.2 cm toward her perineum (Meshy's 0.1 to 1.2), born at 1:40, her newborn on her. PICTURED beside her Meshy
+    skin at 1:12, 1:17, 1:20, 1:28 and 1:52 from below and her three-quarter; bare with her legs apart and squatting at BIRTH
+    OPENING 0 and 100%, reclining at 0, 50 and 100%, standing from below.
+  - NOT RIGHT YET: light streaks just above the front of the area's split, close up only (its own geometry there: there with
+    every picture of the skin off and with its own facing); a small grey sliver inside the top of her rim at 1:28 (Meshy has
+    one too); the area samples our skin's picture across its pieces (a smudge or two above it). The line across under her
+    bump in RECLINE is our skin's own (there with the area off). SQUAT, 150% and twins: below.
+  - The probes' `ownAreaTube(m)`, `ownSplitVsArea()`, `tubeOutside(over)`. `tests/ownBirthArea.test.ts`.
 - PICTURED in the room 2026-12-24 (light skin's device, 1x, her 73% unless said): in her bikini from her front, side,
   three-quarter and back; at 0 and 200%; T-POSE, SQUAT, seated; close on her navel; undressed from below and behind -- each as
   she is, but as named below. No error on the page.
@@ -5150,7 +5181,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     the front and side, SQUAT, before and after; bare from below and LEGS APART with the crease flat and without.
 - NOT RIGHT YET: a dark patch under the bikini over our opening's top with a straight upper edge (NOT LOOKED INTO). Her
   strip's width against her Meshy skin's is left as it is (above).
-- NOT DONE, AND NAMED: a birth, BIRTH OPENING, the legs opening her, BIRTH BULGE (her area); a phone NOT MEASURED (331k
+- NOT DONE, AND NAMED: a phone NOT MEASURED (331k
   triangles, all drawn; the planned DETAIL); her face's rig on our mouth not looked at; close-ups of her armpits, hands, feet and
   seat in her poses not looked at; faint dark specks beside her navel; undressed, a change of tone along her bikini's line on her
   back (cause NOT LOOKED INTO); her teeth and tongue not in the file.
@@ -5167,7 +5198,7 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
   eyelids can be held shut (`FaceMotion.shut`, the face hook's `shut`: the larger of it and her own blink). Views pictured on
   our skin in the lead's room 2026-12-29 (900 x 900 at 1x): each framed, but squatting from below (the mat hides her: her hips
   from above it instead). `tests/bakeCases.test.ts`, `tests/faceMotion.test.ts`.
-- After anything changes it: `tests/ownBody.test.ts`, `tests/legsApartPlaces.test.ts`, `tests/herBodyGuard.test.ts`, `tests/newSkinDownload.test.ts`, `tests/sarahLabFabric.test.ts`; then `bodyFile.mts` (after a change of what the room carries into our
+- After anything changes it: `tests/ownBody.test.ts`, `tests/ownBirthArea.test.ts`, `tests/legsApartPlaces.test.ts`, `tests/herBodyGuard.test.ts`, `tests/newSkinDownload.test.ts`, `tests/sarahLabFabric.test.ts`; then `bodyFile.mts` (after a change of what the room carries into our
   opening: with `--no-fix`, the room measured bare at the base model's 0%, the space between her legs off, then `--fix-shaped`),
   then `probeLegsApart.mts` (after our body file or LEGS APART changes), and the room with `?herbody=own`: her bikini from four
   sides and from below, LEGS APART and RECLINE close and from below, 0 and 200%, T-POSE, SQUAT, seated, her navel close, and
