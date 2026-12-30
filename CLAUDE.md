@@ -5054,6 +5054,33 @@ TRADDOMIUM, Beyond Extinction, TMB-Story, and future games").
     Meshy (a sharper fold at the side of her hip on ours: our skin's own squatting fold), RECLINE at 150% and twins from below
     (the dark shape at the lower left is the birth mat, on Meshy too). No error on the page.
   - The probes' `ownAreaTube(m)`, `ownSplitVsArea()`, `tubeOutside(over)`. `tests/ownBirthArea.test.ts`.
+- **THE KNOB ON HER SEAT BESIDE EACH THIGH IN RECLINE** (Joshua, 2026-12-29, his circles on the three-quarter birth sheet:
+  "what's the little pokey spot on the leg like a knob? After that's fixed, good to push"; IN `main` SINCE v0.9.105). A
+  small cone of light with a tail, on her seat beside each thigh (standing rest about (±0.15, 0.85, -0.15) m in the
+  room), at every moment of a birth and in RECLINE alone, on our skin and not on Meshy. WHAT IT WAS, MEASURED (our points,
+  her stored normals and each field's move and facing read out of the room; our posed skin drawn in its triangles
+  offline; `markPoints`, `fieldsAt`, `bodyLook('flat')`, all probes'): not her skin's pictures, its fine relief, the room's
+  area or its canal (each taken off: still there). Our skin there, drawn flat-shaded, is crumpled in RECLINE where the fold
+  under each cheek is cut in rings a millimetre apart (the seat islands, ownSkin/bands.ts): each pass of the groin
+  smoothing (birthNormals.ts) reaches only as far as the points are apart, so the island stayed crumpled where the skin
+  round it was ironed, and the smoothing's facing, worked out from it and evened four passes, turned 18 degrees against its
+  neighbours' at one point by the island's end (standing, 0.3). NOW (`birthNormals.ts` `BIRTH_FINE`, `setFine`; laid on
+  our body alone, `if (ourBody) birthNormals?.setFine(BIRTH_FINE)`): in the gluteal fold's zone a point whose edges at rest
+  are 1.5 mm long on the mean and shorter (none from 3 mm; not within 6 to 8 cm of her vulva's middle, the area's) is
+  smoothed 600 more passes (over its own triangles), and the facing evened 100 passes more, each half way to its
+  neighbours' by the zone's share. Either alone left a smaller knob (pictured: 600 and 1,500 passes; 20, 60, 100 and 250
+  facing passes). GAME TUNING. The probe's `birthFine(tune | null)`.
+  - AND THE GROIN SMOOTHING'S SLIDE IS EVENED OVER ALL OF OUR SKIN (`evenTris`: `VulvaPatch.fullTris`, the triangles before
+    the area took its own out). Since the area is made on our points (babb40e) our drawn triangles have a hole there, and
+    evened over them alone the points at its edge took their neighbours' slide from one side only: in RECLINE a point by
+    each groin crease 11 mm out from its neighbours (MEASURED: none with the evening off; 2.8 mm over all of our skin).
+  - MEASURED 2026-12-29 (light skin's device, 1x, her 73%): the field worked out in 2.2 to 3.1 s on the build machine
+    (2.3 without; a phone NOT MEASURED); a birth's head across 0.0, born, `springSeams`' `posedMm` 0 at 1:12, 1:17, 1:20,
+    1:28 and 1:52. PICTURED from his three-quarter at those moments beside the build before (the knob gone at each), crowning
+    at 1:28 with it on, off and on again in one room (the rim the same), SQUAT, seated, and her bikini reclining and with her
+    legs apart, on and off (a mean 0.1 to 0.5 of 255 apart). Meshy's: not laid (by construction).
+  - Tried and taken out: her seat's field (birthSeat.ts) read by its facing evened over 1.5 cm (the knob as it was).
+  - `tests/ownSeatFold.test.ts`.
 - PICTURED in the room 2026-12-24 (light skin's device, 1x, her 73% unless said): in her bikini from her front, side,
   three-quarter and back; at 0 and 200%; T-POSE, SQUAT, seated; close on her navel; undressed from below and behind -- each as
   she is, but as named below. No error on the page.

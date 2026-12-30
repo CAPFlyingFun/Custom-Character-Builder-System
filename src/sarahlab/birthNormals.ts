@@ -55,6 +55,22 @@ export const BIRTH_BLEND = {
   front: { passes: 240, lambda: 0.7, fill: 1, even: 0.1, keepNear: 0.03, keepFar: 0.05, behindFrom: -0.13, behindFull: -0.08, behindTo: 0.03, upFull: 0.07, upTo: 0.13, downTo: -0.05, midFrom: 0.006, midFull: 0.016, sideFull: 0.12, sideTo: 0.17 },
 };
 
+/**
+ * OUR SKIN'S GLUTEAL FOLD, SMOOTHED AND LIT AS SMOOTHLY AS HERS (2026-12-29; Joshua, of RECLINE from her three-quarter:
+ * "what's the little pokey spot on the leg like a knob?"). Each pass of the smoothing moves a point toward the middle of
+ * its neighbours, so it reaches only as far as her points are apart: on our skin the fold under each cheek is cut in
+ * rings a millimetre apart (ownSkin/bands.ts, "HER SEAT'S FOLDS IN ISLANDS"), and in RECLINE our skin there stayed
+ * crumpled where hers is ironed flat; the facing worked out from it (four passes of evening, below) turned 18 degrees
+ * against its neighbours' at one point by the island's end -- a cone of light on her seat beside each thigh, at every
+ * moment of a birth. MEASURED: our points and the field's facings read out of the room; the knob there with her skin's
+ * pictures, its fine relief, the room's area and the canal each taken off, gone with the facing evened.
+ * So, in the gluteal fold's zone (`fold`): a point whose edges at rest are `edgeFull` metres long on the mean and shorter
+ * is smoothed `passes` more times (none from `edgeNone`; not within `nearFrom` of her vulva's middle, all from `nearFull`:
+ * her opening's own fine rings are the room's area's), and the facing is evened `normals` passes more, each half way to
+ * its neighbours' mean by the zone's share. Hers (Meshy's) is as it was: `setFine(null)`. GAME TUNING.
+ */
+export const BIRTH_FINE = Object.freeze({ passes: 600, lambda: 0.7, edgeFull: 0.0015, edgeNone: 0.003, nearFrom: 0.06, nearFull: 0.08, normals: 100 });
+
 /** GAME TUNING: the band (metres from the middle of her vulva): all of it within `near`, none past `far`. */
 export const BIRTH_NORMALS = Object.freeze({
   near: 0.2, far: 0.3, above: 0.12,
@@ -159,6 +175,8 @@ export interface BirthNormals {
   setHalf(on: boolean): void;
   /** the seam's ironing on or off (a probe compares) */
   setSeam(on: boolean): void;
+  /** OUR SKIN's finely cut skin under her cheeks smoothed more (`BIRTH_FINE`), or not (null: hers, as it always was) */
+  setFine(fine: { readonly passes: number; readonly lambda: number; readonly edgeFull: number; readonly edgeNone: number; readonly nearFrom: number; readonly nearFull: number; readonly normals: number } | null): void;
   /** (debug) where the last compute meant each point to be drawn, posed: vertex, x, y, z */
   readonly expected: readonly number[];
 }
@@ -256,6 +274,25 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
   const mPer = new THREE.Vector3(1, 0, 0).applyMatrix3(new THREE.Matrix3().setFromMatrix4(toRest)).length();
   const halfBend: number[] = [];
   let halfOn = true;
+  let fine: { readonly passes: number; readonly lambda: number; readonly edgeFull: number; readonly edgeNone: number; readonly nearFrom: number; readonly nearFull: number; readonly normals: number } | null = null, fineK: Float32Array | null = null;
+  let fineTris: Int32Array | null = null, foldTris: Int32Array | null = null;
+  /** the triangles that have a point with a share (vertices, three a triangle) */
+  const trisOf = (share: Float32Array): Int32Array => { const l: number[] = []; for (let t = 0; t < tris.length; t += 3) if (share[key[tris[t]]] > 0 || share[key[tris[t + 1]]] > 0 || share[key[tris[t + 2]]] > 0) l.push(tris[t], tris[t + 1], tris[t + 2]); return Int32Array.from(l); };
+  /** each point's share of the fine smoothing (`BIRTH_FINE`): in the fold's zone, by its edges' mean length at rest */
+  const fineShare = (f: NonNullable<typeof fine>): Float32Array => {
+    const len = new Float64Array(K), cnt = new Float64Array(K), out = new Float32Array(K);
+    for (let t = 0; t < tris.length; t += 3) for (let q = 0; q < 3; q++) {
+      const a0 = key[tris[t + q]], b0 = key[tris[t + (q + 1) % 3]];
+      const l = Math.hypot(restK[a0 * 3] - restK[b0 * 3], restK[a0 * 3 + 1] - restK[b0 * 3 + 1], restK[a0 * 3 + 2] - restK[b0 * 3 + 2]);
+      len[a0] += l; cnt[a0]++; len[b0] += l; cnt[b0]++;
+    }
+    for (let k = 0; k < K; k++) {
+      if (!cnt[k] || foldK[k] <= 0) continue;
+      const d = Math.hypot(restK[k * 3] - mid.x, restK[k * 3 + 1] - mid.y, restK[k * 3 + 2] - mid.z);
+      out[k] = foldK[k] * smooth(f.edgeNone, f.edgeFull, len[k] / cnt[k]) * smooth(f.nearFrom, f.nearFull, d);
+    }
+    return out;
+  };
   let lastMs = 0, pierced = 0, blowWorst = 0, blowCount = 0, folded = 0, seamLeft = 0, seamOn = false, seamFirst = 0;
   const expected: number[] = [];
   const perMetre = 1 / new THREE.Vector3(1, 0, 0).applyMatrix3(new THREE.Matrix3().setFromMatrix4(toRest)).length();
@@ -279,6 +316,7 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
     halfBend,
     setHalf(on: boolean) { halfOn = on; },
     setSeam(on: boolean) { seamOn = on; },
+    setFine(f) { fine = f; fineK = null; fineTris = null; },
     expected,
     compute(pos, nrm, fill = 0, pull = 0, legBlend = 0, keepLow = false) {
       const t0 = performance.now();
@@ -561,13 +599,13 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
       // whole hip/thigh seamless"): with her hip bent, the crease where her buttock meets her thigh stayed a deep fold,
       // and the lower part of her buttock read as a second bottom below her thigh. Real skin there stretches flat as
       // the hip bends; smoothed many more times, only there, the crease fills and buttock and thigh run on in one
-      const smoothZone = (share: Float32Array, passes: number, lambda: number) => {
+      const smoothZone = (share: Float32Array, passes: number, lambda: number, list: ArrayLike<number> = tris) => {
         for (let pass = 0; pass < passes; pass++) {
           sumN.fill(0); cntN.fill(0);
-          for (let t = 0; t < tris.length; t += 3) for (let q = 0; q < 3; q++) {
-            const k = key[tris[t + q]];
+          for (let t = 0; t < list.length; t += 3) for (let q = 0; q < 3; q++) {
+            const k = key[list[t + q]];
             if (share[k] <= 0) continue;
-            for (let r = 1; r < 3; r++) { const o = key[tris[t + ((q + r) % 3)]]; sumN[k * 3] += kp[o * 3]; sumN[k * 3 + 1] += kp[o * 3 + 1]; sumN[k * 3 + 2] += kp[o * 3 + 2]; cntN[k]++; }
+            for (let r = 1; r < 3; r++) { const o = key[list[t + ((q + r) % 3)]]; sumN[k * 3] += kp[o * 3]; sumN[k * 3 + 1] += kp[o * 3 + 1]; sumN[k * 3 + 2] += kp[o * 3 + 2]; cntN[k]++; }
           }
           for (let k = 0; k < K; k++) {
             if (!cntN[k] || share[k] <= 0) continue;
@@ -577,6 +615,7 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
         }
       };
       if (!band) smoothZone(foldK, B.fold.passes, B.fold.lambda);
+      if (!band && fine && fine.passes > 0) { fineK ??= fineShare(fine); fineTris ??= trisOf(fineK); smoothZone(fineK, fine.passes, fine.lambda, fineTris); }
       if (legBlend > 0 && !band) {
         const keep = (k: number, near: number, far: number, nearLow = near, farLow = far) => {
           const t = smooth(-0.01, 0.01, restK[k * 3 + 1] - mid.y), n0 = nearLow + (near - nearLow) * t, f0 = farLow + (far - farLow) * t;
@@ -727,6 +766,23 @@ export function createBirthNormals(mesh: THREE.SkinnedMesh, toRest: THREE.Matrix
           for (let r = 1; r < 3; r++) { const o = key[tris[t + ((q + r) % 3)]] * 3; sm2[k] += 0.25 * acc[o]; sm2[k + 1] += 0.25 * acc[o + 1]; sm2[k + 2] += 0.25 * acc[o + 2]; }
         }
         acc.set(sm2);
+      }
+      // (on OUR skin, in the gluteal fold's zone, its facing evened `fine.normals` passes more: `BIRTH_FINE`)
+      if (fine && fine.normals > 0 && !band) {
+        const nb = new Float64Array(K * 3), nc = new Float64Array(K), ft = (foldTris ??= trisOf(foldK));
+        for (let pass = 0; pass < fine.normals; pass++) {
+          nb.fill(0); nc.fill(0);
+          for (let t = 0; t < ft.length; t += 3) for (let q = 0; q < 3; q++) {
+            const k = key[ft[t + q]];
+            if (foldK[k] <= 0) continue;
+            for (let r = 1; r < 3; r++) { const o = key[ft[t + ((q + r) % 3)]] * 3, l = Math.hypot(acc[o], acc[o + 1], acc[o + 2]) || 1; nb[k * 3] += acc[o] / l; nb[k * 3 + 1] += acc[o + 1] / l; nb[k * 3 + 2] += acc[o + 2] / l; nc[k]++; }
+          }
+          for (let k = 0; k < K; k++) {
+            if (!nc[k] || foldK[k] <= 0) continue;
+            const l = Math.hypot(acc[k * 3], acc[k * 3 + 1], acc[k * 3 + 2]) || 1, f = 0.5 * foldK[k];
+            for (let c = 0; c < 3; c++) acc[k * 3 + c] = (1 - f) * acc[k * 3 + c] / l + f * nb[k * 3 + c] / nc[k];
+          }
+        }
       }
       const idx: number[] = [], dn: number[] = [], dp: number[] = [];
       blowWorst = 0; blowCount = 0; expected.length = 0;

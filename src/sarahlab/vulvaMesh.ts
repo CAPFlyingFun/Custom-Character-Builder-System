@@ -356,6 +356,8 @@ export interface VulvaPatch {
   readonly dressed: boolean;
   /** whether it is drawn in place of her skin's own triangles there (`show`) */
   readonly shown: boolean;
+  /** her skin's triangles as they were before the area took its own out of them (all of her skin, the area's under it too) */
+  readonly fullTris: Uint32Array;
   /** how wide the opening is held to by her legs (metres across), or null when they do not hold it */
   readonly heldTo: number | null;
   /** worn over (her clothes, modelled or painted on her): drawn with her own material exactly, her painted clothes and
@@ -3686,6 +3688,7 @@ void main() {
     },
     get dressed() { return dressed; },
     get shown() { return shown; },
+    fullTris: full,
     get skeletonOpening() { return skelOpening; },
     get legsHold() { return legsHold; },
     set legsHold(on: boolean) { if (on === legsHold) return; legsHold = on; openApplied = -1; sync(); },

@@ -22,7 +22,9 @@ describe('her groin\'s smoothing on him', () => {
     expect(source).toMatch(/map\.set\(BIRTH_NORMALS_FIELD, evenHis\(offBump\(birthNormals\.compute\(/);
     // (on him -- squatting not -- and on our own skin as her body, `OWN_NORMALS_EVEN`; on her Meshy skin not)
     expect(source).toContain('const evenRounds = isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? (MALE_NORMALS_NOT_EVEN.has(pose) ? 0 : maleNormalsEven) : ourBody ? ownNormalsEven : 0;');
-    expect(source).toMatch(/const evenHis = [^\n]*evenRounds > 0 && sb\.fields\.baseNrm && g\.index \? evenAlongSkin\(f, sb\.fields\.basePos, sb\.fields\.baseNrm, g\.index\.array, evenRounds\)/);
+    // (over his triangles as drawn; on OUR body over all of our skin, the room's area's triangles among them: ownSeatFold.test.ts)
+    expect(source).toMatch(/const evenTris = ourBody && vulva \? vulva\.fullTris : g\.index\?\.array;/);
+    expect(source).toMatch(/const evenHis = [^\n]*evenRounds > 0 && sb\.fields\.baseNrm && evenTris \? evenAlongSkin\(f, sb\.fields\.basePos, sb\.fields\.baseNrm, evenTris, evenRounds\)/);
     expect(Number(/const OWN_NORMALS_EVEN = (\d+);/.exec(source)![1])).toBeGreaterThan(0);
     // (squatting not: its slide taken off over his hip joints instead)
     expect(source).toContain("const MALE_NORMALS_NOT_EVEN: ReadonlySet<string> = new Set(['squat']);");

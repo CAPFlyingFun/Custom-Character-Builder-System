@@ -210,7 +210,7 @@ import { createOwnFingers, type OwnFingers, type OwnFingersHand } from './ownFin
 import { detailPointsFromHer, legGapFromHer, ourLegsApartSize, ourLink, ourSplitGroups, ourZoneSize, OWN_LEGS_APART_PATH, OWN_LIPS_PATH, readOurLink, readOwnLegsApart, readOwnLips, setOurLegsApart, setOurLink, setOurZone, wombFromHer, zeroFromHer } from './ownBody';
 import { createFingerFills, type FingerFills } from './fingerFills';
 import { BIRTH_ROOM, BIRTH_ROOM_FIELD, createBirthRoom, type BirthRoom } from './birthRoom';
-import { BIRTH_BLEND, BIRTH_NORMALS_FIELD, createBirthNormals, type BirthNormals } from './birthNormals';
+import { BIRTH_BLEND, BIRTH_FINE, BIRTH_NORMALS_FIELD, createBirthNormals, type BirthNormals } from './birthNormals';
 import { evenAlongSkin } from './fieldEven';
 import { ARMPIT_RELAX, ARMPIT_RELAX_FIELD, createArmpitRelax, type ArmpitRelax, type ArmpitRelaxResult, type ArmpitTune } from './armpitRelax';
 import { BODY_SMOOTH, bodySmoothingSteps, scaledField, type BodySmooth } from './bodySmoothing';
@@ -10358,7 +10358,13 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
     // and her bikini bottom, which rides it in front of her, stood with its corners pulled out and a drip down its middle
     // with her legs apart -- pictured, with our own legs-apart places over our opening and without the evening)
     const evenRounds = isMaleModel(SARAH_LAB_MODELS[modelIndex].id) ? (MALE_NORMALS_NOT_EVEN.has(pose) ? 0 : maleNormalsEven) : ourBody ? ownNormalsEven : 0;
-    const evenHis = <F extends { index: ArrayLike<number>; pos: Float32Array; nrm: Float32Array }>(f: F): F => (evenRounds > 0 && sb.fields.baseNrm && g.index ? evenAlongSkin(f, sb.fields.basePos, sb.fields.baseNrm, g.index.array, evenRounds) : f);
+    // EVENED OVER ALL OF OUR SKIN, the triangles under the room's area among them (`VulvaPatch.fullTris`): since the area is
+    // made on our points (2026-12-29) our drawn triangles have a hole there, and evened over them alone the points at the
+    // hole's edge took their neighbours' slide from one side only -- in RECLINE a knob on each inner thigh behind her
+    // opening, a point 11 mm out from its neighbours (Joshua: "what's the little pokey spot on the leg like a knob?";
+    // MEASURED, none with the evening off)
+    const evenTris = ourBody && vulva ? vulva.fullTris : g.index?.array;
+    const evenHis = <F extends { index: ArrayLike<number>; pos: Float32Array; nrm: Float32Array }>(f: F): F => (evenRounds > 0 && sb.fields.baseNrm && evenTris ? evenAlongSkin(f, sb.fields.basePos, sb.fields.baseNrm, evenTris, evenRounds) : f);
     if (sitting ? sitRoom && sitRoomOn : birthRoom && birthRoomOn) map.set(BIRTH_ROOM_FIELD, offBump((sitting ? sitRoom : birthRoom)!.compute(P)));
     /** HER THIGHS GIVE WAY TO HER BUMP (bellyContact.ts): on her shape with everything else laid */
     const giveWay = () => {
@@ -12766,6 +12772,8 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
             relayBirthBulge = () => { try { layBirthBulge(bmV, fieldsV, frame.meshToRest); } catch (error) { console.error('[sarahlab] her birth bulge could not be laid; it is off', error); } };
             remakeVulva();
             try { birthNormals = createBirthNormals(bm!, babyFrame.meshToRest, herTris, measure ? [measure.joints.hipL, measure.joints.hipR] : [], (i) => birthWeights?.maskOf(i) ?? 0, undefined /* the crease planes dented her belly: off (2026-10-31) */, measure?.joints.pelvis, undefined, measure ? [measure.joints.hipL, measure.joints.hipR] : []); } catch (error) { console.error('[sarahlab] her birth-pose normals could not be made', error); birthNormals = null; }
+            // (on OUR skin, its finely cut fold under each cheek smoothed as far as the skin round it: `BIRTH_FINE`)
+            if (ourBody) birthNormals?.setFine(BIRTH_FINE);
             // each knee: where her thigh's skin hands over to her shin's (both carry it), in her rest frame
             try {
               const jt = measure?.joints, ga = bm!.geometry, si2 = ga.getAttribute('skinIndex'), sw2 = ga.getAttribute('skinWeight'), centres: THREE.Vector3[] = [], pairs: [number, number][] = [];
@@ -13612,6 +13620,12 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
         birthGap: (on: boolean) => { birthGapOn = on; applyLook(); return { on, ...birthGapInfo }; },
         /** our lips on our body (OWN_LIPS_FIELD): what is laid, its weight now, why */
         ownLips: () => { const s = bodyOf() ? shaped.find((x) => x.mesh === bodyOf()!.mesh) : undefined; return { ourBody, zone: ourZoneSize(), laid: !!s?.fields.fields.has(OWN_LIPS_FIELD), points: s?.fields.fields.get(OWN_LIPS_FIELD)?.index.length ?? 0, legsApart: ourLegsApartSize(), weight: ownLipsShown, dressed: vulvaDressed(garmentView), keep: vulvaKeepNow() }; },
+        // (a probe's) OUR skin's fine smoothing (`BIRTH_FINE`) tuned, or off (null)
+        birthFine: (tune: Partial<typeof BIRTH_FINE> | null) => { birthNormals?.setFine(tune ? { ...BIRTH_FINE, ...tune } : null); birthRoomFor = ''; applyLook(); return tune ? { ...BIRTH_FINE, ...tune } : null; },
+        // (a probe's) small marks at points in the room (metres, as `bodyPoints('posed')`), drawn over everything; null takes them off
+        markPoints: (pts: number[][] | null, colour = 0xff0000, radiusMm = 3) => { for (const m of three.children.filter((c) => c.userData.probeMark)) { three.remove(m); ((m as THREE.Mesh).geometry as THREE.BufferGeometry).dispose(); } if (!pts) return 0; const geo = new THREE.SphereGeometry(radiusMm * 0.001 * M, 10, 8); for (const q of pts) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colour, depthTest: false })); m.position.set(q[0] * M, q[1] * M, q[2] * M); m.renderOrder = 999; m.userData.probeMark = true; three.add(m); } return pts.length; },
+        // (a probe's) each shape field laid on her body now: its weight and its move at the points asked (her mesh's units)
+        fieldsAt: (points: number[]) => { const fl = shaped.find((x) => x.mesh === bodyOf()?.mesh)?.fields; if (!fl) return null; const out: Record<string, { weight: number; at: (number[] | null)[] }> = {}; for (const [name, f] of fl.fields) { const at = points.map((p) => { for (let k = 0; k < f.index.length; k++) if (f.index[k] === p) return [f.pos[k * 3], f.pos[k * 3 + 1], f.pos[k * 3 + 2], ...(f.nrm ? [f.nrm[k * 3], f.nrm[k * 3 + 1], f.nrm[k * 3 + 2]] : [])].map((x) => +x.toFixed(5)); return null; }); if (at.some((x) => x)) out[name] = { weight: +(fl.laid?.get(name) ?? 0).toFixed(3), at }; } return out; },
         fieldStats: (name: string) => { const fl = shaped.find((x) => x.mesh === bodyOf()?.mesh)?.fields, f = fl?.fields.get(name); if (!f) return null; const m: number[] = []; for (let i = 0; i < f.pos.length; i += 3) m.push(Math.hypot(f.pos[i], f.pos[i + 1], f.pos[i + 2])); m.sort((a, b) => a - b); const q = (x: number) => +m[Math.min(m.length - 1, Math.floor(m.length * x))].toFixed(5); return { points: m.length, weight: fl?.laid?.get(name) ?? 0, p50: q(0.5), p90: q(0.9), p99: q(0.99), most: q(1), over1cm: m.filter((x) => x > 0.01 * M).length }; },
         legGap: (on?: boolean) => { if (on !== undefined) { legGapOn = on; applyLook(); } const s = bodyOf() ? shaped.find((x) => x.mesh === bodyOf()!.mesh) : undefined; return { on: legGapOn, laid: !!s?.fields.fields.has(LEG_GAP_FIELD), points: s?.fields.fields.get(LEG_GAP_FIELD)?.index.length ?? 0 }; },
         birthSeat: (on: boolean, squat?: number) => { birthSeatOn = on; if (typeof squat === 'number') birthSeatSquat = squat; applyLook(); return on; },
@@ -13804,9 +13818,9 @@ export function buildSarahLabScene(ctx: SceneContext, hooks: SarahLabHooks): App
           return { camera: camera.position.clone().divideScalar(M).toArray().map((x) => +x.toFixed(3)), target: orbit.target.clone().divideScalar(M).toArray().map((x) => +x.toFixed(3)), orbit: [orbit.yaw, orbit.pitch, orbit.distance], canvas: [r.left, r.top, r.width, r.height], at: pts.map((q) => { const v = new THREE.Vector3(q[0], q[1], q[2]).multiplyScalar(M).project(camera); return [+(r.left + (v.x + 1) / 2 * r.width).toFixed(1), +(r.top + (1 - v.y) / 2 * r.height).toFixed(1), +v.z.toFixed(4)]; }) }; },
         // (a probe: her body drawn as it is, in one plain skin colour with no texture, or by its normals -- to tell a mark in
         // her texture from one in her shape or her shading)
-        bodyLook: (mode: 'own' | 'plain' | 'normals') => { const bm = bodyOf()?.mesh; if (!bm) return false;
+        bodyLook: (mode: 'own' | 'plain' | 'normals' | 'flat') => { const bm = bodyOf()?.mesh; if (!bm) return false;
           const keep = (bm.userData.ownMaterial ??= bm.material) as THREE.Material | THREE.Material[];
-          bm.material = mode === 'own' ? keep : mode === 'plain' ? new THREE.MeshStandardMaterial({ color: 0xd9a58a, roughness: 0.6 }) : new THREE.MeshNormalMaterial();
+          bm.material = mode === 'own' ? keep : mode === 'plain' ? new THREE.MeshStandardMaterial({ color: 0xd9a58a, roughness: 0.6 }) : mode === 'flat' ? new THREE.MeshStandardMaterial({ color: 0xd9a58a, roughness: 0.6, flatShading: true }) : new THREE.MeshNormalMaterial();
           return true; },
         // (a probe: HER SKIN'S TEXTURE -- her own, or one plain skin colour in its place, or a board of squares, 128 a side
         // of her texture with every eighth line dark -- to tell a mark in her texture, and how far her texture is stretched
